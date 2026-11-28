@@ -230,13 +230,24 @@ export function LandingBuilderBridge({ lang }: { lang: string }) {
       window.parent.postMessage({ type: "lb:pos", lid, pos, section: secLid, minHeight }, location.origin);
     }
 
+    function selectEl(el: HTMLElement | null) {
+      if (selected) selected.classList.remove("lb-selected");
+      selected = el;
+      if (selected) selected.classList.add("lb-selected");
+      window.parent.postMessage({ type: "lb:select", lid: selected?.getAttribute("data-lid") ?? null }, location.origin);
+      placeHandle();
+    }
+
     let dragInfo: DragInfo | null = null;
     let resizeInfo: ResizeInfo | null = null;
 
     function onPointerDown(ev: PointerEvent) {
       if ((ev.target as Element).closest?.(".lb-handle")) return; // resize cuida
       const el = (ev.target as Element).closest?.("[data-lid]") as HTMLElement | null;
-      if (!el || el !== selected) return; // primeiro clique só seleciona
+      if (!el) return; // clique no vazio: o click desseleciona
+      // Figma: pointerdown já seleciona no mesmo gesto — arrastar em
+      // seguida move sem precisar de segundo clique.
+      if (el !== selected) selectEl(el);
       const lid = el.getAttribute("data-lid")!;
       if (lid.startsWith("sec:") || lid.startsWith("custom:")) return;
       const sec = el.closest('[data-lid^="sec:"],[data-lid^="custom:"]') as HTMLElement | null;
@@ -323,12 +334,13 @@ export function LandingBuilderBridge({ lang }: { lang: string }) {
       if ((ev.target as Element).closest?.(".lb-handle")) return;
       if (suppressClick) { suppressClick = false; return; }
       const el = (ev.target as Element).closest?.("[data-lid]") as HTMLElement | null;
-      if (selected) selected.classList.remove("lb-selected");
-      selected = el;
-      if (selected) selected.classList.add("lb-selected");
-      window.parent.postMessage({ type: "lb:select", lid: selected?.getAttribute("data-lid") ?? null }, location.origin);
-      placeHandle();
-      // Re-aplica depois de interações que re-renderizam (passos, nichos).
+      if (el === selected) {
+        // Já selecionado no pointerdown — só re-aplica pra cobrir
+        // re-renders internos (passos, nichos).
+        setTimeout(() => { if (currentOv) apply(currentOv, currentLang); }, 120);
+        return;
+      }
+      selectEl(el);
       setTimeout(() => { if (currentOv) apply(currentOv, currentLang); }, 120);
     }
 
