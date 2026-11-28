@@ -7,7 +7,7 @@ import { Brand } from "./brand";
 import { getMessages, type Messages } from "@/lib/i18n/messages";
 import { trackMeta } from "@/lib/meta";
 
-export function WelcomeQuiz({ name, t }: { name: string; t?: Messages["welcome"] }) {
+export function WelcomeQuiz({ name, plan, t }: { name: string; plan?: string | null; t?: Messages["welcome"] }) {
   const tt = t ?? getMessages("pt").welcome;
   const ORIGENS = [
     { value: "instagram", label: "Instagram", icon: Instagram },
@@ -51,7 +51,9 @@ export function WelcomeQuiz({ name, t }: { name: string; t?: Messages["welcome"]
         setBusy(false);
         return;
       }
-      router.replace("/app/buscar?primeira=1");
+      // Plano escolhido na landing segue pro radar — lá a oferta já abre
+      // com os botões de pagamento daquele plano.
+      router.replace(`/app/buscar?primeira=1${plan ? `&plano=${plan}` : ""}`);
     } catch {
       setError(tt.errNet);
       setBusy(false);

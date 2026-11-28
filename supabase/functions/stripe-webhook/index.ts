@@ -97,15 +97,27 @@ async function processEvent(
   const type = String(event.type ?? "");
   const object = isRecord(event.data) && isRecord(event.data.object) ? event.data.object : {};
 
-  if (type === "checkout.session.completed") {
+  // PIX é método assíncrono: 'completed' chega com payment_status "unpaid"
+  // enquanto o pagador confirma no app do banco — a confirmação real vem em
+  // 'async_payment_succeeded'. Cartão já chega "paid" no 'completed'.
+  if (type === "checkout.session.completed" || type === "checkout.session.async_payment_succeeded") {
     const sessionId = String(object.id ?? "");
     const subscriptionId = typeof object.subscription === "string" ? object.subscription : null;
     if (!sessionId) return { status: "ignored", reason: "no_session_id" };
+    if (type === "checkout.session.completed") {
+      const paymentStatus = String(object.payment_status ?? "");
+      if (paymentStatus !== "paid" && paymentStatus !== "no_payment_required") {
+        return { status: "waiting", reason: `payment_status:${paymentStatus}` };
+      }
+    }
 
     // Domínio próprio (checkout mode=payment) — ativação manual pelo admin.
     const { data: pack } = await db.from("payments")
-      .select("id, user_id, amount_cents, metadata").eq("provider", "stripe").eq("provider_ref", sessionId)
+      .select("id, user_id, amount_cents, metadata, status").eq("provider", "stripe").eq("provider_ref", sessionId)
       .maybeSingle();
+    // 'completed' (paid) e 'async_payment_succeeded' podem chegar juntos —
+    // a segunda entrega do mesmo evento não pode creditar de novo.
+    if (pack && pack.status === "paid") return { status: "already_confirmed" };
     if (pack && (pack.metadata as Record<string, unknown>)?.kind === "domain") {
       const { data, error } = await db.rpc("confirm_domain_payment", {
         p_provider: "stripe",
@@ -179,6 +191,18 @@ async function processEvent(
 
     if (pack) await trackPlanSignup(pack);
     return data as Record<string, unknown>;
+  }
+
+  // Pagamento PIX não confirmou (expirou/cancelou no banco) ou a sessão
+  // morreu — libera a linha de pagamento pra nova tentativa.
+  if (type === "checkout.session.async_payment_failed" || type === "checkout.session.expired") {
+    const sessionId = String(object.id ?? "");
+    if (!sessionId) return { status: "ignored", reason: "no_session_id" };
+    const status = type === "checkout.session.expired" ? "expired" : "failed";
+    const { error } = await db.from("payments").update({ status })
+      .eq("provider", "stripe").eq("provider_ref", sessionId).eq("status", "pending");
+    if (error) throw httpError(500, `payments update: ${error.message}`);
+    return { status: "marked", payment_status: status };
   }
 
   if (type === "invoice.paid" && object.billing_reason === "subscription_cycle") {

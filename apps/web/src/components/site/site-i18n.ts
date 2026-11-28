@@ -55,7 +55,7 @@ export interface SiteStrings {
   quickTitle: string; reviewsEyebrow: (cidade: string) => string;
   bannerTitle: (em: string) => string;
   /* gate de site pausado (página pública) */
-  gateTitle: string; gateA: string; gateB: string; gateCta: string;
+  gateTitle: string; gateA: string; gateB: string; gatePay: string; gateCta: string;
 }
 
 const PT: SiteStrings = {
@@ -123,7 +123,8 @@ const PT: SiteStrings = {
   bannerTitle: (em) => `Pronto para ${em}?`,
   gateTitle: "Site em pausa",
   gateA: "O site de",
-  gateB: "está temporariamente indisponível. Se você é o proprietário, assine um plano na sua conta SeekerAi e ele volta ao ar imediatamente.",
+  gateB: "está temporariamente indisponível por falta de pagamento do plano. Se você é o proprietário, pague o plano agora para reativar o site — ele volta ao ar imediatamente.",
+  gatePay: "Pague o plano agora →",
   gateCta: "Criado com SeekerAi →",
 };
 
@@ -192,7 +193,8 @@ const EN: SiteStrings = {
   bannerTitle: (em) => `Ready to ${em}?`,
   gateTitle: "Site paused",
   gateA: "The website of",
-  gateB: "is temporarily unavailable. If you're the owner, subscribe to a plan on your SeekerAi account and it goes back online immediately.",
+  gateB: "is temporarily unavailable due to a lapsed plan. If you're the owner, pay your plan now to reactivate the site — it goes back online immediately.",
+  gatePay: "Pay your plan now →",
   gateCta: "Built with SeekerAi →",
 };
 
@@ -261,7 +263,8 @@ const ES: SiteStrings = {
   bannerTitle: (em) => `¿Listo para ${em}?`,
   gateTitle: "Sitio en pausa",
   gateA: "El sitio de",
-  gateB: "no está disponible temporalmente. Si eres el propietario, suscríbete a un plan en tu cuenta SeekerAi y vuelve al aire de inmediato.",
+  gateB: "no está disponible temporalmente por falta de pago del plan. Si eres el propietario, paga el plan ahora para reactivar el sitio — vuelve al aire de inmediato.",
+  gatePay: "Paga el plan ahora →",
   gateCta: "Creado con SeekerAi →",
 };
 

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
-  AnimatePresence, motion, useReducedMotion, useScroll,
+  AnimatePresence, motion, useScroll,
 } from "framer-motion";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
@@ -17,7 +17,7 @@ import { igHandle, igUrl } from "@/lib/app-client";
 import { ImageStreamHero } from "./image-stream-hero";
 import {
   CountUp, EASE, FadeUp, Magnetic, RevealText, Spotlight,
-  useBooking, useOverlayLock, VideoCard,
+  useBooking, useMountedReducedMotion, useOverlayLock, VideoCard,
 } from "./primitives";
 import { conjLugar, conjNoLugar, siteLocale, siteMoney, siteStrings } from "./site-i18n";
 import { QuickBook, ReviewMarquee, SvcPhotoCard } from "./premium";
@@ -45,7 +45,7 @@ export function BeautySite({ slug, config }: { slug: string; config: SiteConfig 
   const giantRef = useRef<HTMLDivElement>(null);
   const footBodyRef = useRef<HTMLDivElement>(null);
   const lenisRef = useRef<Lenis | null>(null);
-  const reduced = useReducedMotion();
+  const reduced = useMountedReducedMotion();
   const { scrollYProgress } = useScroll();
 
   const marca = cfg.marca || cfg.nome;

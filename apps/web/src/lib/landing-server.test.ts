@@ -37,4 +37,18 @@ describe("vitrine pública com curadoria", () => {
     expect(mocks.limit).toHaveBeenCalledWith(8);
     expect(result.sites).toEqual([{ slug: "segundo-site", name: "Segundo" }, { slug: "primeiro-site", name: "Primeiro" }]);
   });
+
+  it("resolve um site real por nicho a partir de leads.categoria", async () => {
+    mocks.limit.mockResolvedValue({ data: [
+      { slug: "mercado-real", nome: "Mercado Real", leads: { categoria: "Supermercado" } },
+      { slug: "barbearia-real", nome: "Barbearia Real", leads: { categoria: "Barbearia" } },
+      { slug: "sem-nicho", nome: "Sem Nicho", leads: null },
+    ] });
+    const result = await publicLandingContent();
+    expect(result.nicheSites).toEqual([
+      { slug: "barbearia-real", name: "Barbearia Real" },
+      null, null,
+      { slug: "mercado-real", name: "Mercado Real" },
+    ]);
+  });
 });

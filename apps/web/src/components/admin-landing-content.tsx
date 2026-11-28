@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowDown, ArrowUp, CheckCircle2, ExternalLink, Film, Globe, Loader2, Plus, Save, X } from "lucide-react";
+import { ArrowDown, ArrowUp, CheckCircle2, ExternalLink, Eye, Film, Globe, Loader2, Plus, Save, X } from "lucide-react";
 import { LANDING_LANGS, landingContentSchema, type LandingContent, type ShowcaseSite } from "@/lib/landing-content";
 
 const LANGUAGE = { pt: "Português", en: "English", es: "Español", fr: "Français", de: "Deutsch", it: "Italiano" };
@@ -97,6 +97,25 @@ export function AdminLandingContent({ initial, sites }: { initial: LandingConten
           <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
           Confirmo que tenho autorização para divulgar os sites selecionados na landing.
         </label>}
+        {(() => {
+          const preview = content.showcase_slugs.length
+            ? content.showcase_slugs.map((value) => ({ slug: value, name: sites.find((s) => s.slug === value)?.name ?? value }))
+            : sites.slice(0, 8);
+          return preview.length > 0 && <>
+            <h3 className="landing-admin-preview-title"><Eye size={15} /> Prévia da vitrine</h3>
+            <p className="dash-hint">{content.showcase_slugs.length
+              ? "Estes são os sites e a ordem exatos que aparecem na landing."
+              : "Sem seleção manual, a landing mostra automaticamente os publicados mais recentes — estes."}</p>
+            <div className="landing-admin-preview">
+              {preview.map((site) => <a key={site.slug} className="landing-admin-preview-card"
+                href={`/site/${site.slug}`} target="_blank" rel="noopener noreferrer">
+                <span className="landing-admin-preview-bar"><span className="lp-browser-dots" aria-hidden="true"><i /><i /><i /></span><small>/{site.slug}</small></span>
+                <span className="landing-admin-preview-frame"><iframe src={`/site/${site.slug}`} title={site.name} loading="lazy" sandbox="allow-scripts" tabIndex={-1} /></span>
+                <strong>{site.name}</strong>
+              </a>)}
+            </div>
+          </>;
+        })()}
       </section>
     </fieldset>
     {error && <p className="auth-error" role="alert">{error}</p>}

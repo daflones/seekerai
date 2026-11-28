@@ -18,7 +18,7 @@ describe("landing em seis idiomas", () => {
       expect(keys(copy)).toEqual(keys(pt));
       expect(strings(copy).every((s) => s.trim().length > 0)).toBe(true);
       expect(copy.flow.steps).toHaveLength(4);
-      expect(copy.sites.niches).toHaveLength(3);
+      expect(copy.sites.niches).toHaveLength(4);
       expect(copy.copilot.examples).toHaveLength(3);
       if (lang !== "pt") {
         expect(copy.heroTitle).not.toBe(pt.heroTitle);

@@ -1,16 +1,16 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { createHash, createHmac } from "node:crypto";
+import { createHmac } from "node:crypto";
 import { z } from "zod";
 import { allowedOrigin } from "@/lib/auth/validation";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { supabasePublicConfig } from "@/lib/auth/config";
 import { signPhotoRef } from "@/lib/demo-photo";
 
-// Demo da landing/explorar: busca REAL com contatos mascarados.
-// 3 buscas por visitante (cookie HMAC), cache por query pra não chamar
-// o provedor duas vezes e cap global diário de buscas frescas.
+// Demo da landing/explorar: resultados são leads REAIS já salvos no
+// banco (leads), filtrados pelo nicho/cidade escolhidos e com contatos
+// mascarados — nenhuma API externa é chamada. 3 buscas por visitante
+// (cookie HMAC) + cap por IP/dia pra limitar abuso do endpoint.
 const MAX_BUSCAS = 3;
-const FRESH_CAP_DIA = 60;
 const COOKIE = "seeker_demo";
 const SAMPLE_QUERY = "barbearia em São Paulo, SP";
 
@@ -39,17 +39,6 @@ function cookieHeader(n: number): string {
   return `${COOKIE}=${n}.${sig}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${30 * 86400}`;
 }
 
-// Cap global de buscas FRESCAS por dia (cache não conta) — protege o
-// custo do provedor mesmo se alguém limpar cookies.
-async function freshCap(admin: ReturnType<typeof createSupabaseAdminClient>) {
-  const key = createHmac("sha256", secret())
-    .update("auth:demo-search:fresh").digest("hex");
-  const { data } = await admin.rpc("check_auth_rate_limit", {
-    p_key: key, p_limit: FRESH_CAP_DIA, p_window_seconds: 86_400,
-  });
-  return Boolean(data?.[0]?.allowed);
-}
-
 // Cap por IP/dia — o cookie segura o visitante casual; este segura quem
 // limpa cookie de propósito. Sem proxy confiável conta um bucket global.
 async function ipCap(admin: ReturnType<typeof createSupabaseAdminClient>, headers: Headers) {
@@ -65,10 +54,155 @@ async function ipCap(admin: ReturnType<typeof createSupabaseAdminClient>, header
 }
 
 interface RawPlace {
+  id: string | null;
+  /** lead_id interno — só pra resolver foto de site gerado; nunca sai no JSON. */
+  leadId?: string | null;
   nome: string | null; cidade: string | null; bairro: string | null; uf: string | null;
   categoria: string | null; avaliacao: number | null; totalAvaliacoes: number | null;
   site: string | null; telefone: string | null; whatsapp: boolean | null;
   instagram: string | null; imagem: string | null; siteCheck?: { estado?: string } | null;
+}
+
+// Fotos da demo — tudo que já está no NOSSO banco/storage, sem API
+// externa: (1) URL do bucket lead-photos já salva no lead, (2) imagem
+// real do site gerado pro lead (site-assets), (3) foto persistida por
+// place_id em lead-photos (HEAD no nosso storage), (4) ref gphoto:
+// (o proxy /api/demo/foto resolve — degrada pro avatar se a API cair).
+const PHOTO_BUCKET = "lead-photos";
+
+async function storedPhotoUrl(placeId: string | null): Promise<string | null> {
+  if (!placeId) return null;
+  const config = supabasePublicConfig();
+  if (!config) return null;
+  for (const ext of ["jpg", "webp", "png"]) {
+    const url = `${config.url}/storage/v1/object/public/${PHOTO_BUCKET}/${placeId}.${ext}`;
+    try {
+      const res = await fetch(url, { method: "HEAD", signal: AbortSignal.timeout(3_000) });
+      if (res.ok) return url;
+    } catch { /* tenta a próxima extensão */ }
+  }
+  return null;
+}
+
+// Primeira imagem do site gerado — URLs do bucket site-assets são estáveis.
+const siteImage = (config: unknown): string | null =>
+  JSON.stringify(config ?? {}).match(/https:\/\/[^"'\s)]*\/site-assets\/[^"'\s)]+/)?.[0] ?? null;
+
+async function resolvePhotos(
+  admin: ReturnType<typeof createSupabaseAdminClient>,
+  places: RawPlace[],
+) {
+  const leadIds = places.map((p) => p.leadId).filter(Boolean) as string[];
+  const siteImg = new Map<string, string>();
+  if (leadIds.length) {
+    const { data } = await admin.from("sites").select("lead_id,config")
+      .in("lead_id", leadIds).limit(30);
+    for (const s of data ?? []) {
+      const url = siteImage(s.config);
+      if (url && s.lead_id && !siteImg.has(s.lead_id)) siteImg.set(s.lead_id, url);
+    }
+  }
+  await Promise.all(places.map(async (p) => {
+    if (p.imagem?.startsWith("gphoto:") || p.imagem?.includes(`/${PHOTO_BUCKET}/`)) return;
+    const stored = await storedPhotoUrl(p.id);
+    if (stored) { p.imagem = stored; return; }
+    const siteUrl = p.leadId ? siteImg.get(p.leadId) : null;
+    if (siteUrl) { p.imagem = siteUrl; return; }
+    // lh3.googleusercontent expira e vira 403/400 — cai direto pro avatar
+    // em vez de renderizar um <img> quebrado.
+    if (p.imagem && /googleusercontent\.com/.test(p.imagem)) p.imagem = null;
+  }));
+}
+
+const queryWords = (text: string) =>
+  text.normalize("NFD").replace(/[̀-ͯ]/g, "")
+    .replace(/[^a-zA-Z0-9 ]/g, " ")
+    .split(/\s+/)
+    .filter((w) => w.length >= 3 && !/^(de|da|do|em|com|para|the|and|for)$/i.test(w));
+
+const norm = (s: string | null) => (s ?? "")
+  .normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+
+interface LeadRow {
+  id: string; place_id: string | null; nome: string | null; cidade: string | null;
+  bairro: string | null; uf: string | null; categoria: string | null;
+  avaliacao: number | null; total_avaliacoes: number | null;
+  site: string | null; telefone: string | null; whatsapp: string | null;
+  instagram: string | null; imagem: string | null;
+  dados: Record<string, unknown> | null;
+}
+
+const LEAD_COLS =
+  "id,place_id,nome,cidade,bairro,uf,categoria,avaliacao,total_avaliacoes,site,telefone,whatsapp,instagram,imagem,dados";
+
+const leadToPlace = (l: LeadRow): RawPlace => ({
+  id: l.place_id,
+  leadId: l.id,
+  nome: l.nome, cidade: l.cidade, bairro: l.bairro, uf: l.uf,
+  categoria: l.categoria,
+  avaliacao: l.avaliacao, totalAvaliacoes: l.total_avaliacoes,
+  site: l.site, telefone: l.telefone,
+  whatsapp: l.whatsapp === "sim" || Boolean(l.telefone),
+  instagram: l.instagram,
+  imagem: typeof l.imagem === "string" && l.imagem.length <= 800 ? l.imagem : null,
+  siteCheck: (l.dados?.siteCheck ?? null) as RawPlace["siteCheck"],
+});
+
+// Busca da demo = leads REAIS já salvos no banco, filtrados pelo nicho
+// (categoria/nome) e priorizando a cidade escolhida. Zero API externa —
+// se o nicho ainda tem poucos leads, completa com os mais recentes.
+async function leadsForQuery(
+  admin: ReturnType<typeof createSupabaseAdminClient>,
+  query: string,
+): Promise<RawPlace[]> {
+  const [nicheRaw, ...cityParts] = query.split(/\s+em\s+/i);
+  const cityWords = queryWords(cityParts.join(" ").replace(/,\s*[A-Za-z]{2}$/, ""));
+  const nicheWords = queryWords(nicheRaw);
+
+  const { data } = await admin.from("leads").select(LEAD_COLS)
+    .order("created_at", { ascending: false }).limit(200);
+  // Estabelecimento salvo por usuários diferentes vira linhas distintas —
+  // a demo mostra cada negócio uma vez só.
+  const seenBiz = new Set<string>();
+  const pool = ((data ?? []) as LeadRow[]).filter((r) => {
+    const k = r.place_id ?? norm(`${r.nome}|${r.cidade}`);
+    if (!k || seenBiz.has(k)) return false;
+    seenBiz.add(k);
+    return true;
+  });
+
+  // Nicho: palavras da busca contra categoria+nome (normalizado sem acento).
+  // "salão de beleza" casa "salao de beleza" e vice-versa.
+  const rows = nicheWords.length
+    ? pool.filter((r) => {
+      const hay = norm(`${r.categoria ?? ""} ${r.nome ?? ""}`);
+      return nicheWords.some((w) => hay.includes(w.toLowerCase()));
+    })
+    : pool;
+  // Nicho sem cobertura ainda — mostra os leads mais recentes da base.
+  if (rows.length < 9) {
+    const seen = new Set(rows.map((r) => r.place_id ?? r.nome));
+    for (const r of pool) {
+      if (rows.length >= 9) break;
+      const k = r.place_id ?? r.nome;
+      if (k && !seen.has(k)) { seen.add(k); rows.push(r); }
+    }
+  }
+
+  const cityMatch = (r: LeadRow) =>
+    cityWords.length > 0 && cityWords.every((w) => norm(r.cidade).includes(w.toLowerCase()));
+  const nicheScore = (r: LeadRow) => {
+    const hay = norm(`${r.categoria ?? ""} ${r.nome ?? ""}`);
+    return nicheWords.reduce((n, w) => n + (hay.includes(w.toLowerCase()) ? 1 : 0), 0);
+  };
+  rows.sort((a, b) => {
+    const niche = nicheScore(b) - nicheScore(a);
+    if (niche) return niche;
+    const city = Number(cityMatch(b)) - Number(cityMatch(a));
+    if (city) return city;
+    return (b.avaliacao ?? 0) - (a.avaliacao ?? 0);
+  });
+  return rows.slice(0, 9).map(leadToPlace);
 }
 
 // Nome, bairro e avaliação ficam de verdade (prova social). Tudo que é
@@ -99,50 +233,6 @@ function sanitize(p: RawPlace) {
   };
 }
 
-async function runEdge(query: string, regionCode: string) {
-  const config = supabasePublicConfig();
-  if (!config) return null;
-  // Mesmo token que a edge confere: sha256("seeker-demo:"+KEY)[:32].
-  // Na edge, SUPABASE_SERVICE_ROLE_KEY injetada carrega o valor novo
-  // (sb_secret_*) — que aqui vive em SUPABASE_SECRET_KEY.
-  const key = process.env.SUPABASE_SECRET_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
-  const demoKey = createHash("sha256")
-    .update(`seeker-demo:${key}`)
-    .digest("hex").slice(0, 32);
-  const res = await fetch(`${config.url}/functions/v1/places-search`, {
-    method: "POST",
-    headers: {
-      apikey: config.key, "Content-Type": "application/json",
-      // O gateway exige um JWT válido (a anon key é um) — a demo em si
-      // é autorizada pelo x-seeker-demo, conferido dentro da função.
-      Authorization: `Bearer ${config.key}`,
-      "x-seeker-demo": demoKey,
-    },
-    body: JSON.stringify({ query, regionCode }),
-    signal: AbortSignal.timeout(150_000),
-  });
-  const data = await res.json().catch(() => null) as
-    { resultados?: RawPlace[]; provedor?: string; erro?: string } | null;
-  if (!res.ok || !data?.resultados) return null;
-  return { resultados: data.resultados, provedor: String(data.provedor ?? "") };
-}
-
-async function cachedOrFresh(
-  admin: ReturnType<typeof createSupabaseAdminClient>,
-  query: string, regionCode: string,
-) {
-  const { data: hit } = await admin.from("demo_searches")
-    .select("results").eq("query_norm", query.toLowerCase().trim()).maybeSingle();
-  if (hit?.results) return { resultados: hit.results as RawPlace[], cached: true };
-  if (!(await freshCap(admin))) return null;
-  const fresh = await runEdge(query, regionCode);
-  if (!fresh) return null;
-  await admin.from("demo_searches").upsert({
-    query, results: fresh.resultados, provedor: fresh.provedor || "google_places",
-  }, { onConflict: "query_norm" }).then(() => {}, () => {});
-  return { resultados: fresh.resultados, cached: false };
-}
-
 async function randomSite(admin: ReturnType<typeof createSupabaseAdminClient>) {
   const { data } = await admin.from("sites")
     .select("slug,nome").eq("publicado", true).limit(40);
@@ -161,10 +251,11 @@ async function respond(leads: RawPlace[], restante: number, site: unknown, extra
 // já abre mostrando resultados reais.
 export async function GET(request: NextRequest) {
   const admin = createSupabaseAdminClient();
-  const sample = await cachedOrFresh(admin, SAMPLE_QUERY, "BR").catch(() => null);
+  const sample = await leadsForQuery(admin, SAMPLE_QUERY).catch(() => null);
   const site = await randomSite(admin).catch(() => null);
-  if (!sample) return NextResponse.json({ error: "Indisponível." }, { status: 500 });
-  return respond(sample.resultados.slice(0, 9), MAX_BUSCAS - readCount(request), site);
+  if (!sample?.length) return NextResponse.json({ error: "Indisponível." }, { status: 500 });
+  await resolvePhotos(admin, sample);
+  return respond(sample, MAX_BUSCAS - readCount(request), site);
 }
 
 export async function POST(request: NextRequest) {
@@ -179,12 +270,12 @@ export async function POST(request: NextRequest) {
   if (usado >= MAX_BUSCAS || !(await ipCap(admin, request.headers))) {
     return NextResponse.json({ limit: true, restante: 0 }, { status: 403 });
   }
-  const found = await cachedOrFresh(admin, parsed.data.query, parsed.data.regionCode.toUpperCase())
-    .catch(() => null);
+  const found = await leadsForQuery(admin, parsed.data.query).catch(() => null);
   const site = await randomSite(admin).catch(() => null);
   if (!found) {
     return NextResponse.json({ error: "Busca indisponível agora. Tente mais tarde." }, { status: 500 });
   }
+  await resolvePhotos(admin, found);
   const restante = MAX_BUSCAS - usado - 1;
-  return respond(found.resultados.slice(0, 9), restante, site);
+  return respond(found, restante, site);
 }

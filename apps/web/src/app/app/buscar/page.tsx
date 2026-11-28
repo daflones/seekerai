@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Buscar oportunidades", robots: { index: false } };
 
 export default async function BuscarPage({ searchParams }: {
-  searchParams: Promise<{ primeira?: string; checkout?: string }>;
+  searchParams: Promise<{ primeira?: string; checkout?: string; paywall?: string; plano?: string }>;
 }) {
   const [{ supabase, user, profile }, loc, params] = await Promise.all([
     requireSession("/app/buscar"), getLocale(), searchParams,
@@ -47,6 +47,10 @@ export default async function BuscarPage({ searchParams }: {
         .map((s) => ({ slug: s.slug, nome: serviceName(s.slug, s.nome, loc.lang), categoria: serviceCategory(s.categoria, loc.lang) }))}
       canSearch={canSearch} subscribed={subscribed} freeSearchesLeft={freeSearchesLeft}
       dailyActive={dailyActive} firstSearch={params.primeira === "1"}
+      checkoutReturn={params.checkout === "1"}
+      forcePaywall={params.paywall === "1"}
+      planIntent={typeof params.plano === "string" && /^[a-z0-9-]{1,40}$/.test(params.plano)
+        ? params.plano : null}
       loc={loc} t={t} />
   </>;
 }

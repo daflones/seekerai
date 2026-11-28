@@ -10,7 +10,8 @@ import {
 } from "lucide-react";
 import { fmtCompact, igHandle, igUrl, placeImageSrc, type PlaceResult } from "@/lib/app-client";
 import { isCreditsError, OutOfCredits } from "./out-of-credits";
-import { PlanOffer } from "./plan-offer";
+import { SearchPaywall } from "./search-paywall";
+import { clearPendingSearch, readPendingSearch, writePendingSearch } from "./pending-search-resume";
 import { formatPotential, potentialEstimate } from "@/lib/catalog";
 import { cityGroupsFor, nicheGroupsFor, serviceCategory, serviceName } from "@/lib/catalog-i18n";
 import { getMessages, type Messages } from "@/lib/i18n/messages";
@@ -74,6 +75,9 @@ export function SearchConsole({
   freeSearchesLeft = null,
   dailyActive = true,
   firstSearch = false,
+  checkoutReturn = false,
+  forcePaywall = false,
+  planIntent = null,
   t = getMessages("pt").seek,
   loc,
 }: {
@@ -83,6 +87,12 @@ export function SearchConsole({
   freeSearchesLeft?: number | null;
   dailyActive?: boolean;
   firstSearch?: boolean;
+  /** Voltou de um checkout hospedado — retoma a busca configurada antes de pagar. */
+  checkoutReturn?: boolean;
+  /** ?paywall=1 — abre o modal de oferta mesmo com saldo/plano (preview). */
+  forcePaywall?: boolean;
+  /** Plano escolhido na landing — o modal abre com o card dele expandido. */
+  planIntent?: string | null;
   t?: Messages["seek"];
   loc?: Locale;
 }) {
@@ -114,7 +124,11 @@ export function SearchConsole({
   const [sort, setSort] = useState("oportunidade");
   const [slow, setSlow] = useState(false);
   const [timedOut, setTimedOut] = useState(false);
-  const [upgradeOpen, setUpgradeOpen] = useState(false);
+  const [upgradeOpen, setUpgradeOpen] = useState(forcePaywall || Boolean(planIntent));
+  // Retomada pós-checkout: re-tenta a busca algumas vezes enquanto o
+  // webhook do provedor ainda não creditou (latência de segundos).
+  const resumeTries = useRef(0);
+  const [resumeTick, setResumeTick] = useState(0);
   // Feed ao vivo da busca inteligente: etapas (chat) + estabelecimentos
   // confirmados aparecendo em tempo real via SSE.
   const [liveEvents, setLiveEvents] = useState<GenEvent[]>([]);
@@ -301,10 +315,22 @@ export function SearchConsole({
       });
       const data = (await res.json().catch(() => null)) as { jobId?: string; error?: string } | null;
       if (!res.ok || !data?.jobId) {
+        const msg = data?.error ?? t.errSearch;
+        // Pós-checkout: o webhook pode levar alguns segundos pra creditar —
+        // se a falha for de saldo, espera e tenta de novo em vez de erro.
+        if (resumeTries.current > 0 && isCreditsError(msg)) {
+          resumeTries.current -= 1;
+          setTimeout(() => setResumeTick((x) => x + 1), 4_000);
+          return;
+        }
+        resumeTries.current = 0;
+        clearPendingSearch();
         setBusy(false);
-        setError(data?.error ?? t.errSearch);
+        setError(msg);
         return;
       }
+      resumeTries.current = 0;
+      clearPendingSearch();
       store({ jobId: data.jobId, results: null, meta: null });
       pollJob(data.jobId);
     } catch {
@@ -345,6 +371,29 @@ export function SearchConsole({
     return stopPolling;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Volta do checkout: o config guardado antes de pagar vira busca sozinho.
+  // resumeTries cobre a latência do webhook (o POST falharia "sem créditos"
+  // se o provedor ainda não confirmou — retenta por ~30s).
+  useEffect(() => {
+    if (!checkoutReturn) return;
+    const pending = readPendingSearch();
+    if (!pending) return;
+    if (pending.service && services.some((s) => s.slug === pending.service)) {
+      setService(pending.service);
+    }
+    if (pending.niche) setNiche(pending.niche);
+    if (pending.city) setCity(pending.city);
+    if (typeof pending.refine === "string") setRefine(pending.refine);
+    resumeTries.current = 8;
+    setResumeTick(1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [checkoutReturn]);
+
+  useEffect(() => {
+    if (resumeTick > 0) void doSearch();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resumeTick]);
 
   function toggleSelect(index: number) {
     setSelected((cur) => {
@@ -568,16 +617,16 @@ export function SearchConsole({
         <div className="seek-tut seek-tut-offer">
           <p className="seek-tut-title">{t.upT}</p>
           <p className="seek-tut-sub">{t.upS}</p>
-          <PlanOffer lang={lang} />
           <p className="seek-tut-steps">{t.tutT}</p>
           <ol>
             <li><span className="seek-tut-num">1</span><span>{t.tutS1}</span></li>
             <li><span className="seek-tut-num">2</span><span>{t.tutS2}</span></li>
             <li><span className="seek-tut-num">3</span><span>{t.tutS3}</span></li>
           </ol>
-          <Link href="/app/planos" className="button button-primary button-small">
-            <Sparkles size={14} />{t.upCta}
-          </Link>
+          <SearchPaywall loc={locale} t={{ payHow: t.payHow, buyNow: t.buyNow }}
+            initialOpen={planIntent ? `plan:${planIntent}` : null}
+            beforeCheckout={() => writePendingSearch({ service, niche, city, refine })}
+            onPaid={() => { setUpgradeOpen(false); void doSearch(); }} />
         </div>
       </section>
     </div>}

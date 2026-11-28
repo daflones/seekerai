@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { ArrowRight, ArrowUpRight, Bookmark, Check, ChevronDown, Globe, MessageCircle, Play, ShieldCheck, Sparkles } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Bookmark, Check, ChevronDown, Globe, MessageCircle, Play, ShieldCheck, Sparkles, Timer } from "lucide-react";
 import { Brand } from "@/components/brand";
 import { Navigation } from "@/components/navigation";
 import { Pricing } from "@/components/pricing";
@@ -124,11 +124,12 @@ export default async function Home() {
               <h1>{l.heroTitle}<br /><span>{l.heroAccent}</span></h1>
               <p>{l.heroDescription}</p>
               <div className="lp-hero-actions"><Link href="/cadastro" className="button button-primary">{l.primaryCta}<ArrowUpRight size={17} /></Link><a href="#como-funciona" className="button button-glass"><Play size={14} />{l.previewCta}</a></div>
+              <div className="lp-hero-speed"><Timer size={15} /><span>{l.heroSpeed}</span></div>
               <div className="lp-hero-checks"><span><Check size={14} />{h.re2}</span><span><Check size={14} />{h.re3}</span></div>
               <small className="lp-hero-note">{l.heroNote}</small>
               {priceFrom && <span className="lp-price-from">{priceFrom}</span>}
             </div>
-            <LandingHeroVisual t={l} />
+            <LandingHeroVisual t={l} site={landing.nicheSites[0] ?? landing.sites[0] ?? null} />
           </div>
           <div className="container lp-audience"><span>{h.madeFor}</span><div>{[h.seg1, h.seg2, h.seg3, h.seg4].map((label) => <span key={label}>{label}</span>)}</div></div>
         </section>
@@ -142,7 +143,7 @@ export default async function Home() {
       )}
 
         <LandingJourney t={l} />
-        <LandingNiches t={l} />
+        <LandingNiches t={l} real={landing.nicheSites} />
         <LandingShowcase sites={landing.sites} t={l.gallery} />
         {video && <LandingVideo source={video} t={l.video} />}
         <LandingCopilot t={l} />
@@ -191,6 +192,7 @@ export default async function Home() {
                 </Link>
               ))}</div>
             : <Link href="/cadastro" className="button button-primary">{h.ctab} <ArrowUpRight size={17} /></Link>}
+          <span className="cta-speed"><Timer size={14} />{l.closeSpeed}</span>
           <span className="final-note">{h.ctanote}</span>
           <span className="cta-wordmark" aria-hidden="true">seekerai.</span>
         </div></section>

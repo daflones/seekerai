@@ -155,7 +155,9 @@ export function PlanCheckout({ plans, allPlans, hasSubscription, currentPlanSlug
     const res = await callAction<{ checkoutUrl?: string } & PixResult>("billing-checkout", payload);
     setBusy(null);
     if (!res.ok) { setError(res.error); return; }
-    if (method === "card" && res.data.checkoutUrl) {
+    // Cartão e PIX Stripe usam a página hospedada (o QR do PIX aparece
+    // lá); QR inline só no fallback MercosulPay.
+    if (res.data.checkoutUrl) {
       window.location.href = res.data.checkoutUrl;
       return;
     }

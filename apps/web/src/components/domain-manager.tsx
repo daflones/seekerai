@@ -110,7 +110,9 @@ export function DomainManager({ sites, domains, notifications, priceCents, initi
     });
     setBusy(null);
     if (!res.ok) { setError(res.error); return; }
-    if (method === "card" && res.data.checkoutUrl) {
+    // Cartão e PIX Stripe usam a página hospedada; QR inline só no
+    // fallback MercosulPay.
+    if (res.data.checkoutUrl) {
       window.location.href = res.data.checkoutUrl;
       return;
     }

@@ -8,14 +8,20 @@ import { AnimatedNumber } from "@/components/animated-number";
 import { DashNotifications } from "@/components/dash-notifications";
 import { CheckoutSuccess } from "@/components/checkout-success";
 import { PayFailBanner } from "@/components/pay-fail-banner";
+import { PendingSearchResume } from "@/components/pending-search-resume";
 import { publicPlanCards } from "@/lib/plans/server";
 import { lastDeclineDetail } from "@/lib/payments/decline";
 
-export default async function AppPage({ searchParams }: { searchParams: Promise<{ checkout?: string }> }) {
+export default async function AppPage({ searchParams }: { searchParams: Promise<{ checkout?: string; plano?: string }> }) {
   const [params, loc, { supabase, user, profile }] = await Promise.all([
     searchParams, getLocale(), requireSession(),
   ]);
-  if (!profile.onboarding_visto_em) redirect("/boas-vindas");
+  // Plano escolhido na landing (cadastro) — acompanha o usuário até a oferta.
+  const planIntent = typeof params.plano === "string" && /^[a-z0-9-]{1,40}$/.test(params.plano)
+    ? params.plano : null;
+  if (!profile.onboarding_visto_em) {
+    redirect(planIntent ? `/boas-vindas?plano=${planIntent}` : "/boas-vindas");
+  }
 
   const t = getMessages(loc.lang).dash;
   const monthStart = new Date();
@@ -53,6 +59,9 @@ export default async function AppPage({ searchParams }: { searchParams: Promise<
     }, {}),
   ).sort((a, b) => b[1] - a[1]).slice(0, 5);
   const assinatura = subs?.length ? "ativa" : null;
+  // Voltou do cadastro escolhendo plano e ainda não assinou — abre o radar
+  // com a oferta desse plano já expandida (Cartão/PIX a um toque).
+  if (planIntent && !assinatura) redirect(`/app/buscar?plano=${planIntent}`);
   const dateLocale = { pt: "pt-BR", en: "en-US", es: "es-ES", fr: "fr-FR", de: "de-DE", it: "it-IT" }[loc.lang];
   type WonLead = { id: string; nome: string; valor_fechado: number | null; updated_at: string };
   const ganhos = (wonLeads ?? []) as WonLead[];
@@ -71,6 +80,7 @@ export default async function AppPage({ searchParams }: { searchParams: Promise<
     : {};
 
   return <>
+    <PendingSearchResume checkout={params.checkout} />
     {params.checkout === "sucesso" && (
       <CheckoutSuccess features={planFeatures} fallback={t.success}
         t={getMessages(loc.lang).common} />

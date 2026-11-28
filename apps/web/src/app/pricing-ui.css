@@ -256,6 +256,18 @@ a.cre-lead:hover { color: #e9ddf2; text-decoration: underline; }
 .no-credits-body .upsell-plans { max-width: 420px; }
 .seek-upgrade .upsell-plans { margin-bottom: 4px; }
 
+/* Card clicável do paywall da busca — abre Cartão/PIX no próprio card */
+.upsell-pick { cursor: default; }
+.upsell-head { all: unset; display: flex; flex-direction: column; gap: 6px; width: 100%; box-sizing: border-box; cursor: pointer; border-radius: 8px; }
+.upsell-head:focus-visible { outline: 2px solid var(--violet); outline-offset: 3px; }
+.upsell-pick.is-open { border-color: var(--violet); }
+.upsell-methods { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--border); display: flex; flex-direction: column; gap: 8px; }
+.upsell-how { font-size: 10px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+.upsell-method-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.upsell-method-btns .button { flex: 1; justify-content: center; min-width: 120px; }
+.seek-packs { margin-top: 16px; }
+.seek-packs-sub { margin: 4px 0 10px !important; font-size: 11px !important; }
+
 /* Aviso "créditos acabaram" */
 .no-credits { display: flex; align-items: flex-start; gap: 13px; margin-top: 16px; padding: 16px 18px; border-radius: 14px; border: 1px solid #f2b87944; background: #f2b87910; color: #f2b879; }
 .no-credits-body { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }

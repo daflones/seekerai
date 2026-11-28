@@ -11,12 +11,14 @@ import type { ShowcaseSite, VideoSource } from "@/lib/landing-content";
 function SiteFrame({ site, t }: { site: ShowcaseSite; t: LandingMessages["gallery"] }) {
   const ref = useRef<HTMLDivElement>(null);
   const seen = useInView(ref, { once: true, amount: .2, margin: "100px 0px" });
-  const [active, setActive] = useState(false);
-  return <div className={`lp-live-frame${active ? " is-active" : ""}`} ref={ref}>
-    {seen || active ? <><iframe src={`/site/${site.slug}`} title={site.name} loading="lazy" referrerPolicy="no-referrer"
-      sandbox="allow-scripts" tabIndex={active ? 0 : -1} />
-      {!active && <button className="lp-activate-site" type="button" onClick={() => setActive(true)}><MousePointer2 size={15} />{t.preview}</button>}
-    </> : <button type="button" className="lp-load-site" onClick={() => setActive(true)}>
+  const [loaded, setLoaded] = useState(false);
+  return <div className="lp-live-frame" ref={ref}>
+    {seen || loaded ? <><iframe src={`/site/${site.slug}`} title={site.name} loading="lazy" referrerPolicy="no-referrer"
+      sandbox="allow-scripts" tabIndex={-1} />
+      <a className="lp-frame-open" href={`/site/${site.slug}`} target="_blank" rel="noopener noreferrer" aria-label={`${t.open}: ${site.name}`}>
+        <span><MousePointer2 size={15} />{t.open}</span>
+      </a>
+    </> : <button type="button" className="lp-load-site" onClick={() => setLoaded(true)}>
       <Globe size={34} strokeWidth={1} /><strong>{site.name}</strong><span><MousePointer2 size={15} />{t.load}</span>
     </button>}
   </div>;

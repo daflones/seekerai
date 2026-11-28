@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { publicPlanCards } from "@/lib/plans/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getLocale, planIntlCents } from "@/lib/i18n";
+import { CREDIT_PACKS, parseCreditPacks } from "@/lib/i18n/shared";
 import { periodMonthlyCents, periodDef } from "@/lib/plans/periods";
 
 // Oferta de planos pra upsells dentro do app (modal de upgrade, card de
@@ -12,14 +13,25 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   const loc = await getLocale();
   const admin = createSupabaseAdminClient();
-  const [{ plans }, { data: discRow }, { data: hiddenRow }] = await Promise.all([
+  const [{ plans }, { data: discRow }, { data: hiddenRow }, { data: packsRow }] = await Promise.all([
     publicPlanCards(),
     admin.from("app_settings").select("value").eq("key", "first_purchase_discount_pct").maybeSingle(),
     admin.from("app_settings").select("value").eq("key", "checkout_hidden").maybeSingle(),
+    admin.from("app_settings").select("value").eq("key", "credit_packs").maybeSingle(),
   ]);
   const discountPct = Math.min(90, Math.max(0, Math.trunc(Number(discRow?.value ?? 0)) || 0));
-  const hiddenRaw = hiddenRow?.value as { plans?: unknown } | null;
+  const hiddenRaw = hiddenRow?.value as { plans?: unknown; packs?: unknown } | null;
   const hiddenPlans = Array.isArray(hiddenRaw?.plans) ? hiddenRaw.plans : [];
+  const hiddenPacks = Array.isArray(hiddenRaw?.packs) ? hiddenRaw.packs : [];
+  const allPacks = parseCreditPacks(packsRow?.value).length
+    ? parseCreditPacks(packsRow?.value)
+    : CREDIT_PACKS;
+  // Pacotes avulsos — checkout direto no modal da busca, sem sair da página.
+  const packs = allPacks.filter((p) => !hiddenPacks.includes(p.id)).map((p) => ({
+    id: p.id,
+    credits: p.credits,
+    priceCents: loc.isBrazil ? p.brlCents : p.intlCents,
+  }));
 
   const offers = plans
     .filter((p) => p.priceCents > 0 && !hiddenPlans.includes(p.slug))
@@ -41,7 +53,7 @@ export async function GET() {
     });
 
   return NextResponse.json(
-    { plans: offers, discountPct, currency: loc.currency, isBrazil: loc.isBrazil },
+    { plans: offers, packs, discountPct, currency: loc.currency, isBrazil: loc.isBrazil },
     { headers: { "Cache-Control": "no-store" } },
   );
 }

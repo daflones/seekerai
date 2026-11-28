@@ -20,12 +20,15 @@ const GRACE_MS = TRIAL_MS;
 
 /**
  * Gate do site público — checado em tempo real (não é cron).
- * O site fica no ar se QUALQUER proteção valer:
+ * Regra: site no ar só com plano ativo (a reativação volta ao pagar —
+ * confirm_plan_payment/record_renewal_payment republicam os sites do dono).
+ * Proteções:
  *   · assinatura ativa;
- *   · domínio ativo dentro da anuidade (+7d de tolerância pós-vencimento);
  *   · plano recém-encerrado dentro do aviso de 7 dias;
  *   · trial de 7 dias pra quem nunca assinou.
- * Vencidas todas as proteções, o site pausa e é despublicado na hora
+ * Domínio próprio NÃO segura o site sem plano — a anuidade de 1 ano só
+ * controla o domínio (vencido +7d a RPC marca expirado e o DNS para).
+ * Vencidas as proteções, o site pausa e é despublicado na hora
  * (lazy — não depende de cron). Admin nunca bloqueia.
  */
 async function siteBlocked(slug: string, leadId: string | null, ownerId?: string | null): Promise<boolean> {
@@ -38,22 +41,15 @@ async function siteBlocked(slug: string, leadId: string | null, ownerId?: string
     userId = (lead?.user_id as string | undefined) ?? null;
   }
   if (!userId) return false;
-  const [{ data: sub }, { data: profile }, { data: domain }] = await Promise.all([
+  const [{ data: sub }, { data: profile }] = await Promise.all([
     admin.from("subscriptions").select("status,current_period_end,updated_at")
       .eq("user_id", userId).in("status", ["active", "canceled", "past_due"])
       .order("updated_at", { ascending: false }).limit(1).maybeSingle(),
     admin.from("profiles").select("created_at,role").eq("id", userId).maybeSingle(),
-    admin.from("domains").select("expires_at")
-      .eq("site_slug", slug).eq("status", "active").limit(1).maybeSingle(),
   ]);
   if (profile?.role === "admin") return false;
   if (sub?.status === "active") return false;
   const now = Date.now();
-  // Domínio vivo segura o site: anuidade + 7 dias de tolerância pra renovar.
-  if (domain) {
-    const until = domain.expires_at ? Date.parse(domain.expires_at) : NaN;
-    if (!Number.isFinite(until) || until + GRACE_MS > now) return false;
-  }
   const lapsed = sub?.status === "canceled" || sub?.status === "past_due";
   if (sub && lapsed) {
     // Ex-assinante: aviso de 7 dias contado do fim real do período pago.
@@ -67,12 +63,12 @@ async function siteBlocked(slug: string, leadId: string | null, ownerId?: string
     const since = profile?.created_at ? Date.parse(profile.created_at) : NaN;
     if (Number.isFinite(since) && now - since <= TRIAL_MS) return false;
   }
-  // Todas as proteções venceram — despublica (o domínio expira junto via RPC).
+  // Sem plano ativo e proteções vencidas — despublica por falta de pagamento.
   await admin.from("sites")
     .update({
       publicado: false,
       desativado_em: new Date(now).toISOString(),
-      desativado_motivo: domain ? "domain" : "subscription",
+      desativado_motivo: "subscription",
     })
     .eq("slug", slug).eq("publicado", true);
   return true;
@@ -88,7 +84,12 @@ const gateStyle: Record<string, React.CSSProperties> = {
   brand: { fontSize: 13, letterSpacing: 4, color: "#a78bfa", margin: "0 0 18px" },
   title: { fontSize: 30, margin: "0 0 12px" },
   text: { fontSize: 15, lineHeight: 1.7, color: "#a7a3b8", margin: "0 0 22px" },
-  link: { fontSize: 13, color: "#a78bfa", textDecoration: "none" },
+  pay: {
+    display: "inline-block", padding: "12px 26px", borderRadius: 999,
+    background: "#a78bfa", color: "#0b0b10", fontWeight: 700, fontSize: 14,
+    textDecoration: "none", marginBottom: 20,
+  },
+  link: { fontSize: 13, color: "#a78bfa", textDecoration: "none", display: "block" },
 };
 
 function SiteGate({ nome, lang }: { nome: string; lang?: string }) {
@@ -101,6 +102,7 @@ function SiteGate({ nome, lang }: { nome: string; lang?: string }) {
         <p style={gateStyle.text}>
           {S.gateA} <strong>{nome}</strong> {S.gateB}
         </p>
+        <a href="https://seekerai.digital/app/planos" style={gateStyle.pay}>{S.gatePay}</a>
         <Link href="/" style={gateStyle.link}>{S.gateCta}</Link>
       </div>
     </main>

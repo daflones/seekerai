@@ -14,6 +14,16 @@ import { siteLocale, siteStrings } from "./site-i18n";
 
 export const EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
+/* useReducedMotion seguro pra hidratação: SSR e primeiro render do client
+   retornam false (SSR não conhece a preferência); o valor real só vale
+   depois da montagem — evita divergência SSR ≠ client. */
+export function useMountedReducedMotion() {
+  const reduced = useReducedMotion();
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  return mounted && reduced;
+}
+
 export function toMin(t: string) { const [h, m] = t.split(":").map(Number); return h * 60 + m; }
 export function toHHMM(min: number) { return `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`; }
 
@@ -55,7 +65,7 @@ export function Magnetic({ children, className = "", strength = 0.4 }: {
 export function RevealText({ text, className = "", delay = 0, once = true }: {
   text: string; className?: string; delay?: number; once?: boolean;
 }) {
-  const reduced = useReducedMotion();
+  const reduced = useMountedReducedMotion();
   if (reduced) return <span className={className}>{text}</span>;
   return (
     <span className={className} aria-label={text} role="text">
