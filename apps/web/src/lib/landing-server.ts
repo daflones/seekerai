@@ -1,6 +1,7 @@
 import "server-only";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { parseLandingContent } from "@/lib/landing-content";
+import { parseLandingOverrides } from "@/lib/landing-overrides";
 
 // Índices casam com a ordem de `sites.niches` nas mensagens da landing
 // (0 barbearias · 1 clínicas · 2 restaurantes · 3 mercados). O nicho real
@@ -17,12 +18,14 @@ export type NicheSite = { slug: string; name: string } | null;
 
 export async function publicLandingContent() {
   const admin = createSupabaseAdminClient();
-  const [{ data }, { data: nicheRows }] = await Promise.all([
+  const [{ data }, { data: ovRow }, { data: nicheRows }] = await Promise.all([
     admin.from("app_settings").select("value").eq("key", "landing_content").maybeSingle(),
+    admin.from("app_settings").select("value").eq("key", "landing_overrides").maybeSingle(),
     admin.from("sites").select("slug,nome,leads(categoria)")
       .eq("publicado", true).order("created_at", { ascending: false }).limit(120),
   ]);
   const content = parseLandingContent(data?.value);
+  const overrides = parseLandingOverrides(ovRow?.value);
 
   // Site publicado mais recente por nicho — para a seção de nichos mostrar
   // exemplos reais (com mídias e avaliações) em vez de só mockups.
@@ -40,12 +43,12 @@ export async function publicLandingContent() {
   if (!content.showcase_slugs.length) {
     const { data: latest } = await admin.from("sites").select("slug,nome")
       .eq("publicado", true).order("created_at", { ascending: false }).limit(8);
-    return { content, sites: (latest ?? []).map((row) => ({ slug: row.slug, name: row.nome })), nicheSites };
+    return { content, overrides, sites: (latest ?? []).map((row) => ({ slug: row.slug, name: row.nome })), nicheSites };
   }
   const { data: rows } = await admin.from("sites").select("slug,nome")
     .eq("publicado", true).in("slug", content.showcase_slugs);
   const bySlug = new Map((rows ?? []).map((row) => [row.slug, { slug: row.slug, name: row.nome }]));
-  return { content, nicheSites, sites: content.showcase_slugs.flatMap((slug) => {
+  return { content, overrides, nicheSites, sites: content.showcase_slugs.flatMap((slug) => {
     const site = bySlug.get(slug);
     return site ? [site] : [];
   }) };
