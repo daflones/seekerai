@@ -64,7 +64,7 @@ export function StudioHub({ t, leadT, creationsT, lang, trial, dailyActive }: Pr
         </button>
       </div>
       {tab === "apps" && <StudioStudio t={t} lang={lang} trial={trial} dailyActive={dailyActive} />}
-      {tab === "posts" && <PostStudio t={t} lt={leadT} lang={lang} />}
+      {tab === "posts" && <PostStudio t={t} lt={leadT} lang={lang} trial={trial} dailyActive={dailyActive} />}
       {tab === "editor" && <StudioEditor t={t} onEditPost={openPostEditor} />}
       {tab === "creations" && <UserCreations t={creationsT} lang={lang} />}
     </>

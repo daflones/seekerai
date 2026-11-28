@@ -30,7 +30,9 @@ interface GenResult {
 const igHandleFrom = (v: string) =>
   v.replace(/^https?:\/\/(www\.)?instagram\.com\//i, "").replace(/[/?].*$/, "").replace(/^@/, "").trim();
 
-export function PostStudio({ t, lt, lang }: { t: T; lt: LT; lang: Lang }) {
+export function PostStudio({ t, lt, lang, trial = false, dailyActive = true }: {
+  t: T; lt: LT; lang: Lang; trial?: boolean; dailyActive?: boolean;
+}) {
   const [leads, setLeads] = useState<LeadOpt[]>([]);
   const [leadId, setLeadId] = useState("");
   const [bizNome, setBizNome] = useState("");
@@ -230,7 +232,7 @@ export function PostStudio({ t, lt, lang }: { t: T; lt: LT; lang: Lang }) {
         <button className="button button-primary" disabled={!canGenerate} onClick={() => void generate()}>
           {busy ? <><Loader2 size={15} className="spin" /> {t.postGenning}</> : <><Sparkles size={15} /> {t.postGen} · {t.postCost}</>}
         </button>
-        {error === "__credits" ? <OutOfCredits lang={lang} /> : error && <p className="form-error">{error}</p>}
+        {error === "__credits" ? <OutOfCredits lang={lang} trial={trial} expired={trial && !dailyActive} /> : error && <p className="form-error">{error}</p>}
       </div>
 
       {/* Editor + resultado */}
