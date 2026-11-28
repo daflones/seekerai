@@ -154,7 +154,11 @@ export function PostStudio({ t, lt, lang }: { t: T; lt: LT; lang: Lang }) {
           <label>{t.postLead}</label>
           <select value={leadId} onChange={(e) => pickLead(e.target.value)}>
             <option value="">{t.postLeadNone}</option>
-            {leads.map((l) => <option key={l.id} value={l.id}>{l.nome}{l.cidade ? ` — ${l.cidade}` : ""}</option>)}
+            {leads.map((l) => (
+              <option key={l.id} value={l.id} disabled={!l.instagram} title={l.instagram ? undefined : t.postNoIg}>
+                {l.nome}{l.cidade ? ` — ${l.cidade}` : ""}{l.instagram ? "" : ` · ${t.postNoIg}`}
+              </option>
+            ))}
           </select>
         </div>
         {!leadId && (

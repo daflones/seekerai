@@ -118,6 +118,7 @@ export async function POST(request: NextRequest) {
 
   // Negócio: lead do usuário (RLS) ou dados digitados no estúdio.
   let biz: { nome: string; nicho: string; cidade: string; telefone: string | null; site: string | null; instagram: string | null; serviceSlug: string; businessRef: string } | null = null;
+  let leadUserId: string | null = null;
   const photoUrls = new Set<string>();
   const addUrl = (u: unknown) => {
     if (typeof u === "string" && IMG_RE.test(u) && !u.includes(".svg")) photoUrls.add(u);
@@ -129,9 +130,13 @@ export async function POST(request: NextRequest) {
   if (!IG_RE.test(ig)) ig = "";
 
   if (leadId) {
-    const { data: lead } = await session.supabase
-      .from("leads").select("*").eq("id", leadId).eq("user_id", session.user.id).maybeSingle();
-    if (!lead) return NextResponse.json({ error: "Lead não encontrado." }, { status: 404 });
+    // Lookup via service role: RLS esconde lead de outro dono, mas admin
+    // precisa gerar post no workspace de qualquer lead (leads_admin_read).
+    const { data: lead } = await admin.from("leads").select("*").eq("id", leadId).maybeSingle();
+    if (!lead || (lead.user_id !== session.user.id && session.profile?.role !== "admin")) {
+      return NextResponse.json({ error: "Lead não encontrado." }, { status: 404 });
+    }
+    leadUserId = lead.user_id as string;
     const dados = (lead.dados ?? {}) as Record<string, unknown>;
     const igd = (dados.ig ?? {}) as Record<string, unknown>;
     biz = {
@@ -271,8 +276,10 @@ export async function POST(request: NextRequest) {
   // direto — a pessoa baixa na hora.
   let output: { id: string; tipo: string; modelo: string | null; created_at: string } | null = null;
   if (leadId) {
-    const { data } = await session.supabase.from("lead_outputs").insert({
-      lead_id: leadId, user_id: session.user.id,
+    // O output fica com o dono do lead — admin gerando pro lead de outro
+    // usuário grava no nome do dono (aparece nas criações dele).
+    const { data } = await admin.from("lead_outputs").insert({
+      lead_id: leadId, user_id: leadUserId ?? session.user.id,
       tipo: "generate_post", conteudo, modelo: gen.modelo ?? null,
     }).select("id,tipo,modelo,created_at").single();
     output = data ?? null;
@@ -290,9 +297,12 @@ export async function GET(request: NextRequest) {
   if (!session) return NextResponse.json({ error: "Entre novamente." }, { status: 401 });
   const id = request.nextUrl.searchParams.get("id") ?? "";
   if (!id) return NextResponse.json({ error: "ID ausente." }, { status: 400 });
-  const { data: row } = await session.supabase.from("lead_outputs")
-    .select("id,lead_id,tipo,conteudo").eq("id", id).eq("tipo", "generate_post").maybeSingle();
-  if (!row) return NextResponse.json({ error: "Post não encontrado." }, { status: 404 });
+  const row = await createSupabaseAdminClient().from("lead_outputs")
+    .select("id,lead_id,user_id,tipo,conteudo").eq("id", id).eq("tipo", "generate_post").maybeSingle()
+    .then((r) => r.data);
+  if (!row || (row.user_id !== session.user.id && session.profile?.role !== "admin")) {
+    return NextResponse.json({ error: "Post não encontrado." }, { status: 404 });
+  }
   let c: Record<string, unknown> = {};
   try { c = JSON.parse(row.conteudo) as Record<string, unknown>; } catch { /* formato antigo */ }
   return NextResponse.json({
@@ -328,19 +338,21 @@ export async function PUT(request: NextRequest) {
   const { id, formato } = parsed.data;
 
   // Nome do negócio: do body ou do lead dono do output.
+  const admin = createSupabaseAdminClient();
   let nome = parsed.data.biz?.trim() ?? "";
   let existing: Record<string, unknown> | null = null;
   if (id) {
-    const { data: row } = await session.supabase.from("lead_outputs")
-      .select("id,lead_id,tipo,conteudo,leads(nome)")
+    const { data: row } = await admin.from("lead_outputs")
+      .select("id,lead_id,user_id,tipo,conteudo,leads(nome)")
       .eq("id", id).eq("tipo", "generate_post").maybeSingle();
-    if (!row) return NextResponse.json({ error: "Post não encontrado." }, { status: 404 });
+    if (!row || (row.user_id !== session.user.id && session.profile?.role !== "admin")) {
+      return NextResponse.json({ error: "Post não encontrado." }, { status: 404 });
+    }
     existing = row as unknown as Record<string, unknown>;
     nome = nome || String((row.leads as { nome?: string } | null)?.nome ?? "");
   }
   if (!nome) nome = "SeekerAi";
 
-  const admin = createSupabaseAdminClient();
   const W = 1080;
   const H = formato === "feed" ? 1080 : 1350;
   const ref = crypto.randomUUID().slice(0, 12);
@@ -363,7 +375,7 @@ export async function PUT(request: NextRequest) {
     let c: Record<string, unknown> = {};
     try { c = JSON.parse(String(existing.conteudo)) as Record<string, unknown>; } catch { /* segue */ }
     const conteudo = JSON.stringify({ ...c, images, spec, formato });
-    await session.supabase.from("lead_outputs").update({ conteudo }).eq("id", id);
+    await admin.from("lead_outputs").update({ conteudo }).eq("id", id);
   }
   return NextResponse.json({ images }, { headers: { "Cache-Control": "no-store" } });
 }
