@@ -7,9 +7,11 @@ import { LANDING_LANGS } from "@/lib/landing-content";
 // Cada elemento editável tem um `data-lid` estável no markup. Overrides de
 // texto são por idioma; os de estilo viram CSS inline sanitizado (whitelist
 // abaixo); `hidden` tira do render; `order` reordena as seções do <main>;
-// `blocks` são blocos novos (banner/texto/CTA/cartões) posicionados na ordem
-// como "custom:<id>". Salvo em app_settings.landing_overrides via RPC
-// configure_landing_overrides (admin only + audit_log).
+// `pos` libera o elemento do fluxo (absolute dentro da seção, edição
+// livre estilo Figma); `blocks` são blocos novos (banner/texto/CTA/cartões)
+// posicionados na ordem como "custom:<id>". Salvo em
+// app_settings.landing_overrides via RPC configure_landing_overrides
+// (admin only + audit_log).
 
 const SIZE = /^\d{1,4}(\.\d{1,3})?(px|rem|em|%|vh|vw|svh|ch)$/;
 const COLOR = /^(#[0-9a-fA-F]{3,8}|rgba?\(\s*[\d\s.,%]{1,48}\)|hsla?\(\s*[\d\s.,%]{1,48}\)|transparent|currentColor|var\(--[\w-]{1,40}\)|linear-gradient\([^()]{1,240}\))$/;
@@ -30,14 +32,27 @@ const styleSchema = z.object({
   textAlign: z.enum(["left", "center", "right"]).optional(),
   gap: z.string().regex(SIZE).optional(),
   maxWidth: z.string().regex(SIZE).optional(),
+  minHeight: z.string().regex(SIZE).optional(),
+  zIndex: z.number().int().min(0).max(60).optional(),
 }).strict();
 
 export type LandingStyle = z.infer<typeof styleSchema>;
+
+// Posição livre (modo "Figma"): elemento vira absoluto dentro da seção —
+// x/w em % da largura dela, y em px a partir do topo.
+const posSchema = z.object({
+  x: z.number().min(0).max(100),
+  y: z.number().min(0).max(20000),
+  w: z.number().min(1).max(100).optional(),
+}).strict();
+
+export type LandingPos = z.infer<typeof posSchema>;
 
 const elementSchema = z.object({
   hidden: z.boolean().optional(),
   style: styleSchema.optional(),
   text: z.partialRecord(LANGS, z.string().max(600)).optional(),
+  pos: posSchema.optional(),
 }).strict();
 
 const sectionSchema = z.object({
@@ -112,19 +127,52 @@ export function landingOrder(ov: LandingOverrides): string[] {
 export function ovSection(ov: LandingOverrides, lid: string) { return ov.sections[lid]; }
 export function ovElement(ov: LandingOverrides, lid: string) { return ov.elements[lid]; }
 
+// Seção dona do elemento: "hero.title" → "sec:hero"; "custom.blk_x.title"
+// → "custom:blk_x". Usada pra achar o contexto de posição absoluta.
+export function ovSectionKey(lid: string): string | null {
+  const seg = lid.split(".");
+  if (seg[0] === "custom") return seg[1] ? `custom:${seg[1]}` : null;
+  return seg.length > 1 ? `sec:${seg[0]}` : null;
+}
+
+// Prefixo dos lids-filho de uma seção — inverso de ovSectionKey.
+function childPrefix(sectionLid: string): string {
+  return sectionLid.startsWith("custom:") ? `custom.${sectionLid.slice(7)}.` : `${sectionLid.slice(4)}.`;
+}
+
+// A seção tem algum filho em posição livre? Então ela vira o contexto
+// (position:relative) pro absolute dos filhos.
+export function ovHasPositioned(ov: LandingOverrides, sectionLid: string): boolean {
+  const prefix = childPrefix(sectionLid);
+  return Object.keys(ov.elements).some((k) => k.startsWith(prefix) && ov.elements[k]?.pos != null);
+}
+
 function styleOf(style: LandingStyle | undefined): CSSProperties | undefined {
   if (!style) return undefined;
   return style as CSSProperties;
 }
 
-// Props espalhadas nos elementos: data-lid + estilo inline + hidden (quando
-// não está no modo builder — lá o bridge esconde visualmente pra poder
-// reativar sem recarregar).
+// Props espalhadas nos elementos: data-lid + estilo inline + posição livre
+// (absolute dentro da seção) + hidden (quando não está no modo builder —
+// lá o bridge esconde visualmente pra poder reativar sem recarregar).
 export function ovProps(ov: LandingOverrides, lid: string, builder = false) {
   const el = ov.elements[lid] ?? ov.sections[lid];
   const hidden = el?.hidden === true && !builder;
-  const style = { ...styleOf(el?.style), ...(hidden ? { display: "none" } : {}) };
-  return { "data-lid": lid, style: Object.keys(style).length ? style as CSSProperties : undefined };
+  const style: CSSProperties = { ...styleOf(el?.style) };
+  const pos = ov.elements[lid]?.pos;
+  if (pos) {
+    style.position = "absolute";
+    style.left = `${pos.x}%`;
+    style.top = `${pos.y}px`;
+    if (pos.w != null) style.width = `${pos.w}%`;
+    if (style.zIndex == null) style.zIndex = 2;
+  }
+  if ((lid.startsWith("sec:") || lid.startsWith("custom:"))
+    && ovHasPositioned(ov, lid) && style.position == null) {
+    style.position = "relative";
+  }
+  if (hidden) style.display = "none";
+  return { "data-lid": lid, style: Object.keys(style).length ? style : undefined };
 }
 
 export function ovText(ov: LandingOverrides, lid: string, lang: Lang, fallback: string): string {

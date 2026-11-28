@@ -50,4 +50,33 @@ describe("overrides do editor visual da landing", () => {
     expect(ovText(ov, "hero.title", "en", "fallback")).toBe("Hello");
     expect(ovText(ov, "hero.title", "pt", "fallback")).toBe("fallback");
   });
+
+  it("posição livre vira absolute na seção e a seção vira contexto", () => {
+    const ov = parseLandingOverrides({
+      version: 1, order: [], sections: {}, blocks: [],
+      elements: { "hero.title": { pos: { x: 12.5, y: 340, w: 40 } }, "hero.desc": { pos: { x: 0, y: 500 } } },
+    });
+    const props = ovProps(ov, "hero.title");
+    expect(props.style?.position).toBe("absolute");
+    expect(props.style?.left).toBe("12.5%");
+    expect(props.style?.top).toBe("340px");
+    expect(props.style?.width).toBe("40%");
+    expect(props.style?.zIndex).toBe(2);
+    // zIndex explícito vence o automático
+    const ovZ = parseLandingOverrides({ version: 1, order: [], sections: {}, blocks: [],
+      elements: { "hero.title": { pos: { x: 0, y: 0 }, style: { zIndex: 9 } } } });
+    expect(ovProps(ovZ, "hero.title").style?.zIndex).toBe(9);
+    // A seção com filhos posicionados recebe position:relative
+    expect(ovProps(ov, "sec:hero").style?.position).toBe("relative");
+    // Sem filhos posicionados, a seção não ganha position
+    const ov2 = parseLandingOverrides({ version: 1, order: [], sections: {}, blocks: [], elements: {} });
+    expect(ovProps(ov2, "sec:hero").style?.position).toBeUndefined();
+  });
+
+  it("rejeita pos fora dos limites", () => {
+    const base = { version: 1, order: [], sections: {}, blocks: [] } as const;
+    for (const pos of [{ x: -1, y: 0 }, { x: 101, y: 0 }, { x: 0, y: -5 }, { x: 0, y: 0, w: 0 }, { x: 0, y: 0, w: 200 }]) {
+      expect(landingOverridesSchema.safeParse({ ...base, elements: { "hero.title": { pos } } }).success).toBe(false);
+    }
+  });
 });

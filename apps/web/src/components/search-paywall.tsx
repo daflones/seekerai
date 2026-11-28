@@ -61,6 +61,8 @@ export function SearchPaywall({ loc, t, initialOpen = null, onPaid, beforeChecko
   const [pix, setPix] = useState<{ id: string; kind: "plan" | "pack"; credits?: number } & PixResult | null>(null);
   const [paid, setPaid] = useState<BillingStatus | null>(null);
   const [copied, setCopied] = useState(false);
+  // Recorrência PIX (Pix Automático) — ligada por padrão nos planos.
+  const [pixRecurring, setPixRecurring] = useState(true);
   const onPaidRef = useRef(onPaid);
   onPaidRef.current = onPaid;
 
@@ -125,7 +127,7 @@ export function SearchPaywall({ loc, t, initialOpen = null, onPaid, beforeChecko
     setPix(null);
     const payload = kind === "pack"
       ? { creditPack: true, packId: id, method, currency: loc.currency, ...metaCookies() }
-      : { planSlug: id, method, currency: loc.currency, period: "mensal", ...metaCookies() };
+      : { planSlug: id, method, currency: loc.currency, period: "mensal", recurring: pixRecurring, ...metaCookies() };
     trackMeta("InitiateCheckout", {
       content_name: kind === "pack" ? `credit-pack-${id}` : `plan-${id}-mensal`,
     });
@@ -164,6 +166,15 @@ export function SearchPaywall({ loc, t, initialOpen = null, onPaid, beforeChecko
           PIX
         </button>}
       </div>
+      {kind === "plan" && !isIntl && <div className="pix-rec pix-rec-inline">
+        <button type="button" role="switch" aria-checked={pixRecurring} aria-label={tp.pixRec}
+          className={`cred-switch${pixRecurring ? " on" : ""}`}
+          onClick={() => setPixRecurring(!pixRecurring)}><span /></button>
+        <div className="pix-rec-text">
+          <strong>{tp.pixRec}</strong>
+          <small>{tp.pixRecHint}</small>
+        </div>
+      </div>}
     </div>;
   }
 

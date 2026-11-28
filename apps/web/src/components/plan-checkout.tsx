@@ -61,6 +61,9 @@ export function PlanCheckout({ plans, allPlans, hasSubscription, currentPlanSlug
   const [paid, setPaid] = useState<BillingStatus | null>(null);
   const [copied, setCopied] = useState(false);
   const [period, setPeriod] = useState<BillingPeriod>("mensal");
+  // PIX de plano: recorrência ON = Pix Automático (mandato renova
+  // sozinho a cada ciclo); OFF = cobrança PIX única pelo período.
+  const [pixRecurring, setPixRecurring] = useState(true);
 
   // Polling da confirmação: o webhook do provedor marca o pagamento como
   // 'paid' e o modal vira tela de sucesso com plano/benefícios/saldo na hora.
@@ -136,6 +139,17 @@ export function PlanCheckout({ plans, allPlans, hasSubscription, currentPlanSlug
     mensal: t.pMonthly, trimestral: t.pQuarterly, anual: t.pYearly,
   };
 
+  // Toggle de recorrência PIX — aparece junto dos períodos (Brasil).
+  const recToggle = !isIntl && <div className="pix-rec">
+    <button type="button" role="switch" aria-checked={pixRecurring} aria-label={t.pixRec}
+      className={`cred-switch${pixRecurring ? " on" : ""}`}
+      onClick={() => setPixRecurring(!pixRecurring)}><span /></button>
+    <div className="pix-rec-text">
+      <strong>{t.pixRec}</strong>
+      <small>{t.pixRecHint}</small>
+    </div>
+  </div>;
+
   async function checkout(planSlug: string, method: "card" | "pix", pack?: CreditPack) {
     if (busy) return;
     setBusy(`${planSlug}:${method}`);
@@ -143,7 +157,7 @@ export function PlanCheckout({ plans, allPlans, hasSubscription, currentPlanSlug
     setPix(null);
     const payload = pack
       ? { creditPack: true, packId: pack.id, method, currency: locale.currency, ...metaCookies() }
-      : { planSlug, method, currency: locale.currency, period, ...metaCookies() };
+      : { planSlug, method, currency: locale.currency, period, recurring: pixRecurring, ...metaCookies() };
     const pixPlan = lookup.find((p) => p.slug === planSlug);
     const valueCents = pack ? packCents(pack)
       : effOff(totalFor(pixPlan!), effPctFor(planSlug));
@@ -253,6 +267,7 @@ export function PlanCheckout({ plans, allPlans, hasSubscription, currentPlanSlug
           {p.id === "anual" && <em className="toggle-best">{tp.bestPick}</em>}
         </button>)}
       </div>
+      {recToggle}
       <div className="plan-grid plan-grid-upgrades">
         {changes.map((plan) => {
           const isUpgrade = plan.order > (current?.order ?? 0);
@@ -276,6 +291,7 @@ export function PlanCheckout({ plans, allPlans, hasSubscription, currentPlanSlug
           {p.id === "anual" && <em className="toggle-best">{tp.bestPick}</em>}
         </button>)}
       </div>
+      {recToggle}
       <div className="plan-grid">
         {plans.map((plan) => planCard(plan, plan.featured ? t.featured : null))}
       </div>

@@ -457,6 +457,10 @@ a.lp-ready { text-decoration: none; color: inherit; }
 .lb-card-edit { display: grid; grid-template-columns: 1fr 1fr auto; gap: 6px; margin-bottom: 6px; }
 .lb-card-edit button { background: none; color: var(--muted); padding: 4px; }
 .lb-delete { margin-top: 16px; color: #f87171; }
+.lb-pos { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
+.lb-pos h4 { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; margin-bottom: 8px; }
+.lb-pos .lb-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.lb-poshint { font-size: 12px; color: var(--muted); line-height: 1.6; padding: 8px 10px; border: 1px dashed var(--border); border-radius: 8px; }
 @media (max-width: 1100px) {
   .lb-body { grid-template-columns: 1fr; }
   .lb-sidebar, .lb-inspector { border: 0; border-bottom: 1px solid var(--border); }

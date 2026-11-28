@@ -21,7 +21,7 @@ import { LandingBuilderBridge } from "@/components/landing-builder-bridge";
 import { getLandingMessages } from "@/lib/i18n/landing-messages";
 import { publicLandingContent } from "@/lib/landing-server";
 import { videoSource } from "@/lib/landing-content";
-import { LANDING_LANGS, landingOrder, ovProps, ovText, type LandingBlock, type LandingOverrides } from "@/lib/landing-overrides";
+import { LANDING_LANGS, landingOrder, ovHasPositioned, ovProps, ovText, type LandingBlock, type LandingOverrides } from "@/lib/landing-overrides";
 import type { Lang } from "@/lib/i18n/shared";
 import "./landing-ui.css";
 
@@ -54,7 +54,9 @@ export async function generateMetadata(): Promise<Metadata> {
 
 function LandingBlock({ block, ov, lang, builder }: { block: LandingBlock; ov: LandingOverrides; lang: Lang; builder: boolean }) {
   const c = block.i18n?.[lang] ?? block.i18n?.pt ?? {};
-  const style = { ...(block.style as CSSProperties | undefined), ...(block.hidden && !builder ? { display: "none" } : {}) };
+  const style = { ...(block.style as CSSProperties | undefined),
+    ...(ovHasPositioned(ov, `custom:${block.id}`) ? { position: "relative" as const } : {}),
+    ...(block.hidden && !builder ? { display: "none" } : {}) };
   const title = c.title ? <h2 {...ovProps(ov, `custom.${block.id}.title`, builder)}>{ovText(ov, `custom.${block.id}.title`, lang, c.title)}</h2> : null;
   return (
     <section className={`lp-section lp-custom lp-custom-${block.type}`} data-lid={`custom:${block.id}`} data-builder-hidden={builder && block.hidden ? "" : undefined} style={Object.keys(style).length ? style : undefined}>

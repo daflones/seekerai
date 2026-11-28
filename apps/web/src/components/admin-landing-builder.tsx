@@ -4,7 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AlignCenter, AlignLeft, AlignRight, CheckCircle2, Eye, EyeOff, GripVertical, Loader2, Monitor, MousePointer2, Plus, RotateCcw, Save, Smartphone, Tablet, Trash2, X } from "lucide-react";
 import {
   EMPTY_OVERRIDES, LANDING_EDITABLE, LANDING_LANGS, SECTION_LABELS,
-  landingOrder, type LandingBlock, type LandingOverrides, type LandingStyle,
+  landingOrder, ovSectionKey, type LandingBlock, type LandingOverrides,
+  type LandingPos, type LandingStyle,
 } from "@/lib/landing-overrides";
 import type { Lang } from "@/lib/i18n/shared";
 
@@ -66,8 +67,13 @@ function StyleControls({ value, onChange }: { value: LandingStyle | undefined; o
       {px("borderRadius", "Raio")}
       {px("gap", "Espaço (gap)")}
       {px("maxWidth", "Largura máx.")}
+      {px("minHeight", "Altura mín.")}
       {px("marginTop", "Margem topo")}
       {px("marginBottom", "Margem base")}
+      <label className="lb-field"><span>Camada (z)</span>
+        <input type="number" min={0} max={60} value={s.zIndex ?? ""} placeholder="auto"
+          onChange={(e) => set("zIndex", e.target.value === "" ? undefined : Math.max(0, Math.min(60, Number(e.target.value) || 0)))} />
+      </label>
       <div className="lb-field"><span>Alinhar</span>
         <div className="lb-align" role="group">
           {([["left", AlignLeft], ["center", AlignCenter], ["right", AlignRight]] as const).map(([v, Icon]) => (
@@ -105,12 +111,26 @@ export function AdminLandingBuilder({ initial }: { initial: LandingOverrides }) 
   useEffect(() => {
     function onMessage(ev: MessageEvent) {
       if (ev.origin !== location.origin) return;
-      const msg = ev.data as { type?: string; lid?: string | null };
+      const msg = ev.data as { type?: string; lid?: string | null; pos?: LandingPos; section?: string; minHeight?: string };
       if (msg?.type === "lb:ready") push();
       if (msg?.type === "lb:select") setSelected(msg.lid ?? null);
+      if (msg?.type === "lb:pos" && msg.lid && msg.pos) {
+        const cur = ovRef.current;
+        const el = { ...cur.elements[msg.lid], pos: msg.pos };
+        const next: LandingOverrides = { ...cur, elements: { ...cur.elements, [msg.lid]: el } };
+        // O bridge já mediu a altura que a seção precisa pra não colapsar —
+        // persiste como minHeight explícito (o site publicado não recalcula).
+        if (msg.section && msg.minHeight) {
+          const sec = { ...cur.sections[msg.section] };
+          next.sections = { ...cur.sections, [msg.section]: { ...sec, style: { ...(sec.style ?? {}), minHeight: msg.minHeight } } };
+        }
+        apply(next);
+      }
     }
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
+    // apply é recriado a cada render mas lê ovRef/push — sem dependência real.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [push]);
 
   function apply(next: LandingOverrides) { setOv(next); ovRef.current = next; setNotice(""); push(); }
@@ -119,9 +139,10 @@ export function AdminLandingBuilder({ initial }: { initial: LandingOverrides }) 
   const selectedBlock = selected?.startsWith("custom:") ? ov.blocks.find((b) => `custom:${b.id}` === selected) : undefined;
   const editable = selected ? LANDING_EDITABLE[selected] : undefined;
 
-  function setElement(lid: string, patch: { hidden?: boolean; style?: LandingStyle; text?: Partial<Record<Lang, string>> }) {
+  function setElement(lid: string, patch: { hidden?: boolean; style?: LandingStyle; text?: Partial<Record<Lang, string>>; pos?: LandingPos }) {
     const next: LandingOverrides = { ...ov, elements: { ...ov.elements, [lid]: { ...ov.elements[lid], ...patch } } };
-    if (!next.elements[lid].hidden && !next.elements[lid].style && !next.elements[lid].text) delete next.elements[lid];
+    const el = next.elements[lid];
+    if (!el.hidden && !el.style && !el.text && !el.pos) delete next.elements[lid];
     apply(next);
   }
   function setSection(lid: string, patch: { hidden?: boolean; style?: LandingStyle }) {
@@ -230,7 +251,7 @@ export function AdminLandingBuilder({ initial }: { initial: LandingOverrides }) 
       </aside>
 
       <div className="lb-preview">
-        <p className="lb-hint"><MousePointer2 size={13} /> Clique em qualquer elemento do preview para editar — texto, cor, tamanho, espaçamento ou ocultar.</p>
+        <p className="lb-hint"><MousePointer2 size={13} /> Clique num elemento para editar — texto, cor, tamanho, espaçamento, ocultar. Com ele selecionado, <strong>arraste</strong> para posicionar livremente na seção ou redimensione pela alça roxa.</p>
         <div className="lb-frame-wrap" style={{ maxWidth: frameWidth }}>
           <iframe ref={frameRef} key={lang} src={`/?builder=1&lang=${lang}`} title="Preview da landing" onLoad={push} />
         </div>
@@ -289,7 +310,51 @@ export function AdminLandingBuilder({ initial }: { initial: LandingOverrides }) 
           <label className="lb-toggle"><input type="checkbox" checked={ov.elements[selected]?.hidden === true}
             onChange={(e) => setElement(selected, { ...ov.elements[selected], hidden: e.target.checked || undefined })} /> Ocultar elemento</label>
           <StyleControls value={ov.elements[selected]?.style} onChange={(style) => setElement(selected, { ...ov.elements[selected], style })} />
-          {!editable && <p className="dash-hint">Este elemento aceita ajuste de estilo e visibilidade.</p>}
+
+          <div className="lb-pos">
+            <h4>Posição livre</h4>
+            {(() => {
+              const pos = ov.elements[selected]?.pos;
+              const secLid = ovSectionKey(selected);
+              const setPos = (patch: Partial<LandingPos>) =>
+                setElement(selected, { ...ov.elements[selected], pos: { x: 0, y: 0, ...pos, ...patch } });
+              if (!pos) return <p className="lb-poshint">Arraste o elemento selecionado dentro do preview para posicioná-lo livremente na seção — ou redimensione pela alça roxa no canto.</p>;
+              return <>
+                <div className="lb-grid">
+                  <label className="lb-field"><span>X (%)</span>
+                    <input type="number" min={0} max={100} step={0.5} value={pos.x}
+                      onChange={(e) => setPos({ x: Math.max(0, Math.min(100, Number(e.target.value) || 0)) })} /></label>
+                  <label className="lb-field"><span>Y (px)</span>
+                    <input type="number" min={0} max={20000} value={pos.y}
+                      onChange={(e) => setPos({ y: Math.max(0, Math.min(20000, Number(e.target.value) || 0)) })} /></label>
+                  <label className="lb-field"><span>Largura (%)</span>
+                    <input type="number" min={1} max={100} step={0.5} value={pos.w ?? ""} placeholder="auto"
+                      onChange={(e) => setPos({ w: e.target.value === "" ? undefined : Math.max(1, Math.min(100, Number(e.target.value) || 1)) })} /></label>
+                </div>
+                <button type="button" className="button button-glass button-small" onClick={() => {
+                  const el = { ...ov.elements[selected] };
+                  delete el.pos;
+                  // Limpa também o minHeight automático da seção se era o
+                  // último filho posicionado — senão sobrava altura morta.
+                  const next: LandingOverrides = { ...ov, elements: { ...ov.elements, [selected]: el } };
+                  if (secLid && ov.sections[secLid]?.style?.minHeight) {
+                    const prefix = secLid.startsWith("custom:") ? `custom.${secLid.slice(7)}.` : `${secLid.slice(4)}.`;
+                    const stillPos = Object.entries(next.elements).some(([k, v]) => k !== selected && k.startsWith(prefix) && v.pos);
+                    if (!stillPos) {
+                      const sec = { ...next.sections[secLid] };
+                      const style = { ...(sec.style ?? {}) };
+                      delete style.minHeight;
+                      next.sections = { ...next.sections, [secLid]: { ...sec, style: Object.keys(style).length ? style : undefined } };
+                      if (!next.sections[secLid].hidden && !next.sections[secLid].style) delete next.sections[secLid];
+                    }
+                  }
+                  if (!el.hidden && !el.style && !el.text) delete next.elements[selected];
+                  apply(next);
+                }}><RotateCcw size={13} /> Voltar pro fluxo</button>
+              </>;
+            })()}
+          </div>
+          {!editable && <p className="dash-hint">Este elemento aceita ajuste de estilo, posição e visibilidade.</p>}
         </div>}
       </aside>
     </div>

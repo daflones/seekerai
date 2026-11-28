@@ -271,6 +271,12 @@ a.lead-action { text-decoration: none; }
 /* ── Planos/checkout ── */
 .plan-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; margin-top: 32px; align-items: stretch; }
 .plan-period-toggle { margin: 26px 0 0; }
+.pix-rec { display: flex; align-items: flex-start; gap: 10px; margin-top: 14px; padding: 10px 14px; border: 1px solid #3d9d7430; border-radius: 11px; background: #2f8f6a0a; }
+.pix-rec .cred-switch { margin-top: 2px; }
+.pix-rec-text { display: flex; flex-direction: column; gap: 2px; }
+.pix-rec-text strong { font-size: 11px; color: var(--fg2); }
+.pix-rec-text small { font-size: 10px; color: var(--muted); line-height: 1.55; }
+.pix-rec-inline { margin-top: 4px; }
 .plan-billed-caption { font-size: 10px; color: var(--muted); margin-top: -4px; }
 .plan-card-checkout { position: relative; border: 1px solid #ab7bcd2c; border-radius: 15px; padding: 26px; background: linear-gradient(135deg, #a879d10d, #a879d103); display: flex; flex-direction: column; gap: 10px; }
 .plan-card-checkout.featured { border-color: #a177ff66; box-shadow: 0 0 40px #8648f018; }

@@ -153,6 +153,17 @@ async function processEvent(
         fallback.setMonth(fallback.getMonth() + months);
         periodEnd = fallback.toISOString();
       }
+    } else {
+      // PIX avulso de plano (mode=payment, sem assinatura): o período
+      // contratado veio no metadata do checkout — sem isso trimestral/
+      // anual creditaria só 1 mês.
+      const meta = isRecord(object.metadata) ? object.metadata : {};
+      const packMeta = pack && isRecord(pack.metadata) ? pack.metadata as Record<string, unknown> : {};
+      const raw = Number(meta.period_months ?? packMeta.months ?? packMeta.period_months);
+      if (Number.isFinite(raw) && raw >= 1) months = Math.min(24, Math.round(raw));
+      const fallback = new Date();
+      fallback.setMonth(fallback.getMonth() + months);
+      periodEnd = fallback.toISOString();
     }
     // Troca de plano: captura a assinatura Stripe anterior ANTES do
     // confirm (que grava o novo id na linha) para cancelá-la depois —

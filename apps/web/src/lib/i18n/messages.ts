@@ -327,6 +327,8 @@ const pt = {
     pixCopy: "Copiar código", pixCopied: "Copiado",
     yourPlan: "Seu plano", renewsIn: "renova em", creditsCycle: "créditos/ciclo", upTitle: "Quer mais poder?", upSub: "Upgrade libera editor de sites, apps e domínio personalizado — e mais créditos por ciclo.", topPlan: "Você já está no plano máximo — tudo liberado.", packCredits: "créditos", perCredit: "/crédito", upgradeFlag: "UPGRADE", upgradeOff: "no upgrade",
     changeTitle: "Trocar de plano", changeSub: "O pagamento confirmado troca seu plano na hora — o novo período e a nova cota já valem a partir de agora.", downgradeFlag: "MENOR CUSTO",
+    pixRec: "Cobrança recorrente no PIX",
+    pixRecHint: "Com Pix Automático, a cobrança é programada no seu banco a cada ciclo — o banco avisa 3 dias antes e você cancela quando quiser. Desligado, o PIX cobra uma vez só.",
   },
   lead: {
     actReply: "Mensagem de abordagem", actStrategy: "Estratégia",
@@ -976,6 +978,8 @@ export const messages: Record<Lang, Messages> = {
       pixCopy: "Copy code", pixCopied: "Copied",
     yourPlan: "Your plan", renewsIn: "renews on", creditsCycle: "credits/cycle", upTitle: "Want more power?", upSub: "Upgrading unlocks the site editor, apps and custom domains — plus more credits per cycle.", topPlan: "You are on the top plan — everything unlocked.", packCredits: "credits", perCredit: "/credit", upgradeFlag: "UPGRADE", upgradeOff: "upgrade discount",
     changeTitle: "Switch plans", changeSub: "Once the payment confirms, your plan switches right away — the new period and allowance start now.", downgradeFlag: "LOWER COST",
+    pixRec: "Recurring PIX billing",
+    pixRecHint: "Pix Automático schedules a charge in your bank every cycle — the bank notifies you 3 days before and you can cancel anytime. Off, PIX charges just once.",
     },
     lead: {
       actReply: "Outreach message", actStrategy: "Strategy",
@@ -1621,6 +1625,8 @@ export const messages: Record<Lang, Messages> = {
       pixCopy: "Copiar código", pixCopied: "Copiado",
     yourPlan: "Tu plan", renewsIn: "renueva el", creditsCycle: "créditos/ciclo", upTitle: "¿Quieres más poder?", upSub: "El upgrade desbloquea editor de sitios, apps y dominio personalizado — y más créditos por ciclo.", topPlan: "Ya estás en el plan máximo — todo desbloqueado.", packCredits: "créditos", perCredit: "/crédito", upgradeFlag: "UPGRADE", upgradeOff: "de descuento en el upgrade",
     changeTitle: "Cambiar de plan", changeSub: "Al confirmarse el pago tu plan cambia enseguida — el nuevo período y la nueva cuota ya valen.", downgradeFlag: "MENOR COSTO",
+    pixRec: "Cobro recurrente por PIX",
+    pixRecHint: "Pix Automático programa un cobro en tu banco cada ciclo — el banco avisa 3 días antes y puedes cancelar cuando quieras. Apagado, el PIX cobra una sola vez.",
     },
     lead: {
       actReply: "Mensaje de acercamiento", actStrategy: "Estrategia",
@@ -2266,6 +2272,8 @@ export const messages: Record<Lang, Messages> = {
       pixCopy: "Copier le code", pixCopied: "Copié",
     yourPlan: "Votre formule", renewsIn: "renouvelé le", creditsCycle: "crédits/cycle", upTitle: "Envie de plus ?", upSub: "Le surclassement débloque l’éditeur de sites, les apps et le domaine personnalisé — plus de crédits par cycle.", topPlan: "Vous êtes déjà sur l’offre maximale — tout est débloqué.", packCredits: "crédits", perCredit: "/crédit", upgradeFlag: "UPGRADE", upgradeOff: "de remise sur l’upgrade",
     changeTitle: "Changer d'offre", changeSub: "Dès le paiement confirmé, votre offre change aussitôt — la nouvelle période et les crédits valent déjà.", downgradeFlag: "MOINS CHER",
+    pixRec: "Prélèvement PIX récurrent",
+    pixRecHint: "Pix Automático programme un prélèvement dans votre banque à chaque cycle — la banque prévient 3 jours avant et vous pouvez résilier à tout moment. Désactivé, le PIX ne débite qu'une fois.",
     },
     lead: {
       actReply: "Message d'approche", actStrategy: "Stratégie",
@@ -2910,6 +2918,8 @@ export const messages: Record<Lang, Messages> = {
       pixCopy: "Code kopieren", pixCopied: "Kopiert",
     yourPlan: "Dein Tarif", renewsIn: "verlängert am", creditsCycle: "Credits/Zyklus", upTitle: "Mehr Power?", upSub: "Ein Upgrade schaltet Site-Editor, Apps und eigene Domains frei — plus mehr Credits pro Zyklus.", topPlan: "Du bist im Top-Tarif — alles freigeschaltet.", packCredits: "Credits", perCredit: "/Credit", upgradeFlag: "UPGRADE", upgradeOff: "Rabatt beim Upgrade",
     changeTitle: "Tarif wechseln", changeSub: "Sobald die Zahlung bestätigt ist, wechselt dein Tarif sofort — neue Periode und Credits gelten ab jetzt.", downgradeFlag: "GÜNSTIGER",
+    pixRec: "Wiederkehrende PIX-Abbuchung",
+    pixRecHint: "Pix Automático plant eine Abbuchung bei deiner Bank pro Zyklus — die Bank meldet 3 Tage vorher und du kannst jederzeit kündigen. Aus, bucht PIX nur einmal.",
     },
     lead: {
       actReply: "Ansprache", actStrategy: "Strategie",
@@ -3554,6 +3564,8 @@ export const messages: Record<Lang, Messages> = {
       pixCopy: "Copia codice", pixCopied: "Copiato",
     yourPlan: "Il tuo piano", renewsIn: "rinnova il", creditsCycle: "crediti/ciclo", upTitle: "Vuoi più potenza?", upSub: "L’upgrade sblocca editor di siti, app e dominio personalizzato — più crediti per ciclo.", topPlan: "Sei già sul piano massimo — tutto sbloccato.", packCredits: "crediti", perCredit: "/credito", upgradeFlag: "UPGRADE", upgradeOff: "di sconto sull’upgrade",
     changeTitle: "Cambia piano", changeSub: "Appena il pagamento è confermato il piano cambia subito — nuovo periodo e crediti già validi.", downgradeFlag: "PIÙ ECONOMICO",
+    pixRec: "Addebito PIX ricorrente",
+    pixRecHint: "Pix Automático programma un addebito nella tua banca a ogni ciclo — la banca avvisa 3 giorni prima e puoi annullare quando vuoi. Spento, il PIX addebita una sola volta.",
     },
     lead: {
       actReply: "Messaggio di approccio", actStrategy: "Strategia",

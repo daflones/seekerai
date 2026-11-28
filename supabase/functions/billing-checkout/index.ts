@@ -34,6 +34,8 @@ interface CheckoutBody {
   period?: string;
   domainSiteSlug?: string;
   domainHost?: string;
+  /** PIX de plano: true = Pix Automático (mandato recorrente), false = cobrança avulsa. */
+  recurring?: boolean;
   fbp?: string;
   fbc?: string;
 }
@@ -389,6 +391,56 @@ async function createStripeSession(
   const data = (await res.json()) as Record<string, unknown>;
   if (!res.ok) {
     console.error("[stripe] checkout falhou:", res.status, JSON.stringify(data).slice(0, 500));
+    throw httpError(502, `Stripe: ${String(isRecord(data.error) ? data.error.message : "").slice(0, 200)}`);
+  }
+  const url = typeof data.url === "string" ? data.url : null;
+  const id = typeof data.id === "string" ? data.id : null;
+  if (!url || !id) throw httpError(502, "Resposta inesperada do Stripe");
+  return { id, url };
+}
+
+// PIX avulso de plano (toggle de recorrência OFF): mode=payment com o
+// valor do ciclo já com desconto embutido — sem cupom, assinatura ou
+// mandato. A "renovação" vira um novo checkout, como no PIX MercosulPay.
+async function createStripePlanPayment(
+  plan: { id: string; slug: string; nome: string },
+  userId: string,
+  customerId: string,
+  amountCents: number,
+  months: number,
+  periodLabel: string,
+): Promise<{ id: string; url: string }> {
+  const params = new URLSearchParams({
+    mode: "payment",
+    "line_items[0][price_data][currency]": "brl",
+    "line_items[0][price_data][unit_amount]": String(amountCents),
+    "line_items[0][price_data][product_data][name]": `SeekerAi — ${plan.nome} · ${periodLabel}`,
+    "line_items[0][quantity]": "1",
+    client_reference_id: userId,
+    "metadata[user_id]": userId,
+    "metadata[plan_id]": plan.id,
+    "metadata[plan_slug]": plan.slug,
+    "metadata[currency]": "brl",
+    "metadata[period_months]": String(months),
+    "payment_intent_data[metadata][user_id]": userId,
+    "payment_intent_data[metadata][plan_id]": plan.id,
+    "payment_intent_data[metadata][period_months]": String(months),
+    "allowed_payment_method_types[0]": "pix",
+    success_url: `${APP_URL}/app?checkout=sucesso`,
+    cancel_url: `${APP_URL}/app?checkout=cancelado`,
+  });
+  stripeRiskParams(params, customerId);
+  const res = await fetch("https://api.stripe.com/v1/checkout/sessions", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${await requireSecret("STRIPE_SECRET_KEY")}`,
+      "Content-Type": "application/x-www-form-urlencoded",
+    },
+    body: params.toString(),
+  });
+  const data = (await res.json()) as Record<string, unknown>;
+  if (!res.ok) {
+    console.error("[stripe] plan pix avulso falhou:", res.status, JSON.stringify(data).slice(0, 500));
     throw httpError(502, `Stripe: ${String(isRecord(data.error) ? data.error.message : "").slice(0, 200)}`);
   }
   const url = typeof data.url === "string" ? data.url : null;
@@ -925,14 +977,24 @@ Deno.serve(async (req) => {
     let planPixError: string | null = null;
     if (pixProvider === "stripe") {
       try {
-        const couponId = effPct > 0
-          ? await ensureStripeCoupon(effPct, upgradePct > 0 ? "upgrade" : "first-purchase")
-          : undefined;
         const customerId = await ensureStripeCustomer(db, user.id, user.email);
-        const session = await createStripeSession(
-          plan, user.id, customerId, "brl", amountCents, periodDef.months,
-          periodDef.label, couponId, true,
-        );
+        // Toggle do checkout: recorrência ON (padrão) → assinatura com Pix
+        // Automático (mandato autorizado no banco, renova sozinho a cada
+        // ciclo); OFF → cobrança PIX única pelo período — renovar depois
+        // é um novo checkout. O desconto já vem embutido no amount.
+        const pixRecurring = body.recurring !== false;
+        const session = pixRecurring
+          ? await createStripeSession(
+              plan, user.id, customerId, "brl", amountCents, periodDef.months,
+              periodDef.label,
+              effPct > 0
+                ? await ensureStripeCoupon(effPct, upgradePct > 0 ? "upgrade" : "first-purchase")
+                : undefined,
+              true,
+            )
+          : await createStripePlanPayment(
+              plan, user.id, customerId, chargedCents, periodDef.months, periodDef.label,
+            );
         const { error: pixErr } = await db.from("payments").insert({
           user_id: user.id,
           plan_id: plan.id,
@@ -943,7 +1005,7 @@ Deno.serve(async (req) => {
           currency: "brl",
           status: "pending",
           metadata: { currency: "brl", period, months: periodDef.months,
-            pix_automatico: true, ...discMeta, ...changeMeta, ...fbMeta },
+            pix_automatico: pixRecurring, ...discMeta, ...changeMeta, ...fbMeta },
         });
         if (pixErr) throw httpError(500, `Falha ao registrar pagamento: ${pixErr.message}`);
         return json({ provider: "stripe", method, checkoutUrl: session.url });
