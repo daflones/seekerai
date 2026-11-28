@@ -4,10 +4,11 @@ import type { PlaceResult } from "./app-client";
 
 // Busca-demo da primeira pesquisa: quem entra sem plano recebe ~20
 // estabelecimentos REAIS já salvos no banco (lead de buscas anteriores),
-// sorteados por usuário — zero chamada Serper/ScrapeCreators. Cobra o
-// custo normal de busca (credit_action_rules) e os leads podem ser
-// salvos/usados normalmente. Se o banco não tiver leads suficientes,
-// retorna null e o fluxo real (gen/edge) assume.
+// sorteados por usuário — zero chamada Serper/ScrapeCreators. Com saldo,
+// cobra o custo normal de busca (credit_action_rules); com ZERO créditos
+// a vitrine sai de graça — a pessoa vê leads reais e o paywall fica nas
+// ações (site/imagem/mensagem cobram saldo). Se o banco não tiver leads
+// suficientes, cai no fluxo real (gen/edge).
 
 const DEMO_TARGET = 20;
 const DEMO_MIN = 15;
@@ -233,7 +234,26 @@ export async function demoFirstSearch(
     p_request_ref: payload.requestRef,
   });
   if (reserveErr) {
-    if (/saldo|insufficient|Wallet/i.test(reserveErr.message ?? "")) return { kind: "credits" };
+    if (/saldo|insufficient|Wallet/i.test(reserveErr.message ?? "")) {
+      // Primeira busca com zero créditos: serve a vitrine do banco de
+      // graça (zero API externa) — a pessoa vê estabelecimentos reais e
+      // o paywall fica nas ações (gerar site/imagem/mensagem cobra).
+      const { data: job } = await admin.from("search_jobs").insert({
+        user_id: userId,
+        payload,
+        status: "done",
+        result: {
+          resultados,
+          provedor: "cache",
+          replay: true,
+          creditosCobrados: 0,
+          gratis: true,
+        },
+        progresso: 100,
+        etapa: "Concluída",
+      }).select("id").single();
+      return job ? { kind: "job", jobId: job.id } : { kind: "credits" };
+    }
     return { kind: "skip" };
   }
   const cost = (op as { cost?: number } | null)?.cost ?? 0;

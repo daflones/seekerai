@@ -121,25 +121,6 @@ export async function POST(request: NextRequest) {
   if (!profile?.consentimento_em || !profile.onboarding_concluido) {
     return NextResponse.json({ error: "Conclua seu cadastro antes." }, { status: 403 });
   }
-  // Busca real: assinatura ativa ou saldo (créditos de boas-vindas
-  // liberam o trial). Sem saldo a edge nem é chamada — aqui já devolve
-  // erro de créditos pra UI mostrar o upsell "Gostou? Assine!".
-  // Admin burla (replay/testes).
-  if (profile.role !== "admin") {
-    const { data: sub } = await session.supabase.from("subscriptions").select("status")
-      .eq("user_id", session.user.id).eq("status", "active").maybeSingle();
-    if (!sub) {
-      const { data: wallet } = await session.supabase.from("credit_wallets")
-        .select("saldo").eq("user_id", session.user.id).maybeSingle();
-      if (!wallet || wallet.saldo <= 0) {
-        return NextResponse.json(
-          { error: "Créditos insuficientes — assine um plano para usar o radar." },
-          { status: 403 },
-        );
-      }
-    }
-  }
-
   const raw = await request.text().catch(() => "");
   if (raw.length > 4_096) return NextResponse.json({ error: "Solicitação muito grande." }, { status: 413 });
   let value: unknown;
@@ -178,9 +159,10 @@ export async function POST(request: NextRequest) {
   }
 
   // Primeira busca de quem nunca assinou: serve ~20 estabelecimentos
-  // reais já salvos no banco (zero API), cobrando o custo normal de
-  // busca. Sem leads suficientes ou com saldo estourado entre a
-  // checagem e a reserva, cai no fluxo real abaixo.
+  // reais já salvos no banco (zero API externa). Com saldo cobra o
+  // custo normal; com zero créditos a vitrine sai grátis — a pessoa
+  // vê leads reais e o paywall fica nas ações (site/imagem/mensagem).
+  // Sem leads suficientes, cai no fluxo real abaixo.
   if (profile.role !== "admin") {
     const demo = await demoFirstSearch(admin, session.user.id, parsed.data);
     if (demo.kind === "job") {
@@ -192,6 +174,25 @@ export async function POST(request: NextRequest) {
         { error: "Créditos insuficientes — assine um plano para usar o radar." },
         { status: 403 },
       );
+    }
+  }
+
+  // Busca real (provedor): assinatura ativa ou saldo (créditos de
+  // boas-vindas liberam o trial). Sem saldo a edge nem é chamada —
+  // devolve erro de créditos pra UI mostrar o upsell "Gostou? Assine!".
+  // Admin burla (replay/testes).
+  if (profile.role !== "admin") {
+    const { data: sub } = await session.supabase.from("subscriptions").select("status")
+      .eq("user_id", session.user.id).eq("status", "active").maybeSingle();
+    if (!sub) {
+      const { data: wallet } = await session.supabase.from("credit_wallets")
+        .select("saldo").eq("user_id", session.user.id).maybeSingle();
+      if (!wallet || wallet.saldo <= 0) {
+        return NextResponse.json(
+          { error: "Créditos insuficientes — assine um plano para usar o radar." },
+          { status: 403 },
+        );
+      }
     }
   }
 
