@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowDown, ArrowUp, CheckCircle2, ExternalLink, Eye, Film, Globe, Loader2, Plus, Save, X } from "lucide-react";
+import { ArrowDown, ArrowUp, CheckCircle2, ExternalLink, Eye, Film, Globe, Loader2, Monitor, Plus, Save, X } from "lucide-react";
 import { LANDING_LANGS, landingContentSchema, type LandingContent, type ShowcaseSite } from "@/lib/landing-content";
 
 const LANGUAGE = { pt: "Português", en: "English", es: "Español", fr: "Français", de: "Deutsch", it: "Italiano" };
