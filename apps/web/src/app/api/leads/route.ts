@@ -60,6 +60,28 @@ const leadSchema = z.object({
   dados: z.record(z.string(), z.unknown()).optional(),
 });
 
+/** Lista os leads do usuário — seletor do estúdio (posts/sites/apps). */
+export async function GET() {
+  const session = await verifiedSession();
+  if (!session) return NextResponse.json({ error: "Entre novamente." }, { status: 401 });
+  const { data } = await session.supabase.from("leads")
+    .select("id,nome,categoria,cidade,instagram,imagem,dados")
+    .order("created_at", { ascending: false }).limit(300);
+  const leads = (data ?? []).map((l) => {
+    const ig = (l.dados as Record<string, unknown> | null)?.ig as Record<string, unknown> | undefined;
+    return {
+      id: l.id as string,
+      nome: l.nome as string,
+      categoria: l.categoria as string | null,
+      cidade: l.cidade as string | null,
+      instagram: l.instagram as string | null,
+      imagem: l.imagem as string | null,
+      igFoto: typeof ig?.foto === "string" ? ig.foto : null,
+    };
+  });
+  return NextResponse.json({ leads }, { headers: { "Cache-Control": "no-store" } });
+}
+
 export async function POST(request: NextRequest) {
   if (!allowedOrigin(request.headers.get("origin"))) {
     return NextResponse.json({ error: "Origem não permitida." }, { status: 403 });

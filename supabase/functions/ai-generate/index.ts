@@ -3262,11 +3262,23 @@ Deno.serve(async (req) => {
           .replace(/(https?:\/\/\S+)\s+\1/g, "$1");
       }
 
+      // Posts: fotos do Instagram do estabelecimento (handle no contexto)
+      // pra web compor os slides com imagem real. Cache de 7d no ig_cache.
+      let fotosIg: string[] | undefined;
+      if (action === "generate_post") {
+        const igH = asString(context.ig, 60)?.replace(/^@/, "").trim();
+        if (igH) {
+          const media = await igMediaCached(igH).catch(() => null);
+          if (media?.images?.length) fotosIg = media.images.slice(0, 6);
+        }
+      }
+
       return json({
         conteudo,
         imagens: images.length > 0 ? images : undefined,
         modelo,
         creditosCobrados: reservation.cost,
+        fotosIg,
       });
     } catch (err) {
       // Qualquer falha após a reserva devolve os créditos — só segura

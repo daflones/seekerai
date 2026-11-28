@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Lock } from "lucide-react";
 import { requireSession } from "@/lib/auth/session";
-import { StudioStudio } from "@/components/studio-studio";
+import { StudioHub } from "@/components/studio-hub";
 import { getLocale } from "@/lib/i18n";
 import { getMessages } from "@/lib/i18n/messages";
 import { planAllowsPaidFeatures, userPlanSlug } from "@/lib/plans/capabilities";
@@ -17,14 +17,15 @@ export default async function CriarPage() {
       .eq("user_id", user.id).eq("status", "active").limit(1),
     userPlanSlug(supabase, user.id),
   ]);
-  const t = getMessages(loc.lang).studio;
+  const msgs = getMessages(loc.lang);
+  const t = msgs.studio;
 
   return <>
     <span className="eyebrow">{t.eyebrow}</span>
     <h1>{t.title}<span className="gradient-text">{t.dot}</span></h1>
     <p className="private-intro">{t.intro}</p>
     {profile.role === "admin" || planAllowsPaidFeatures(planSlug)
-      ? <StudioStudio t={t} lang={loc.lang} trial={!(subs ?? []).length}
+      ? <StudioHub t={t} leadT={msgs.lead} lang={loc.lang} trial={!(subs ?? []).length}
           dailyActive={false} />
       : <div className="site-soon">
           <span className="site-soon-badge"><Lock size={13} />{t.lockBadge}</span>

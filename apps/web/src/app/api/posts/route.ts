@@ -8,22 +8,67 @@ import { supabasePublicConfig } from "@/lib/auth/config";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { refundCreditAction } from "@/lib/billing/refund";
 import { POST_PRESETS, postBriefFor, type PostPreset } from "@/lib/posts/presets";
-import { pickLayout, sanitizePalette, slideElement, type PostSlide } from "@/lib/posts/render";
+import { buildSpec, sanitizePalette, sanitizeSpec, type PostSpec, type SlideSpec } from "@/lib/posts/layout";
+import { slideElement } from "@/lib/posts/render";
 
-// Gerador de posts (Instagram/WhatsApp) por lead: a IA escreve a copy
-// (slides + legenda + paleta) via ação generate_post (2 créditos, cobrada
-// na edge) e aqui os slides viram PNG determinístico com a foto real do
-// estabelecimento — carrossel até 6, feed 1:1 e portrait 4:5.
+// Gerador de posts (Instagram/WhatsApp) por lead ou direto do estúdio:
+// a IA escreve a copy (slides + legenda + paleta) via generate_post
+// (2 créditos, cobrada na edge) e aqui os slides viram PNG determinístico.
+// O PostSpec editável vai junto no conteúdo — o editor visual do estúdio
+// trabalha em cima dele e PUT re-renderiza depois da edição.
+
+const IMG_RE = /^https?:\/\/[^\s"'<>]+$/i;
+const IG_RE = /^[a-z0-9._]{1,30}$/i;
 
 const bodySchema = z.object({
-  leadId: z.string().uuid(),
+  leadId: z.string().uuid().optional(),
   preset: z.enum(POST_PRESETS).optional(),
   prompt: z.string().max(2000).optional(),
   formato: z.enum(["feed", "portrait", "carousel"]).default("feed"),
   slides: z.number().int().min(2).max(6).optional(),
+  ig: z.string().max(60).optional(),
+  refImages: z.array(z.string().max(1200)).max(3).optional(),
+  biz: z.object({
+    nome: z.string().trim().min(2).max(120),
+    nicho: z.string().trim().max(120).optional(),
+    cidade: z.string().trim().max(120).optional(),
+  }).optional(),
+  lang: z.string().max(10).optional(),
 });
 
 const BUCKET = "site-assets";
+
+/** Últimas fotos do perfil do Instagram via ScrapeCreators (mesma API das edges). */
+async function igPhotos(handle: string): Promise<string[]> {
+  const key = process.env.SCRAPECREATORS_API_KEY;
+  if (!key) return [];
+  try {
+    const res = await fetch(
+      `https://api.scrapecreators.com/v1/instagram/user/posts?handle=${encodeURIComponent(handle)}`,
+      { headers: { "x-api-key": key, accept: "application/json" }, signal: AbortSignal.timeout(20_000) },
+    );
+    if (!res.ok) return [];
+    const d = await res.json().catch(() => null) as { posts?: unknown[] } | null;
+    const nodes = (Array.isArray(d?.posts) ? d!.posts : [])
+      .map((p) => (p && typeof p === "object" ? (p as Record<string, unknown>).node ?? p : null))
+      .filter((p): p is Record<string, unknown> => Boolean(p));
+    const out: string[] = [];
+    const push = (v: unknown) => {
+      if (typeof v === "string" && IMG_RE.test(v) && out.length < 6 && !out.includes(v)) out.push(v);
+    };
+    for (const n of nodes) {
+      const kids = (n.edge_sidecar_to_children as { edges?: { node?: Record<string, unknown> }[] } | undefined)?.edges;
+      if (Array.isArray(kids) && kids.length) {
+        for (const k of kids) push(k.node?.display_url);
+      } else {
+        push(n.display_url ?? n.thumbnail_src);
+      }
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
 
 async function photoToDataUrl(url: string): Promise<string | null> {
   try {
@@ -39,6 +84,19 @@ async function photoToDataUrl(url: string): Promise<string | null> {
   }
 }
 
+/** Renderiza um SlideSpec — foto remota vira data URL (satori não baixa). */
+async function renderSlidePng(
+  s: SlideSpec, palette: PostSpec["palette"], biz: string,
+  index: number, total: number, W: number, H: number,
+): Promise<Buffer> {
+  let photo = s.photo ?? null;
+  if (photo && photo.startsWith("http")) {
+    photo = (await photoToDataUrl(photo)) ?? null;
+  }
+  const el = slideElement({ ...s, photo }, palette, biz, index, total, W, H);
+  return Buffer.from(await new ImageResponse(el, { width: W, height: H }).arrayBuffer());
+}
+
 export async function POST(request: NextRequest) {
   if (!allowedOrigin(request.headers.get("origin"))) {
     return NextResponse.json({ error: "Origem não permitida." }, { status: 403 });
@@ -47,7 +105,7 @@ export async function POST(request: NextRequest) {
   if (!session) return NextResponse.json({ error: "Entre novamente." }, { status: 401 });
 
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
-  if (!parsed.success || (!parsed.data.preset && !parsed.data.prompt?.trim())) {
+  if (!parsed.success || (!parsed.data.preset && !parsed.data.prompt?.trim() && !parsed.data.biz)) {
     return NextResponse.json({ error: "Escolha um formato de post ou descreva o que quer." }, { status: 400 });
   }
   const { leadId, preset, prompt, formato } = parsed.data;
@@ -58,23 +116,35 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Aguarde antes de tentar novamente." }, { status: 429 });
   }
 
-  // O lead é do usuário (RLS) — a copy sai com os dados dele.
-  const { data: lead } = await session.supabase
-    .from("leads").select("*").eq("id", leadId).eq("user_id", session.user.id).maybeSingle();
-  if (!lead) return NextResponse.json({ error: "Lead não encontrado." }, { status: 404 });
-
-  // Fotos reais disponíveis: Maps, Instagram e assets do site gerado.
-  const dados = (lead.dados ?? {}) as Record<string, unknown>;
-  const ig = (dados.ig ?? {}) as Record<string, unknown>;
+  // Negócio: lead do usuário (RLS) ou dados digitados no estúdio.
+  let biz: { nome: string; nicho: string; cidade: string; telefone: string | null; site: string | null; instagram: string | null; serviceSlug: string; businessRef: string } | null = null;
   const photoUrls = new Set<string>();
   const addUrl = (u: unknown) => {
-    if (typeof u === "string" && /^https?:\/\//.test(u) && !u.includes(".svg")) photoUrls.add(u);
+    if (typeof u === "string" && IMG_RE.test(u) && !u.includes(".svg")) photoUrls.add(u);
   };
-  addUrl(lead.imagem);
-  addUrl(ig.foto);
-  if (Array.isArray(dados.fotos)) dados.fotos.slice(0, 6).forEach(addUrl);
+  for (const u of parsed.data.refImages ?? []) addUrl(u);
+
   const admin = createSupabaseAdminClient();
-  {
+  let ig = (parsed.data.ig ?? "").replace(/^@/, "").trim().toLowerCase();
+  if (!IG_RE.test(ig)) ig = "";
+
+  if (leadId) {
+    const { data: lead } = await session.supabase
+      .from("leads").select("*").eq("id", leadId).eq("user_id", session.user.id).maybeSingle();
+    if (!lead) return NextResponse.json({ error: "Lead não encontrado." }, { status: 404 });
+    const dados = (lead.dados ?? {}) as Record<string, unknown>;
+    const igd = (dados.ig ?? {}) as Record<string, unknown>;
+    biz = {
+      nome: lead.nome ?? "", nicho: lead.categoria ?? "negócio local",
+      cidade: [lead.cidade, lead.uf].filter(Boolean).join(" - "),
+      telefone: lead.telefone ?? null, site: lead.site ?? null,
+      instagram: lead.instagram ?? null,
+      serviceSlug: "social", businessRef: lead.id,
+    };
+    addUrl(lead.imagem);
+    addUrl(igd.foto);
+    if (Array.isArray(dados.fotos)) dados.fotos.slice(0, 6).forEach(addUrl);
+    // Assets do site já gerado pro lead.
     const { data: sites } = await admin
       .from("sites").select("config").eq("lead_id", leadId).limit(2);
     for (const s of sites ?? []) {
@@ -83,7 +153,20 @@ export async function POST(request: NextRequest) {
         addUrl(m[0]);
       }
     }
+    if (!ig && lead.instagram) {
+      const h = String(lead.instagram).replace(/^.*instagram\.com\//, "").replace(/[/?].*$/, "").replace(/^@/, "").trim().toLowerCase();
+      if (IG_RE.test(h)) ig = h;
+    }
+  } else if (parsed.data.biz) {
+    const b = parsed.data.biz;
+    biz = {
+      nome: b.nome, nicho: b.nicho?.trim() || "negócio local",
+      cidade: b.cidade?.trim() ?? "", telefone: null, site: null,
+      instagram: ig ? `@${ig}` : null,
+      serviceSlug: "social", businessRef: `post-studio:${session.user.id}`,
+    };
   }
+  if (!biz) return NextResponse.json({ error: "Informe o estabelecimento." }, { status: 400 });
 
   // Copy via edge — a reserva de créditos acontece lá (generate_post).
   const requestRef = crypto.randomUUID();
@@ -102,19 +185,21 @@ export async function POST(request: NextRequest) {
       },
       body: JSON.stringify({
         action: "generate_post",
-        serviceSlug: lead.service_slug,
-        businessRef: lead.id,
+        serviceSlug: biz.serviceSlug,
+        businessRef: biz.businessRef,
         requestRef,
         prompt: promptParts.join(". ") || "Post de divulgação do estabelecimento",
+        lang: parsed.data.lang ?? "pt",
         context: {
           preset: preset ?? "livre",
           formato,
           slides: slideCount,
-          nome: lead.nome,
-          nicho: lead.categoria,
-          cidade: [lead.cidade, lead.uf].filter(Boolean).join(" - "),
-          telefone: lead.telefone,
-          site: lead.site,
+          nome: biz.nome,
+          nicho: biz.nicho,
+          cidade: biz.cidade,
+          telefone: biz.telefone,
+          site: biz.site,
+          ig: ig || undefined,
         },
       }),
       signal: AbortSignal.timeout(120_000),
@@ -125,7 +210,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Serviço indisponível no momento." }, { status: 500 });
   }
   const gen = (await upstream.json().catch(() => null)) as {
-    conteudo?: string; modelo?: string; error?: string; message?: string;
+    conteudo?: string; modelo?: string; fotosIg?: unknown; error?: string; message?: string;
   } | null;
   if (!upstream.ok || !gen?.conteudo) {
     await refundCreditAction(admin, session.user.id, requestRef);
@@ -135,7 +220,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  let postData: { slides: PostSlide[]; caption: string; hashtags: string; palette?: unknown };
+  let postData: { slides: { kicker?: string; title: string; text?: string; badge?: string }[]; caption: string; hashtags: string; palette?: unknown };
   try {
     postData = JSON.parse(gen.conteudo);
   } catch {
@@ -148,54 +233,137 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "A IA respondeu fora do formato — tente novamente." }, { status: 502 });
   }
   const palette = sanitizePalette(postData.palette);
+  if (Array.isArray(gen.fotosIg)) gen.fotosIg.slice(0, 6).forEach(addUrl);
 
-  // Fotos em data URL (satori não baixa remoto de forma confiável).
-  const photos: (string | null)[] = [];
-  for (const u of [...photoUrls].slice(0, 3)) {
-    const d = await photoToDataUrl(u);
-    if (d) photos.push(d);
-  }
+  // Fotos candidatas, por prioridade: referências do usuário → IG do @ →
+  // fotos do lead/site. O spec guarda URLs; na render viram data URL.
+  const refList = (parsed.data.refImages ?? []).filter((u) => IMG_RE.test(u));
+  const igPics = ig ? await igPhotos(ig) : [];
+  const photos = [...new Set([...refList, ...igPics, ...photoUrls])].slice(0, 8);
+  const spec = buildSpec(slides, palette, photos, formato);
 
   const W = 1080;
-  const H = formato === "portrait" ? 1350 : 1080;
+  const H = formato === "feed" ? 1080 : 1350;
   const ref = crypto.randomUUID().slice(0, 12);
   const images: string[] = [];
-  for (let i = 0; i < slides.length; i++) {
-    const photo = photos[i % Math.max(photos.length, 1)] ?? null;
-    const el = slideElement({
-      slide: slides[i], palette, photo,
-      bizName: lead.nome ?? "", index: i, total: slides.length,
-      width: W, height: H,
-      layout: pickLayout(i, slides.length, Boolean(photo)),
-    });
-    const png = Buffer.from(await new ImageResponse(el, { width: W, height: H }).arrayBuffer());
-    const path = `posts/${session.user.id}/${ref}/${i + 1}.png`;
-    const { error } = await admin.storage.from(BUCKET).upload(path, png, {
+  for (const [i, s] of spec.slides.entries()) {
+    const png = await renderSlidePng(s, palette, biz.nome, i, spec.slides.length, W, H).catch(() => null);
+    if (!png) continue;
+    const p = `posts/${session.user.id}/${ref}/${i + 1}.png`;
+    const { error } = await admin.storage.from(BUCKET).upload(p, png, {
       contentType: "image/png", upsert: true,
     });
     if (error) continue;
-    images.push(admin.storage.from(BUCKET).getPublicUrl(path).data.publicUrl);
+    images.push(admin.storage.from(BUCKET).getPublicUrl(p).data.publicUrl);
   }
   if (!images.length) {
     return NextResponse.json({ error: "Não foi possível montar o post." }, { status: 500 });
   }
 
+  const caption = typeof postData.caption === "string" ? postData.caption : "";
+  const hashtags = typeof postData.hashtags === "string" ? postData.hashtags : "";
   const conteudo = JSON.stringify({
-    images,
-    caption: typeof postData.caption === "string" ? postData.caption : "",
-    hashtags: typeof postData.hashtags === "string" ? postData.hashtags : "",
-    formato,
-    preset: preset ?? "livre",
+    images, caption, hashtags, formato,
+    preset: preset ?? "livre", spec, photos,
   });
-  const { data: output } = await session.supabase.from("lead_outputs").insert({
-    lead_id: leadId, user_id: session.user.id,
-    tipo: "generate_post", conteudo, modelo: gen.modelo ?? null,
-  }).select("id,tipo,modelo,created_at").single();
+
+  // Com lead: vira output permanente do lead. Sem lead (estúdio): retorna
+  // direto — a pessoa baixa na hora.
+  let output: { id: string; tipo: string; modelo: string | null; created_at: string } | null = null;
+  if (leadId) {
+    const { data } = await session.supabase.from("lead_outputs").insert({
+      lead_id: leadId, user_id: session.user.id,
+      tipo: "generate_post", conteudo, modelo: gen.modelo ?? null,
+    }).select("id,tipo,modelo,created_at").single();
+    output = data ?? null;
+  }
 
   return NextResponse.json({
-    images,
-    caption: postData.caption ?? "",
-    hashtags: postData.hashtags ?? "",
+    images, caption, hashtags, spec, photos,
     output: output ?? undefined,
   }, { headers: { "Cache-Control": "no-store" } });
+}
+
+/** Carrega um post salvo (spec + imagens) pro editor do estúdio. */
+export async function GET(request: NextRequest) {
+  const session = await verifiedSession();
+  if (!session) return NextResponse.json({ error: "Entre novamente." }, { status: 401 });
+  const id = request.nextUrl.searchParams.get("id") ?? "";
+  if (!id) return NextResponse.json({ error: "ID ausente." }, { status: 400 });
+  const { data: row } = await session.supabase.from("lead_outputs")
+    .select("id,lead_id,tipo,conteudo").eq("id", id).eq("tipo", "generate_post").maybeSingle();
+  if (!row) return NextResponse.json({ error: "Post não encontrado." }, { status: 404 });
+  let c: Record<string, unknown> = {};
+  try { c = JSON.parse(row.conteudo) as Record<string, unknown>; } catch { /* formato antigo */ }
+  return NextResponse.json({
+    id: row.id, leadId: row.lead_id,
+    images: Array.isArray(c.images) ? c.images : [],
+    caption: typeof c.caption === "string" ? c.caption : "",
+    hashtags: typeof c.hashtags === "string" ? c.hashtags : "",
+    formato: typeof c.formato === "string" ? c.formato : "feed",
+    spec: c.spec ?? null,
+    photos: Array.isArray(c.photos) ? c.photos : [],
+  });
+}
+
+/** Re-renderiza um spec editado no estúdio e atualiza o post salvo. */
+export async function PUT(request: NextRequest) {
+  if (!allowedOrigin(request.headers.get("origin"))) {
+    return NextResponse.json({ error: "Origem não permitida." }, { status: 403 });
+  }
+  const session = await verifiedSession();
+  if (!session) return NextResponse.json({ error: "Entre novamente." }, { status: 401 });
+
+  const putSchema = z.object({
+    id: z.string().uuid().optional(),
+    spec: z.unknown(),
+    formato: z.enum(["feed", "portrait", "carousel"]).default("feed"),
+    biz: z.string().max(120).optional(),
+  });
+  const parsed = putSchema.safeParse(await request.json().catch(() => null));
+  const spec = parsed.success ? sanitizeSpec(parsed.data.spec) : null;
+  if (!parsed.success || !spec) {
+    return NextResponse.json({ error: "Layout inválido." }, { status: 400 });
+  }
+  const { id, formato } = parsed.data;
+
+  // Nome do negócio: do body ou do lead dono do output.
+  let nome = parsed.data.biz?.trim() ?? "";
+  let existing: Record<string, unknown> | null = null;
+  if (id) {
+    const { data: row } = await session.supabase.from("lead_outputs")
+      .select("id,lead_id,tipo,conteudo,leads(nome)")
+      .eq("id", id).eq("tipo", "generate_post").maybeSingle();
+    if (!row) return NextResponse.json({ error: "Post não encontrado." }, { status: 404 });
+    existing = row as unknown as Record<string, unknown>;
+    nome = nome || String((row.leads as { nome?: string } | null)?.nome ?? "");
+  }
+  if (!nome) nome = "SeekerAi";
+
+  const admin = createSupabaseAdminClient();
+  const W = 1080;
+  const H = formato === "feed" ? 1080 : 1350;
+  const ref = crypto.randomUUID().slice(0, 12);
+  const images: string[] = [];
+  for (const [i, s] of spec.slides.entries()) {
+    const png = await renderSlidePng(s, spec.palette, nome, i, spec.slides.length, W, H).catch(() => null);
+    if (!png) continue;
+    const p = `posts/${session.user.id}/${ref}/${i + 1}.png`;
+    const { error } = await admin.storage.from(BUCKET).upload(p, png, {
+      contentType: "image/png", upsert: true,
+    });
+    if (error) continue;
+    images.push(admin.storage.from(BUCKET).getPublicUrl(p).data.publicUrl);
+  }
+  if (!images.length) {
+    return NextResponse.json({ error: "Não foi possível montar o post." }, { status: 500 });
+  }
+
+  if (id && existing) {
+    let c: Record<string, unknown> = {};
+    try { c = JSON.parse(String(existing.conteudo)) as Record<string, unknown>; } catch { /* segue */ }
+    const conteudo = JSON.stringify({ ...c, images, spec, formato });
+    await session.supabase.from("lead_outputs").update({ conteudo }).eq("id", id);
+  }
+  return NextResponse.json({ images }, { headers: { "Cache-Control": "no-store" } });
 }

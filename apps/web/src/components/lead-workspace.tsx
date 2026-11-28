@@ -869,11 +869,14 @@ export function LeadWorkspace({ lead: initialLead, outputs: initialOutputs, serv
                 ))}
               </div>}
               {cap && <pre className="lead-output-text">{cap}</pre>}
-              {cap && <div className="lead-output-actions">
-                <button type="button" className="button button-glass button-small" onClick={() => void copy(cap)}>
+              <div className="lead-output-actions">
+                {cap && <button type="button" className="button button-glass button-small" onClick={() => void copy(cap)}>
                   <Copy size={14} />{t.copy}
-                </button>
-              </div>}
+                </button>}
+                <a className="button button-glass button-small" href={`/app/criar?tab=posts&post=${o.id}`}>
+                  <Instagram size={14} />{t.postEdit}
+                </a>
+              </div>
             </>;
           })()}
           {(o.tipo === "sales_reply" || o.tipo === "deep_strategy" || o.tipo === "image_prompt") && <>
