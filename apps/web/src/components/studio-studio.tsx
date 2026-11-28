@@ -6,9 +6,10 @@ import {
   Loader2, Monitor, Paintbrush, Plus, RotateCcw, Smartphone, Globe, Trophy, X, AtSign,
 } from "lucide-react";
 import type { Messages } from "@/lib/i18n/messages";
-import type { Lang } from "@/lib/i18n/shared";
+import type { Lang, Locale } from "@/lib/i18n/shared";
 import { GenActivity, type GenEvent } from "./gen-activity";
 import { isCreditsError, OutOfCredits } from "./out-of-credits";
+import { UpgradeModal } from "./upgrade-modal";
 
 type T = Messages["studio"];
 type Target = "web" | "mobile";
@@ -44,7 +45,7 @@ function guessName(prompt: string): string {
   return clean.length > 60 ? `${clean.slice(0, 57)}…` : clean;
 }
 
-export function StudioStudio({ t, lang = "pt", trial = false, dailyActive = true }: { t: T; lang?: Lang; trial?: boolean; dailyActive?: boolean }) {
+export function StudioStudio({ t, lang = "pt", loc, trial = false, dailyActive = true }: { t: T; lang?: Lang; loc: Locale; trial?: boolean; dailyActive?: boolean }) {
   const [target, setTarget] = useState<Target>("web");
   const [prompt, setPrompt] = useState("");
   const [refs, setRefs] = useState<Ref[]>([]);
@@ -54,10 +55,16 @@ export function StudioStudio({ t, lang = "pt", trial = false, dailyActive = true
   const [running, setRunning] = useState(false);
   const [live, setLive] = useState<LiveState | null>(null);
   const [error, setError] = useState("");
+  const [paywallOpen, setPaywallOpen] = useState(false);
   const [project, setProject] = useState<Project | null>(null);
   const [history, setHistory] = useState<Project[]>([]);
   const [publishing, setPublishing] = useState(false);
   const [copied, setCopied] = useState(false);
+  // Falha por saldo na geração (site/app): abre o modal de oferta —
+  // a pessoa paga ali sem sair do estúdio.
+  useEffect(() => {
+    if (error && isCreditsError(error)) setPaywallOpen(true);
+  }, [error]);
   const [preview, setPreview] = useState<Target | null>(null);
   const [wonOpen, setWonOpen] = useState(false);
   const [wonBusy, setWonBusy] = useState(false);
@@ -411,6 +418,9 @@ export function StudioStudio({ t, lang = "pt", trial = false, dailyActive = true
       {error && (isCreditsError(error)
         ? <OutOfCredits lang={lang} trial={trial} expired={trial && !dailyActive} />
         : <p className="auth-error" role="alert">{error}</p>)}
+      {paywallOpen && <UpgradeModal loc={loc}
+        onClose={() => setPaywallOpen(false)}
+        onPaid={() => setPaywallOpen(false)} />}
     </div>
 
     {/* Resultado: toolbar + moldura de dispositivo */}

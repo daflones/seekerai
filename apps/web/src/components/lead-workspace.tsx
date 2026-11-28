@@ -17,6 +17,7 @@ import { callingCodeFor, toE164 } from "@/lib/phone";
 import { LeadAssistant } from "./lead-assistant";
 import { GenActivity, type GenEvent } from "./gen-activity";
 import { isCreditsError, OutOfCredits } from "./out-of-credits";
+import { UpgradeModal } from "./upgrade-modal";
 
 interface OutputRow {
   id: string;
@@ -70,7 +71,14 @@ export function LeadWorkspace({ lead: initialLead, outputs: initialOutputs, serv
     });
   }
   const [error, setError] = useState("");
+  const [paywallOpen, setPaywallOpen] = useState(false);
   const [notice, setNotice] = useState("");
+  // Qualquer ação que falha por saldo (site, mensagem, imagem, post)
+  // abre o modal de oferta — a pessoa paga ali sem sair do lead.
+  useEffect(() => {
+    if (error && isCreditsError(error)) setPaywallOpen(true);
+  }, [error]);
+  const loc = { lang, currency, region: currency === "brl" ? "BR" : "US", isBrazil: currency === "brl" };
   // Imagens de referência anexadas pelo usuário (até 5) — viram fotos
   // reais no pipeline do site junto com Maps/Instagram.
   const [refImgs, setRefImgs] = useState<string[]>([]);
@@ -587,6 +595,9 @@ export function LeadWorkspace({ lead: initialLead, outputs: initialOutputs, serv
     {error && (isCreditsError(error)
       ? <OutOfCredits lang={lang} trial={trial} expired={trial && !dailyActive} />
       : <p role="alert" className="auth-error">{error}</p>)}
+    {paywallOpen && <UpgradeModal loc={loc}
+      onClose={() => setPaywallOpen(false)}
+      onPaid={() => router.refresh()} />}
     {notice && <p role="status" className="notice-ok"><Sparkles size={14} />{notice}</p>}
     {siteActivity && <GenActivity events={siteActivity.eventos} running lang={lang} />}
 

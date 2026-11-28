@@ -9,11 +9,12 @@ import {
   AtSign, Check, Copy, Download, ImagePlus, Loader2, Sparkles, Upload,
 } from "lucide-react";
 import type { Messages } from "@/lib/i18n/messages";
-import type { Lang } from "@/lib/i18n/shared";
+import type { Lang, Locale } from "@/lib/i18n/shared";
 import type { PostSpec } from "@/lib/posts/layout";
 import { POST_PRESETS, type PostPreset } from "@/lib/posts/presets";
 import { PostEditor } from "./post-editor";
 import { isCreditsError, OutOfCredits } from "./out-of-credits";
+import { UpgradeModal } from "./upgrade-modal";
 
 type T = Messages["studio"];
 type LT = Messages["lead"];
@@ -30,8 +31,8 @@ interface GenResult {
 const igHandleFrom = (v: string) =>
   v.replace(/^https?:\/\/(www\.)?instagram\.com\//i, "").replace(/[/?].*$/, "").replace(/^@/, "").trim();
 
-export function PostStudio({ t, lt, lang, trial = false, dailyActive = true }: {
-  t: T; lt: LT; lang: Lang; trial?: boolean; dailyActive?: boolean;
+export function PostStudio({ t, lt, lang, loc, trial = false, dailyActive = true }: {
+  t: T; lt: LT; lang: Lang; loc: Locale; trial?: boolean; dailyActive?: boolean;
 }) {
   const [leads, setLeads] = useState<LeadOpt[]>([]);
   const [leadId, setLeadId] = useState("");
@@ -48,6 +49,7 @@ export function PostStudio({ t, lt, lang, trial = false, dailyActive = true }: {
   const [busy, setBusy] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState("");
+  const [paywallOpen, setPaywallOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [result, setResult] = useState<GenResult | null>(null);
   const [editedSpec, setEditedSpec] = useState<PostSpec | null>(null);
@@ -118,7 +120,7 @@ export function PostStudio({ t, lt, lang, trial = false, dailyActive = true }: {
       });
       const d = await r.json();
       if (!r.ok) {
-        if (isCreditsError(String(d.error ?? d.message ?? ""))) { setError("__credits"); return; }
+        if (isCreditsError(String(d.error ?? d.message ?? ""))) { setError("__credits"); setPaywallOpen(true); return; }
         setError(typeof d.error === "string" ? d.error : t.postFail);
         return;
       }
@@ -233,6 +235,9 @@ export function PostStudio({ t, lt, lang, trial = false, dailyActive = true }: {
           {busy ? <><Loader2 size={15} className="spin" /> {t.postGenning}</> : <><Sparkles size={15} /> {t.postGen} · {t.postCost}</>}
         </button>
         {error === "__credits" ? <OutOfCredits lang={lang} trial={trial} expired={trial && !dailyActive} /> : error && <p className="form-error">{error}</p>}
+        {paywallOpen && <UpgradeModal loc={loc}
+          onClose={() => setPaywallOpen(false)}
+          onPaid={() => setPaywallOpen(false)} />}
       </div>
 
       {/* Editor + resultado */}

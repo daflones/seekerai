@@ -7,7 +7,7 @@
 import { useState } from "react";
 import { Clapperboard, ImagePlus, Paintbrush, Shapes } from "lucide-react";
 import type { Messages } from "@/lib/i18n/messages";
-import type { Lang } from "@/lib/i18n/shared";
+import type { Lang, Locale } from "@/lib/i18n/shared";
 import { StudioStudio } from "./studio-studio";
 import { PostStudio } from "./post-studio";
 import { StudioEditor } from "./studio-editor";
@@ -21,11 +21,13 @@ interface Props {
   leadT: Messages["lead"];
   creationsT: Messages["creationsPage"];
   lang: Lang;
+  /** Locale completo (moeda/região) — o modal de oferta precisa. */
+  loc: Locale;
   trial?: boolean;
   dailyActive?: boolean;
 }
 
-export function StudioHub({ t, leadT, creationsT, lang, trial, dailyActive }: Props) {
+export function StudioHub({ t, leadT, creationsT, lang, loc, trial, dailyActive }: Props) {
   const [tab, setTab] = useState<Tab>(() => {
     if (typeof window === "undefined") return "apps";
     const p = new URLSearchParams(window.location.search).get("tab") ?? "";
@@ -63,8 +65,8 @@ export function StudioHub({ t, leadT, creationsT, lang, trial, dailyActive }: Pr
           <Shapes size={14} /> {creationsT.title}
         </button>
       </div>
-      {tab === "apps" && <StudioStudio t={t} lang={lang} trial={trial} dailyActive={dailyActive} />}
-      {tab === "posts" && <PostStudio t={t} lt={leadT} lang={lang} trial={trial} dailyActive={dailyActive} />}
+      {tab === "apps" && <StudioStudio t={t} lang={lang} loc={loc} trial={trial} dailyActive={dailyActive} />}
+      {tab === "posts" && <PostStudio t={t} lt={leadT} lang={lang} loc={loc} trial={trial} dailyActive={dailyActive} />}
       {tab === "editor" && <StudioEditor t={t} onEditPost={openPostEditor} />}
       {tab === "creations" && <UserCreations t={creationsT} lang={lang} />}
     </>

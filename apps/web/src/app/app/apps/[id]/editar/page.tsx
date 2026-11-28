@@ -44,6 +44,7 @@ export default async function EditAppPage({ params }: { params: Promise<{ id: st
     nome={project.nome ?? "App"}
     lang={loc.lang}
     t={t}
+    loc={loc}
     apiPath={`/api/apps/${id}/edit`}
     backHref="/app/criar?tab=editor"
     siteHref={project.site_slug ? `/site/${project.site_slug}` : null}

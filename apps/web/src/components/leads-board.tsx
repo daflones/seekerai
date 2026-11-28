@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { callAction, fmtCompact, igHandle, igUrl, LEAD_STATUS, placeImageSrc, type LeadRow } from "@/lib/app-client";
 import { isCreditsError, OutOfCredits } from "./out-of-credits";
+import { UpgradeModal } from "./upgrade-modal";
 import { GenActivity, type GenEvent } from "./gen-activity";
 import { promptFor } from "@/lib/ai-prompts";
 import { getMessages, type Messages } from "@/lib/i18n/messages";
@@ -60,7 +61,13 @@ export function LeadsBoard({ initialLeads, serviceNames, serviceActions, costs, 
   const [page, setPage] = useState(0);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [paywallOpen, setPaywallOpen] = useState(false);
   const [notices, setNotices] = useState<Record<string, string>>({});
+  // Geração em lote falhou por saldo → modal de oferta na hora.
+  useEffect(() => {
+    if (error && isCreditsError(error)) setPaywallOpen(true);
+  }, [error]);
+  const loc = { lang, currency, region: currency === "brl" ? "BR" : "US", isBrazil: currency === "brl" };
   const [wonLead, setWonLead] = useState<LeadRow | null>(null);
   const [wonValue, setWonValue] = useState("");
   const [siteJobs, setSiteJobs] = useState<Record<string, { progresso: number; etapa: string | null; eventos: GenEvent[] }>>({});
@@ -267,6 +274,9 @@ export function LeadsBoard({ initialLeads, serviceNames, serviceActions, costs, 
     {error && (isCreditsError(error)
       ? <OutOfCredits lang={lang} trial={trial} expired={trial && !dailyActive} />
       : <p role="alert" className="auth-error">{error}</p>)}
+    {paywallOpen && <UpgradeModal loc={loc}
+      onClose={() => setPaywallOpen(false)}
+      onPaid={() => setPaywallOpen(false)} />}
     {visible.length === 0 && <p className="seek-empty">{t.noneHere}</p>}
 
     <div className="lead-grid">

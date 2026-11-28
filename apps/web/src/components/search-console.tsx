@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import { fmtCompact, igHandle, igUrl, placeImageSrc, type PlaceResult } from "@/lib/app-client";
 import { isCreditsError, OutOfCredits } from "./out-of-credits";
-import { SearchPaywall } from "./search-paywall";
+import { UpgradeModal } from "./upgrade-modal";
 import { clearPendingSearch, readPendingSearch, writePendingSearch } from "./pending-search-resume";
 import { formatPotential, potentialEstimate } from "@/lib/catalog";
 import { cityGroupsFor, nicheGroupsFor, serviceCategory, serviceName } from "@/lib/catalog-i18n";
@@ -326,6 +326,9 @@ export function SearchConsole({
         resumeTries.current = 0;
         clearPendingSearch();
         setBusy(false);
+        // Saldo zerado (ex.: 2ª busca sem plano): o modal de oferta abre
+        // direto — paga ali sem sair da tela.
+        if (isCreditsError(msg)) setUpgradeOpen(true);
         setError(msg);
         return;
       }
@@ -610,26 +613,11 @@ export function SearchConsole({
       </>}
     </div>}
 
-    {upgradeOpen && <div className="pix-overlay" role="dialog" aria-modal="true" aria-label={t.tutT}
-      onClick={() => setUpgradeOpen(false)}>
-      <section className="pix-panel pix-modal seek-upgrade" onClick={(e) => e.stopPropagation()}>
-        <button type="button" className="pix-close" aria-label={t.tutClose} onClick={() => setUpgradeOpen(false)}>×</button>
-        <div className="seek-tut seek-tut-offer">
-          <p className="seek-tut-title">{t.upT}</p>
-          <p className="seek-tut-sub">{t.upS}</p>
-          <p className="seek-tut-steps">{t.tutT}</p>
-          <ol>
-            <li><span className="seek-tut-num">1</span><span>{t.tutS1}</span></li>
-            <li><span className="seek-tut-num">2</span><span>{t.tutS2}</span></li>
-            <li><span className="seek-tut-num">3</span><span>{t.tutS3}</span></li>
-          </ol>
-          <SearchPaywall loc={locale} t={{ payHow: t.payHow, buyNow: t.buyNow }}
-            initialOpen={planIntent ? `plan:${planIntent}` : null}
-            beforeCheckout={() => writePendingSearch({ service, niche, city, refine })}
-            onPaid={() => { setUpgradeOpen(false); void doSearch(); }} />
-        </div>
-      </section>
-    </div>}
+    {upgradeOpen && <UpgradeModal loc={locale}
+      initialOpen={planIntent ? `plan:${planIntent}` : null}
+      beforeCheckout={() => writePendingSearch({ service, niche, city, refine })}
+      onClose={() => setUpgradeOpen(false)}
+      onPaid={() => void doSearch()} />}
 
     {busy && slow && <div className="seek-slow" role="status">
       <div className="seek-slow-text">

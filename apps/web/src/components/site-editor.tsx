@@ -9,6 +9,8 @@ import {
 } from "lucide-react";
 import { callAction } from "@/lib/app-client";
 import { isCreditsError, OutOfCredits } from "./out-of-credits";
+import { UpgradeModal } from "./upgrade-modal";
+import type { Locale } from "@/lib/i18n/shared";
 import type grapesjs from "grapesjs";
 import type { Component } from "grapesjs";
 import "grapesjs/dist/css/grapes.min.css";
@@ -133,10 +135,12 @@ interface Selected { name: string; tag: string; w: number; h: number; isRoot: bo
 // selecionado. Salva o HTML final em config.html — o /site serve via
 // iframe como tipo "custom". `apiPath` permite reutilizar o editor pra
 // apps do estúdio (salva em studio_projects em vez de sites).
-export function SiteEditor({ slug, nome, lang, t, apiPath, backHref, siteHref, initialDevice }: {
+export function SiteEditor({ slug, nome, lang, t, apiPath, backHref, siteHref, initialDevice, loc }: {
   slug: string; nome: string; lang: string; t: T;
   apiPath?: string; backHref?: string; siteHref?: string | null;
   initialDevice?: Device;
+  /** Locale completo — o modal de oferta (IA sem saldo) precisa. */
+  loc: Locale;
 }) {
   const editUrl = apiPath ?? `/api/sites/${slug}/edit`;
   const holder = useRef<HTMLDivElement>(null);
@@ -797,6 +801,9 @@ export function SiteEditor({ slug, nome, lang, t, apiPath, backHref, siteHref, i
             {aiBusy && <div className="se-ai-msg is-ai"><Loader2 size={13} className="spin" /></div>}
           </div>
           {aiNoCredits && <OutOfCredits lang={lang} />}
+          {aiNoCredits && <UpgradeModal loc={loc}
+            onClose={() => setAiNoCredits(false)}
+            onPaid={() => setAiNoCredits(false)} />}
           {aiImgs.length > 0 && <div className="se-ai-imgs">
             {aiImgs.map((u) => <span key={u} className="se-ai-thumb">
               {/* eslint-disable-next-line @next/next/no-img-element */}
