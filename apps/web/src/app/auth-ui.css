@@ -1391,3 +1391,37 @@ a.lead-action { text-decoration: none; }
   .adm-onb-row { grid-template-columns: 1.2fr 1fr; row-gap: 6px; }
   .adm-onb-row.adm-onb-head { display: none; }
 }
+
+/* ── Ferramentas do admin (/admin/ferramentas) ── */
+.ft-panel { padding: 18px; }
+.ft-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 18px; }
+.ft-tabs button { display: inline-flex; align-items: center; gap: 7px; padding: 9px 14px; border-radius: 10px; border: 1px solid #b387d133; background: var(--panel); color: var(--muted); font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.ft-tabs button:hover { color: var(--white); border-color: var(--violet); }
+.ft-tabs button.is-on { background: var(--violet); color: #fff; border-color: transparent; }
+.ft-tool { display: grid; gap: 14px; }
+.ft-two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.ft-card { border: 1px solid var(--border); border-radius: 14px; padding: 16px; display: grid; gap: 10px; align-content: start; }
+.ft-card h3 { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.ft-drop { display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border: 1px dashed #b387d166; border-radius: 10px; color: var(--violet); font-size: 12.5px; font-weight: 650; cursor: pointer; width: fit-content; }
+.ft-drop:hover { background: #7c3aed14; }
+.ft-thumbs { display: flex; flex-wrap: wrap; gap: 8px; max-height: 240px; overflow-y: auto; }
+.ft-thumbs img { width: 92px; border-radius: 6px; border: 1px solid var(--border); display: block; }
+.ft-thumb-rm { position: relative; }
+.ft-thumb-rm button { position: absolute; top: 3px; right: 3px; background: #000a; border: 0; border-radius: 6px; color: #fff; padding: 3px; cursor: pointer; }
+.ft-report-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.ft-report-card { text-align: left; border: 1px solid var(--border); border-radius: 12px; padding: 14px; background: var(--panel); cursor: pointer; display: grid; gap: 4px; }
+.ft-report-card strong { font-size: 13.5px; color: var(--white); }
+.ft-report-card small { font-size: 11.5px; color: var(--muted); line-height: 1.4; }
+.ft-report-card.is-on { border-color: var(--violet); background: #7c3aed18; }
+.ft-pagegrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.ft-page { border: 1px solid var(--border); border-radius: 10px; padding: 8px; display: grid; gap: 6px; text-align: center; }
+.ft-page img { width: 100%; border-radius: 5px; }
+.ft-page small { color: var(--muted); font-size: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ft-page-ops { display: flex; justify-content: center; gap: 2px; }
+.ft-page-ops button { background: none; border: 1px solid transparent; border-radius: 6px; color: var(--muted); padding: 5px; cursor: pointer; }
+.ft-page-ops button:hover:not(:disabled) { color: var(--white); border-color: var(--border); }
+.ft-page-ops button:disabled { opacity: .3; cursor: default; }
+.ft-actions { display: flex; align-items: flex-end; gap: 14px; flex-wrap: wrap; }
+.ft-canvas-wrap { align-items: start; }
+.ft-canvas-wrap canvas { width: 100%; border-radius: 10px; border: 1px solid var(--border); }
+@media (max-width: 860px) { .ft-two, .ft-report-grid { grid-template-columns: 1fr; } }
