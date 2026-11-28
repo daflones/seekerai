@@ -39,6 +39,7 @@ const ACTIONS = new Set([
   "generate_app",
   "editor_assist",
   "enhance_reply",
+  "generate_post",
 ]);
 
 const TEXT_MODEL = optionalEnv("AI_TEXT_MODEL") ?? "openai/gpt-4o-mini";
@@ -389,6 +390,40 @@ function stripMarkdown(text: string): string {
     .trim();
 }
 
+/** Extrai e valida o JSON do post gerado: aceita resposta embrulhada em
+ *  fence ```json e exige o contrato mínimo (slides[] com title). Devolve
+ *  o JSON normalizado ou null quando irrecuperável. */
+function normalizePostJson(raw: string): string | null {
+  let text = raw.trim();
+  const fence = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  if (fence) text = fence[1].trim();
+  // Bloco {…} mais externo — pega do primeiro { ao último }.
+  const start = text.indexOf("{"), end = text.lastIndexOf("}");
+  if (start < 0 || end <= start) return null;
+  try {
+    const parsed = JSON.parse(text.slice(start, end + 1)) as Record<string, unknown>;
+    if (!Array.isArray(parsed.slides) || !parsed.slides.length) return null;
+    const slides = (parsed.slides as unknown[]).slice(0, 8).map((s) => {
+      const o = isRecord(s) ? s : {};
+      return {
+        kicker: asString(o.kicker, 80) || undefined,
+        title: asString(o.title, 160) || "",
+        text: asString(o.text, 320) || undefined,
+        badge: asString(o.badge, 40) || undefined,
+      };
+    }).filter((s) => s.title || s.text);
+    if (!slides.length) return null;
+    return JSON.stringify({
+      slides,
+      caption: asString(parsed.caption, 1200) || "",
+      hashtags: asString(parsed.hashtags, 500) || "",
+      palette: isRecord(parsed.palette) ? parsed.palette : undefined,
+    });
+  } catch {
+    return null;
+  }
+}
+
 function systemPromptFor(action: string, lang: string): string {
   const L = langName(lang);
   switch (action) {
@@ -452,6 +487,35 @@ function systemPromptFor(action: string, lang: string): string {
         "  formulários, lightbox) a menos que peçam explicitamente.",
         "- Mantenha o idioma dos textos que já existem no HTML.",
         `Responda a parte conversacional em ${L}.`,
+      ].join("\n");
+    case "generate_post":
+      return [
+        "Você é um social media manager premiado escrevendo posts para um",
+        "estabelecimento local. A copy sai curta, concreta e com gancho — feita",
+        "pra parar o scroll e converter cliente do bairro.",
+        "",
+        "SAÍDA OBRIGATÓRIA — um único JSON válido, sem markdown nem texto fora dele:",
+        '{"slides":[{"kicker":"...","title":"...","text":"...","badge":"..."}],',
+        '"caption":"...","hashtags":"...","palette":{"bg":"#hex","fg":"#hex","accent":"#hex"}}',
+        "",
+        '- "slides": array com EXATAMENTE a quantidade pedida no pedido',
+        "  (1 para post único; carrossel pede 3-6 — nunca menos que o pedido).",
+        "  CONTE os objetos do array antes de responder.",
+        "  Cada slide: kicker = frase-cabeça curta (ex.: \"PROMOÇÃO DA",
+        "  SEMANA\"), title = frase principal forte (máx ~60 chars), text = 1-2 frases",
+        '  de apoio (máx ~140 chars), badge = selo opcional curto (ex.: "-30%",',
+        "  \"2x1\") — omita badge quando não couber.",
+        "- Carrossel conta uma história: slide 1 gancho/promessa, intermediários",
+        "  detalham (benefícios, passos, cardápio), último fecha com CTA claro",
+        "  (chamar no WhatsApp, visitar, reservar).",
+        "- Nunca invente preços, datas ou promoções que o usuário não informou —",
+        "  use os números do pedido ou deixe genérico (\"confira condições\").",
+        '- "caption": legenda pronta pro Instagram (2-4 linhas + CTA), no idioma',
+        "  do estabelecimento.",
+        '- "hashtags": 6-10 hashtags relevantes separadas por espaço (#tag #tag).',
+        '- "palette": cores que combinam com o nicho/fotos — bg escuro ou claro',
+        "  consistente, fg legível sobre bg, accent chamativo pro CTA/selo.",
+        `Escreva tudo OBRIGATORIAMENTE em ${L}.`,
       ].join("\n");
     case "generate_image":
       return [
@@ -2865,7 +2929,7 @@ export async function handle(req: Request): Promise<Response> {
     };
     // Copy dirigida ao estabelecimento (abordagem de vendas) sai no idioma
     // do LEAD — derivado do país — não no idioma da interface do usuário.
-    if (action === "sales_reply") {
+    if (action === "sales_reply" || action === "generate_post") {
       const { data: leadRow } = await db.from("leads")
         .select("*").eq("id", businessRef).maybeSingle();
       if (leadRow) lang = siteLangFor(leadRow);
@@ -3010,6 +3074,20 @@ export async function handle(req: Request): Promise<Response> {
               ? "Reescreva o rascunho numa única mensagem pronta pra enviar."
               : "Escreva a melhor resposta possível pro cliente, pronta pra enviar.",
           ].filter(Boolean).join("\n\n")
+        : action === "generate_post"
+          ? [
+            `PEDIDO (${asString(context.formato, 40) === "carousel" ? `carrossel de ${String(context.slides ?? 4)} slides` : "post único, 1 slide"}): ${prompt}`,
+            asString(context.preset) ? `FORMATO/PRESET: ${asString(context.preset, 120)}` : "",
+            `QUANTIDADE EXATA DE SLIDES: ${String(context.slides ?? 1)} — gere exatamente esse número, nem mais nem menos`,
+            asString(context.nome) ? `ESTABELECIMENTO: ${asString(context.nome, 160)}` : "",
+            asString(context.nicho) ? `NICHO: ${asString(context.nicho, 120)}` : "",
+            asString(context.cidade) ? `CIDADE/BAIRRO: ${asString(context.cidade, 160)}` : "",
+            asString(context.telefone) ? `CONTATO: ${asString(context.telefone, 60)}` : "",
+            asString(context.site) ? `SITE: ${asString(context.site, 200)}` : "",
+            asString(context.extra) ? `DETALHES: ${asString(context.extra, 1500)}` : "",
+            "Escreva a copy pensando na persona local — cliente do bairro",
+            "que rola o feed e decide em segundos.",
+          ].filter(Boolean).join("\n")
         : action === "editor_assist"
           ? [
             `INSTRUÇÃO DO USUÁRIO: ${prompt}`,
@@ -3085,6 +3163,7 @@ export async function handle(req: Request): Promise<Response> {
             : action === "editor_assist" ? 8192
             : action === "enhance_reply" ? 1500
             : action === "sales_reply" ? 2000
+            : action === "generate_post" ? 2500
             : action === "deep_strategy" ? 4000
             : undefined,
           messages: [
@@ -3197,8 +3276,19 @@ export async function handle(req: Request): Promise<Response> {
 
       // Texto vivo pra chat/WhatsApp/tela: nunca renderiza markdown —
       // limpa os resíduos mesmo com o prompt proibindo.
-      if (conteudo && action !== "editor_assist") {
+      if (conteudo && action !== "editor_assist" && action !== "generate_post") {
         conteudo = stripMarkdown(conteudo);
+      }
+
+      // Post sai como JSON estrito — normaliza (extrai o bloco se o modelo
+      // embrulhou em ```json) e recusa resposta que não parseia, estornando
+      // a reserva em vez de cobrar por lixo.
+      if (action === "generate_post" && conteudo) {
+        conteudo = normalizePostJson(conteudo);
+        if (!conteudo) {
+          await settleAction(db, user.id, requestRef, "refunded");
+          throw httpError(502, "A IA respondeu fora do formato — tente novamente.");
+        }
       }
 
       // Abordagem vai pro WhatsApp — markdown [texto](url) vira literal

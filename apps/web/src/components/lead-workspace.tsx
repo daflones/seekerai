@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { callAction, fmtCompact, igHandle, igUrl, LEAD_STATUS, placeImageSrc, type LeadRow } from "@/lib/app-client";
 import { promptFor } from "@/lib/ai-prompts";
+import { POST_PRESETS, type PostFormat, type PostPreset } from "@/lib/posts/presets";
 import { formatMoney, type Currency, type Lang } from "@/lib/i18n/shared";
 import { getMessages, type Messages } from "@/lib/i18n/messages";
 import { callingCodeFor, toE164 } from "@/lib/phone";
@@ -19,7 +20,7 @@ import { isCreditsError, OutOfCredits } from "./out-of-credits";
 
 interface OutputRow {
   id: string;
-  tipo: "sales_reply" | "deep_strategy" | "generate_site" | "generate_image" | "image_prompt";
+  tipo: "sales_reply" | "deep_strategy" | "generate_site" | "generate_image" | "image_prompt" | "generate_post";
   conteudo: string;
   modelo: string | null;
   created_at: string;
@@ -53,6 +54,9 @@ export function LeadWorkspace({ lead: initialLead, outputs: initialOutputs, serv
   const [outputs, setOutputs] = useState(initialOutputs);
   const [notas, setNotas] = useState(initialLead.notas ?? "");
   const [imagePrompt, setImagePrompt] = useState("");
+  const [postFormat, setPostFormat] = useState<PostFormat>("feed");
+  const [postPreset, setPostPreset] = useState<PostPreset>("promo_semana");
+  const [postPrompt, setPostPrompt] = useState("");
   const [open, setOpen] = useState<Record<string, boolean>>({});
   // Uma flag por ação — site pode gerar em background enquanto a pessoa
   // gera imagem, estratégia ou mensagem ao mesmo tempo.
@@ -386,6 +390,45 @@ export function LeadWorkspace({ lead: initialLead, outputs: initialOutputs, serv
     setImagePrompt("");
     setBusyKey(kind, false);
     setNotice(kind === "image_prompt" ? t.promptDone : t.genDone);
+  }
+
+  // Posts: a rota /api/posts cobra a ação na edge, renderiza os PNGs
+  // com as fotos reais do lead e grava o output — aqui só entra na lista.
+  async function generatePost() {
+    if (isBusy("generate_post")) return;
+    setBusyKey("generate_post", true);
+    setError("");
+    setNotice("");
+    const res = await fetch("/api/posts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        leadId: lead.id,
+        preset: postPreset === "livre" ? undefined : postPreset,
+        prompt: postPrompt.trim() || undefined,
+        formato: postFormat,
+      }),
+    }).catch(() => null);
+    const data = res ? (await res.json().catch(() => null)) as {
+      images?: string[]; caption?: string; hashtags?: string;
+      output?: OutputRow; error?: string;
+    } | null : null;
+    if (!res?.ok || !data?.images?.length) {
+      setBusyKey("generate_post", false);
+      setError(data?.error ?? t.errNoContent);
+      return;
+    }
+    const conteudo = JSON.stringify({
+      images: data.images, caption: data.caption ?? "",
+      hashtags: data.hashtags ?? "", formato: postFormat, preset: postPreset,
+    });
+    if (data.output) {
+      setOutputs((list) => [{ ...data.output!, conteudo }, ...list]);
+      setOpen((o) => ({ ...o, [data.output!.id]: true }));
+    }
+    setPostPrompt("");
+    setBusyKey("generate_post", false);
+    setNotice(t.genDone);
   }
 
   async function patch(body: Record<string, unknown>): Promise<boolean> {
@@ -736,6 +779,40 @@ export function LeadWorkspace({ lead: initialLead, outputs: initialOutputs, serv
             </div>}
           </div>}
         </li>}
+
+        {canImage && <li className="lead-step is-active">
+          <div className="lead-step-head">
+            <span className="lead-step-num"><Instagram size={13} /></span>
+            <div><strong>{t.postT}</strong><small>{t.postHint}</small></div>
+          </div>
+          <div className="lead-step-body">
+            <div className="lead-post-fmts">
+              {(["feed", "portrait", "carousel"] as const).map((f) => (
+                <button key={f} type="button" className={postFormat === f ? "is-on" : ""}
+                  onClick={() => setPostFormat(f)}>
+                  {f === "feed" ? t.postFmtFeed : f === "portrait" ? t.postFmtPortrait : t.postFmtCarousel}
+                </button>
+              ))}
+            </div>
+            <div className="lead-post-presets">
+              {POST_PRESETS.map((k) => (
+                <button key={k} type="button" className={postPreset === k ? "is-on" : ""}
+                  onClick={() => setPostPreset(k)}>
+                  {t.postPresets[k]}
+                </button>
+              ))}
+            </div>
+            <textarea className="lead-post-prompt" rows={2} maxLength={2000}
+              value={postPrompt} placeholder={t.postPh}
+              onChange={(e) => setPostPrompt(e.target.value)} />
+            <button type="button" className="button button-primary button-small"
+              disabled={isBusy("generate_post")}
+              onClick={() => void generatePost()}>
+              {isBusy("generate_post") ? <Loader2 size={14} className="spin" /> : <Instagram size={14} />}
+              {isBusy("generate_post") ? t.postGenBusy : t.postGen}
+            </button>
+          </div>
+        </li>}
       </ol>
     </section>
 
@@ -775,6 +852,30 @@ export function LeadWorkspace({ lead: initialLead, outputs: initialOutputs, serv
               <Download size={14} />{t.downloadImg}
             </a>
           </div>}
+          {o.tipo === "generate_post" && (() => {
+            let post: { images?: string[]; caption?: string; hashtags?: string } | null = null;
+            try { post = JSON.parse(o.conteudo); } catch { /* formato antigo/inesperado */ }
+            const imgs = Array.isArray(post?.images) ? post!.images! : [];
+            const cap = [post?.caption, post?.hashtags].filter(Boolean).join("\n\n");
+            return <>
+              {imgs.length > 0 && <div className="lead-post-grid">
+                {imgs.map((u, i) => (
+                  <a key={u} href={u} download={`post-${o.id.slice(0, 8)}-${i + 1}.png`}
+                    target="_blank" rel="noopener noreferrer" className="lead-post-thumb">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={u} alt={`${OUTPUT_LABEL.generate_post} ${i + 1}`} />
+                    <span><Download size={12} /></span>
+                  </a>
+                ))}
+              </div>}
+              {cap && <pre className="lead-output-text">{cap}</pre>}
+              {cap && <div className="lead-output-actions">
+                <button type="button" className="button button-glass button-small" onClick={() => void copy(cap)}>
+                  <Copy size={14} />{t.copy}
+                </button>
+              </div>}
+            </>;
+          })()}
           {(o.tipo === "sales_reply" || o.tipo === "deep_strategy" || o.tipo === "image_prompt") && <>
             <pre className="lead-output-text">{o.conteudo}</pre>
             <div className="lead-output-actions">

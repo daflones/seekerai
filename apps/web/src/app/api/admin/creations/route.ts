@@ -88,6 +88,7 @@ export async function GET(request: NextRequest) {
     const lead = leadById.get(o.lead_id);
     const slug = (lead?.dados as { siteSlug?: string } | null)?.siteSlug ?? null;
     const kind = o.tipo === "generate_site" ? "site" : o.tipo === "generate_image" ? "image"
+      : o.tipo === "generate_post" ? "image"
       : TEXT_KINDS.has(o.tipo) ? "text" : null;
     if (!kind) continue;
     items.push({

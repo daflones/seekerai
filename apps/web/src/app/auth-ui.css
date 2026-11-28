@@ -337,6 +337,32 @@ a.lead-action { text-decoration: none; }
 .lead-won-input input { flex: 1; min-height: 46px; padding: 10px 12px; border: 1px solid #b387d133; background: var(--panel); color: var(--white); border-radius: 8px; font-size: 16px; }
 @media (max-width: 680px) { .lead-image-row { flex-direction: column; } }
 
+/* Posts por lead — presets e formatos (chips) + preview dos slides. */
+.lead-post-fmts, .lead-post-presets { display: flex; flex-wrap: wrap; gap: 6px; }
+.lead-post-fmts button, .lead-post-presets button {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 7px 12px; border-radius: 999px;
+  border: 1px solid #b387d133; background: var(--panel);
+  color: var(--muted); font-size: 11.5px; font-weight: 600; cursor: pointer;
+}
+.lead-post-fmts button:hover, .lead-post-presets button:hover { color: var(--white); border-color: var(--violet); }
+.lead-post-fmts button.is-on, .lead-post-presets button.is-on {
+  background: var(--violet); color: #fff; border-color: transparent;
+}
+.lead-post-prompt {
+  width: 100%; padding: 10px 12px; resize: vertical; min-height: 44px;
+  border: 1px solid #b387d133; background: var(--panel); color: var(--white);
+  border-radius: 8px; font-size: 13px; font-family: inherit;
+}
+.lead-post-prompt::placeholder { color: var(--muted); }
+.lead-post-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; }
+.lead-post-thumb { position: relative; display: block; border-radius: 10px; overflow: hidden; border: 1px solid var(--border); }
+.lead-post-thumb img { width: 100%; display: block; }
+.lead-post-thumb span {
+  position: absolute; right: 6px; bottom: 6px; display: flex;
+  background: #000a; border-radius: 6px; color: #fff; padding: 4px;
+}
+
 /* FancySelect dentro do formulário de busca do app */
 .seek-field .fancy-trigger { height: 44px; margin-top: 0; font-size: 14px; border: 1px solid #b387d133; background: var(--panel); border-radius: 8px; color: var(--white); }
 .seek-field .fancy-panel li button { font-size: 12px; }

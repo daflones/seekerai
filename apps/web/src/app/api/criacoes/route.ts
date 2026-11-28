@@ -69,6 +69,7 @@ export async function GET(request: NextRequest) {
     };
     if (o.tipo === "generate_site") items.push({ ...base, kind: "site", sub: "site" });
     else if (o.tipo === "generate_image") items.push({ ...base, kind: "image", sub: "image" });
+    else if (o.tipo === "generate_post") items.push({ ...base, kind: "image", sub: "post" });
     else if (TEXT_KINDS.has(o.tipo)) items.push({ ...base, kind: "text", sub: o.tipo });
   }
   for (const p of (projectsRes.data ?? []) as ProjectRow[]) {

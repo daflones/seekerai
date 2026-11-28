@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Check, ChevronLeft, ChevronRight, Copy, Download, ExternalLink,
-  Globe, Image as ImageIcon, Loader2, MessageSquareText, Monitor,
+  Globe, Image as ImageIcon, Instagram, Loader2, MessageSquareText, Monitor,
   Smartphone, Sparkles, FileText, Brain, Eye, Trophy,
 } from "lucide-react";
 import type { Messages } from "@/lib/i18n/messages";
@@ -96,6 +96,14 @@ export function UserCreations({ t, lang }: { t: T; lang: string }) {
     const content = await fetchContent(item.id);
     if (!content) return;
     const name = `${(item.leadName || "imagem").slice(0, 40).replace(/[^a-z0-9]+/gi, "-").toLowerCase()}.png`;
+    // Post: conteudo é JSON com images[] — baixa o primeiro slide.
+    if (item.sub === "post") {
+      try {
+        const post = JSON.parse(content) as { images?: string[] };
+        if (post.images?.[0]) window.open(post.images[0], "_blank", "noopener,noreferrer");
+      } catch { /* formato inesperado */ }
+      return;
+    }
     if (content.startsWith("data:")) {
       const a = document.createElement("a");
       a.href = content; a.download = name; a.click();
@@ -166,7 +174,8 @@ export function UserCreations({ t, lang }: { t: T; lang: string }) {
               {item.kind === "site" && <><Globe size={12} />{t.fSites}</>}
               {item.kind === "app" && <>{item.sub === "app_mobile" ? <Smartphone size={12} /> : <Monitor size={12} />}
                 {item.sub === "app_mobile" ? t.appMobile : t.appWeb}</>}
-              {item.kind === "image" && <><ImageIcon size={12} />{t.fImages}</>}
+              {item.kind === "image" && <>{item.sub === "post" ? <Instagram size={12} /> : <ImageIcon size={12} />}
+                {item.sub === "post" ? "Post" : t.fImages}</>}
               {item.kind === "text" && (() => {
                 const Icon = TEXT_ICONS[item.sub] ?? FileText;
                 return <><Icon size={12} />{textLabel(item.sub)}</>;
