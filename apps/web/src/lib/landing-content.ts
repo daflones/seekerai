@@ -32,6 +32,9 @@ export const landingContentSchema = z.object({
   video_urls: z.object({ pt: videoUrl.optional(), en: videoUrl.optional(), es: videoUrl.optional(), fr: videoUrl.optional(), de: videoUrl.optional(), it: videoUrl.optional() }).strict(),
   showcase_slugs: z.array(z.string().regex(/^[a-z0-9-]{2,80}$/)).max(8)
     .refine((slugs) => new Set(slugs).size === slugs.length, "Não repita um site."),
+  // Site publicado exibido no mockup do topo da landing (hero). Vazio =
+  // automático (mais recente do primeiro nicho / vitrine).
+  hero_slug: z.string().regex(/^[a-z0-9-]{2,80}$/).optional(),
 }).strict().refine((v) => !v.video_enabled || Object.values(v.video_urls).some(Boolean), {
   message: "Adicione pelo menos um vídeo antes de ativar.", path: ["video_urls"],
 });
@@ -39,5 +42,5 @@ export type LandingContent = z.infer<typeof landingContentSchema>;
 
 export function parseLandingContent(value: unknown): LandingContent {
   const parsed = landingContentSchema.safeParse(value);
-  return parsed.success ? parsed.data : { video_enabled: false, video_urls: {}, showcase_slugs: [] };
+  return parsed.success ? parsed.data : { video_enabled: false, video_urls: {}, showcase_slugs: [], hero_slug: undefined };
 }

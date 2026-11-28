@@ -176,7 +176,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ b
             <small className="lp-hero-note" {...P("hero.note")}>{T("hero.note", l.heroNote)}</small>
             {priceFrom && <span className="lp-price-from" {...P("hero.priceFrom")}>{T("hero.priceFrom", priceFrom)}</span>}
           </div>
-          <div {...P("hero.visual")}><LandingHeroVisual t={l} site={landing.nicheSites[0] ?? landing.sites[0] ?? null} {...ovPropsBag} /></div>
+          <div {...P("hero.visual")}><LandingHeroVisual t={l} site={landing.heroSite ?? landing.nicheSites[0] ?? landing.sites[0] ?? null} {...ovPropsBag} /></div>
         </div>
         <div className="container lp-audience"><span {...P("hero.audienceLabel")}>{T("hero.audienceLabel", h.madeFor)}</span><div>{[h.seg1, h.seg2, h.seg3, h.seg4].map((label, i) => <span key={label} {...P(`hero.aud${i + 1}`)}>{T(`hero.aud${i + 1}`, label)}</span>)}</div></div>
       </section>

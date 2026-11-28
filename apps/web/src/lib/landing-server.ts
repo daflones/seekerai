@@ -37,18 +37,27 @@ export async function publicLandingContent() {
     if (hit) nicheSites[hit[0]] = { slug: row.slug, name: row.nome };
   }
 
+  // Site em destaque no topo (hero) — escolha manual do admin; vazio cai
+  // pro automático (nicho mais recente / vitrine).
+  let heroSite: NicheSite = null;
+  if (content.hero_slug) {
+    const { data: hero } = await admin.from("sites").select("slug,nome")
+      .eq("slug", content.hero_slug).eq("publicado", true).maybeSingle();
+    if (hero) heroSite = { slug: hero.slug, name: hero.nome };
+  }
+
   // Sem curadoria manual, a vitrine cai para os sites publicados mais
   // recentes — já são públicos em /site/<slug>, então mostrar na landing
   // não expõe nada novo.
   if (!content.showcase_slugs.length) {
     const { data: latest } = await admin.from("sites").select("slug,nome")
       .eq("publicado", true).order("created_at", { ascending: false }).limit(8);
-    return { content, overrides, sites: (latest ?? []).map((row) => ({ slug: row.slug, name: row.nome })), nicheSites };
+    return { content, overrides, heroSite, sites: (latest ?? []).map((row) => ({ slug: row.slug, name: row.nome })), nicheSites };
   }
   const { data: rows } = await admin.from("sites").select("slug,nome")
     .eq("publicado", true).in("slug", content.showcase_slugs);
   const bySlug = new Map((rows ?? []).map((row) => [row.slug, { slug: row.slug, name: row.nome }]));
-  return { content, overrides, nicheSites, sites: content.showcase_slugs.flatMap((slug) => {
+  return { content, overrides, nicheSites, heroSite, sites: content.showcase_slugs.flatMap((slug) => {
     const site = bySlug.get(slug);
     return site ? [site] : [];
   }) };

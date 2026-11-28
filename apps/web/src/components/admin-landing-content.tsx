@@ -75,6 +75,28 @@ export function AdminLandingContent({ initial, sites }: { initial: LandingConten
         <p className="dash-hint">YouTube, Vimeo público ou arquivo HTTPS .mp4/.webm. Use vídeos com legendas no idioma correspondente.</p>
       </section>
       <section className="dash-panel">
+        <h2><Monitor size={18} /> Site em destaque no topo</h2>
+        <p className="dash-hint">O site exibido dentro do mockup de navegador no topo da landing. Vazio = automático (o site publicado mais recente do primeiro nicho, ou o primeiro da vitrine).</p>
+        <label className="editor-block-label">Site publicado (slug)
+          <input list="landing-sites" value={content.hero_slug ?? ""} maxLength={86} placeholder="automático"
+            onChange={(e) => {
+              const v = e.target.value.trim().replace(/^\/site\//, "");
+              setContent({ ...content, hero_slug: /^[a-z0-9-]{0,80}$/.test(v) && v ? v : undefined });
+              setNotice("");
+            }} />
+        </label>
+        {content.hero_slug && (() => {
+          const site = sites.find((s) => s.slug === content.hero_slug);
+          return <div className="landing-admin-preview">
+            <a className="landing-admin-preview-card" href={`/site/${content.hero_slug}`} target="_blank" rel="noopener noreferrer">
+              <span className="landing-admin-preview-bar"><span className="lp-browser-dots" aria-hidden="true"><i /><i /><i /></span><small>/{content.hero_slug}</small></span>
+              <span className="landing-admin-preview-frame"><iframe src={`/site/${content.hero_slug}`} title={site?.name ?? content.hero_slug} loading="lazy" sandbox="allow-scripts" tabIndex={-1} /></span>
+              <strong>{site?.name ?? content.hero_slug}</strong>
+            </a>
+          </div>;
+        })()}
+      </section>
+      <section className="dash-panel">
         <h2><Globe size={18} /> Vitrine de sites reais</h2>
         <p className="dash-hint">Selecione até 8 sites publicados e autorizados para divulgação. A ordem abaixo é a ordem da vitrine. Sem seleção, a vitrine mostra automaticamente os sites publicados mais recentes.</p>
         <label className="editor-block-label">Site publicado (slug)
