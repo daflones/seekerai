@@ -71,7 +71,6 @@ export function PrivateShell({
     { href: "/app/buscar", label: t.seek, icon: Compass },
     { href: "/app/leads", label: t.leads, icon: Users },
     { href: "/app/criar", label: t.studio, icon: Sparkles },
-    { href: "/app/criacoes", label: t.creations, icon: Shapes },
     { href: "/app/portfolio", label: t.portfolio, icon: Images },
     { href: "/app/dominios", label: t.domains, icon: Globe },
     { href: "/app/planos", label: t.plans, icon: CircleDollarSign },

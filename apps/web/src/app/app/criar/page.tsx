@@ -25,8 +25,8 @@ export default async function CriarPage() {
     <h1>{t.title}<span className="gradient-text">{t.dot}</span></h1>
     <p className="private-intro">{t.intro}</p>
     {profile.role === "admin" || planAllowsPaidFeatures(planSlug)
-      ? <StudioHub t={t} leadT={msgs.lead} lang={loc.lang} trial={!(subs ?? []).length}
-          dailyActive={false} />
+      ? <StudioHub t={t} leadT={msgs.lead} creationsT={msgs.creationsPage} lang={loc.lang}
+          trial={!(subs ?? []).length} dailyActive={false} />
       : <div className="site-soon">
           <span className="site-soon-badge"><Lock size={13} />{t.lockBadge}</span>
           <h1>{t.lockT}</h1>

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Check, ChevronLeft, ChevronRight, Copy, Download, ExternalLink,
   Globe, Image as ImageIcon, Instagram, Loader2, MessageSquareText, Monitor,
-  Smartphone, Sparkles, FileText, Brain, Eye, Trophy,
+  Paintbrush, Smartphone, Sparkles, FileText, Brain, Eye, Trophy,
 } from "lucide-react";
 import type { Messages } from "@/lib/i18n/messages";
 import type { CreationItem } from "@/app/api/criacoes/route";
@@ -212,18 +212,26 @@ export function UserCreations({ t, lang }: { t: T; lang: string }) {
 
           <div className="cre-actions">
             {item.kind === "site" && (item.siteSlug
-              ? <a className="cre-btn" href={`/site/${item.siteSlug}`} target="_blank" rel="noopener noreferrer">
+              ? <>
+                <a className="cre-btn" href={`/site/${item.siteSlug}`} target="_blank" rel="noopener noreferrer">
                   <ExternalLink size={13} />{t.openSite}</a>
+                <a className="cre-btn" href={`/app/sites/${item.siteSlug}/editar`}>
+                  <Paintbrush size={13} />{t.edit}</a>
+              </>
               : <a className="cre-btn" href={`/app/leads/${item.leadId}`}><Eye size={13} />{t.viewText}</a>)}
             {item.kind === "app" && <>
               {item.siteSlug && <a className="cre-btn" href={`/site/${item.siteSlug}`} target="_blank" rel="noopener noreferrer">
                 <ExternalLink size={13} />{t.openSite}</a>}
+              {item.status === "done" && <a className="cre-btn" href={`/app/apps/${item.id}/editar`}>
+                <Paintbrush size={13} />{t.edit}</a>}
               {item.status === "done" && <a className="cre-btn" href={`/app/criar?p=${item.id}`}>
                 <Monitor size={13} />{t.openApp}</a>}
               {item.status === "error" && <a className="cre-btn" href={`/app/criar`}>
                 <Monitor size={13} />{t.openApp}</a>}
             </>}
             {item.kind === "image" && <>
+              {item.sub === "post" && <a className="cre-btn" href={`/app/criar?tab=posts&post=${item.id}`}>
+                <Paintbrush size={13} />{t.edit}</a>}
               <button type="button" className="cre-btn" onClick={() => void downloadImage(item)}>
                 <Download size={13} />{t.download}</button>
             </>}

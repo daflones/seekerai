@@ -131,8 +131,14 @@ interface Selected { name: string; tag: string; w: number; h: number; isRoot: bo
 // blocos/camadas à esquerda, canvas com dispositivo e zoom no centro,
 // estilos/configurações à direita e barra de status com o elemento
 // selecionado. Salva o HTML final em config.html — o /site serve via
-// iframe como tipo "custom".
-export function SiteEditor({ slug, nome, lang, t }: { slug: string; nome: string; lang: string; t: T }) {
+// iframe como tipo "custom". `apiPath` permite reutilizar o editor pra
+// apps do estúdio (salva em studio_projects em vez de sites).
+export function SiteEditor({ slug, nome, lang, t, apiPath, backHref, siteHref, initialDevice }: {
+  slug: string; nome: string; lang: string; t: T;
+  apiPath?: string; backHref?: string; siteHref?: string | null;
+  initialDevice?: Device;
+}) {
+  const editUrl = apiPath ?? `/api/sites/${slug}/edit`;
   const holder = useRef<HTMLDivElement>(null);
   const blocksRef = useRef<HTMLDivElement>(null);
   const layersRef = useRef<HTMLDivElement>(null);
@@ -151,7 +157,7 @@ export function SiteEditor({ slug, nome, lang, t }: { slug: string; nome: string
   const [left, setLeft] = useState<"blocks" | "layers">("blocks");
   const [right, setRight] = useState<"styles" | "settings" | "ai">("styles");
   const [drawer, setDrawer] = useState<"left" | "right" | null>(null);
-  const [device, setDevice] = useState<Device>("Desktop");
+  const [device, setDevice] = useState<Device>(initialDevice ?? "Desktop");
   const [zoom, setZoom] = useState(100);
   const [outlines, setOutlines] = useState(false);
   const [dirty, setDirty] = useState(false);
@@ -178,7 +184,7 @@ export function SiteEditor({ slug, nome, lang, t }: { slug: string; nome: string
       const [{ default: grapesjs }, { default: blocksBasic }] = await Promise.all([
         import("grapesjs"), import("grapesjs-blocks-basic"),
       ]);
-      const res = await fetch(`/api/sites/${slug}/edit`);
+      const res = await fetch(editUrl);
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.doc || destroyed) { setFail(data.error ?? t.loadFail); return; }
 
@@ -468,6 +474,8 @@ export function SiteEditor({ slug, nome, lang, t }: { slug: string; nome: string
       editor.on("component:toggled component:update component:styleUpdate component:resize update undo redo", refresh);
       editor.on("component:selected", () => { setRight("styles"); refresh(); });
 
+      // App mobile abre já na moldura de celular.
+      if (initialDevice && initialDevice !== "Desktop") editor.setDevice(initialDevice);
       editor.UndoManager.clear();
       editor.clearDirtyCount();
       editorRef.current = editor;
@@ -509,7 +517,7 @@ export function SiteEditor({ slug, nome, lang, t }: { slug: string; nome: string
     if (!editorRef.current || status === "saving") return;
     setStatus("saving");
     setNotice(""); setFail("");
-    const res = await fetch(`/api/sites/${slug}/edit`, {
+    const res = await fetch(editUrl, {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ doc: buildDoc() }),
     });
@@ -527,7 +535,7 @@ export function SiteEditor({ slug, nome, lang, t }: { slug: string; nome: string
     if (status === "restoring" || !window.confirm(t.restoreAsk)) return;
     setStatus("restoring");
     setNotice(""); setFail("");
-    const res = await fetch(`/api/sites/${slug}/edit`, { method: "DELETE" });
+    const res = await fetch(editUrl, { method: "DELETE" });
     if (res.ok) { window.location.reload(); return; }
     setFail(t.saveFail);
     setStatus("ready");
@@ -682,7 +690,7 @@ export function SiteEditor({ slug, nome, lang, t }: { slug: string; nome: string
   return <div className={`site-editor${drawer ? ` drawer-${drawer}` : ""}`}>
     <header className="se-top">
       <div className="se-top-left">
-        <Link href="/app/criacoes" className="se-icon-btn" aria-label={t.back} title={t.back}><ArrowLeft size={17} /></Link>
+        <Link href={backHref ?? "/app/criar?tab=creations"} className="se-icon-btn" aria-label={t.back} title={t.back}><ArrowLeft size={17} /></Link>
         <div className="se-title">
           <small>{t.title}</small>
           <strong>{nome}</strong>
@@ -725,9 +733,11 @@ export function SiteEditor({ slug, nome, lang, t }: { slug: string; nome: string
             <span>{t.restore}</span>
           </button>
         )}
-        <a className="se-ghost-btn" href={`/site/${slug}`} target="_blank" rel="noopener noreferrer" title={t.openSite}>
-          <ExternalLink size={15} /><span>{t.openSite}</span>
-        </a>
+        {(siteHref ?? `/site/${slug}`) && (
+          <a className="se-ghost-btn" href={siteHref ?? `/site/${slug}`} target="_blank" rel="noopener noreferrer" title={t.openSite}>
+            <ExternalLink size={15} /><span>{t.openSite}</span>
+          </a>
+        )}
         <button type="button" className="se-save" onClick={() => void save()} disabled={!ready}>
           {status === "saving" ? <Loader2 size={15} className="spin" /> : notice ? <Check size={15} /> : <Save size={15} />}
           {status === "saving" ? t.saving : t.save}
