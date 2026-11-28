@@ -104,7 +104,10 @@ export function SearchConsole({
   const canonicalNiche = (label: string) =>
     nGroups.flatMap((g) => g.options).find((o) => o.label === label)?.canonical ?? label;
   const router = useRouter();
-  const [service, setService] = useState(services[0]?.slug ?? "");
+  // Serviço pré-selecionado: "Criação de sites" (nicho principal do
+  // produto) — o catálogo é alfabético e o primeiro seria Atendimento.
+  const [service, setService] = useState(
+    (services.find((s) => s.slug === "sites") ?? services[0])?.slug ?? "");
   const [niche, setNiche] = useState(nGroups[0].options[0].label);
   const [city, setCity] = useState(
     cGroups.flatMap((g) => g.cities).find((c) => c.label.startsWith("São Paulo"))?.label
