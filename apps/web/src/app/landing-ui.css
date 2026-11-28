@@ -16,6 +16,9 @@
 .lp-kicker { display: inline-flex; align-items: center; gap: 10px; font-size: 10px; letter-spacing: .12em; font-weight: 600; color: var(--muted); }
 .lp-hero h1 { margin: 25px 0 24px; font-size: clamp(40px, 4.5vw, 64px); line-height: 1.06; font-weight: 450; letter-spacing: -.055em; text-wrap: balance; }
 .lp-hero h1 > span { color: var(--violet-light); }
+/* Primeira frase mais fina na mesma cor; a de baixo em branco na mesma espessura */
+.lp-hero h1 > [data-lid="hero.title"] { font-weight: 300; }
+.lp-hero h1 > [data-lid="hero.accent"] { color: var(--white); }
 .lp-hero-copy > p { color: var(--muted); font-size: 17px; line-height: 1.75; max-width: 520px; }
 .lp-hero-actions { display: flex; gap: 10px; margin-top: 30px; flex-wrap: wrap; }
 .lp-hero-actions .button { min-height: 50px; padding: 14px 18px; font-size: 13px; }
