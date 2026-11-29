@@ -4,17 +4,18 @@
 // criação) e Criações (tudo que a pessoa gerou — antes era página
 // própria no menu). `?tab=posts&post=<id>` abre um post salvo pra
 // edição; `?tab=editor` abre o seletor de criações editáveis.
-import { useState } from "react";
-import { Clapperboard, ImagePlus, Paintbrush, Shapes } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Clapperboard, ImagePlus, Paintbrush, Shapes, Users } from "lucide-react";
 import type { Messages } from "@/lib/i18n/messages";
 import type { Lang, Locale } from "@/lib/i18n/shared";
 import { StudioStudio } from "./studio-studio";
 import { PostStudio } from "./post-studio";
+import { SocialStudio } from "./social-studio";
 import { StudioEditor } from "./studio-editor";
 import { UserCreations } from "./user-creations";
 
-type Tab = "apps" | "posts" | "editor" | "creations";
-const TABS: Tab[] = ["apps", "posts", "editor", "creations"];
+type Tab = "apps" | "posts" | "social" | "editor" | "creations";
+const TABS: Tab[] = ["apps", "posts", "social", "editor", "creations"];
 
 interface Props {
   t: Messages["studio"];
@@ -28,11 +29,13 @@ interface Props {
 }
 
 export function StudioHub({ t, leadT, creationsT, lang, loc, trial, dailyActive }: Props) {
-  const [tab, setTab] = useState<Tab>(() => {
-    if (typeof window === "undefined") return "apps";
+  // Começa sempre em "apps" (igual ao SSR — hydration) e só então
+  // honra o ?tab= da URL; setar no initializer causaria mismatch.
+  const [tab, setTab] = useState<Tab>("apps");
+  useEffect(() => {
     const p = new URLSearchParams(window.location.search).get("tab") ?? "";
-    return TABS.includes(p as Tab) ? (p as Tab) : "apps";
-  });
+    if (TABS.includes(p as Tab)) setTab(p as Tab);
+  }, []);
 
   // Vai pra aba Posts já com o post carregado no editor — a URL reflete
   // o estado pra link/recarregar funcionar.
@@ -58,6 +61,9 @@ export function StudioHub({ t, leadT, creationsT, lang, loc, trial, dailyActive 
         <button className={tab === "posts" ? "on" : ""} onClick={() => pick("posts")}>
           <ImagePlus size={14} /> {t.tabPosts}
         </button>
+        <button className={tab === "social" ? "on" : ""} onClick={() => pick("social")}>
+          <Users size={14} /> {t.tabSocial}
+        </button>
         <button className={tab === "editor" ? "on" : ""} onClick={() => pick("editor")}>
           <Paintbrush size={14} /> {t.tabEditor}
         </button>
@@ -67,6 +73,7 @@ export function StudioHub({ t, leadT, creationsT, lang, loc, trial, dailyActive 
       </div>
       {tab === "apps" && <StudioStudio t={t} lang={lang} loc={loc} trial={trial} dailyActive={dailyActive} />}
       {tab === "posts" && <PostStudio t={t} lt={leadT} lang={lang} loc={loc} trial={trial} dailyActive={dailyActive} />}
+      {tab === "social" && <SocialStudio t={t.social} lang={lang} loc={loc} trial={trial} dailyActive={dailyActive} />}
       {tab === "editor" && <StudioEditor t={t} onEditPost={openPostEditor} />}
       {tab === "creations" && <UserCreations t={creationsT} lang={lang} />}
     </>

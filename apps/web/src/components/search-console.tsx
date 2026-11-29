@@ -667,7 +667,6 @@ export function SearchConsole({
 
     {meta && results !== null && !busy && <p className="seek-meta">
       {results.length} {results.length === 1 ? t.foundOne : t.found}
-      {meta.replay && <strong className="seek-replay-tag">{t.replay}</strong>}
     </p>}
 
     {results !== null && results.length === 0 && !error && !busy &&
