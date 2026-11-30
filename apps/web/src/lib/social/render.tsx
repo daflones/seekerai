@@ -1,11 +1,17 @@
 // Render do ArtSpec → elemento React pro satori (next/og → PNG).
 // Mesmas coordenadas em % que o editor DOM usa — preview e export idênticos.
 import type { CSSProperties } from "react";
-import type { ArtLayer, ArtSlide, ArtSpec } from "./layers";
+import { normFill, type ArtLayer, type ArtSlide, type ArtSpec } from "./layers";
 
 const scale = (W: number, H: number) => Math.min(W, H) / 1080;
 const px = (n: number | undefined, W: number, H: number, fb = 0) =>
   Math.round((n ?? fb) * scale(W, H));
+
+// Chave com valor undefined chega crua ao satori e quebra o parse (.trim()
+// em undefined) — remove antes de montar o elemento.
+function clean(o: CSSProperties): CSSProperties {
+  return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as CSSProperties;
+}
 
 function common(l: ArtLayer): CSSProperties {
   const st: CSSProperties = {
@@ -34,12 +40,12 @@ function textEl(l: ArtLayer, W: number, H: number): CSSProperties {
     foot: { fontWeight: 600, letterSpacing: px(1.8, W, H), textTransform: "uppercase" },
   };
   const role = l.role ? ROLE_DEFAULT[l.role] ?? {} : {};
-  return {
+  return clean({
     ...st,
     ...role,
     fontSize: px(l.size, W, H, 36),
     fontWeight: l.weight ?? (role.fontWeight as number | undefined) ?? 500,
-    color: l.color ?? "#ffffff",
+    color: normFill(l.color) ?? "#ffffff",
     textAlign: l.align ?? "left",
     ...(l.align === "center" ? { justifyContent: "center" } : l.align === "right" ? { justifyContent: "flex-end" } : {}),
     lineHeight: l.lineHeight ?? (role.lineHeight as number | undefined) ?? 1.2,
@@ -47,7 +53,7 @@ function textEl(l: ArtLayer, W: number, H: number): CSSProperties {
     textTransform: l.uppercase ? "uppercase" : (role.textTransform as CSSProperties["textTransform"]),
     whiteSpace: "pre-wrap",
     fontFamily: l.font ?? "Inter",
-  };
+  });
 }
 
 function shapeEl(l: ArtLayer, W: number, H: number): CSSProperties {
@@ -56,24 +62,24 @@ function shapeEl(l: ArtLayer, W: number, H: number): CSSProperties {
     : l.shape === "circle" ? "50%"
     : px(l.radius, W, H, 0);
   const [sx, sy, sb, sc] = l.shadow ? l.shadow.split(/\s+/) : [];
-  return {
+  return clean({
     ...st,
-    background: l.fill ?? "transparent",
+    background: normFill(l.fill) ?? "transparent",
     borderRadius: radius,
     ...(l.shape === "line" && l.h === undefined ? { height: Math.max(2, px(3, W, H)) } : {}),
-    ...(l.borderWidth ? { border: `${px(l.borderWidth, W, H, 1)}px solid ${l.borderColor ?? "#ffffff"}` } : {}),
-    ...(l.shadow ? { boxShadow: `${px(Number(sx), W, H)}px ${px(Number(sy), W, H)}px ${px(Number(sb), W, H)}px ${sc ?? "#00000066"}` } : {}),
-  };
+    ...(l.borderWidth ? { border: `${px(l.borderWidth, W, H, 1)}px solid ${normFill(l.borderColor) ?? "#ffffff"}` } : {}),
+    ...(l.shadow ? { boxShadow: `${px(Number(sx), W, H)}px ${px(Number(sy), W, H)}px ${px(Number(sb), W, H)}px ${normFill(sc) ?? "#00000066"}` } : {}),
+  });
 }
 
 function imageEl(l: ArtLayer, W: number, H: number): CSSProperties {
   const st = common(l);
-  return {
+  return clean({
     ...st,
     objectFit: l.fit ?? "cover",
     borderRadius: px(l.radius, W, H, 0),
-    ...(l.borderWidth ? { border: `${px(l.borderWidth, W, H, 1)}px solid ${l.borderColor ?? "#ffffff"}` } : {}),
-  };
+    ...(l.borderWidth ? { border: `${px(l.borderWidth, W, H, 1)}px solid ${normFill(l.borderColor) ?? "#ffffff"}` } : {}),
+  });
 }
 
 export function slideElement(slide: ArtSlide, spec: ArtSpec, W: number, H: number) {
@@ -82,8 +88,8 @@ export function slideElement(slide: ArtSlide, spec: ArtSpec, W: number, H: numbe
     <div
       style={{
         width: W, height: H, display: "flex", position: "relative",
-        overflow: "hidden", background: slide.bg ?? spec.palette.bg,
-        color: spec.palette.fg, fontFamily: "Inter",
+        overflow: "hidden", background: normFill(slide.bg) ?? normFill(spec.palette.bg),
+        color: normFill(spec.palette.fg), fontFamily: "Inter",
       }}
     >
       {layers.map((l) => {

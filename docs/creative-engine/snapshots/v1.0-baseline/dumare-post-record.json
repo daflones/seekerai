@@ -1,0 +1,507 @@
+[
+  {
+    "id": "31004b52-19cd-472e-af28-c04d08579869",
+    "formato": "feed",
+    "tipo": "amostra",
+    "objetivo": "Posicionar o Quiosque Dumare como um destino único para frutos do mar e cultura carioca.",
+    "caption": "O Quiosque Dumare é mais do que um restaurante, é uma experiência gastronômica única à beira-mar! Saboreie nossos pratos feitos com frutos do mar frescos enquanto desfruta de música ao vivo em um ambiente descontraído e vibrante. Venha viver momentos inesquecíveis e se surpreender com o sabor do nosso menu. Esperamos por você!",
+    "hashtags": "#QuiosqueDumare #GastronomiaCarioca #Praia #MusicaAoVivo #FrutosDoMar #ExperienciaUnica #Copacabana",
+    "spec": {
+      "v": 1,
+      "slides": [
+        {
+          "layers": [
+            {
+              "h": 100,
+              "w": 100,
+              "x": 0,
+              "y": 0,
+              "id": "art0",
+              "fit": "cover",
+              "src": "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/social/a3becd5a-4477-4f95-af4d-17a4cf32698a/gen/da1e1f0f-5-s0a2.png",
+              "name": "Arte gerada",
+              "type": "image",
+              "locked": true
+            }
+          ]
+        }
+      ],
+      "palette": {
+        "bg": "#2c3e50",
+        "fg": "#2c3e50",
+        "muted": "#ffffff",
+        "accent": "#f1c40f",
+        "surface": "#ff6f61"
+      }
+    },
+    "images": [
+      "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/social/a3becd5a-4477-4f95-af4d-17a4cf32698a/gen/da1e1f0f-5-s0a2.png"
+    ],
+    "qualidade": 6.5,
+    "meta": {
+      "modo": "premium",
+      "engine": "gen",
+      "issues": [
+        "FALHA CRÍTICA: Texto ilegível ou sobreposto: O texto 'Em cada prato...' está muito próximo do texto abaixo, criando confusão.",
+        "FALHA CRÍTICA: A imagem contém pessoas genéricas e objetos de marcas de terceiros (como o copo em primeiro plano).",
+        "Ajustar o posicionamento dos textos para melhorar a legibilidade.",
+        "Remover ou substituir o copo e toalha com marcas visíveis.",
+        "Utilizar uma imagem sem pessoas genéricas que não estejam tocando violão."
+      ],
+      "modelo": "openai/gpt-image-2.6-sunburst",
+      "avaliacao": 6.5,
+      "custo_usd": 0.1787,
+      "layerized": true,
+      "spec_editavel": {
+        "v": 1,
+        "slides": [
+          {
+            "layers": [
+              {
+                "h": 100,
+                "w": 100,
+                "x": 0,
+                "y": 0,
+                "id": "art0",
+                "fit": "cover",
+                "src": "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/social/a3becd5a-4477-4f95-af4d-17a4cf32698a/gen/da1e1f0f-5-s0a2.png",
+                "name": "Base sem texto",
+                "type": "image",
+                "locked": true
+              },
+              {
+                "w": 80,
+                "x": 10,
+                "y": 5,
+                "id": "lt0",
+                "conf": 0.95,
+                "role": "title",
+                "size": 42,
+                "text": "DESCUBRA O VERDADEIRO SABOR DO MAR CARIOCA!",
+                "type": "text",
+                "align": "left",
+                "color": "#003d66",
+                "aiEdit": true,
+                "weight": 700
+              },
+              {
+                "w": 80,
+                "x": 10,
+                "y": 16,
+                "id": "lt1",
+                "conf": 0.92,
+                "role": "subtitle",
+                "size": 24,
+                "text": "Frutos do mar frescos e vibrações de música ao vivo.",
+                "type": "text",
+                "align": "left",
+                "color": "#003d66",
+                "aiEdit": true,
+                "weight": 400
+              },
+              {
+                "w": 30,
+                "x": 50,
+                "y": 45,
+                "id": "lt2",
+                "conf": 0.9,
+                "role": "cta",
+                "size": 30,
+                "text": "Venha nos visitar!",
+                "type": "text",
+                "align": "center",
+                "color": "#ffffff",
+                "aiEdit": true,
+                "weight": 600
+              },
+              {
+                "w": 80,
+                "x": 10,
+                "y": 58,
+                "id": "lt3",
+                "conf": 0.89,
+                "role": "body",
+                "size": 22,
+                "text": "Em cada prato, um convite à celebração. Junte-se a nós e sinta a energia do Quiosque Dumare!",
+                "type": "text",
+                "align": "left",
+                "color": "#003d66",
+                "aiEdit": true,
+                "weight": 400
+              },
+              {
+                "w": 45,
+                "x": 45,
+                "y": 20,
+                "id": "lt4",
+                "conf": 0.94,
+                "role": "body",
+                "size": 36,
+                "text": "Quiosque Dumare",
+                "type": "text",
+                "align": "left",
+                "color": "#003d66",
+                "aiEdit": true,
+                "weight": 700
+              }
+            ]
+          }
+        ],
+        "palette": {
+          "bg": "#2c3e50",
+          "fg": "#2c3e50",
+          "muted": "#ffffff",
+          "accent": "#f1c40f",
+          "surface": "#ff6f61"
+        }
+      },
+      "layer_provider": "vision",
+      "layer_warnings": [
+        "base reconstruída por IA generativa — pode alterar detalhes fora do texto"
+      ],
+      "layerize_texts": 5
+    },
+    "created_at": "2026-11-29T23:47:34.450883+00:00"
+  },
+  {
+    "id": "d1b05d53-014c-45ad-bbc3-09b9b8736d96",
+    "formato": "feed",
+    "tipo": "amostra",
+    "objetivo": "Gerar desejo e incentivar visitas ao Quiosque Dumare para degustar o prato do dia.",
+    "caption": "✨ O mar trouxe frescor e sabor para nosso prato do dia! 🍽️ Acompanhe essa experiência única à beira-mar, um convite para celebrarmos juntos o que há de melhor na gastronomia carioca. Venha degustar esta delícia e aproveite o ambiente descontraído que só o Quiosque Dumare pode oferecer. Estamos te esperando! 🌊\n\n#DumareMoments #Praia #Almoço #FrutosDoMar #Gastronomia #Copacabana #ExperiênciaCulinária",
+    "hashtags": "#DumareMoments #Praia #Almoço #FrutosDoMar #Gastronomia #Copacabana #ExperiênciaCulinária",
+    "spec": {
+      "v": 1,
+      "slides": [
+        {
+          "bg": "#2c3e50",
+          "layers": [
+            {
+              "h": 100,
+              "w": 100,
+              "x": 0,
+              "y": 0,
+              "id": "b1",
+              "fill": "#2c3e50",
+              "type": "shape",
+              "shape": "rect",
+              "opacity": 1
+            },
+            {
+              "h": 50,
+              "w": 80,
+              "x": 10,
+              "y": 15,
+              "id": "i1",
+              "fit": "cover",
+              "src": "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/ig/quiosquedumare/1.jpg",
+              "type": "image",
+              "radius": 16,
+              "shadow": "0 10 20 #00000066"
+            },
+            {
+              "w": 86,
+              "x": 7,
+              "y": 70,
+              "id": "t1",
+              "font": "Playfair Display",
+              "role": "title",
+              "size": 50,
+              "text": "Sabor do Mar: Experimente nosso Prato do Dia!",
+              "type": "text",
+              "align": "left",
+              "color": "#ffffff",
+              "weight": 700,
+              "opacity": 1,
+              "rotation": 0,
+              "uppercase": true,
+              "lineHeight": 1.2,
+              "letterSpacing": 1
+            },
+            {
+              "w": 85,
+              "x": 7,
+              "y": 80,
+              "id": "t2",
+              "font": "DM Sans",
+              "role": "subtitle",
+              "size": 20,
+              "text": "Uma experiência de dar água na boca à beira-mar.",
+              "type": "text",
+              "align": "left",
+              "color": "#ffffff",
+              "weight": 400,
+              "opacity": 1,
+              "rotation": 0,
+              "lineHeight": 1.2,
+              "letterSpacing": 0
+            },
+            {
+              "w": 85,
+              "x": 7,
+              "y": 85,
+              "id": "t3",
+              "font": "DM Sans",
+              "role": "body",
+              "size": 16,
+              "text": "Venha sentir a brisa do mar enquanto saboreia nosso delicioso prato do dia. Uma combinação que vai te surpreender e deixar um gostinho de quero mais.",
+              "type": "text",
+              "align": "left",
+              "color": "#ffffff",
+              "weight": 400,
+              "opacity": 1,
+              "rotation": 0,
+              "lineHeight": 1.5,
+              "letterSpacing": 0.5
+            },
+            {
+              "h": 1,
+              "w": 30,
+              "x": 10,
+              "y": 90,
+              "id": "s1",
+              "fill": "#f1c40f",
+              "type": "shape",
+              "shape": "rect",
+              "radius": 12,
+              "opacity": 0.8
+            },
+            {
+              "w": 28,
+              "x": 12,
+              "y": 90.5,
+              "id": "c1",
+              "font": "DM Sans",
+              "role": "cta",
+              "size": 14,
+              "text": "Vem provar!",
+              "type": "text",
+              "align": "center",
+              "color": "#2c3e50",
+              "weight": 600,
+              "opacity": 1,
+              "rotation": 0,
+              "uppercase": true,
+              "lineHeight": 1,
+              "letterSpacing": 1
+            },
+            {
+              "h": 25,
+              "w": 25,
+              "x": 70,
+              "y": 80,
+              "id": "badge",
+              "fill": "#ff6f61",
+              "type": "shape",
+              "shape": "circle",
+              "radius": 12,
+              "opacity": 1
+            },
+            {
+              "w": 25,
+              "x": 70,
+              "y": 83,
+              "id": "t4",
+              "font": "DM Sans",
+              "role": "badge",
+              "size": 12,
+              "text": "Oferta!",
+              "type": "text",
+              "align": "center",
+              "color": "#ffffff",
+              "weight": 700,
+              "opacity": 1,
+              "rotation": 0,
+              "uppercase": true,
+              "lineHeight": 1,
+              "letterSpacing": 1
+            }
+          ]
+        }
+      ],
+      "palette": {
+        "bg": "#171226",
+        "fg": "#f6f1ff",
+        "accent": "#ffc36b"
+      }
+    },
+    "images": [
+      "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/social/a3becd5a-4477-4f95-af4d-17a4cf32698a/07c7a7fb-5a3/1.png"
+    ],
+    "qualidade": 6,
+    "meta": {
+      "issues": [
+        "- textos sobrepostos",
+        "- textos sobrepostos",
+        "- texto fora da área visível",
+        "- textos sobrepostos",
+        "- texto muito pequeno (12px)",
+        "- contraste 2.7 (mín. 3)"
+      ]
+    },
+    "created_at": "2026-11-29T19:36:12.193215+00:00"
+  },
+  {
+    "id": "d6614fb9-c500-4b69-be02-995c29074f4b",
+    "formato": "feed",
+    "tipo": "amostra",
+    "objetivo": "Gerar desejo de visitar o Quiosque Dumare e experimentar o prato do dia.",
+    "caption": "Hoje é dia de se deliciar com a nossa amostra especial: Ceviche de Robalo com maracujá. Um prato que une frescor e sabor irresistível, perfeito para acompanhar a brisa do mar e a boa música que rola por aqui. Não perca a chance de viver essa experiência na beira da praia. Esperamos por você! #DumareMoments",
+    "hashtags": "#QuiosqueDumare #Ceviche #FrutosdoMar #Praia #Gastronomia #Copacabana #ExperiênciaGourmet",
+    "spec": {
+      "v": 1,
+      "slides": [
+        {
+          "bg": "#2c3e50",
+          "layers": [
+            {
+              "w": 60,
+              "x": 7,
+              "y": 8,
+              "id": "t1",
+              "font": "Playfair Display",
+              "role": "title",
+              "size": 56,
+              "text": "Sabor do Mar: hoje no Dumare!",
+              "type": "text",
+              "align": "left",
+              "color": "#ffffff",
+              "weight": 700,
+              "opacity": 1,
+              "rotation": 0,
+              "uppercase": true,
+              "lineHeight": 1.2,
+              "letterSpacing": 1.5
+            },
+            {
+              "w": 60,
+              "x": 7,
+              "y": 18,
+              "id": "t2",
+              "font": "DM Sans",
+              "role": "subtitle",
+              "size": 24,
+              "text": "Experimente a nossa mais nova amostra do dia.",
+              "type": "text",
+              "align": "left",
+              "color": "#f1c40f",
+              "weight": 400,
+              "opacity": 1,
+              "rotation": 0,
+              "lineHeight": 1.5,
+              "letterSpacing": 0
+            },
+            {
+              "w": 60,
+              "x": 7,
+              "y": 25,
+              "id": "t3",
+              "font": "DM Sans",
+              "role": "body",
+              "size": 18,
+              "text": "Deixe-se levar pela frescura do nosso famoso Ceviche de Robalo, preparado com maracujá. Uma explosão de sabores que vai te transportar direto para a orla de Copacabana.",
+              "type": "text",
+              "align": "left",
+              "color": "#ffffff",
+              "weight": 400,
+              "opacity": 1,
+              "rotation": 0,
+              "lineHeight": 1.5,
+              "letterSpacing": 0
+            },
+            {
+              "h": 5,
+              "w": 40,
+              "x": 6,
+              "y": 75,
+              "id": "b1",
+              "fill": "#ff6f61",
+              "type": "shape",
+              "shape": "rect",
+              "radius": 10,
+              "opacity": 1
+            },
+            {
+              "w": 40,
+              "x": 8,
+              "y": 75,
+              "id": "t4",
+              "font": "DM Sans",
+              "role": "cta",
+              "size": 20,
+              "text": "Vem pro Dumare e sinta a vibe!",
+              "type": "text",
+              "align": "center",
+              "color": "#ffffff",
+              "weight": 700,
+              "opacity": 1,
+              "rotation": 0,
+              "uppercase": true,
+              "lineHeight": 1,
+              "letterSpacing": 1
+            },
+            {
+              "h": 35,
+              "w": 100,
+              "x": 0,
+              "y": 40,
+              "id": "i1",
+              "fit": "cover",
+              "src": "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/ig/quiosquedumare/0.jpg",
+              "type": "image",
+              "radius": 24,
+              "shadow": "0 10 20 #00000066"
+            },
+            {
+              "h": 3,
+              "w": 30,
+              "x": 5,
+              "y": 82,
+              "id": "s1",
+              "fill": "#f1c40f",
+              "type": "shape",
+              "shape": "pill",
+              "radius": 15,
+              "opacity": 1
+            },
+            {
+              "w": 30,
+              "x": 5,
+              "y": 82,
+              "id": "b2",
+              "font": "DM Sans",
+              "role": "badge",
+              "size": 12,
+              "text": "Oferta do Dia!",
+              "type": "text",
+              "align": "center",
+              "color": "#2c3e50",
+              "weight": 700,
+              "opacity": 1,
+              "rotation": 0,
+              "uppercase": true,
+              "lineHeight": 1,
+              "letterSpacing": 1
+            }
+          ]
+        }
+      ],
+      "palette": {
+        "bg": "#171226",
+        "fg": "#f6f1ff",
+        "accent": "#ffc36b"
+      }
+    },
+    "images": [
+      "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/social/a3becd5a-4477-4f95-af4d-17a4cf32698a/64d905ff-3a3/1.png"
+    ],
+    "qualidade": 6,
+    "meta": {
+      "issues": [
+        "- contraste 2.7 (mín. 3)",
+        "- texto muito pequeno (12px)"
+      ]
+    },
+    "created_at": "2026-11-29T19:34:57.120073+00:00"
+  }
+]

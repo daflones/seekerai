@@ -10,6 +10,7 @@ import { refundCreditAction } from "@/lib/billing/refund";
 import { POST_PRESETS, postBriefFor, type PostPreset } from "@/lib/posts/presets";
 import { buildSpec, sanitizePalette, sanitizeSpec, type PostSpec, type SlideSpec } from "@/lib/posts/layout";
 import { slideElement } from "@/lib/posts/render";
+import { sniffImageMime } from "@/lib/social/layers";
 
 // Gerador de posts (Instagram/WhatsApp) por lead ou direto do estúdio:
 // a IA escreve a copy (slides + legenda + paleta) via generate_post
@@ -78,7 +79,8 @@ async function photoToDataUrl(url: string): Promise<string | null> {
     if (!ct.startsWith("image/")) return null;
     const buf = await res.arrayBuffer();
     if (!buf.byteLength || buf.byteLength > 8 * 1024 * 1024) return null;
-    return `data:${ct};base64,${Buffer.from(buf).toString("base64")}`;
+    const b = Buffer.from(buf);
+    return `data:${sniffImageMime(b) ?? ct};base64,${b.toString("base64")}`;
   } catch {
     return null;
   }

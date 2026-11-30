@@ -1,0 +1,48 @@
+{
+  "snapshot": "social-studio-creative-engine-v1.0-baseline",
+  "text_models": {
+    "TEXT_MODEL (default)": "openai/gpt-4o-mini",
+    "prefer:groq": "openai/gpt-oss-120b (GROQ_TEXT_MODEL) - used by analyze/brandkit/AD/copy/plan calls",
+    "OR_FREE fallback": "nvidia/nemotron-3-ultra-550b-a55b:free (OR_FREE_TEXT_MODEL)",
+    "NVIDIA fallback": "meta/llama-3.2-90b-vision-instruct (NVIDIA_TEXT_MODEL)"
+  },
+  "image_models": {
+    "IMAGE_MODEL (generic, ai.ts)": "google/gemini-2.5-flash-image",
+    "NVIDIA_IMAGE_MODEL fallback": "black-forest-labs/flux.2-klein-4b",
+    "IMG_TIERS.essencial": [
+      "google/gemini-nano-banana-2.1",
+      "openai/gpt-image-2.6-flare",
+      "google/gemini-3.1-flash-lite-image"
+    ],
+    "IMG_TIERS.premium": [
+      "openai/gpt-image-2.6-sunburst",
+      "google/gemini-3-pro-image",
+      "google/gemini-nano-banana-2.1"
+    ],
+    "IMG_TIERS.avancado": [
+      "openai/gpt-image-2.6-sunburst",
+      "google/gemini-3-pro-image",
+      "openai/gpt-5-image"
+    ]
+  },
+  "vision_models_order": [
+    "openai/gpt-4o-mini",
+    "google/gemini-2.5-flash",
+    "google/gemma-4-26b-a4b-it:free",
+    "google/gemma-4-31b-it:free"
+  ],
+  "review_model_default": "google/gemini-2.5-flash (AI_REVIEW_MODEL)",
+  "observed_costs_usd_jan2026_comment_in_code": {
+    "google/gemini-nano-banana-2.1": "~$0.037",
+    "google/gemini-3.1-flash-lite-image": "~$0.034",
+    "openai/gpt-5-image-mini": "~$0.045 (~47s)",
+    "google/gemini-3.1-flash-image": "~$0.067",
+    "google/gemini-3-pro-image": "~$0.136",
+    "openai/gpt-image-2.6-sunburst/flare": "~$0.05-0.13 via dedicated /images endpoint"
+  },
+  "endpoints": {
+    "or_chat": "https://openrouter.ai/api/v1/chat/completions",
+    "or_images": "https://openrouter.ai/api/v1/images",
+    "nvidia": "https://integrate.api.nvidia.com/v1"
+  }
+}

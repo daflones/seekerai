@@ -7,6 +7,7 @@ import "server-only";
 
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { decryptSecret } from "@/lib/security/encryption";
+import { sniffImageMime } from "./layers";
 
 const TEXT_MODEL = process.env.AI_TEXT_MODEL?.trim() || "openai/gpt-4o-mini";
 const IMAGE_MODEL = process.env.AI_IMAGE_MODEL?.trim() || "google/gemini-2.5-flash-image";
@@ -38,6 +39,15 @@ export async function getSecret(name: string): Promise<string | null> {
   return v;
 }
 
+/** app_settings com fallback — configurações administráveis do motor. */
+export async function getAppSetting<T>(key: string, fb: T): Promise<T> {
+  try {
+    const { data } = await createSupabaseAdminClient()
+      .from("app_settings").select("value").eq("key", key).maybeSingle();
+    return data?.value !== undefined && data.value !== null ? (data.value as T) : fb;
+  } catch { return fb; }
+}
+
 type Msg = { role: string; content: unknown };
 
 function firstContent(data: Record<string, unknown> | null): string | null {
@@ -50,10 +60,26 @@ function firstContent(data: Record<string, unknown> | null): string | null {
 
 export interface ChatResult { content: string; modelo: string }
 
+/** POST JSON com retry em falhas transitórias (429/5xx/rede). 4xx desiste na hora. */
+export async function postJson(url: string, init: RequestInit, timeoutMs: number, retries = 1, diag?: (msg: string) => void): Promise<Record<string, unknown> | null> {
+  for (let i = 0; i <= retries; i++) {
+    const res = await fetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs) }).catch(() => null);
+    if (res?.ok) return (await res.json().catch(() => null)) as Record<string, unknown> | null;
+    if (res) {
+      const t = await res.text().catch(() => "");
+      const m = /"message"\s*:\s*"([^"]{5,220})/.exec(t)?.[1] ?? t.slice(0, 140);
+      diag?.(`${res.status} ${m.replace(/\s+/g, " ").trim().slice(0, 180)}`);
+    }
+    if (res && res.status !== 429 && res.status < 500) return null;
+    if (i < retries) await new Promise((r) => setTimeout(r, 2500 * (i + 1) + Math.random() * 1500));
+  }
+  return null;
+}
+
 async function orChat(messages: Msg[], model: string, maxTokens: number, timeoutMs: number): Promise<Record<string, unknown> | null> {
   const key = await getSecret("OPENROUTER_API_KEY");
   if (!key) return null;
-  const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+  return postJson("https://openrouter.ai/api/v1/chat/completions", {
     method: "POST",
     headers: {
       Authorization: `Bearer ${key}`, "Content-Type": "application/json",
@@ -61,16 +87,13 @@ async function orChat(messages: Msg[], model: string, maxTokens: number, timeout
       "X-Title": "SeekerAi",
     },
     body: JSON.stringify({ model, max_tokens: maxTokens, messages }),
-    signal: AbortSignal.timeout(timeoutMs),
-  }).catch(() => null);
-  if (!res?.ok) return null;
-  return (await res.json().catch(() => null)) as Record<string, unknown> | null;
+  }, timeoutMs);
 }
 
 async function groqChat(system: string, user: unknown, maxTokens: number, timeoutMs: number): Promise<Record<string, unknown> | null> {
   const key = await getSecret("GROQ_API_KEY");
   if (!key) return null;
-  const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+  return postJson("https://api.groq.com/openai/v1/chat/completions", {
     method: "POST",
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -78,10 +101,7 @@ async function groqChat(system: string, user: unknown, maxTokens: number, timeou
       ...(GROQ_TEXT_MODEL.includes("gpt-oss") ? { reasoning_effort: "low" } : {}),
       messages: [{ role: "system", content: system }, { role: "user", content: user }],
     }),
-    signal: AbortSignal.timeout(timeoutMs),
-  }).catch(() => null);
-  if (!res?.ok) return null;
-  return (await res.json().catch(() => null)) as Record<string, unknown> | null;
+  }, timeoutMs, 2);
 }
 
 let nvidiaDownUntil = 0;
@@ -93,7 +113,7 @@ async function nvidiaChat(system: string, user: unknown, maxTokens: number, time
   const content: unknown = images?.length
     ? [{ type: "text", text: user }, ...images.map((url) => ({ type: "image_url", image_url: { url } }))]
     : user;
-  const res = await fetch(`${NVIDIA_BASE}/chat/completions`, {
+  const d = await postJson(`${NVIDIA_BASE}/chat/completions`, {
     method: "POST",
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -101,13 +121,9 @@ async function nvidiaChat(system: string, user: unknown, maxTokens: number, time
       ...(NVIDIA_TEXT_MODEL.includes("gpt-oss") ? { reasoning_effort: "low" } : {}),
       messages: [{ role: "system", content: system }, { role: "user", content }],
     }),
-    signal: AbortSignal.timeout(timeoutMs),
-  }).catch(() => null);
-  if (!res?.ok) {
-    nvidiaDownUntil = Date.now() + 3 * 60_000;
-    return null;
-  }
-  return (await res.json().catch(() => null)) as Record<string, unknown> | null;
+  }, timeoutMs);
+  if (!d) nvidiaDownUntil = Date.now() + 3 * 60_000;
+  return d;
 }
 
 /** Chat de texto com cadeia de fallbacks. `images` anexa URLs de visão. */
@@ -170,13 +186,15 @@ export function parseJson<T = Record<string, unknown>>(raw: string | null | unde
   try { return JSON.parse(text.slice(start, end + 1)) as T; } catch { return null; }
 }
 
-/** Visão: descreve imagens com modelos dedicados (gemma free → gemini). */
-export async function visionDescribe(prompt: string, imageUrls: string[], maxTokens = 400): Promise<ChatResult | null> {
+/** Visão: descreve imagens com modelos dedicados (gemma free → gemini).
+ * `model` opcional (admin) é tentado antes da cadeia padrão. */
+export async function visionDescribe(prompt: string, imageUrls: string[], maxTokens = 400, model?: string): Promise<ChatResult | null> {
   const content = [
     { type: "text", text: prompt },
     ...imageUrls.map((url) => ({ type: "image_url", image_url: { url } })),
   ];
-  for (const model of VISION_MODELS) {
+  const models = model && !VISION_MODELS.includes(model) ? [model, ...VISION_MODELS] : VISION_MODELS;
+  for (const model of models) {
     const data = await orChat([{ role: "user", content }], model, maxTokens, 45_000);
     const out = firstContent(data);
     if (out) return { content: out, modelo: model };
@@ -199,7 +217,7 @@ export async function generateImage(prompt: string): Promise<{ url: string; mode
     if (res?.ok) {
       const d = await res.json().catch(() => null) as { data?: { b64_json?: string; url?: string }[] } | null;
       const img = d?.data?.[0];
-      const url = img?.url ?? (img?.b64_json ? `data:image/png;base64,${img.b64_json}` : null);
+      const url = img?.url ?? (img?.b64_json ? `data:${sniffImageMime(Buffer.from(img.b64_json.slice(0, 88), "base64")) ?? "image/png"};base64,${img.b64_json}` : null);
       if (url) return { url, modelo: NVIDIA_IMAGE_MODEL };
     } else {
       nvidiaDownUntil = Date.now() + 3 * 60_000;
@@ -217,18 +235,48 @@ export async function generateImage(prompt: string): Promise<{ url: string; mode
     body: JSON.stringify({ model: IMAGE_MODEL, modalities: ["image", "text"], messages: [{ role: "user", content: prompt }] }),
     signal: AbortSignal.timeout(90_000),
   }).catch(() => null);
-  if (res?.ok) {
-    const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-    const choices = Array.isArray(data.choices) ? data.choices : [];
-    const message = choices[0] && typeof choices[0] === "object"
-      ? (choices[0] as Record<string, unknown>).message : null;
-    const images = message && typeof message === "object" && Array.isArray((message as Record<string, unknown>).images)
-      ? (message as Record<string, unknown>).images as unknown[] : [];
-    for (const img of images) {
-      const u = img && typeof img === "object"
-        ? ((img as Record<string, unknown>).image_url as Record<string, unknown> | undefined)?.url : null;
-      if (typeof u === "string") return { url: u, modelo: IMAGE_MODEL };
-    }
+  const url = res?.ok ? extractOrImage(await res.json().catch(() => ({}))) : null;
+  return url ? { url, modelo: IMAGE_MODEL } : null;
+}
+
+function extractOrImage(data: unknown): string | null {
+  const d = data as Record<string, unknown> | null;
+  const choices = d && Array.isArray(d.choices) ? d.choices : [];
+  const message = choices[0] && typeof choices[0] === "object"
+    ? (choices[0] as Record<string, unknown>).message : null;
+  const images = message && typeof message === "object" && Array.isArray((message as Record<string, unknown>).images)
+    ? (message as Record<string, unknown>).images as unknown[] : [];
+  for (const img of images) {
+    const u = img && typeof img === "object"
+      ? ((img as Record<string, unknown>).image_url as Record<string, unknown> | undefined)?.url : null;
+    if (typeof u === "string") return u;
   }
   return null;
+}
+
+/** Edição de imagem por IA — referência com "permite modificações".
+ * Envia a foto pro modelo de imagem do OpenRouter (gemini-image) com a
+ * instrução de adaptação. Sem créditos/chave devolve null → a arte usa
+ * a foto original. */
+export async function editImage(imageUrl: string, instruction: string): Promise<{ url: string; modelo: string } | null> {
+  const orKey = await getSecret("OPENROUTER_API_KEY");
+  if (!orKey) return null;
+  const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${orKey}`, "Content-Type": "application/json",
+      "HTTP-Referer": process.env.APP_URL ?? "https://seekerai.digital",
+      "X-Title": "SeekerAi",
+    },
+    body: JSON.stringify({
+      model: IMAGE_MODEL, modalities: ["image", "text"],
+      messages: [{ role: "user", content: [
+        { type: "text", text: `Edit this image: ${instruction.slice(0, 500)}. Return only the edited image.` },
+        { type: "image_url", image_url: { url: imageUrl } },
+      ] }],
+    }),
+    signal: AbortSignal.timeout(90_000),
+  }).catch(() => null);
+  const url = res?.ok ? extractOrImage(await res.json().catch(() => ({}))) : null;
+  return url ? { url, modelo: IMAGE_MODEL } : null;
 }

@@ -4,6 +4,28 @@
 // (PNG) e as checagens determinísticas de qualidade — puro, testável.
 
 export const CANVAS_W = 1080;
+
+// Provedores/CDNs às vezes rotulam JPEG como image/png — o satori
+// decodifica pelo MIME declarado e a camada some no render. O MIME
+// real sai dos magic bytes, nunca do rótulo recebido.
+export function sniffImageMime(buf: Uint8Array): string | null {
+  if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return "image/jpeg";
+  if (buf.length >= 4 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) return "image/png";
+  if (buf.length >= 12 && buf[0] === 0x52 && buf[1] === 0x49 && buf[2] === 0x46 && buf[3] === 0x46
+    && buf[8] === 0x57 && buf[9] === 0x45 && buf[10] === 0x42 && buf[11] === 0x50) return "image/webp";
+  if (buf.length >= 6 && buf[0] === 0x47 && buf[1] === 0x49 && buf[2] === 0x46) return "image/gif";
+  return null;
+}
+
+/** Detecta o MIME real de uma data URL de imagem; devolve o rótulo se não reconhecer. */
+export function sniffDataUrlMime(dataUrl: string, fallback: string): string {
+  const m = dataUrl.match(/^data:(image\/[a-z0-9+.-]+);base64,(.{0,88})/i);
+  if (!m) return fallback;
+  try {
+    const bin = atob(m[2]);
+    return sniffImageMime(Uint8Array.from(bin, (c) => c.charCodeAt(0))) ?? m[1] ?? fallback;
+  } catch { return fallback; }
+}
 export type SocialFormat = "feed" | "portrait" | "story" | "carousel" | "reels_cover";
 export const SOCIAL_FORMATS: SocialFormat[] = ["feed", "portrait", "story", "carousel", "reels_cover"];
 
@@ -38,6 +60,8 @@ export interface ArtLayer {
   opacity?: number;         // 0..1
   hidden?: boolean;
   locked?: boolean;
+  aiEdit?: boolean;         // texto liberado pra ajuste pela IA no refine
+  conf?: number;            // confiança da extração (0..1 — layerize/ocr)
   // texto
   text?: string;
   role?: "brand" | "kicker" | "title" | "subtitle" | "body" | "badge" | "cta" | "foot";
@@ -85,6 +109,14 @@ export function safeFill(v: unknown): string | undefined {
   return undefined;
 }
 
+/** #rrggbbaa → rgba() — o parser de gradiente do satori não aceita hex com alpha. */
+export function normFill(v: string | undefined): string | undefined {
+  if (!v) return v;
+  return v.replace(/#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})\b/gi,
+    (_m, r: string, g: string, b: string, a: string) =>
+      `rgba(${parseInt(r, 16)},${parseInt(g, 16)},${parseInt(b, 16)},${(parseInt(a, 16) / 255).toFixed(3).replace(/0+$/, "").replace(/\.$/, "") || "0"})`);
+}
+
 const NUM = (v: unknown, lo: number, hi: number, fb?: number) =>
   typeof v === "number" && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : fb;
 const TXT = (v: unknown, max = 600) =>
@@ -123,6 +155,7 @@ export function sanitizeLayer(raw: unknown): ArtLayer | null {
     opacity: NUM(o.opacity, 0, 1),
     hidden: o.hidden === true || undefined,
     locked: o.locked === true || undefined,
+    aiEdit: o.aiEdit === true || undefined,
   };
   if (type === "text") {
     layer.text = TXT(o.text, 600);
@@ -218,8 +251,13 @@ export function contrastRatio(a: string, b: string): number {
 /** Primeira cor sólida encontrada num fill (hex direto ou parada de gradiente). */
 function fillColor(fill: string | undefined, fb: string): string {
   if (!fill) return fb;
-  const m = fill.match(/#[0-9a-f]{3,8}/i);
-  return m ? m[0] : fb;
+  const h = fill.match(/#[0-9a-f]{3,8}/i);
+  if (h) return h[0];
+  const rgb = fill.match(/rgba?\(\s*(\d{1,3})[\s,]+(\d{1,3})[\s,]+(\d{1,3})/i);
+  if (rgb) {
+    return `#${[rgb[1], rgb[2], rgb[3]].map((n) => Number(n).toString(16).padStart(2, "0")).join("")}`;
+  }
+  return fb;
 }
 
 const rect = (l: ArtLayer, est = false) => ({

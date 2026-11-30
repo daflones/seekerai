@@ -5,7 +5,7 @@ import { allowedOrigin } from "@/lib/auth/validation";
 import { authRateLimit } from "@/lib/auth/rate-limit";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { BillingError, reserveCredits, startJob } from "@/lib/social/jobs";
-import { runPlanJob } from "@/lib/social/pipeline";
+import { regenPlanItem, regenPlanItemCaption, runPlanJob } from "@/lib/social/pipeline";
 
 // Planejamento semanal/mensal: POST dispara a geração (job), PATCH
 // reorganiza/edita itens do calendário.
@@ -17,11 +17,21 @@ const postSchema = z.object({
   inicio: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   briefing: z.string().max(1500).optional(),
   campanhas: z.string().max(1500).optional(),
+  // Item manual no calendário (sem IA/créditos).
+  item: z.object({
+    data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    tema: z.string().trim().min(2).max(300),
+    formato: z.enum(["feed", "portrait", "story", "carousel", "reels_cover"]).default("feed"),
+    objetivo: z.string().max(120).optional(),
+    pilar: z.string().max(120).optional(),
+  }).optional(),
 });
 
 const patchSchema = z.object({
   itemId: z.string().uuid().optional(),
   planId: z.string().uuid().optional(),
+  // Replaneja via IA: "item" = novo tema/copy; "caption" = nova legenda.
+  regen: z.enum(["item", "caption"]).optional(),
   status: z.enum(["ideia", "planejado", "producao", "arte_gerada", "revisao",
     "aprovado", "exportado", "publicado"]).optional(),
   planStatus: z.enum(["ativo", "arquivado"]).optional(),
@@ -66,6 +76,17 @@ export async function POST(request: NextRequest) {
     .eq("id", workspaceId).eq("user_id", session.user.id).maybeSingle();
   if (!ws) return NextResponse.json({ error: "Espaço não encontrado." }, { status: 404 });
 
+  if (parsed.data.item) {
+    const { error } = await admin.from("social_plan_items").insert({
+      workspace_id: workspaceId, user_id: session.user.id,
+      data: parsed.data.item.data, tema: parsed.data.item.tema,
+      formato: parsed.data.item.formato, objetivo: parsed.data.item.objetivo ?? null,
+      pilar: parsed.data.item.pilar ?? null, status: "ideia", ordem: 99,
+    });
+    if (error) return NextResponse.json({ error: "Não foi possível adicionar." }, { status: 500 });
+    return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
+  }
+
   const requestRef = crypto.randomUUID();
   try {
     await reserveCredits(admin, {
@@ -101,6 +122,16 @@ export async function PATCH(request: NextRequest) {
   const parsed = patchSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success || (!parsed.data.itemId && !parsed.data.planId)) {
     return NextResponse.json({ error: "Dados inválidos." }, { status: 400 });
+  }
+  if (parsed.data.regen && parsed.data.itemId) {
+    const limit = await authRateLimit("app-action", session.user.id, request.headers);
+    if (!limit.allowed) {
+      return NextResponse.json({ error: "Aguarde antes de tentar novamente." }, { status: 429 });
+    }
+    const r = parsed.data.regen === "caption"
+      ? await regenPlanItemCaption(parsed.data.itemId, session.user.id)
+      : await regenPlanItem(parsed.data.itemId, session.user.id);
+    return NextResponse.json(r, { status: r.ok ? 200 : 422, headers: { "Cache-Control": "no-store" } });
   }
   const admin = createSupabaseAdminClient();
   if (parsed.data.planId) {

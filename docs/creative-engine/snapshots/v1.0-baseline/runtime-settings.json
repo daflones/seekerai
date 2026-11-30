@@ -1,0 +1,60 @@
+{
+  "code_defaults": {
+    "social_max_attempts": 3,
+    "social_quality_target": 8.5,
+    "MAX_REFS (SOCIAL_MAX_REFS)": 6,
+    "image_quality": {
+      "essencial": "medium",
+      "premium/avancado": "high"
+    },
+    "chatText_maxTokens": {
+      "analyze": 2600,
+      "brandkit": 2800,
+      "art_director": 2200
+    },
+    "aspect_ratios": {
+      "feed": "1:1 1080x1080",
+      "portrait": "4:5 1080x1350",
+      "story": "9:16 1080x1920",
+      "reels_cover": "9:16 1080x1920",
+      "carousel": "1:1 1080x1080"
+    },
+    "layered_attempts_variacao": 2,
+    "credit_rules": {
+      "social_analyze": 7,
+      "social_brandkit": 7,
+      "social_plan": 7,
+      "social_post": 15
+    }
+  },
+  "live_app_settings_social_keys": "EMPTY - see app_settings_social.json; all code defaults in effect",
+  "settings_keys_read_by_code": [
+    "social_img_essencial",
+    "social_img_premium",
+    "social_img_avancado",
+    "social_modelo_ad",
+    "social_modelo_copy",
+    "social_modelo_review",
+    "social_modelo_edicao",
+    "social_ad_prompt_extra",
+    "social_negative_prompt",
+    "social_review_prompt_extra",
+    "social_max_attempts",
+    "social_quality_target",
+    "social_lab_max_usd"
+  ],
+  "env_vars_read": [
+    "SOCIAL_IMG_ESSENCIAL",
+    "SOCIAL_IMG_PREMIUM",
+    "SOCIAL_IMG_CANDIDATES",
+    "SOCIAL_MAX_REFS",
+    "AI_TEXT_MODEL",
+    "AI_IMAGE_MODEL",
+    "AI_REVIEW_MODEL",
+    "VISION_MODEL",
+    "GROQ_TEXT_MODEL",
+    "NVIDIA_TEXT_MODEL",
+    "NVIDIA_IMAGE_MODEL",
+    "OR_FREE_TEXT_MODEL"
+  ]
+}

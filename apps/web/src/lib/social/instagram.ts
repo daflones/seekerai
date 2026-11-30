@@ -8,9 +8,30 @@ import { getSecret } from "./ai";
 
 const SC = "https://api.scrapecreators.com";
 const CACHE_MS = 7 * 24 * 3600 * 1000;
+const BUCKET = "site-assets";
+
+/** Espelha uma foto do CDN do IG no nosso storage — URLs assinadas expiram. */
+async function mirrorImage(
+  admin: ReturnType<typeof createSupabaseAdminClient>, url: string, handle: string, idx: number,
+): Promise<string | null> {
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(15_000) });
+    const ct = (res.headers.get("content-type") ?? "").split(";")[0];
+    if (!res.ok || !ct.startsWith("image/")) return null;
+    const buf = Buffer.from(await res.arrayBuffer());
+    if (!buf.length || buf.length > 8 * 1024 * 1024) return null;
+    const ext = ct.includes("png") ? "png" : ct.includes("webp") ? "webp" : "jpg";
+    const p = `ig/${handle}/${idx}.${ext}`;
+    const { error } = await admin.storage.from(BUCKET)
+      .upload(p, buf, { contentType: ct, upsert: true });
+    if (error) return null;
+    return admin.storage.from(BUCKET).getPublicUrl(p).data.publicUrl;
+  } catch { return null; }
+}
 
 export interface IgProfile {
   seguidores: number | null;
+  seguindo?: number | null;
   posts: number | null;
   curtidas: number | null;
   foto: string | null;
@@ -75,11 +96,14 @@ export async function igProfile(handle: string): Promise<IgProfile | null> {
   const u = rec(data?.user) ? data.user : null;
   if (!u) return (hit?.perfil as IgProfile) ?? null;
   const timeline = rec(u.edge_owner_to_timeline_media) ? u.edge_owner_to_timeline_media : null;
+  const rawFoto = str(u.profile_pic_url_hd ?? u.profile_pic_url, 1200);
+  const foto = rawFoto ? (await mirrorImage(admin, rawFoto, h, -1)) ?? rawFoto : null;
   const perfil: IgProfile = {
     seguidores: num(rec(u.edge_followed_by) ? u.edge_followed_by.count : null),
+    seguindo: num(rec(u.edge_follow) ? u.edge_follow.count : null),
     posts: num(timeline?.count),
     curtidas: null,
-    foto: str(u.profile_pic_url_hd ?? u.profile_pic_url, 1200),
+    foto,
     bio: str(u.biography),
     verificado: u.is_verified === true,
     categoria: str(u.category_name, 120),
@@ -136,6 +160,10 @@ export async function igMedia(handle: string): Promise<IgMedia | null> {
     else push(n.display_url ?? n.thumbnail_src);
   }
   media.captions = media.captions.slice(0, 10);
+  // URLs do CDN expiram em dias — espelha tudo no nosso bucket.
+  media.images = (await Promise.all(
+    media.images.map((u, i) => mirrorImage(admin, u, h, i)),
+  )).filter((u): u is string => Boolean(u));
   if (!media.images.length && !media.captions.length) {
     return (hit?.media as IgMedia) ?? null;
   }

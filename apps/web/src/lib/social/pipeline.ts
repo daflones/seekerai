@@ -10,9 +10,10 @@ import "server-only";
 
 import { ImageResponse } from "next/og";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import { chatText, generateImage, getSecret, parseJson, visionDescribe } from "./ai";
+import { chatText, editImage, generateImage, getAppSetting, getSecret, parseJson, visionDescribe } from "./ai";
 import { igHandle, igMedia, igProfile } from "./instagram";
-import { canvasSize, checkArt, fallbackSpec, sanitizeSpec, type ArtSpec } from "./layers";
+import { canvasSize, checkArt, fallbackSpec, sanitizeSpec, sniffImageMime, type ArtLayer, type ArtSpec } from "./layers";
+import { editArtImage, genArtImage, IMG_TIERS, layerizeArt, parseReview, reviewPrompt, type ArtMode } from "./artgen";
 import { slideElement } from "./render";
 import { loadArtFonts } from "./fonts";
 
@@ -35,61 +36,83 @@ async function report(admin: Admin, jobId: string, p: number, etapa: string) {
   }).then(() => {}, () => {});
 }
 
-async function getSetting<T>(key: string, fb: T): Promise<T> {
-  try {
-    const { data } = await createSupabaseAdminClient()
-      .from("app_settings").select("value").eq("key", key).maybeSingle();
-    return data?.value !== undefined && data.value !== null ? (data.value as T) : fb;
-  } catch { return fb; }
-}
+const getSetting = getAppSetting;
 
 async function jobDone(admin: Admin, jobId: string, result: unknown, modelo?: string) {
-  const { data } = await admin.from("social_jobs").update({
+  // social_jobs.modelo é limitado a 160 chars — o trail acumula todas as
+  // chamadas (slides × tentativas × revisões) e estoura em carrosséis.
+  // Sem o erro do update, o job ficava "running" até expirar no sweep.
+  const modelos = modelo ? [...new Set(modelo.split(/,\s*/).filter(Boolean))].join(", ").slice(0, 160) : null;
+  const { data, error } = await admin.from("social_jobs").update({
     status: "done", result, progresso: 100, etapa: "Concluída",
-    modelo: modelo ?? null, updated_at: new Date().toISOString(),
-  }).eq("id", jobId).select("user_id,input").maybeSingle();
+    modelo: modelos, updated_at: new Date().toISOString(),
+  }).eq("id", jobId).eq("status", "running").select("user_id,input").maybeSingle();
+  if (error) {
+    console.error("[social] jobDone update falhou:", error.message);
+    // Segunda chance sem o campo opcional — nunca deixa o job órfão.
+    const { data: retry } = await admin.from("social_jobs").update({
+      status: "done", result, progresso: 100, etapa: "Concluída",
+      updated_at: new Date().toISOString(),
+    }).eq("id", jobId).eq("status", "running").select("user_id,input").maybeSingle();
+    return finishJob(admin, retry, "completed");
+  }
+  return finishJob(admin, data, "completed");
+  return finishJob(admin, data, "completed");
+}
+
+// Liquida as reservas de crédito do job (cada ref vira uma operação).
+// settle/refund só afetam operações ainda 'reserved'.
+async function finishJob(
+  admin: Admin,
+  data: { user_id?: string; input?: unknown } | null,
+  outcome: "completed" | "refunded",
+) {
   const input = (data?.input ?? {}) as Record<string, unknown>;
   const ref = input.requestRef;
   const n = typeof input.refCount === "number" ? Math.max(1, input.refCount) : 0;
   if (typeof ref === "string" && ref && data?.user_id) {
     const refs = n > 0 ? Array.from({ length: n }, (_, i) => `${ref}:${i}`) : [ref];
     for (const r of refs) {
-      await admin.rpc("settle_credit_action", {
-        p_user: String(data.user_id), p_request_ref: r, p_outcome: "completed",
-      }).then(() => {}, () => {});
+      if (outcome === "refunded") {
+        // refund_credit_action é tolerante: ignora ops não-reserved.
+        await admin.rpc("refund_credit_action", {
+          p_user: String(data.user_id), p_request_ref: r,
+        }).then(() => {}, () => {});
+      } else {
+        await admin.rpc("settle_credit_action", {
+          p_user: String(data.user_id), p_request_ref: r, p_outcome: outcome,
+        }).then(() => {}, () => {});
+      }
     }
   }
 }
 
 async function jobError(admin: Admin, jobId: string, erro: string) {
   const { data } = await admin.from("social_jobs").update({
-    status: "error", erro, updated_at: new Date().toISOString(),
+    status: "error", erro: erro.slice(0, 800), updated_at: new Date().toISOString(),
   }).eq("id", jobId).eq("status", "running").select("user_id,input").maybeSingle();
-  // Estorna a reserva do job quando ele morre — settle/refund só afetam
-  // operações ainda 'reserved', nunca uma já concluída.
-  const input = (data?.input ?? {}) as Record<string, unknown>;
-  const ref = input.requestRef;
-  const n = typeof input.refCount === "number" ? Math.max(1, input.refCount) : 0;
-  if (typeof ref === "string" && ref && data?.user_id) {
-    const refs = n > 0 ? Array.from({ length: n }, (_, i) => `${ref}:${i}`) : [ref];
-    for (const r of refs) {
-      await admin.rpc("refund_credit_action", {
-        p_user: String(data.user_id), p_request_ref: r,
-      }).then(() => {}, () => {});
-    }
-  }
+  await finishJob(admin, data, "refunded");
 }
 
-async function photoToDataUrl(url: string): Promise<string | null> {
+export async function photoToDataUrl(url: string): Promise<string | null> {
   if (url.startsWith("data:")) return url;
   try {
-    const res = await fetch(url, { signal: AbortSignal.timeout(12_000) });
+    const res = await fetch(url, {
+      signal: AbortSignal.timeout(12_000),
+      headers: {
+        // CDN do IG bloqueia fetch sem cara de navegador.
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+        Accept: "image/avif,image/webp,image/png,image/jpeg,*/*",
+        Referer: "https://www.instagram.com/",
+      },
+    });
     if (!res.ok) return null;
     const ct = (res.headers.get("content-type") ?? "").split(";")[0];
     if (!ct.startsWith("image/")) return null;
     const buf = await res.arrayBuffer();
     if (!buf.byteLength || buf.byteLength > 8 * 1024 * 1024) return null;
-    return `data:${ct};base64,${Buffer.from(buf).toString("base64")}`;
+    const b = Buffer.from(buf);
+    return `data:${sniffImageMime(b) ?? ct};base64,${b.toString("base64")}`;
   } catch { return null; }
 }
 
@@ -100,13 +123,15 @@ async function renderSlidePng(
 ): Promise<{ url: string; buffer: Buffer } | null> {
   const slide = spec.slides[slideIdx];
   if (!slide) return null;
-  // Fotos remotas viram data URL (satori não baixa) — preserva as camadas.
+  // Fotos remotas viram data URL (satori não baixa) — e camada cuja
+  // imagem não baixou é removida, senão o satori morre no render todo.
   const hydrated = {
     ...slide,
-    layers: await Promise.all(slide.layers.map(async (l) =>
+    layers: (await Promise.all(slide.layers.map(async (l) =>
       l.type === "image" && l.src?.startsWith("http")
-        ? { ...l, src: (await photoToDataUrl(l.src)) ?? l.src }
-        : l)),
+        ? { ...l, src: (await photoToDataUrl(l.src)) ?? "" }
+        : l)))
+      .filter((l) => l.type !== "image" || Boolean(l.src)),
   };
   const fonts = await loadArtFonts(hydrated.layers.map((l) => l.font ?? "").filter(Boolean));
   const el = slideElement(hydrated, spec, W, H);
@@ -121,6 +146,85 @@ async function renderSlidePng(
   const { error } = await admin.storage.from(BUCKET).upload(path, png, { contentType: "image/png", upsert: true });
   if (error) return null;
   return { url: admin.storage.from(BUCKET).getPublicUrl(path).data.publicUrl, buffer: png };
+}
+
+// ── Referências visuais por geração ──────────────────────────
+
+export interface PostRef {
+  url: string;
+  finalidade?: string;   // decidir|produto|estabelecimento|pessoa|logo|estetica|composicao|iluminacao|identidade|obrigatoria
+  instrucao?: string;
+  permiteIA?: boolean;   // autoriza modificação criativa pela IA (default: não)
+  obrigatoria?: boolean; // deve aparecer na arte final
+}
+
+const MAX_REFS = Math.min(10, Math.max(1, Number(process.env.SOCIAL_MAX_REFS ?? 6) || 6));
+
+interface RefEntry { urls: string[]; uso: string; permite_ia: boolean; obrigatoria: boolean }
+
+async function uploadDataUrl(admin: Admin, data: string, path: string): Promise<string | null> {
+  const m = data.match(/^data:(image\/[a-z0-9+.-]+);base64,(.+)$/i);
+  if (!m) return null;
+  const buf = Buffer.from(m[2], "base64");
+  const { error } = await admin.storage.from(BUCKET)
+    .upload(path, buf, { contentType: sniffImageMime(buf) ?? m[1], upsert: true });
+  if (error) return null;
+  return admin.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+}
+
+/** Normaliza as referências do usuário: espelha fontes externas no bucket
+ * (URL estável), deriva versão adaptada pela IA quando autorizado e
+ * descreve cada imagem pro Art Director. */
+async function prepareRefs(
+  admin: Admin, refs: PostRef[] | undefined, userId: string, tag: string,
+  maxRefs?: number,
+): Promise<RefEntry[]> {
+  const out: RefEntry[] = [];
+  const lim = maxRefs ?? MAX_REFS;
+  for (const [i, r] of (refs ?? []).slice(0, lim).entries()) {
+    const raw = String(r.url ?? "").trim();
+    if (!raw || raw.length > 2000 || raw.startsWith("javascript:")) continue;
+    const urls = [raw];
+    let main = raw;
+    if (raw.startsWith("http") && !raw.includes("/storage/v1/")) {
+      const data = await photoToDataUrl(raw);
+      const ext = data?.includes("image/png") ? "png" : data?.includes("image/webp") ? "webp" : "jpg";
+      const up = data ? await uploadDataUrl(admin, data, `social/${userId}/refs/${tag}-${i}.${ext}`) : null;
+      if (up) { main = up; urls.unshift(up); }
+    }
+    if (r.permiteIA === true) {
+      const edited = await editImage(main, r.instrucao?.trim()
+        || "isolate the main subject, clean edges, ready to composite into a social media design");
+      if (edited?.url) {
+        let u = edited.url;
+        if (u.startsWith("data:")) {
+          u = (await uploadDataUrl(admin, u, `social/${userId}/refs/${tag}-${i}-ai.png`)) ?? u;
+        }
+        if (!urls.includes(u)) urls.unshift(u);
+      }
+    }
+    const fin = String(r.finalidade ?? "decidir");
+    const obrigatoria = r.obrigatoria === true || fin === "obrigatoria";
+    const bits = [`referência enviada pelo usuário — finalidade: ${fin}`];
+    if (r.instrucao?.trim()) bits.push(`instrução do usuário: "${r.instrucao.trim().slice(0, 280)}"`);
+    if (obrigatoria) bits.push("OBRIGATÓRIA — precisa aparecer na arte final");
+    bits.push(r.permiteIA === true
+      ? "modificação por IA AUTORIZADA — se houver versão adaptada (primeira URL), prefira-a"
+      : "modificação por IA NÃO autorizada — use a foto exatamente como está, sem recriar nem alterar o conteúdo dela");
+    out.push({ urls: [...new Set(urls)], uso: bits.join(" — "), permite_ia: r.permiteIA === true, obrigatoria });
+  }
+  return out;
+}
+
+/** Referências OBRIGATÓRIAS ausentes do spec → viram nota de revisão. */
+function missingMandatory(spec: ArtSpec, refEntries: RefEntry[]): string[] {
+  const used = new Set(
+    spec.slides.flatMap((sl) => sl.layers
+      .filter((l) => l.type === "image" && l.src).map((l) => String(l.src))));
+  return refEntries.flatMap((r, i) =>
+    r.obrigatoria && !r.urls.some((u) => used.has(u))
+      ? [`- a referência OBRIGATÓRIA IMG${i + 1} (${r.uso.slice(0, 80)}) não apareceu — inclua-a na composição`]
+      : []);
 }
 
 // ── Contexto da marca ────────────────────────────────────────
@@ -458,6 +562,10 @@ interface PostJobInput {
   slides?: number;          // slides por post (carrossel)
   prompt?: string;          // briefing livre
   planItemId?: string;
+  refinePostId?: string;    // ajustar a arte de um post existente (mesma copy)
+  variacaoDe?: string;      // nova arte para a mesma copy → novo post
+  refs?: PostRef[];         // referências visuais escolhidas pelo usuário
+  modo?: ArtMode;           // essencial|premium|avancado (gen) | layers (motor de templates)
   direction?: "auto";       // deixar a IA escolher tudo
 }
 
@@ -466,6 +574,507 @@ function copyPromptBlock(item: {
   caption?: string; hashtags?: string; roteiro?: string;
 }): string {
   return JSON.stringify(item);
+}
+
+// ── Motor generativo (modelo de imagem) ──────────────────────
+
+const ASPECT_TXT: Record<string, string> = {
+  feed: "1080×1080 px, proporção 1:1 quadrada",
+  portrait: "1080×1350 px, proporção 4:5 vertical",
+  story: "1080×1920 px, proporção 9:16 vertical (stories)",
+  reels_cover: "1080×1920 px, proporção 9:16 vertical (capa de reels)",
+  carousel: "1080×1080 px, proporção 1:1 quadrada",
+};
+
+const ASPECT_RATIO: Record<string, string> = {
+  feed: "1:1", portrait: "4:5", story: "9:16", reels_cover: "9:16", carousel: "1:1",
+};
+
+const FINALIDADES_PROTEGIDAS = new Set(["produto", "pessoa", "estabelecimento", "logo", "obrigatoria"]);
+const FINALIDADES_ESTETICAS = new Set(["estetica", "composicao", "iluminacao", "identidade"]);
+
+interface GenArtResult {
+  spec: ArtSpec; images: string[]; quality: number;
+  meta: Record<string, unknown>; reviewNotes: string[];
+}
+
+export interface AdBriefing {
+  conceito?: string; estilo?: string; briefing?: string; briefing_fundo?: string;
+  zonas?: { ref?: number; x?: number; y?: number; w?: number; h?: number; radius?: number; rotation?: number; fit?: "cover" | "contain"; border?: string; borderWidth?: number; shadow?: boolean }[];
+  textos?: { role?: string; x?: number; y?: number; w?: number; align?: string; size?: number; weight?: number; color?: string; uppercase?: boolean; pill?: boolean }[];
+  ponto_focal?: string; negativos?: string;
+}
+
+/** Diretor de arte — transforma contexto de marca+copy em briefing
+ * estruturado para o modelo de imagem. Usado pelo pipeline e pelo
+ * laboratório de comparação do admin. */
+async function callArtDirector(params: {
+  ws: WorkspaceRow; lead: Record<string, unknown> | null;
+  diag: Record<string, unknown> | null; kit: Record<string, unknown> | null;
+  aspect: string; composite: boolean; protectedIdx: number[];
+  copy: Record<string, unknown>;
+  slidesCopy: { title?: string; subtitle?: string; body?: string; cta?: string }[];
+  refDescs: string[];
+}): Promise<{ ad: AdBriefing | null; modelo: string | null }> {
+  const { ws, lead, diag, kit, aspect, composite, protectedIdx,
+    copy, slidesCopy, refDescs } = params;
+  const slideCount = slidesCopy.length;
+  const adRes = await chatText({
+    system: [
+      "Você é o DIRETOR DE ARTE de uma agência de publicidade premiada.",
+      "Escreva o BRIEFING VISUAL completo que será enviado a um modelo de",
+      "geração de imagem de última geração. O briefing deve ler como uma",
+      "direção de arte real: conceito, mensagem, estilo gráfico, direção",
+      "fotográfica, composição, ponto focal, hierarquia tipográfica,",
+      "tratamento de imagem, iluminação, perspectiva, profundidade, uso do",
+      "logo, aplicação da paleta, texturas, elementos decorativos,",
+      "espaçamento e margens de segurança. NADA genérico — cada escolha",
+      "deve sair da marca e do objetivo.",
+      "",
+      'Responda SOMENTE JSON:',
+      '{"conceito":"...","estilo":"...",',
+      '"briefing":"prompt COMPLETO em português para gerar a arte final (com os textos)",',
+      '"briefing_fundo":"(só se composite) prompt para arte SEM nenhum texto/letra e SEM as fotos protegidas, deixando a zona reservada limpa e harmonizada",',
+      '"zonas":[{"ref":0,"x":55,"y":18,"w":34,"h":62,"radius":24,"rotation":0,',
+      '  "fit":"cover","border":"#hex","borderWidth":0,"shadow":true}],',
+      '"textos":[{"role":"title","x":7,"y":8,"w":55,"align":"left","size":72,"weight":800,"color":"#hex","uppercase":true},',
+      '           {"role":"subtitle","x":7,"y":24,"w":48,"size":34,"weight":600,"color":"#hex"},',
+      '           {"role":"body","x":7,"y":70,"w":44,"size":24,"color":"#hex"},',
+      '           {"role":"cta","x":7,"y":84,"w":30,"size":26,"weight":700,"color":"#hex","pill":true}],',
+      '"ponto_focal":"...","negativos":"o que NÃO pode aparecer"}',
+      "",
+      `CANVAS: ${aspect}.`,
+      composite
+        ? `MODO: composite — as REFs ${protectedIdx.map((i) => i + 1).join(",")} NÃO podem ser`
+        + " alteradas: a arte de fundo é gerada sem elas e a foto entra por"
+        + " cima na zona que você definir (x,y,w,h em %). Descreva a zona"
+        + " no briefing_fundo ('à direita, terço inferior limpo para foto')."
+        + " briefing_fundo PEDE ZERO TEXTO — tipos vêm de 'textos'."
+        + " Capriche na zona: logo → fit 'contain' sem radius/sombra pesada;"
+        + " foto → fit 'cover', radius generoso, shadow, rotation até ±6°"
+        + " para quebrar a rigidez; molduras orgânicas (circle/pill) são bem-vindas."
+        : "MODO: gen — o briefing gera a arte COMPLETA incluindo os textos exatos.",
+      "Regras do briefing: peça publicitária REAL (não mockup, não UI,",
+      "não tela de app); fotografia protagonista; tipografia com hierarquia;",
+      "espaço negativo intencional; nada de caixas/selos/botões genéricos.",
+      composite
+        ? "As 'zonas' posicionam as fotos protegidas e os 'textos' compõem a tipografia."
+        : "NÃO descreva coordenadas, percentuais, caixas ou molduras no briefing —",
+      composite ? ""
+        : "dê só direção criativa (conceito, atmosfera, hierarquia, estilo) e",
+      composite ? ""
+        : "deixe o modelo de imagem tomar as decisões de composição.",
+      "VERACIDADE COMERCIAL: proibido inventar 'amostra do dia', 'oferta',",
+      "'só hoje', preços, novidades ou urgências — a arte comunica com o",
+      "cliente final usando SOMENTE os textos exatos da copy, em pt-BR.",
+    ].join("\n"),
+    user: [
+      `MARCA: ${s(ws.nome, 160)}${lead?.categoria ? ` — ${s(lead.categoria, 80)}` : ""}`,
+      diag ? `DIAGNÓSTICO: nicho=${s(diag.nicho, 120)} público=${s(diag.publico_alvo, 200)} posicionamento=${s(diag.posicionamento_recomendado ?? diag.posicionamento_atual, 200)}` : "",
+      kit ? `BRAND KIT: cores=${JSON.stringify(kit.cores ?? {}).slice(0, 400)} fontes=${JSON.stringify(kit.fontes ?? {}).slice(0, 200)} tom=${JSON.stringify(kit.tom_voz ?? {}).slice(0, 300)} direção=${JSON.stringify(kit.direcao_arte ?? {}).slice(0, 800)}` : "",
+      `OBJETIVO DO POST: ${s(copy.objetivo, 300)}`,
+      `COPY FINAL (textos EXATOS): ${copyPromptBlock(slidesCopy[0] ?? {})} badge=${s(copy.badge, 40) || "—"}`,
+      slideCount > 1 ? `CARROSSEL ${slideCount} slides — textos por slide: ${JSON.stringify(slidesCopy)}` : "",
+      refDescs.length ? `REFERÊNCIAS:\n${refDescs.join("\n")}` : "Sem referências do usuário.",
+      (await getSetting("social_ad_prompt_extra", "")) || "",
+    ].filter(Boolean).join("\n"),
+    maxTokens: 2200, prefer: "groq",
+    model: (await getSetting("social_modelo_ad", "")) || undefined,
+  });
+  return { ad: parseJson<AdBriefing>(adRes?.content), modelo: adRes?.modelo ?? null };
+}
+
+/** Direção de arte por briefing → modelo de IMAGEM produz a peça; o
+ * ArtSpec vira só o invólucro editável (texto+camadas protegidas). */
+async function runGenArt(params: {
+  admin: Admin; ws: WorkspaceRow; kit: Record<string, unknown> | null;
+  diag: Record<string, unknown> | null; lead: Record<string, unknown> | null;
+  formato: string; W: number; H: number; slideCount: number;
+  slidesCopy: { title?: string; subtitle?: string; body?: string; cta?: string }[];
+  copy: Record<string, unknown>;
+  palette: { bg: string; fg: string; accent: string; muted?: string; surface?: string };
+  fontTitle: string; fontBody: string;
+  refEntries: RefEntry[]; refs: PostRef[];
+  tier: ArtMode; target: number; maxAttempts: number;
+  userId: string; renderRef: string; modeloTrail: string[];
+}): Promise<GenArtResult> {
+  const { admin, ws, kit, diag, lead, formato, W, H, slideCount,
+    slidesCopy, copy, palette, fontTitle, fontBody,
+    refEntries, refs, tier, target, maxAttempts, userId, renderRef, modeloTrail } = params;
+
+  const aspect = ASPECT_TXT[formato] ?? ASPECT_TXT.feed;
+  const ratio = ASPECT_RATIO[formato] ?? "1:1";
+  const imgQuality = tier === "essencial" ? "medium" as const : "high" as const;
+  const custoUsd: number[] = [];
+  const modelos: string[] = [];
+
+  // Catálogo de modelos por tier — override via app_settings
+  // (social_img_essencial|premium|avancado = lista separada por vírgula).
+  const tierOverride = await getSetting(`social_img_${tier}`, "");
+  const candidates = tierOverride
+    ? tierOverride.split(",").map((m) => m.trim()).filter(Boolean)
+    : undefined;
+
+  // Separa referências: protegidas (aparecem sem alteração → composite)
+  // vs. liberadas/estéticas (entram como entrada do modelo de imagem).
+  const protectedIdx: number[] = [];
+  const aiRefUrls: string[] = [];
+  const refDescs: string[] = [];
+  refEntries.forEach((e, i) => {
+    const r = refs[i] ?? {};
+    const fin = String(r.finalidade ?? "decidir");
+    const protected_ = r.permiteIA !== true && (e.obrigatoria || FINALIDADES_PROTEGIDAS.has(fin));
+    if (protected_) protectedIdx.push(i);
+    else if (r.permiteIA === true || FINALIDADES_ESTETICAS.has(fin)) aiRefUrls.push(e.urls[0]);
+    refDescs.push(`REF${i + 1}: ${e.uso}`);
+  });
+  const composite = protectedIdx.length > 0;
+
+  // ── Direção de arte ──
+  const { ad, modelo: adModelo } = await callArtDirector({
+    ws, lead, diag, kit, aspect, composite, protectedIdx,
+    copy, slidesCopy, refDescs,
+  });
+  if (adModelo) modeloTrail.push(adModelo);
+  if (!ad?.briefing) throw new Error("A direção de arte não saiu — tente novamente.");
+
+  const textosBlock = slidesCopy
+    .map((sl, i) => `slide ${i + 1}: ${JSON.stringify(sl)}`)
+    .join("\n");
+  const globalNeg = await getSetting("social_negative_prompt", "");
+  const reviewPromptExtra = await getSetting("social_review_prompt_extra", "");
+  const reviewModel = (await getSetting("social_modelo_review", "")) || undefined;
+  const editModel = (await getSetting("social_modelo_edicao", "")) || undefined;
+  const editCandidates = editModel
+    ? [editModel, ...(candidates ?? IMG_TIERS[tier === "layers" ? "essencial" : tier])] : candidates;
+  const reviewExtra = [
+    `Textos que DEVEM constar: ${JSON.stringify(slidesCopy)}.`,
+    `Referências obrigatórias (devem aparecer): ${refEntries.map((e, i) => e.obrigatoria ? `REF${i + 1}` : null).filter(Boolean).join(",") || "nenhuma"}.`,
+    ad.negativos ? `Não pode conter: ${ad.negativos}` : "",
+    globalNeg ? `Proibido em qualquer arte: ${globalNeg}.` : "",
+    reviewPromptExtra,
+  ].filter(Boolean).join(" ");
+
+  async function uploadGen(data: string, tag: string): Promise<string | null> {
+    if (data.startsWith("http")) return data;
+    return uploadDataUrl(admin, data, `social/${userId}/gen/${renderRef}${tag}.png`);
+  }
+
+  const images: string[] = [];
+  const slideLayers: ArtLayer[][] = [];
+  let quality = 0;
+  let bestReviewNotes: string[] = [];
+
+  for (let si = 0; si < slideCount; si++) {
+    const slCopy = slidesCopy[si] ?? {};
+    const slTexts = slideCount > 1
+      ? `Textos DESTE slide (slide ${si + 1}/${slideCount}, exatos): ${JSON.stringify(slCopy)}`
+      : `Textos (exatos): ${JSON.stringify(slCopy)}`;
+
+    let artUrl: string | null = null;
+    let bestUrl: string | null = null;
+    let bestScore = -1;
+    let fixes: string[] = [];
+    const genDiag: string[] = [];
+    const genUnavailable = () => {
+      const credit = genDiag.find((d) => /credits|balance|insufficient/i.test(d));
+      if (credit) {
+        return new Error(`Saldo insuficiente no provedor de imagem — recarregue os créditos do OpenRouter. (${s(credit, 150)})`);
+      }
+      const why = genDiag[0] ? ` (${s(genDiag[0], 150)})` : "";
+      return new Error(`Geração de imagem indisponível no momento — tente novamente.${why}`);
+    };
+
+    for (let attempt = 1; attempt <= Math.max(1, maxAttempts); attempt++) {
+      if (composite) {
+        // MODO B — arte de fundo SEM texto e SEM foto protegida.
+        const bgPrompt = [
+          ad.briefing_fundo || ad.briefing,
+          `CANVAS: ${aspect}.`,
+          "NÃO inclua nenhum texto, letra, tipografia, número ou logotipo.",
+          `Zona limpa obrigatória para a foto: ${JSON.stringify(ad.zonas ?? [{ x: 55, y: 18, w: 34, h: 62 }])} —`,
+          "mantenha essa área visualmente calma (fundo suave, sem elementos).",
+          ad.negativos ? `Não pode conter: ${ad.negativos}.` : "",
+          globalNeg ? `Proibido: ${globalNeg}.` : "",
+          fixes.length ? `CORREÇÕES da versão anterior: ${fixes.join("; ")}` : "",
+        ].filter(Boolean).join("\n");
+        const gen = await genArtImage(bgPrompt, aiRefUrls.slice(0, 4), tier,
+          { aspect: ratio, quality: imgQuality, candidates }, genDiag);
+        if (!gen) {
+          if (attempt >= maxAttempts) throw genUnavailable();
+          continue;
+        }
+        if (gen.costUsd != null) custoUsd.push(gen.costUsd);
+        modelos.push(gen.modelo);
+        const up = await uploadGen(gen.url, `-s${si}bg${attempt}`);
+        if (!up) continue;
+        artUrl = up;
+      } else {
+        // MODO A — arte publicitária completa gerada pelo modelo.
+        // "avancado" gera candidatas alternativas nas 2 primeiras
+        // tentativas e depois refina a melhor avaliada.
+        const genFresh = attempt === 1 || (tier === "avancado" && attempt === 2);
+        const prompt = [
+          ad.briefing,
+          `CANVAS: ${aspect}.`,
+          slTexts,
+          slideCount > 1 ? `Este é o slide ${si + 1} de um carrossel coeso — mantenha a mesma linguagem visual.` : "",
+          "Requisitos finais: peça publicitária final (nunca mockup/UI/template);",
+          "tipografia integrada à composição com hierarquia clara; ortografia",
+          "perfeita em pt-BR; margens seguras (nada encostado na borda).",
+          ad.negativos ? `Não pode conter: ${ad.negativos}.` : "",
+          globalNeg ? `Proibido: ${globalNeg}.` : "",
+          genFresh && attempt > 1
+            ? "Variação obrigatória: proponha uma composição visual ALTERNATIVA para o mesmo conceito — layout, enquadramento ou direção fotográfica diferentes."
+            : "",
+          fixes.length && !genFresh ? `CORREÇÕES OBRIGATÓRIAS desta versão: ${fixes.join("; ")}` : "",
+        ].filter(Boolean).join("\n");
+        const gen = !genFresh && artUrl
+          ? await editArtImage(bestUrl ?? artUrl, fixes.join("; "), aiRefUrls.slice(0, 4), tier,
+            { aspect: ratio, quality: imgQuality, candidates: editCandidates }, genDiag)
+          : await genArtImage(prompt, aiRefUrls.slice(0, 4), tier,
+            { aspect: ratio, quality: imgQuality, candidates }, genDiag);
+        if (!gen) {
+          if (attempt >= maxAttempts && !artUrl) {
+            throw genUnavailable();
+          }
+          break;
+        }
+        if (gen.costUsd != null) custoUsd.push(gen.costUsd);
+        modelos.push(gen.modelo);
+        const up = await uploadGen(gen.url, `-s${si}a${attempt}`);
+        if (up) artUrl = up;
+      }
+
+      if (!artUrl) continue;
+      // Revisão multimodal na imagem efetivamente gerada.
+      const rev = await visionDescribe(reviewPrompt(reviewExtra), [artUrl], 700, reviewModel);
+      if (rev) modeloTrail.push(rev.modelo);
+      const parsed = parseReview(rev?.content ?? null);
+      if (!parsed) { if (!bestUrl) bestUrl = artUrl; bestScore = Math.max(bestScore, 0); break; }
+      const reprovado = parsed.critical.length > 0;
+      if (parsed.total > bestScore) {
+        bestScore = parsed.total;
+        bestUrl = artUrl;
+        if (!composite) images[si] = artUrl;
+      }
+      fixes = [...parsed.critical.map((c) => `FALHA CRÍTICA: ${s(c, 140)}`),
+        ...parsed.fixes.map((f) => s(f, 140))].slice(0, 8);
+      bestReviewNotes = fixes;
+      if (!reprovado && parsed.total >= target) break;
+    }
+
+    if (!artUrl) throw genUnavailable();
+    artUrl = bestUrl ?? artUrl;
+    if (!composite) images[si] = artUrl;
+    quality = Math.max(quality, bestScore);
+
+    if (composite) {
+      // Composite: bg gerado + fotos protegidas + textos em camadas.
+      const layers: ArtLayer[] = [
+        { id: "art0", type: "image", src: artUrl, x: 0, y: 0, w: 100, h: 100, fit: "cover" },
+      ];
+      (ad.zonas ?? []).forEach((z, zi) => {
+        // z.ref é o número da REF (1-based) quando aponta p/ protegida;
+        // senão, zona i ↔ i-ésima ref protegida.
+        const byRef = typeof z.ref === "number" && protectedIdx.includes(z.ref - 1)
+          ? z.ref - 1 : protectedIdx[zi];
+        const entry = byRef != null ? refEntries[byRef] : undefined;
+        if (!entry) return;
+        const isLogo = /logo/i.test(entry.uso);
+        layers.push({
+          id: `p${zi}`, type: "image", src: entry.urls[0],
+          x: z.x ?? 55, y: z.y ?? 18, w: z.w ?? 34, h: z.h ?? 62,
+          fit: z.fit === "contain" || isLogo ? "contain" : "cover",
+          radius: isLogo ? 0 : z.radius ?? 20,
+          rotation: isLogo ? undefined : (z.rotation ? Math.max(-8, Math.min(8, z.rotation)) : undefined),
+          borderColor: z.border, borderWidth: z.borderWidth ?? (z.border ? 6 : 0),
+          shadow: z.shadow === false || isLogo ? undefined : "0 18 40 #00000066",
+        });
+      });
+      // Se a AD não definiu zonas, coloca a 1ª foto protegida à direita.
+      if (!ad.zonas?.length && protectedIdx.length) {
+        layers.push({
+          id: "p0", type: "image", src: refEntries[protectedIdx[0]].urls[0],
+          x: 55, y: 18, w: 34, h: 62, fit: "cover", radius: 20,
+          shadow: "0 18 40 #00000066",
+        });
+      }
+      const roleText: Record<string, string> = {
+        title: slCopy.title ?? "", subtitle: slCopy.subtitle ?? "",
+        body: slCopy.body ?? "", cta: slCopy.cta ?? "",
+        kicker: s(copy.badge, 40), brand: s(ws.nome, 60),
+      };
+      for (const t of (ad.textos ?? [])) {
+        const txt = roleText[String(t.role ?? "")] ?? "";
+        if (!txt.trim()) continue;
+        layers.push({
+          id: `t${t.role ?? layers.length}`, type: "text", role: (t.role ?? "body") as ArtLayer["role"],
+          text: txt, x: t.x ?? 7, y: t.y ?? 10, w: t.w ?? 50,
+          size: t.size ?? 40, weight: t.weight ?? 700,
+          color: t.color ?? palette.fg, align: (t.align as ArtLayer["align"]) ?? "left",
+          uppercase: t.uppercase, font: t.role === "title" ? fontTitle : fontBody,
+        });
+        if (t.pill) layers[layers.length - 1].shadow = "0 6 18 #00000055";
+      }
+      slideLayers.push(layers);
+      // Render da composição → revisa o PNG montado.
+      const spec: ArtSpec = { v: 1, slides: [{ layers }], palette };
+      const rr = await renderSlidePng(admin, spec, si, W, H, userId, `${renderRef}cs${si}`);
+      if (rr) images[si] = rr.url;
+    }
+  }
+
+  if (composite) {
+    const spec: ArtSpec = { v: 1, slides: slideLayers.map((layers) => ({ layers })), palette };
+    // O AD pode posicionar textos colidindo — checkArt registra nos issues
+    // do post (a nota visual da revisão já penaliza; isso deixa rastreável).
+    const compIssues = checkArt(spec, formato);
+    if (compIssues.length) {
+      bestReviewNotes = [...bestReviewNotes, ...compIssues.slice(0, 6).map((i) => `layout: ${i.detail}`)];
+    }
+    return {
+      spec, images, quality,
+      reviewNotes: bestReviewNotes,
+      meta: {
+        engine: "composite", modelo: [...new Set(modelos)].join(","),
+        custo_usd: custoUsd.length ? +custoUsd.reduce((a, b) => a + b, 0).toFixed(4) : null,
+        avaliacao: quality || null, modo: tier,
+      },
+    };
+  }
+
+  // Modo A — Layerize (quando configurado) separa textos p/ o editor.
+  const spec: ArtSpec = { v: 1, slides: [], palette };
+  let layerized = false;
+  const ideogramKey = await getSecret("IDEOGRAM_API_KEY");
+  for (let si = 0; si < images.length; si++) {
+    const url = images[si];
+    const layers: ArtLayer[] = [];
+    if (ideogramKey && url) {
+      const data = await photoToDataUrl(url);
+      const m = data?.match(/^data:(image\/[a-z0-9+.-]+);base64,(.+)$/i);
+      if (m) {
+        const lz = await layerizeArt(Buffer.from(m[2], "base64"), m[1]);
+        if (lz?.baseImageUrl || lz?.texts.length) {
+          layerized = true;
+          let baseUrl = lz.baseImageUrl ?? url;
+          if (baseUrl.startsWith("data:")) {
+            baseUrl = (await uploadDataUrl(admin, baseUrl, `social/${userId}/gen/${renderRef}s${si}-base.png`)) ?? url;
+          }
+          layers.push({ id: "art0", type: "image", src: baseUrl, x: 0, y: 0, w: 100, h: 100, fit: "cover" });
+          for (const [ti, lt] of lz.texts.entries()) {
+            layers.push({
+              id: `lt${ti}`, type: "text", role: "body", text: lt.text,
+              x: lt.x, y: lt.y, w: Math.min(95, lt.w),
+              size: lt.size ? Math.max(10, lt.size * (W / 1080)) : 32,
+              weight: lt.weight ?? 600, color: lt.color ?? palette.fg,
+              align: (lt.align as ArtLayer["align"]) ?? "left",
+            });
+          }
+        }
+      }
+    }
+    if (!layers.length) {
+      layers.push({ id: "art0", type: "image", src: url, x: 0, y: 0, w: 100, h: 100, fit: "cover", locked: true, name: "Arte gerada" });
+    }
+    spec.slides.push({ layers });
+  }
+
+  return {
+    spec, images, quality,
+    reviewNotes: bestReviewNotes,
+    meta: {
+      engine: "gen", layerized,
+      modelo: [...new Set(modelos)].join(","),
+      custo_usd: custoUsd.length ? +custoUsd.reduce((a, b) => a + b, 0).toFixed(4) : null,
+      avaliacao: quality || null, modo: tier,
+    },
+  };
+}
+
+// ── Laboratório de comparação (admin) ────────────────────────
+
+export interface LabResult {
+  modelo: string; provedor: string;
+  tempoMs: number; costUsd: number | null;
+  url: string | null;
+  review: { total: number; scores: Record<string, number>; critical: string[] } | null;
+  erro?: string;
+}
+
+/** Mesma infra do motor (copy → AD → gen → review) porém gerando UMA arte
+ * por modelo candidato com o mesmo briefing — base do Laboratório de IA
+ * do painel administrativo. Não insere posts nem cobra créditos do usuário. */
+export async function runArtLab(params: {
+  admin: Admin; ws: WorkspaceRow; kit: Record<string, unknown> | null;
+  diag: Record<string, unknown> | null; lead: Record<string, unknown> | null;
+  formato: string; modelos: string[]; prompt?: string;
+  refImages?: string[]; textos?: { title?: string; subtitle?: string; body?: string; cta?: string };
+}): Promise<{ copy: Record<string, unknown>; briefing: AdBriefing | null; resultados: LabResult[] }> {
+  const { admin, ws, kit, diag, lead, formato, modelos, prompt, refImages, textos } = params;
+  const aspect = ASPECT_TXT[formato] ?? ASPECT_TXT.feed;
+  const ratio = ASPECT_RATIO[formato] ?? "1:1";
+
+  // Copy única compartilhada por todos os modelos da bateria.
+  const copyRes = await chatText({
+    system: [
+      "Você é copywriter sênior. Escreva a copy de UM post publicitário real",
+      "para a marca — textos destinados ao cliente final, pt-BR, sem emojis",
+      "na arte, sem inventar ofertas/preços/urgências e sem usar as palavras",
+      "'amostra', 'exemplo' ou 'teste'. JSON puro:",
+      '{"title":"até ~60 chars","subtitle":"até ~80 (opcional)","body":"até ~140 (opcional)","cta":"curto"}',
+    ].join("\n"),
+    user: `MARCA: ${s(ws.nome, 160)}${lead?.categoria ? ` — ${s(lead.categoria, 80)}` : ""}` +
+      (diag ? `\nNICHO: ${s(diag.nicho, 120)} PÚBLICO: ${s(diag.publico_alvo, 200)}` : "") +
+      (prompt ? `\nBRIEFING: ${s(prompt, 600)}` : ""),
+    maxTokens: 900, prefer: "groq",
+  });
+  const copy = parseJson<Record<string, unknown>>(copyRes?.content) ?? {};
+  const slidesCopy = [{
+    title: s(textos?.title ?? copy.title, 90) || s(ws.nome, 60),
+    subtitle: s(textos?.subtitle ?? copy.subtitle, 110),
+    body: s(textos?.body ?? copy.body, 220), cta: s(textos?.cta ?? copy.cta, 60),
+  }];
+
+  const refDescs = (refImages ?? []).map((u, i) => `REF${i + 1}: fotografia da marca — usar como referência de produto/estilo`);
+  const { ad } = await callArtDirector({
+    ws, lead, diag, kit, aspect, composite: false, protectedIdx: [],
+    copy, slidesCopy, refDescs,
+  });
+
+  const resultados: LabResult[] = [];
+  for (const modelo of modelos.slice(0, 6)) {
+    const t0 = Date.now();
+    const provedor = modelo.split("/")[0] ?? modelo;
+    try {
+      const gen = await genArtImage([
+        ad?.briefing ?? prompt ?? `Peça publicitária premium para ${s(ws.nome, 80)}.`,
+        `CANVAS: ${aspect}.`,
+        `Textos (exatos): ${JSON.stringify(slidesCopy[0])}`,
+        "Peça publicitária final — nunca mockup, UI ou template. Ortografia perfeita em pt-BR.",
+      ].join("\n"), (refImages ?? []).slice(0, 6), "premium",
+        { aspect: ratio, quality: "high", candidates: [modelo] });
+      const tempoMs = Date.now() - t0;
+      if (!gen) { resultados.push({ modelo, provedor, tempoMs, costUsd: null, url: null, review: null, erro: "sem imagem" }); continue; }
+      let url = gen.url;
+      if (url.startsWith("data:")) {
+        url = (await uploadDataUrl(admin, url, `social/lab/${ws.id}/${Date.now()}-${modelo.replaceAll("/", "_")}.png`)) ?? url;
+      }
+      const rev = await visionDescribe(reviewPrompt(`Textos que DEVEM constar: ${JSON.stringify(slidesCopy)}.`), [url], 700);
+      const parsed = parseReview(rev?.content ?? null);
+      resultados.push({
+        modelo, provedor, tempoMs, costUsd: gen.costUsd, url,
+        review: parsed ? { total: parsed.total, scores: parsed.scores, critical: parsed.critical } : null,
+      });
+    } catch (e) {
+      resultados.push({
+        modelo, provedor, tempoMs: Date.now() - t0, costUsd: null, url: null,
+        review: null, erro: e instanceof Error ? e.message.slice(0, 140) : "falha",
+      });
+    }
+  }
+  return { copy, briefing: ad, resultados };
 }
 
 export async function runPostsJob(jobId: string): Promise<void> {
@@ -477,6 +1086,10 @@ export async function runPostsJob(jobId: string): Promise<void> {
     const ctx = await loadContext(admin, String(job.workspace_id), String(job.user_id));
     if (!ctx) throw new Error("Espaço de trabalho não encontrado.");
     const { workspace: ws, kit, diag, lead, assets, prefs } = ctx;
+    if (input.refinePostId || input.variacaoDe) {
+      await runRefinePost(admin, jobId, input, { ws, kit, lead, assets });
+      return;
+    }
     const formato = input.formato === "portrait" || input.formato === "story"
       || input.formato === "carousel" || input.formato === "reels_cover"
       ? input.formato : "feed";
@@ -491,6 +1104,13 @@ export async function runPostsJob(jobId: string): Promise<void> {
     const handle = igHandle(ws.instagram ?? s(lead?.instagram));
     const igMediaData = handle ? await igMedia(handle).catch(() => null) : null;
     const pool: { url: string; uso: string; permite_ia: boolean }[] = [];
+    // Referências do usuário vêm primeiro — prioridade no prompt e no
+    // corte de 12 imagens.
+    const maxRefs = await getSetting("social_max_refs", MAX_REFS);
+    const refEntries = await prepareRefs(admin, input.refs, String(job.user_id), `j${jobId.slice(0, 6)}`, maxRefs);
+    for (const e of refEntries) {
+      for (const u of e.urls) pool.push({ url: u, uso: e.uso, permite_ia: e.permite_ia });
+    }
     for (const a of assets) {
       pool.push({ url: a.url, uso: `${a.tipo}${a.nome ? ` (${a.nome})` : ""} — finalidade: ${a.finalidade}`, permite_ia: a.permite_ia });
     }
@@ -503,15 +1123,22 @@ export async function runPostsJob(jobId: string): Promise<void> {
     const modeloTrail: string[] = [];
 
     const postIds: string[] = [];
+    let lastSaveError: string | null = null;
     for (let pi = 0; pi < postCount; pi++) {
       const base = 8 + Math.round((pi / postCount) * 88);
       await report(admin, jobId, base, postCount > 1 ? `Post ${pi + 1}/${postCount}: estratégia` : "Definindo a estratégia");
 
       // 3+4 — Content Strategist + Copywriter em uma chamada estruturada.
-      const tipoPost = input.tipoPost ?? (postCount === 2
+      // tipoPost é finalidade INTERNA (ex.: "amostra" = post de prospecção) —
+      // nunca vaza para a copy destinada ao consumidor.
+      const tipoPost = input.tipoPost === "amostra" ? (postCount === 2
         ? (pi === 0 ? "posicionamento/autoridade — apresente a marca e seus diferenciais"
                     : "interesse comercial — desejo, benefício e chamada para ação")
-        : "conteúdo de marca");
+        : "conteúdo de marca")
+        : input.tipoPost ?? (postCount === 2
+          ? (pi === 0 ? "posicionamento/autoridade — apresente a marca e seus diferenciais"
+                      : "interesse comercial — desejo, benefício e chamada para ação")
+          : "conteúdo de marca");
       const recentes = await admin.from("social_posts").select("caption,objetivo")
         .eq("workspace_id", ws.id).order("created_at", { ascending: false }).limit(8)
         .then((r) => (r.data ?? []).map((p) => s(p.objetivo ?? p.caption, 120)).filter(Boolean));
@@ -533,7 +1160,9 @@ export async function runPostsJob(jobId: string): Promise<void> {
           '   produto, assimetrico, split, colagem, comercial"',
           "}",
           "Copy em pt-BR, natural, sem emojis na arte (na legenda só se o tom",
-          "permitir). NÃO invente preços, descontos, datas ou produtos.",
+          "permitir). NÃO invente preços, descontos, datas, urgências ou",
+          "produtos. Os textos da arte falam com o CLIENTE FINAL da marca —",
+          "jamais use as palavras 'amostra', 'exemplo', 'teste' ou 'demo'.",
         ].join("\n"),
         user: [
           `MARCA: ${s(ws.nome, 160)}`,
@@ -546,6 +1175,7 @@ export async function runPostsJob(jobId: string): Promise<void> {
           Object.keys(prefs).length ? `PREFERÊNCIAS APRENDIDAS: ${JSON.stringify(prefs).slice(0, 800)}` : "",
         ].filter(Boolean).join("\n"),
         maxTokens: 2200,
+        model: (await getSetting("social_modelo_copy", "")) || undefined,
       });
       const copy = parseJson<Record<string, unknown>>(copyRes?.content);
       if (copyRes) modeloTrail.push(copyRes.modelo);
@@ -603,12 +1233,29 @@ export async function runPostsJob(jobId: string): Promise<void> {
       let spec: ArtSpec | null = null;
       let quality = 0;
       let reviewNotes: string[] = [];
+      let genMeta: Record<string, unknown> | null = null;
       const maxAttempts = await getSetting("social_max_attempts", 3);
       const target = await getSetting("social_quality_target", 8.5);
       const renderRef = crypto.randomUUID().slice(0, 10);
       let images: string[] = [];
 
-      for (let attempt = 1; attempt <= Math.max(1, maxAttempts); attempt++) {
+      // Motor de geração: modelos de imagem (essencial/premium/avancado)
+      // são o padrão; "layers" é o modo econômico de templates (explícito).
+      const modo: ArtMode = (["essencial", "premium", "avancado", "layers"].includes(String(input.modo))
+        ? input.modo
+        : (s(prefs.modo_qualidade, 20) as ArtMode)) || "premium";
+
+      if (modo !== "layers") {
+        const gen = await runGenArt({
+          admin, ws, kit, diag, lead, formato, W, H, slideCount,
+          slidesCopy, copy, palette, fontTitle, fontBody,
+          refEntries, refs: (input.refs ?? []).slice(0, maxRefs),
+          tier: modo, target, maxAttempts,
+          userId: ws.user_id, renderRef, modeloTrail,
+        });
+        spec = gen.spec; images = gen.images; quality = gen.quality;
+        genMeta = gen.meta; reviewNotes = gen.reviewNotes;
+      } else for (let attempt = 1; attempt <= Math.max(1, maxAttempts); attempt++) {
         const artRes = await chatText({
           system: [
             "Você é um DIRETOR DE ARTE sênior de publicidade digital. Monte a",
@@ -666,8 +1313,12 @@ export async function runPostsJob(jobId: string): Promise<void> {
           sl.layers = sl.layers.filter((l) => l.type !== "image" || !l.src || allowed.has(l.src));
         }
         const issues = checkArt(spec, formato);
-        if (issues.length) {
-          reviewNotes = issues.slice(0, 8).map((i) => `- ${i.detail}`);
+        const missingRefs = missingMandatory(spec, refEntries);
+        if (issues.length || missingRefs.length) {
+          reviewNotes = [
+            ...issues.slice(0, 8).map((i) => `- ${i.detail}`),
+            ...missingRefs,
+          ];
         }
 
         // Render + revisão visual.
@@ -696,7 +1347,7 @@ export async function runPostsJob(jobId: string): Promise<void> {
         );
         if (rev) modeloTrail.push(rev.modelo);
         const score = parseJson<{ total?: number; issues?: string[]; fixes?: string[] }>(rev?.content);
-        quality = typeof score?.total === "number" ? score.total : 0;
+        quality = typeof score?.total === "number" ? Math.min(10, Math.max(0, score.total)) : 0;
         if (quality >= target && !issues.length) break;
         reviewNotes = [
           ...(score?.issues ?? []).slice(0, 6).map((i) => `- problema: ${s(i, 160)}`),
@@ -706,6 +1357,10 @@ export async function runPostsJob(jobId: string): Promise<void> {
       }
 
       if (!spec) {
+        // O motor generativo nunca cai silenciosamente no motor antigo.
+        if (modo !== "layers") {
+          throw new Error("O motor de geração não produziu a arte — tente novamente.");
+        }
         // Fallback determinístico — nunca entrega vazio.
         spec = fallbackSpec({
           brand: s(ws.nome, 80),
@@ -732,11 +1387,22 @@ export async function runPostsJob(jobId: string): Promise<void> {
         hashtags: s(copy.hashtags, 1000) || null,
         roteiro: s(copy.roteiro, 3000) || null,
         direcao: s(copy.estilo_composicao, 2000) || null,
-        qualidade: quality || null,
+        qualidade: quality ? Math.min(10, Math.max(0, +quality.toFixed(2))) : null,
         status: "gerado",
-        meta: { tentativas: reviewNotes.length ? undefined : 1, issues: reviewNotes.slice(0, 10) },
+        meta: {
+          tentativas: reviewNotes.length ? undefined : 1,
+          issues: reviewNotes.slice(0, 10),
+          ...(refEntries.length ? { refs: (input.refs ?? []).slice(0, maxRefs) } : {}),
+          engine: modo,
+          modo,
+          ...(genMeta ?? {}),
+        },
       }).select("id").single();
-      if (error || !post) continue;
+      if (error || !post) {
+        console.error("[social] insert social_posts falhou:", error?.message ?? "sem linha");
+        lastSaveError = error?.message ?? "falha ao salvar o post";
+        continue;
+      }
       postIds.push(post.id);
       if (input.planItemId) {
         await admin.from("social_plan_items").update({
@@ -745,10 +1411,291 @@ export async function runPostsJob(jobId: string): Promise<void> {
       }
     }
 
-    if (!postIds.length) throw new Error("Nenhuma arte pôde ser gerada.");
+    if (!postIds.length) {
+      throw new Error(lastSaveError ? `Nenhuma arte pôde ser gerada (${lastSaveError}).` : "Nenhuma arte pôde ser gerada.");
+    }
+    await report(admin, jobId, 98, "Finalizando");
     await jobDone(admin, jobId, { postIds }, modeloTrail.join(", "));
   } catch (e) {
     await jobError(admin, jobId, e instanceof Error ? e.message : "Falha na geração.");
+  }
+}
+
+// ── Refinar arte / gerar variação (editor — "Peça uma edição") ──
+
+async function runRefinePost(
+  admin: Admin, jobId: string, input: PostJobInput,
+  ctx: {
+    ws: WorkspaceRow; kit: Record<string, unknown> | null;
+    lead: Record<string, unknown> | null; assets: BrandContext["assets"];
+  },
+): Promise<void> {
+  const { ws, kit, lead, assets } = ctx;
+  const srcId = String(input.refinePostId ?? input.variacaoDe);
+  const isVariation = Boolean(input.variacaoDe);
+  const modeloTrail: string[] = [];
+  const { data: src } = await admin.from("social_posts").select("*")
+    .eq("id", srcId).eq("user_id", ws.user_id).maybeSingle();
+  if (!src) throw new Error("Post de referência não encontrado.");
+  const oldSpec = sanitizeSpec(src.spec);
+  if (!oldSpec) throw new Error("A arte de referência não tem camadas editáveis.");
+  const formato = String(src.formato ?? "feed");
+  const { w: W, h: H } = canvasSize(formato);
+  const instruction = s(input.prompt, 800) || (isVariation
+    ? "Crie uma composição visualmente diferente da referência — nova disposição de elementos, mesma copy."
+    : "Melhore a composição mantendo o conceito.");
+
+  await report(admin, jobId, 15, "Reunindo referências");
+  const handle = igHandle(ws.instagram ?? s(lead?.instagram));
+  const igMediaData = handle ? await igMedia(handle).catch(() => null) : null;
+  // Refs novas do usuário ou as gravadas no post de origem.
+  const srcMeta: Record<string, unknown> = rec(src.meta) ? src.meta as Record<string, unknown> : {};
+  const refs = input.refs ?? (Array.isArray(srcMeta.refs) ? srcMeta.refs as PostRef[] : undefined);
+  const maxRefs = await getSetting("social_max_refs", MAX_REFS);
+  const refEntries = await prepareRefs(admin, refs, ws.user_id, `r${jobId.slice(0, 6)}`, maxRefs);
+  const pool: { url: string; uso: string; permite_ia: boolean }[] = [];
+  for (const e of refEntries) {
+    for (const u of e.urls) pool.push({ url: u, uso: e.uso, permite_ia: e.permite_ia });
+  }
+  for (const a of assets) {
+    pool.push({ url: a.url, uso: `${a.tipo}${a.nome ? ` (${a.nome})` : ""} — finalidade: ${a.finalidade}`, permite_ia: a.permite_ia });
+  }
+  for (const u of (igMediaData?.images ?? []).slice(0, 6)) {
+    pool.push({ url: u, uso: "foto publicada no Instagram — finalidade: elemento", permite_ia: false });
+  }
+  // Imagens já usadas na arte atual ficam autorizadas (espelho próprio).
+  for (const sl of oldSpec.slides) {
+    for (const l of sl.layers) {
+      if (l.type === "image" && l.src) pool.push({ url: l.src, uso: "imagem da arte atual", permite_ia: false });
+    }
+  }
+  const allowed = new Set(pool.map((p) => p.url));
+  const imageList = pool.slice(0, 12).map((p, i) =>
+    `IMG${i + 1}: ${p.url} — ${p.uso} — pode_alterar_ia: ${p.permite_ia ? "sim" : "não"}`).join("\n");
+
+  // Arte gerada por modelo de imagem (engine "gen") → a edição também é
+  // generativa: a peça volta ao modelo com a instrução + refs permitidas.
+  // Refs não autorizadas viram restrição explícita de preservação.
+  const srcEngine = s(srcMeta.engine, 20);
+  const modoRef: ArtMode = (["essencial", "premium", "avancado", "layers"].includes(String(input.modo))
+    ? input.modo : s((ws.preferencias ?? {}).modo_qualidade, 20) as ArtMode) || "premium";
+  if (srcEngine === "gen" && modoRef !== "layers" && src.images?.[0]) {
+    const aiRefs = refEntries.filter((e) => e.permite_ia).map((e) => e.urls[0]);
+    const protectedDesc = refEntries.filter((e) => !e.permite_ia && e.obrigatoria)
+      .map((e) => e.uso).join("; ");
+    const instr = [
+      instruction,
+      "Mantenha os textos exatos já existentes na arte, exceto quando a instrução pedir mudança neles.",
+      protectedDesc ? `NÃO altere nem recrie elementos vindos de referências protegidas: ${protectedDesc}` : "",
+      "Resultado: peça publicitária final revisada — nunca mockup, UI ou template.",
+    ].filter(Boolean).join(" ");
+    const renderRef = crypto.randomUUID().slice(0, 10);
+    const custoUsd: number[] = []; const modelos: string[] = [];
+    let artUrl: string | null = null;
+    let quality = 0;
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      await report(admin, jobId, 30 + attempt * 25, isVariation ? "Criando a variação" : "Aplicando a edição");
+      const gen = await editArtImage(artUrl ?? src.images[0], instr, aiRefs.slice(0, 4), modoRef, {
+        aspect: ASPECT_RATIO[formato] ?? "1:1",
+        quality: modoRef === "essencial" ? "medium" : "high",
+        candidates: (await getSetting(`social_img_${modoRef}`, "")).split(",").map((m) => m.trim()).filter(Boolean) || undefined,
+      });
+      if (!gen) continue;
+      if (gen.costUsd != null) custoUsd.push(gen.costUsd);
+      modelos.push(gen.modelo);
+      const up = gen.url.startsWith("http") ? gen.url
+        : await uploadDataUrl(admin, gen.url, `social/${ws.user_id}/gen/${renderRef}ref${attempt}.png`);
+      if (!up) continue;
+      artUrl = up;
+      const rev = await visionDescribe(reviewPrompt(`Edição pedida: ${s(input.prompt, 300)}`), [artUrl], 700);
+      if (rev) modeloTrail.push(rev.modelo);
+      const pr = parseReview(rev?.content ?? null);
+      quality = Math.max(quality, pr?.total ?? 0);
+      if (pr && pr.critical.length === 0 && pr.total >= 7.5) break;
+    }
+    if (!artUrl) throw new Error("A edição generativa não produziu resultado — tente novamente.");
+    const coresRef = (kit?.cores ?? {}) as Record<string, unknown>;
+    const spec: ArtSpec = {
+      v: 1, slides: [{ layers: [{ id: "art0", type: "image", src: artUrl, x: 0, y: 0, w: 100, h: 100, fit: "cover", locked: true, name: "Arte gerada" }] }],
+      palette: {
+        bg: s(coresRef.fundo_escuro) || "#171226",
+        fg: s(coresRef.texto) || "#f6f1ff",
+        accent: s(coresRef.destaque ?? coresRef.primaria) || "#ffc36b",
+      },
+    };
+    const genMeta = {
+      engine: "gen" as const, modelo: [...new Set(modelos)].join(","),
+      custo_usd: custoUsd.length ? +custoUsd.reduce((a, b) => a + b, 0).toFixed(4) : null,
+      avaliacao: quality || null, modo: modoRef, editado_de: isVariation ? src.id : undefined,
+    };
+    await report(admin, jobId, 90, "Salvando a arte");
+    if (isVariation) {
+      const { data: post, error } = await admin.from("social_posts").insert({
+        workspace_id: ws.id, user_id: ws.user_id,
+        formato, tipo: s(src.tipo, 60) || "avulsa",
+        objetivo: s(src.objetivo, 300) || null,
+        conceito: s(src.conceito, 600) || null,
+        spec, images: [artUrl],
+        caption: s(src.caption, 4000) || null,
+        hashtags: s(src.hashtags, 1000) || null,
+        roteiro: s(src.roteiro, 3000) || null,
+        direcao: s(src.direcao, 2000) || null,
+        qualidade: quality ? Math.min(10, Math.max(0, +quality.toFixed(2))) : null,
+        status: "gerado",
+        meta: { variacao_de: src.id, ...genMeta, ...(refEntries.length ? { refs } : {}) },
+      }).select("id").single();
+      if (error || !post) throw new Error("Falha ao salvar a variação.");
+      await jobDone(admin, jobId, { postIds: [post.id] }, modeloTrail.join(", "));
+    } else {
+      await admin.from("social_posts").update({
+        spec, images: [artUrl], status: "revisao",
+        meta: { ...srcMeta, ...genMeta, ...(refEntries.length ? { refs } : {}) },
+      }).eq("id", src.id);
+      await jobDone(admin, jobId, { postIds: [src.id] }, modeloTrail.join(", "));
+    }
+    return;
+  }
+
+  // Mesma copy — reconstruída das camadas de texto do spec atual.
+  const slidesCopy = oldSpec.slides.map((sl) => {
+    const pick = (role: string) => s(sl.layers.find((l) => l.type === "text" && l.role === role)?.text, 220);
+    return {
+      brand: pick("brand"), kicker: pick("kicker"), title: pick("title"),
+      subtitle: pick("subtitle"), body: pick("body"), badge: pick("badge"),
+      cta: pick("cta"), foot: pick("foot"),
+    };
+  });
+  const cores = (kit?.cores ?? {}) as Record<string, unknown>;
+  const palette = {
+    bg: s(cores.fundo_escuro) || "#171226",
+    fg: s(cores.texto) || "#f6f1ff",
+    accent: s(cores.destaque ?? cores.primaria) || "#ffc36b",
+    muted: s(cores.secundaria) || undefined,
+    surface: s(cores.complementar) || undefined,
+  };
+  const fontTitle = s((kit?.fontes as Record<string, unknown> | undefined)?.titulo, 40) || "Montserrat";
+  const fontBody = s((kit?.fontes as Record<string, unknown> | undefined)?.texto, 40) || "Inter";
+
+  let spec: ArtSpec | null = null;
+  let images: string[] = [];
+  let quality = 0;
+  let reviewNotes: string[] = [];
+  const maxAttempts = 2;
+  const renderRef = crypto.randomUUID().slice(0, 10);
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    await report(admin, jobId, 20 + attempt * 25,
+      isVariation ? "Criando a variação" : "Aplicando a edição");
+    const artRes = await chatText({
+      system: [
+        "Você é um DIRETOR DE ARTE sênior de publicidade digital. Você recebe",
+        "um ArtSpec existente (JSON de camadas editáveis) e um pedido de ajuste.",
+        "Devolva o ArtSpec COMPLETO já ajustado — mesmo contrato de camadas.",
+        "",
+        `CANVAS: ${W}x${H}px. Coordenadas em % (x,y,w,h).`,
+        'SAÍDA JSON: {"slides":[{"bg":"#hex|linear-gradient(180deg,#a,#b)",',
+        ' "layers":[LAYER,...]}]}',
+        "LAYER:",
+        ' {"id":"t1","type":"text","x":7,"y":8,"w":60,"role":"title","text":"...",',
+        '  "font":"Montserrat","size":64,"weight":800,"color":"#hex","align":"left",',
+        '  "uppercase":true,"letterSpacing":2,"lineHeight":1.1,"rotation":0,"opacity":1}',
+        ' {"id":"i1","type":"image","x":0,"y":0,"w":100,"h":55,"src":"URL IMGn",',
+        '  "fit":"cover","radius":24,"shadow":"0 18 40 #00000066"}',
+        ' {"id":"s1","type":"shape","x":6,"y":70,"w":30,"h":1,"shape":"rect|pill|circle|line",',
+        '  "fill":"#hex|linear-gradient(...)","radius":12,"opacity":0.9}',
+        "",
+        "REGRAS:",
+        "- Mantenha os TEXTOS exatamente como estão (a copy não muda), salvo se",
+        "  o pedido pedir mudança de texto. Só camadas com \"aiEdit\":true podem",
+        "  ter o texto alterado pela IA.",
+        "- roles de texto: brand|kicker|title|subtitle|body|badge|cta|foot.",
+        "- Fotos NUNCA só de fundo; use molduras, recortes, sobreposições.",
+        "- Máx. ~14 camadas/slide. Sem emojis.",
+        `- Fontes: títulos em "${fontTitle}", textos em "${fontBody}".`,
+        `- Paleta da marca: ${JSON.stringify(palette)}.`,
+        reviewNotes.length ? `CRÍTICA DA TENTATIVA ANTERIOR — corrija:\n${reviewNotes.join("\n")}` : "",
+      ].filter(Boolean).join("\n"),
+      user: [
+        `MARCA: ${s(ws.nome, 160)}`,
+        `PEDIDO DE AJUSTE: ${instruction}`,
+        `ESPEC ATUAL:\n${JSON.stringify(oldSpec).slice(0, 9000)}`,
+        `COPY POR SLIDE (referência dos textos): ${JSON.stringify(slidesCopy).slice(0, 2500)}`,
+        imageList ? `IMAGENS AUTORIZADAS (use SÓ estas URLs em src):\n${imageList}` : "SEM IMAGENS — componha só com tipografia e formas.",
+      ].filter(Boolean).join("\n"),
+      maxTokens: 4000,
+    });
+    if (artRes) modeloTrail.push(artRes.modelo);
+    spec = sanitizeSpec(parseJson(artRes?.content));
+    if (!spec) {
+      reviewNotes = ["A saída anterior não era um JSON de camadas válido — gere o contrato exato."];
+      continue;
+    }
+    spec.palette = { ...palette, ...spec.palette };
+    for (const sl of spec.slides) {
+      sl.layers = sl.layers.filter((l) => l.type !== "image" || !l.src || allowed.has(l.src));
+    }
+    const issues = checkArt(spec, formato);
+    const missingRefs = missingMandatory(spec, refEntries);
+    if (issues.length || missingRefs.length) {
+      reviewNotes = [...issues.slice(0, 8).map((i) => `- ${i.detail}`), ...missingRefs];
+    }
+    images = [];
+    for (let i = 0; i < spec.slides.length; i++) {
+      const r = await renderSlidePng(admin, spec, i, W, H, ws.user_id, `${renderRef}r${attempt}`);
+      if (r) images.push(r.url);
+    }
+    if (!images.length) {
+      reviewNotes = [...reviewNotes, "O render falhou — simplifique a composição."];
+      spec = null;
+      continue;
+    }
+    if (attempt >= maxAttempts) break;
+    const rev = await visionDescribe(
+      [
+        "Você é um diretor de arte sênior avaliando um post de social media.",
+        `Marca: ${s(ws.nome, 120)}. Pedido de ajuste: ${instruction}.`,
+        "Avalie a arte renderizada: atendeu ao pedido? composição, hierarquia,",
+        "legibilidade, contraste, aderência à marca. JSON puro:",
+        '{"total":0-10,"issues":["problema específico"],"fixes":["correção acionável"]}',
+      ].join("\n"),
+      [images[0]], 500,
+    );
+    if (rev) modeloTrail.push(rev.modelo);
+    const score = parseJson<{ total?: number; issues?: string[]; fixes?: string[] }>(rev?.content);
+    quality = typeof score?.total === "number" ? Math.min(10, Math.max(0, score.total)) : 0;
+    if (quality >= 8 && !issues.length) break;
+    reviewNotes = [
+      ...(score?.issues ?? []).slice(0, 6).map((i) => `- problema: ${s(i, 160)}`),
+      ...(score?.fixes ?? []).slice(0, 6).map((f) => `- correção: ${s(f, 160)}`),
+      ...(issues.length ? [`- checagem: ${issues.slice(0, 4).map((i) => i.detail).join("; ")}`] : []),
+    ];
+  }
+  if (!spec || !images.length) throw new Error("A edição não saiu — tente novamente.");
+
+  await report(admin, jobId, 90, "Salvando a arte");
+  if (isVariation) {
+    const { data: post, error } = await admin.from("social_posts").insert({
+      workspace_id: ws.id, user_id: ws.user_id,
+      formato, tipo: s(src.tipo, 60) || "avulsa",
+      objetivo: s(src.objetivo, 300) || null,
+      conceito: s(src.conceito, 600) || null,
+      spec, images,
+      caption: s(src.caption, 4000) || null,
+      hashtags: s(src.hashtags, 1000) || null,
+      roteiro: s(src.roteiro, 3000) || null,
+      direcao: s(src.direcao, 2000) || null,
+      qualidade: quality ? Math.min(10, Math.max(0, +quality.toFixed(2))) : null,
+      status: "gerado",
+      meta: { variacao_de: src.id, ...(refEntries.length ? { refs } : {}) },
+    }).select("id").single();
+    if (error || !post) throw new Error("Falha ao salvar a variação.");
+    await jobDone(admin, jobId, { postIds: [post.id] }, modeloTrail.join(", "));
+  } else {
+    await admin.from("social_posts").update({
+      spec, images, status: "revisao",
+      ...(refEntries.length ? { meta: { ...srcMeta, refs } } : {}),
+    }).eq("id", src.id);
+    await jobDone(admin, jobId, { postIds: [src.id] }, modeloTrail.join(", "));
   }
 }
 
@@ -843,6 +1790,98 @@ export async function runPlanJob(jobId: string): Promise<void> {
   } catch (e) {
     await jobError(admin, jobId, e instanceof Error ? e.message : "Falha no planejamento.");
   }
+}
+
+/** Replaneja UM item do calendário (mesmo contexto do runPlanJob) —
+ * regenera tema/copy/direção mantendo data, ordem e plano. */
+export async function regenPlanItem(itemId: string, userId: string): Promise<{ ok: boolean; error?: string }> {
+  const admin = createSupabaseAdminClient();
+  const { data: item } = await admin.from("social_plan_items")
+    .select("id,workspace_id,data,formato,tema")
+    .eq("id", itemId).eq("user_id", userId).maybeSingle();
+  if (!item) return { ok: false, error: "Item não encontrado." };
+  const ctx = await loadContext(admin, String(item.workspace_id), userId);
+  if (!ctx) return { ok: false, error: "Espaço de trabalho não encontrado." };
+  const { workspace: ws, kit, diag, prefs } = ctx;
+  const recentes = await admin.from("social_plan_items").select("tema")
+    .eq("workspace_id", ws.id).neq("id", itemId)
+    .order("created_at", { ascending: false }).limit(20)
+    .then((r) => (r.data ?? []).map((p) => s(p.tema, 100)).filter(Boolean));
+  const res = await chatText({
+    system: [
+      "Você é um planejador de conteúdo sênior de social media.",
+      "Reescreva UM item do calendário com um tema NOVO (o anterior foi rejeitado).",
+      "JSON puro:",
+      '{"item":{"tema":"...","pilar":"...","objetivo":"...",',
+      '"formato":"feed|portrait|story|carousel","conceito":"1 frase criativa",',
+      '"title":"frase da arte","body":"apoio curto","cta":"chamada",',
+      '"caption":"legenda completa","hashtags":"#tag #tag","roteiro":"1 frase",',
+      '"direcao_arte":"instrução visual pro designer"}}',
+      "Sem inventar promoções/datas comerciais.",
+    ].join("\n"),
+    user: [
+      `MARCA: ${s(ws.nome, 160)}`,
+      kit ? `BRAND KIT: ${JSON.stringify(kit).slice(0, 3500)}` : "",
+      diag ? `DIAGNÓSTICO: ${JSON.stringify({ nicho: diag.nicho, publico_alvo: diag.publico_alvo, oportunidades_conteudo: diag.oportunidades_conteudo }).slice(0, 2000)}` : "",
+      `ITEM ANTERIOR (rejeitado): ${s(item.tema, 200)}`,
+      recentes.length ? `NÃO REPETIR (temas já usados): ${recentes.slice(0, 20).join(" | ")}` : "",
+      Object.keys(prefs).length ? `PREFERÊNCIAS: ${JSON.stringify(prefs).slice(0, 600)}` : "",
+    ].filter(Boolean).join("\n"),
+    maxTokens: 1600,
+  });
+  const it = parseJson<{ item?: Record<string, unknown> }>(res?.content)?.item;
+  if (!it) return { ok: false, error: "A nova proposta não saiu — tente novamente." };
+  const { error } = await admin.from("social_plan_items").update({
+    tema: s(it.tema, 300) || item.tema,
+    pilar: s(it.pilar, 120) || null,
+    objetivo: s(it.objetivo, 300) || null,
+    formato: ["feed", "portrait", "story", "carousel", "reels_cover"].includes(String(it.formato))
+      ? String(it.formato) : item.formato ?? "feed",
+    conceito: s(it.conceito, 800) || null,
+    copy: { title: s(it.title, 120) || undefined, body: s(it.body, 300) || undefined, cta: s(it.cta, 80) || undefined },
+    caption: s(it.caption, 4000) || null,
+    hashtags: s(it.hashtags, 1000) || null,
+    roteiro: s(it.roteiro, 3000) || null,
+    direcao_arte: s(it.direcao_arte, 2000) || null,
+  }).eq("id", itemId).eq("user_id", userId);
+  return error ? { ok: false, error: "Não foi possível salvar." } : { ok: true };
+}
+
+/** Reescreve só a legenda+hashtags de um item (mantém tema/copy/arte). */
+export async function regenPlanItemCaption(itemId: string, userId: string): Promise<{ ok: boolean; error?: string }> {
+  const admin = createSupabaseAdminClient();
+  const { data: item } = await admin.from("social_plan_items")
+    .select("id,workspace_id,tema,pilar,objetivo,copy,caption")
+    .eq("id", itemId).eq("user_id", userId).maybeSingle();
+  if (!item) return { ok: false, error: "Item não encontrado." };
+  const ctx = await loadContext(admin, String(item.workspace_id), userId);
+  if (!ctx) return { ok: false, error: "Espaço de trabalho não encontrado." };
+  const { workspace: ws, kit } = ctx;
+  const res = await chatText({
+    system: [
+      "Você é um copywriter sênior de social media para o nicho da marca.",
+      "Reescreva a LEGENDA do post abaixo (a anterior não agradou) — nova",
+      "abordagem, gancho diferente, CTA claro. JSON puro:",
+      '{"caption":"legenda completa com emojis moderados","hashtags":"#tag #tag (8-14)"}',
+      "Sem inventar promoções/datas comerciais — só o que o tema suporta.",
+    ].join("\n"),
+    user: [
+      `MARCA: ${s(ws.nome, 160)}`,
+      kit ? `BRAND KIT: ${JSON.stringify(kit).slice(0, 2500)}` : "",
+      `TEMA: ${s(item.tema, 300)}`,
+      item.objetivo ? `OBJETIVO: ${s(item.objetivo, 200)}` : "",
+      item.copy ? `TEXTOS DA ARTE: ${JSON.stringify(item.copy).slice(0, 500)}` : "",
+      `LEGENDA ANTERIOR (rejeitada): ${s(item.caption, 600)}`,
+    ].filter(Boolean).join("\n"),
+    maxTokens: 900,
+  });
+  const it = parseJson<{ caption?: string; hashtags?: string }>(res?.content);
+  if (!it?.caption) return { ok: false, error: "A nova legenda não saiu — tente novamente." };
+  const { error } = await admin.from("social_plan_items").update({
+    caption: s(it.caption, 4000),
+    hashtags: s(it.hashtags, 1000) || null,
+  }).eq("id", itemId).eq("user_id", userId);
+  return error ? { ok: false, error: "Não foi possível salvar." } : { ok: true };
 }
 
 export { generateImage as generateAssetImage };

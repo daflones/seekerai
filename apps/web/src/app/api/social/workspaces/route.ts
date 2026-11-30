@@ -33,17 +33,21 @@ export async function GET(request: NextRequest) {
     const { data: ws } = await admin.from("social_workspaces").select("*")
       .eq("id", id).eq("user_id", session.user.id).maybeSingle();
     if (!ws) return NextResponse.json({ error: "Espaço não encontrado." }, { status: 404 });
-    const [diag, kit, assets, posts, plans] = await Promise.all([
+    const handle = igHandle(String(ws.instagram ?? ""));
+    const [diag, kit, assets, posts, plans, ig] = await Promise.all([
       admin.from("social_diagnostics").select("id,fontes,conteudo,confianca,created_at")
         .eq("workspace_id", id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
       admin.from("brand_kits").select("id,versao,status,kit,created_at")
         .eq("workspace_id", id).order("versao", { ascending: false }).limit(5),
       admin.from("social_assets").select("id,url,tipo,origem,finalidade,permite_ia,nome,created_at")
         .eq("workspace_id", id).order("created_at", { ascending: false }).limit(40),
-      admin.from("social_posts").select("id,formato,tipo,objetivo,images,qualidade,status,data_planejada,created_at")
+      admin.from("social_posts").select("id,formato,tipo,objetivo,conceito,caption,hashtags,spec,images,qualidade,status,data_planejada,meta,created_at")
         .eq("workspace_id", id).order("created_at", { ascending: false }).limit(30),
-      admin.from("social_plan_items").select("id,plan_id,data,tema,pilar,objetivo,formato,status,post_id,ordem")
+      admin.from("social_plan_items").select("id,plan_id,data,tema,pilar,objetivo,formato,status,post_id,ordem,caption,hashtags,conceito,copy")
         .eq("workspace_id", id).order("data", { ascending: true }).limit(120),
+      handle
+        ? admin.from("ig_cache").select("perfil,media").eq("handle", handle).maybeSingle()
+        : Promise.resolve({ data: null }),
     ]);
     return NextResponse.json({
       workspace: ws,
@@ -52,6 +56,7 @@ export async function GET(request: NextRequest) {
       assets: assets.data ?? [],
       posts: posts.data ?? [],
       planItems: plans.data ?? [],
+      ig: ig.data ?? null,
     }, { headers: { "Cache-Control": "no-store" } });
   }
   const { data: list } = await admin.from("social_workspaces")

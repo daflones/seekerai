@@ -1,0 +1,487 @@
+import "server-only";
+
+// Motor de geração visual por difusão — substitui o motor de templates
+// (ArtSpec via satori) como caminho premium: o Art Director escreve um
+// briefing e um modelo de IMAGEM (Nano Banana / GPT Image via OpenRouter)
+// produz a peça publicitária, recebendo as referências como imagens de
+// entrada — não só descrições. Revisão multimodal com rubrica ponderada
+// e falhas críticas; Ideogram Layerize converte os textos em camadas
+// editáveis quando a chave existir.
+import { getAppSetting, getSecret, postJson, visionDescribe } from "./ai";
+import { engineExtractFull, engineExtractText, layerEngineHealth } from "./layerengine";
+import { sniffDataUrlMime, sniffImageMime } from "./layers";
+
+const OR_URL = "https://openrouter.ai/api/v1/chat/completions";
+const OR_IMAGES_URL = "https://openrouter.ai/api/v1/images";
+
+/** Cadeias de modelos por modo — tudo configurável por env/admin.
+ * Custos reais observados via OR (jan/2026): nano-banana-2.1 ~$0.037,
+ * flash-lite-image ~$0.034, gpt-5-image-mini ~$0.045 (lento ~47s),
+ * gemini-3.1-flash-image ~$0.067, gemini-3-pro-image ~$0.136,
+ * gpt-image-2.6-sunburst/flare ~$0.05–0.13 (endpoint dedicado /images). */
+export const IMG_TIERS = {
+  essencial: (process.env.SOCIAL_IMG_ESSENCIAL
+    || "google/gemini-nano-banana-2.1,openai/gpt-image-2.6-flare,google/gemini-3.1-flash-lite-image").split(",").map((s) => s.trim()),
+  premium: (process.env.SOCIAL_IMG_PREMIUM
+    || "openai/gpt-image-2.6-sunburst,google/gemini-3-pro-image,google/gemini-nano-banana-2.1").split(",").map((s) => s.trim()),
+  avancado: (process.env.SOCIAL_IMG_CANDIDATES
+    || "openai/gpt-image-2.6-sunburst,google/gemini-3-pro-image,openai/gpt-5-image").split(",").map((s) => s.trim()),
+} as const;
+
+export type ArtMode = "essencial" | "premium" | "avancado" | "layers";
+
+export interface GenImage {
+  url: string;        // data: ou https:
+  modelo: string;
+  costUsd: number | null;
+}
+
+const OR_HEADERS = (key: string) => ({
+  Authorization: `Bearer ${key}`, "Content-Type": "application/json",
+  "HTTP-Referer": process.env.APP_URL ?? "https://seekerai.digital",
+  "X-Title": "SeekerAi",
+});
+
+/** Image API dedicada do OpenRouter — POST /api/v1/images. Obrigatória
+ * para modelos "image-only" (gpt-image-*, recraft, flux, seedream...) que
+ * rejeitam chat/completions; aceita `input_references` (refs como imagem),
+ * `aspect_ratio`, `quality` (openai/gpt-image) e `output_format`. */
+async function orImagesCall(
+  model: string, prompt: string, images: string[],
+  opts: { aspect?: string; quality?: "low" | "medium" | "high" } = {},
+  timeoutMs = 150_000,
+  diag?: (msg: string) => void,
+): Promise<GenImage | null> {
+  const key = await getSecret("OPENROUTER_API_KEY");
+  if (!key) return null;
+  const body: Record<string, unknown> = { model, prompt, output_format: "png" };
+  if (opts.aspect) body.aspect_ratio = opts.aspect;
+  // quality só é aceita pelos endpoints openai/gpt-image (catálogo /images/models).
+  if (opts.quality && /^openai\/gpt-image/.test(model)) body.quality = opts.quality;
+  if (images.length) {
+    body.input_references = images.slice(0, 16)
+      .map((u) => ({ type: "image_url", image_url: { url: u } }));
+  }
+  const data = await postJson(OR_IMAGES_URL, {
+    method: "POST", headers: OR_HEADERS(key), body: JSON.stringify(body),
+  }, timeoutMs, 1, diag);
+  if (!data) return null;
+  const usage = data.usage as Record<string, unknown> | undefined;
+  const costUsd = typeof usage?.cost === "number" ? usage.cost : null;
+  const arr = Array.isArray(data.data) ? data.data : [];
+  for (const img of arr) {
+    const o = img && typeof img === "object" ? img as Record<string, unknown> : {};
+    if (typeof o.url === "string" && o.url) return { url: o.url, modelo: model, costUsd };
+    if (typeof o.b64_json === "string" && o.b64_json) {
+      const mt = sniffImageMime(Buffer.from(o.b64_json.slice(0, 88), "base64"))
+        ?? (typeof o.media_type === "string" ? o.media_type : "image/png");
+      return { url: `data:${mt};base64,${o.b64_json}`, modelo: model, costUsd };
+    }
+  }
+  return null;
+}
+
+/** Chat completions + modalities — caminho histórico (gemini via chat).
+ * Mantido como fallback para modelos fora do catálogo /images. */
+async function orChatImageCall(
+  model: string, prompt: string, images: string[], timeoutMs = 120_000,
+  diag?: (msg: string) => void,
+): Promise<GenImage | null> {
+  const key = await getSecret("OPENROUTER_API_KEY");
+  if (!key) return null;
+  const content: unknown[] = [{ type: "text", text: prompt }];
+  for (const u of images) {
+    if (!u) continue;
+    content.push({ type: "image_url", image_url: { url: u } });
+  }
+  const data = await postJson(OR_URL, {
+    method: "POST",
+    headers: OR_HEADERS(key),
+    body: JSON.stringify({
+      model, modalities: ["image", "text"],
+      messages: [{ role: "user", content }],
+    }),
+  }, timeoutMs, 1, diag);
+  if (!data) return null;
+  const usage = data.usage as Record<string, unknown> | undefined;
+  const costUsd = typeof usage?.cost === "number" ? usage.cost : null;
+  const choices = Array.isArray(data.choices) ? data.choices : [];
+  const message = choices[0] && typeof choices[0] === "object"
+    ? (choices[0] as Record<string, unknown>).message : null;
+  const imgs = message && typeof message === "object" && Array.isArray((message as Record<string, unknown>).images)
+    ? (message as Record<string, unknown>).images as unknown[] : [];
+  for (const img of imgs) {
+    const u = img && typeof img === "object"
+      ? ((img as Record<string, unknown>).image_url as Record<string, unknown> | undefined)?.url : null;
+    if (typeof u === "string" && u) return { url: normalizeImageUrl(u), modelo: model, costUsd };
+  }
+  return null;
+}
+
+/** data URL rotulada pelo conteúdo real (provedores erram o MIME). */
+function normalizeImageUrl(u: string): string {
+  if (!u.startsWith("data:")) return u;
+  const i = u.indexOf(",");
+  if (i < 0) return u;
+  const mt = sniffDataUrlMime(u, "image/png");
+  return `data:${mt};base64,${u.slice(i + 1)}`;
+}
+
+/** Rotula b64 cru pelo magic bytes. */
+function labelB64(b64: string, fallback = "image/png"): string {
+  const mt = sniffImageMime(Buffer.from(b64.slice(0, 88), "base64")) ?? fallback;
+  return `data:${mt};base64,${b64}`;
+}
+
+// ── Ideogram como gerador (opcional — requer IDEOGRAM_API_KEY) ──
+
+const IDEOGRAM_GEN_URL = "https://api.ideogram.ai/v1/ideogram-v3/generate";
+const IDEOGRAM_ASPECT: Record<string, string> = {
+  "1:1": "1x1", "4:5": "4x5", "9:16": "9x16", "16:9": "16x9", "3:4": "3x4",
+};
+
+/** Ideogram 4.x — forte em tipografia/cartaz/design editorial. Sem chave
+ * devolve null (admin mostra "aguardando configuração"). */
+async function ideogramCall(
+  model: string, prompt: string, opts: { aspect?: string } = {},
+  diag?: (msg: string) => void,
+): Promise<GenImage | null> {
+  const key = await getSecret("IDEOGRAM_API_KEY");
+  if (!key) return null;
+  const res = await fetch(IDEOGRAM_GEN_URL, {
+    method: "POST",
+    headers: { "Api-Key": key, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      prompt,
+      aspect_ratio: IDEOGRAM_ASPECT[opts.aspect ?? "1:1"] ?? "1x1",
+      rendering_speed: "DEFAULT",
+    }),
+    signal: AbortSignal.timeout(120_000),
+  }).catch(() => null);
+  if (!res?.ok) {
+    diag?.(`${res?.status ?? "rede"} ${(await res?.text().catch(() => ""))?.slice(0, 140) ?? ""}`);
+    return null;
+  }
+  const j = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+  const d = Array.isArray(j?.data) ? (j?.data as Record<string, unknown>[])[0] : null;
+  const url = typeof d?.url === "string" ? d.url : null;
+  return url ? { url, modelo: model, costUsd: null } : null;
+}
+
+/** Roteador por modelo: ids "ideogram/*" → API Ideogram; demais →
+ * Image API unificada do OR com fallback pro chat multimodal. */
+async function orImageCall(
+  model: string, prompt: string, images: string[],
+  opts: { aspect?: string; quality?: "low" | "medium" | "high" } = {},
+  diag?: (msg: string) => void,
+): Promise<GenImage | null> {
+  if (model.startsWith("ideogram/")) return ideogramCall(model, prompt, opts, diag);
+  const viaImages = await orImagesCall(model, prompt, images, opts, 150_000, diag).catch(() => null);
+  if (viaImages) return viaImages;
+  return orChatImageCall(model, prompt, images, 120_000, diag);
+}
+
+/** Tenta os modelos do tier em ordem até obter imagem; `diag` coleta o
+ * motivo da falha de cada modelo para surfacing no erro do job. */
+export async function genArtImage(
+  prompt: string, refImages: string[], tier: ArtMode,
+  opts: { aspect?: string; quality?: "low" | "medium" | "high"; candidates?: string[] } = {},
+  diag?: string[],
+): Promise<GenImage | null> {
+  const models = opts.candidates?.length ? opts.candidates
+    : tier === "layers" ? IMG_TIERS.essencial : IMG_TIERS[tier] ?? IMG_TIERS.essencial;
+  for (const m of models) {
+    const r = await orImageCall(m, prompt, refImages, opts,
+      (msg) => diag?.push(`${m.replace(/^.*\//, "")}: ${msg}`)).catch(() => null);
+    if (r) return r;
+  }
+  return null;
+}
+
+/** Edição localizada/geral de uma arte já gerada — imagem original + refs
+ * permitidas como entradas. */
+export async function editArtImage(
+  artUrl: string, instruction: string, refImages: string[], tier: ArtMode,
+  opts: { aspect?: string; quality?: "low" | "medium" | "high"; candidates?: string[] } = {},
+  diag?: string[],
+): Promise<GenImage | null> {
+  return genArtImage(
+    `You are editing an existing advertising design. Apply ONLY these corrections, preserving everything else: ${instruction}\nReturn the corrected final artwork.`,
+    [artUrl, ...refImages],
+    tier,
+    opts,
+    diag,
+  );
+}
+
+// ── Revisão visual ponderada ─────────────────────────────────
+
+export interface ArtReview {
+  total: number;
+  critical: string[];
+  fixes: string[];
+  scores: Record<string, number>;
+}
+
+const RUBRIC = [
+  "composicao (20%) — hierarquia, ponto focal, espaço negativo, equilíbrio",
+  "tipografia (15%) — legibilidade, hierarquia, sem corte nem sobreposição",
+  "fotografia (15%) — qualidade, enquadramento, iluminação",
+  "brand_kit (15%) — paleta e personalidade da marca aprovadas",
+  "profissionalismo (15%) — parece trabalho de agência, não template",
+  "criatividade (10%) — conceito original, não genérico",
+  "comercial (5%) — mensagem e CTA claros",
+  "referencias (5%) — fidelidade às imagens/instruções enviadas",
+].join("\n");
+
+const CRITICAL_RULES = [
+  "texto ilegível ou sobreposto", "texto cortado nas bordas",
+  "erro ortográfico relevante", "preço/oferta inventada",
+  "produto ou logo que não corresponde às referências",
+  "imagem obrigatória ausente", "foto protegida alterada",
+  "aparência de interface/mockup em vez de peça publicitária",
+].join("; ");
+
+/** Avaliador multimodal — recebe o PNG gerado em resolução real. */
+export function reviewPrompt(extra: string): string {
+  return [
+    "Você é um diretor de arte sênior e exigente avaliando uma peça",
+    "publicitária gerada para Instagram. Analise a IMAGEM real (não o prompt).",
+    extra,
+    "",
+    "Dê nota 0–10 por critério:",
+    RUBRIC,
+    "",
+    `FALHAS CRÍTICAS (qualquer uma → reprovar): ${CRITICAL_RULES}.`,
+    "",
+    'Responda SOMENTE JSON:',
+    '{"scores":{"composicao":0,"tipografia":0,"fotografia":0,"brand_kit":0,"profissionalismo":0,"criatividade":0,"comercial":0,"referencias":0},',
+    '"total":0.0,"critical":["..."],"fixes":["correção ESPECÍFICA e acionável"]}',
+  ].join("\n");
+}
+
+export function parseReview(content: string | null): ArtReview | null {
+  if (!content) return null;
+  try {
+    const m = content.match(/\{[\s\S]*\}/);
+    if (!m) return null;
+    const j = JSON.parse(m[0]) as Record<string, unknown>;
+    const scores = (j.scores ?? {}) as Record<string, unknown>;
+    const num = (v: unknown) => typeof v === "number" ? v : 0;
+    const weighted = num(scores.composicao) * 0.20 + num(scores.tipografia) * 0.15
+      + num(scores.fotografia) * 0.15 + num(scores.brand_kit) * 0.15
+      + num(scores.profissionalismo) * 0.15 + num(scores.criatividade) * 0.10
+      + num(scores.comercial) * 0.05 + num(scores.referencias) * 0.05;
+    const declared = typeof j.total === "number" ? j.total : null;
+    // Modelos às vezes devolvem "total" como soma dos critérios (0–80) ou
+    // escala 0–100 — fora de 0–10, prefere a média ponderada dos scores.
+    const total = declared != null && declared >= 0 && declared <= 10
+      ? declared
+      : Math.min(10, Math.max(0, Object.keys(scores).length ? weighted : (declared ?? 0)));
+    return {
+      total,
+      critical: Array.isArray(j.critical) ? (j.critical as unknown[]).map(String).slice(0, 8) : [],
+      fixes: Array.isArray(j.fixes) ? (j.fixes as unknown[]).map(String).slice(0, 8) : [],
+      scores: Object.fromEntries(Object.entries(scores).map(([k, v]) => [k, num(v)])),
+    };
+  } catch { return null; }
+}
+
+// ── Ideogram Layerize (opcional — só roda com IDEOGRAM_API_KEY) ──
+
+export interface LayerizeText {
+  text: string;
+  x: number; y: number; w: number; h: number; // 0-100 % do canvas
+  size?: number; color?: string; font?: string; weight?: number; align?: string;
+  role?: string; conf?: number;
+}
+
+export interface LayerizeResult {
+  baseImageUrl: string | null;  // arte sem os textos
+  texts: LayerizeText[];
+}
+
+const IDEOGRAM_LAYERIZE_URL = "https://api.ideogram.ai/v2/design/layerize/ideogram-3";
+
+/** Separa os textos da arte gerada (base sem texto + blocos tipográficos).
+ * Requer IDEOGRAM_API_KEY; sem chave devolve null — a arte original fica
+ * disponível integralmente. */
+export async function layerizeArt(imageBytes: Buffer, contentType: string): Promise<LayerizeResult | null> {
+  const key = await getSecret("IDEOGRAM_API_KEY");
+  if (!key) return null;
+  const form = new FormData();
+  form.append("image_file", new Blob([new Uint8Array(imageBytes)], { type: contentType }), "art.png");
+  const res = await fetch(IDEOGRAM_LAYERIZE_URL, {
+    method: "POST", headers: { "Api-Key": key }, body: form,
+    signal: AbortSignal.timeout(90_000),
+  }).catch(() => null);
+  if (!res?.ok) return null;
+  const j = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+  if (!j) return null;
+  // Schema real: {textless_image?: {url|base64}, text_layers?: [{...}]}
+  const textless = j.textless_image as Record<string, unknown> | undefined;
+  const base = (textless?.url ?? textless?.base64) as string | undefined;
+  const layers = Array.isArray(j.text_layers) ? j.text_layers : [];
+  const texts: LayerizeText[] = [];
+  for (const l of layers) {
+    const o = l as Record<string, unknown>;
+    const box = (o.bounding_box ?? o.box ?? o) as Record<string, unknown>;
+    const n = (v: unknown) => typeof v === "number" ? v : undefined;
+    texts.push({
+      text: String(o.text ?? o.content ?? ""),
+      x: n(box.x_percent ?? box.x) ?? 0,
+      y: n(box.y_percent ?? box.y) ?? 0,
+      w: n(box.width_percent ?? box.width) ?? 30,
+      h: n(box.height_percent ?? box.height) ?? 10,
+      size: n(o.font_size), color: typeof o.color === "string" ? o.color : undefined,
+      font: typeof o.font === "string" ? o.font : undefined,
+      weight: n(o.font_weight), align: typeof o.alignment === "string" ? o.alignment : undefined,
+    });
+  }
+  if (!base && !texts.length) return null;
+  return { baseImageUrl: base ?? null, texts: texts.filter((t) => t.text.trim()) };
+}
+
+// ── Extração de camadas editáveis — abstração de provedores ────────────
+// Cadeia configurável via app_settings.social_layer_provider:
+//   auto         → ideogram (se chave) → engine_light (se serviço) → vision
+//   ideogram     → só Ideogram Layerize (requer IDEOGRAM_API_KEY)
+//   engine_light → só Layer Engine (PaddleOCR/RapidOCR + LaMa) — CPU, grátis
+//   engine_full  → só Qwen-Image-Layered (camadas RGBA) — GPU no serviço
+//   vision       → OCR multimodal (Gemini) + base limpa via edição generativa
+
+export type LayerProvider = "auto" | "ideogram" | "engine_light" | "engine_full" | "vision";
+
+export interface LayerExtraction {
+  baseImageUrl: string | null;        // data: ou https:
+  texts: LayerizeText[];
+  rasterLayers?: { name: string; imageB64: string; coverage: number }[];
+  provider: string;
+  warnings: string[];
+}
+
+/** OCR multimodal — Gemini detecta blocos com box_2d normalizada (0-1000).
+ * Prova de conceito real: 3/3 blocos exatos na arte flare, US$ 0,0004. */
+async function visionOcr(imageB64: string): Promise<LayerizeText[]> {
+  const prompt = [
+    "Detect EVERY text block in this advertising image (titles, subtitles,",
+    "body, badges, buttons, logos text, prices). Return ONLY a JSON array,",
+    'each item: {"text":"exact","box_2d":[ymin,xmin,ymax,xmax] (0-1000),',
+    '"role":"title|subtitle|body|cta|badge|foot|logo-text",',
+    '"color":"#hex dominant text color","weight":300-900,"align":"left|center|right",',
+    '"size_px":glyph height px estimate,"confidence":0-1}',
+  ].join(" ");
+  const res = await visionDescribe(prompt, [labelB64(imageB64)], 1200);
+  const txt = res?.content ?? "";
+  const m = txt.match(/\[[\s\S]*\]/);
+  if (!m) return [];
+  try {
+    const arr = JSON.parse(m[0]) as Record<string, unknown>[];
+    const texts: LayerizeText[] = [];
+    for (const o of arr) {
+      const b = Array.isArray(o.box_2d) ? o.box_2d as number[] : null;
+      if (!b || b.length < 4) continue;
+      const [ymin, xmin, ymax, xmax] = b;
+      const t: LayerizeText = {
+        text: String(o.text ?? ""),
+        x: +(xmin / 10).toFixed(2), y: +(ymin / 10).toFixed(2),
+        w: +((xmax - xmin) / 10).toFixed(2), h: +((ymax - ymin) / 10).toFixed(2),
+        size: typeof o.size_px === "number" ? o.size_px : undefined,
+        color: typeof o.color === "string" && /^#[0-9a-f]{3,8}$/i.test(o.color) ? o.color : undefined,
+        weight: typeof o.weight === "number" ? o.weight : undefined,
+        align: ["left", "center", "right"].includes(String(o.align)) ? String(o.align) : undefined,
+      };
+      if (o.role) t.role = String(o.role);
+      if (typeof o.confidence === "number") t.conf = o.confidence;
+      if (t.text.trim()) texts.push(t);
+    }
+    return texts;
+  } catch { return []; }
+}
+
+async function visionExtract(imageBytes: Buffer): Promise<LayerExtraction | null> {
+  const imageB64 = imageBytes.toString("base64");
+  const texts = await visionOcr(imageB64);
+  if (!texts.length) return null;
+  // Base limpa via edição generativa — regenera o fundo sem os textos.
+  // Ressalva: pode alterar sutilmente pixels fora das áreas de texto.
+  const gen = await editArtImage(
+    labelB64(imageB64),
+    "remove ALL text, letters, numbers and typography, seamlessly reconstructing the background behind them; keep every photographic element identical",
+    [], "essencial", { quality: "high" });
+  return {
+    baseImageUrl: gen?.url ?? null,
+    texts, provider: "vision",
+    warnings: ["base reconstruída por IA generativa — pode alterar detalhes fora do texto"],
+  };
+}
+
+async function engineLightExtract(imageBytes: Buffer): Promise<LayerExtraction | null> {
+  const r = await engineExtractText(imageBytes);
+  if (!r || !r.texts.length) return null;
+  return {
+    baseImageUrl: r.base_image_b64 ? labelB64(r.base_image_b64) : null,
+    texts: r.texts.map((t) => ({
+      text: t.text, x: t.x, y: t.y, w: t.w, h: t.h,
+      size: t.size_px ?? undefined, color: t.color ?? undefined,
+      weight: t.weight ?? undefined,
+      align: (["left", "center", "right"].includes(t.align ?? "") ? t.align : undefined) as LayerizeText["align"],
+    })),
+    provider: `engine_light(${r.ocr_provider}+${r.inpaint_provider})`,
+    warnings: r.warnings,
+  };
+}
+
+async function engineFullExtract(imageBytes: Buffer): Promise<LayerExtraction | null> {
+  const r = await engineExtractFull(imageBytes);
+  if (!r || !r.layers.length) return null;
+  return {
+    baseImageUrl: r.layers[0] ? labelB64(r.layers[0].image_b64) : null,
+    rasterLayers: r.layers.map((l) => ({ name: l.name, imageB64: l.image_b64, coverage: l.coverage })),
+    texts: r.texts.map((t) => ({
+      text: t.text, x: t.x, y: t.y, w: t.w, h: t.h,
+      size: t.size_px ?? undefined, color: t.color ?? undefined,
+      weight: t.weight ?? undefined,
+      align: (["left", "center", "right"].includes(t.align ?? "") ? t.align : undefined) as LayerizeText["align"],
+    })),
+    provider: "engine_full(qwen-image-layered)",
+    warnings: r.warnings,
+  };
+}
+
+async function ideogramExtract(imageBytes: Buffer, contentType: string): Promise<LayerExtraction | null> {
+  const lz = await layerizeArt(imageBytes, contentType);
+  if (!lz || (!lz.baseImageUrl && !lz.texts.length)) return null;
+  return { baseImageUrl: lz.baseImageUrl, texts: lz.texts, provider: "ideogram", warnings: [] };
+}
+
+/** Status para o painel admin — capacidades de cada provedor. */
+export async function layerProvidersStatus(): Promise<Record<string, string>> {
+  const [ideo, engine] = await Promise.all([getSecret("IDEOGRAM_API_KEY"), layerEngineHealth()]);
+  return {
+    ideogram: ideo ? "configurado" : "aguardando IDEOGRAM_API_KEY",
+    engine_light: engine ? `online (ocr=${engine.paddle ? "paddle" : engine.rapidocr ? "rapidocr" : "—"} inpaint=${engine.lama ? "lama" : "opencv"})` : "offline (LAYER_ENGINE_URL)",
+    engine_full: engine?.qwen ? `online (gpu ${engine.vram_gb ?? "?"}GB)` : "indisponível (requer GPU)",
+    vision: "disponível (Gemini OCR + edição generativa)",
+  };
+}
+
+/** Extrai camadas editáveis respeitando o provedor configurado. */
+export async function extractArtLayers(
+  imageBytes: Buffer, contentType: string,
+): Promise<LayerExtraction | null> {
+  const provider = (await getAppSetting("social_layer_provider", "auto") as LayerProvider) || "auto";
+  const try_ = async (p: LayerProvider): Promise<LayerExtraction | null> => {
+    if (p === "ideogram") return ideogramExtract(imageBytes, contentType).catch(() => null);
+    if (p === "engine_light") return engineLightExtract(imageBytes).catch(() => null);
+    if (p === "engine_full") return engineFullExtract(imageBytes).catch(() => null);
+    if (p === "vision") return visionExtract(imageBytes).catch(() => null);
+    return null;
+  };
+  if (provider !== "auto") return try_(provider);
+  for (const p of ["ideogram", "engine_light", "vision"] as const) {
+    const r = await try_(p);
+    if (r) return r;
+  }
+  return null;
+}

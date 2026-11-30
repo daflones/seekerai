@@ -29,10 +29,10 @@ alter table public.lead_outputs add constraint lead_outputs_tipo_check
                   'social_post', 'social_plan'));
 
 insert into public.credit_action_rules (action, cost, enabled) values
-  ('social_analyze', 3, true),
-  ('social_brandkit', 4, true),
-  ('social_post', 3, true),
-  ('social_plan', 4, true)
+  ('social_analyze', 7, true),
+  ('social_brandkit', 7, true),
+  ('social_post', 15, true),
+  ('social_plan', 7, true)
 on conflict (action) do nothing;
 
 update public.services_catalog
@@ -156,7 +156,8 @@ create index social_plans_ws_idx on public.social_plans(workspace_id, created_at
 
 create table public.social_plan_items (
   id uuid primary key default gen_random_uuid(),
-  plan_id uuid not null references public.social_plans(id) on delete cascade,
+  -- null em itens manuais (criados direto no calendário, sem job de plano)
+  plan_id uuid references public.social_plans(id) on delete cascade,
   workspace_id uuid not null references public.social_workspaces(id) on delete cascade,
   user_id uuid not null references public.profiles(id) on delete cascade,
   data date,
