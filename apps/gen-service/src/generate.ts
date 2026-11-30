@@ -581,27 +581,52 @@ const REF_DESCRIBE_PROMPT =
   "what kind of place it is, what's visible (interior, facade, products, people at work), " +
   "materials and color palette, lighting mood and overall style. " +
   "Do NOT mention business names or any visible text. Be concrete and visual. " +
-  "End your reply with a line exactly like: COLORS: #rrggbb, #rrggbb, #rrggbb " +
-  "(the 3 most dominant and representative colors of the photo, accent hues first).";
+  "End your reply with three lines exactly like: " +
+  "COLORS: #rrggbb, #rrggbb, #rrggbb " +
+  "(the 3 most dominant and representative colors of the photo, accent hues first) " +
+  "KIND: photo|ad|graphic " +
+  "(ad = promotional flyer, screenshot, collage, or ANY notice/announcement whose main purpose is to inform — " +
+  "opening dates, business hours, holidays, job vacancies, promotions, event invites — " +
+  "even when printed as a sign or paper card photographed on top of a real scene; " +
+  "graphic = menu, price list, text card, quote/poll/question card, review screenshot, social-media template " +
+  "or any image where overlaid text is part of the subject; " +
+  "photo = a real photograph of the place, dishes, products, team at work or results, with no message baked into the image) " +
+  "HERO: n " +
+  "(1-10: how well this image would work as the main website photo to attract customers — " +
+  "appeal, professional look, appetite/beauty appeal; ads and text graphics always score 1-3).";
+
+/** Veredito da visão sobre uma foto real do estabelecimento. */
+interface ImgVerdict {
+  desc: string;
+  kind: "photo" | "ad" | "graphic";
+  hero: number;
+}
 
 /**
  * Descreve uma foto real do estabelecimento (visão) pra servir de
  * referência visual nos prompts de gap-fill — OpenRouter → NVIDIA.
+ * Também classifica a peça: anúncio/panfleto nunca vira hero nem galeria.
  */
 async function describeReferenceImage(
   apiKey: string | null,
   imageUrl: string,
-): Promise<string | null> {
+): Promise<ImgVerdict | null> {
   const content = [
     { type: "image_url", image_url: { url: imageUrl } },
     { type: "text", text: REF_DESCRIBE_PROMPT },
   ];
-  const extract = (data: Record<string, unknown>): string | null => {
+  const extract = (data: Record<string, unknown>): ImgVerdict | null => {
     const choices = Array.isArray(data.choices) ? data.choices : [];
     const c = isRecord(choices[0]) && isRecord(choices[0].message)
       ? choices[0].message.content
       : null;
-    return typeof c === "string" && c.trim().length > 15 ? c.trim() : null;
+    if (typeof c !== "string" || c.trim().length <= 15) return null;
+    const kindRaw = /\bKIND:\s*(ad|graphic|photo)/i.exec(c)?.[1]?.toLowerCase();
+    const kind = kindRaw === "ad" || kindRaw === "graphic" ? kindRaw : "photo";
+    const heroN = parseInt(/\bHERO:\s*(\d{1,2})/.exec(c)?.[1] ?? "5", 10);
+    const hero = Number.isFinite(heroN) ? Math.min(10, Math.max(1, heroN)) : 5;
+    const desc = c.replace(/\n?\s*KIND:[^\n]*/gi, "").replace(/\n?\s*HERO:[^\n]*/gi, "").trim();
+    return { desc, kind, hero };
   };
   if (apiKey) {
     for (const model of VISION_MODELS) {
@@ -613,7 +638,7 @@ async function describeReferenceImage(
           "HTTP-Referer": optionalEnv("APP_URL") ?? "https://seekerai.digital",
           "X-Title": "SeekerAi",
         },
-        body: JSON.stringify({ model, max_tokens: 220, messages: [{ role: "user", content }] }),
+        body: JSON.stringify({ model, max_tokens: 280, messages: [{ role: "user", content }] }),
         signal: AbortSignal.timeout(45_000),
       }).catch(() => null);
       if (!res?.ok) {
@@ -1846,7 +1871,7 @@ async function fetchInstagramMedia(handleOrUrl: string | null | undefined): Prom
     if (sc && (sc.images.length || sc.videos.length || sc.captions.length)) {
       const media: IgMedia = {
         images: sc.images.slice(0, 8),
-        videos: sc.videos.slice(0, 3),
+        videos: sc.videos.slice(0, 5),
         captions: sc.captions.slice(0, 10),
       };
       return media;
@@ -2347,7 +2372,7 @@ async function publishPremiumSite(
   // Descrições de visão das fotos reais — começam cedo pra entrar no
   // prompt do redator (o campo servicos[].foto aponta o índice dessas
   // fotos) e alimentar o accent + referência visual do gap-fill.
-  let descsPromise: Promise<{ i: number; d: string | null }[]> | null = null;
+  let descsPromise: Promise<{ i: number; d: ImgVerdict | null }[]> | null = null;
 
   // Patch de config roda EM PARALELO com as imagens — são independentes.
   // Espera o Instagram até 35s só pra capturar as legendas como contexto.
@@ -2367,9 +2392,9 @@ async function publishPremiumSite(
       ?? nicheVocab(nicho?.paleta ?? paleta, asString(lead.categoria, 150));
     // Fotos reais descritas pela visão — o redator casa cada serviço à
     // foto certa pelo índice (card de destaque com foto, estilo Porem).
-    const descsNow = descsPromise as Promise<{ i: number; d: string | null }[]> | null;
+    const descsNow = descsPromise as Promise<{ i: number; d: ImgVerdict | null }[]> | null;
     const fotos = descsNow
-      ? (await Promise.race([descsNow, sleep(50_000).then(() => [] as { i: number; d: string | null }[])]))
+      ? (await Promise.race([descsNow, sleep(50_000).then(() => [] as { i: number; d: ImgVerdict | null }[])]))
         .filter((x) => x.d)
       : [];
     const extra = [
@@ -2377,7 +2402,7 @@ async function publishPremiumSite(
       siteLang === "pt" ? "" : `VOCAB BASE (traduza/adapte cada campo pro idioma do site no campo "vocab" da resposta): ${JSON.stringify({ rotulo: vocab.rotulo, em: vocab.em, desc: vocab.desc, prep: vocab.prep, marquee: vocab.marquee, ctaEm: vocab.ctaEm, ctaLabel: vocab.ctaLabel, servicosLabel: vocab.servicosLabel, servicosTitle: vocab.servicosTitle, servicosEm: vocab.servicosEm, servicosHint: vocab.servicosHint, ofertasTitle: vocab.ofertasTitle })}`,
       facts.length ? `Dados reais do Instagram:\n${facts.join("\n")}` : "",
       captions ? `Legendas reais do Instagram do estabelecimento (use pra inferir serviços, ofertas, diferenciais e o tom da marca — nunca cite nomes de clientes):\n${captions}` : "",
-      fotos.length ? `FOTOS REAIS do estabelecimento (índice: descrição da visão) — use o índice no campo "foto" do serviço que a foto representa:\n${fotos.map((x) => `FOTO[${x.i}]: ${x.d}`).join("\n")}` : "",
+      fotos.length ? `FOTOS REAIS do estabelecimento (índice: descrição da visão) — use o índice no campo "foto" do serviço que a foto representa:\n${fotos.map((x) => `FOTO[${x.i}]: ${x.d!.desc}`).join("\n")}` : "",
       ig?.videos?.length ? `O perfil tem ${ig.videos.length} reels/vídeos recentes — se as legendas indicarem bastidores/produção, a seção de história pode mencionar esse processo.` : "",
     ].filter(Boolean).join("\n\n");
     return configPatchFromAi(apiKey, lead, extra ? `\n${extra}` : "", siteLang);
@@ -2435,7 +2460,7 @@ async function publishPremiumSite(
       const fresh = await scMedia(igHandle).catch(() => null);
       if (fresh?.videos?.length) {
         await igCachePut(igHandle, "media", fresh).catch(() => {});
-        out = await downloadAll(fresh.videos.slice(0, 3));
+        out = await downloadAll(fresh.videos.slice(0, 5));
       }
     }
     return out;
@@ -2466,7 +2491,9 @@ async function publishPremiumSite(
   const videos = await igVideoPromise;
 
   const descPairs = (await descsPromise) ?? [];
-  const descs = descPairs.filter((x): x is { i: number; d: string } => Boolean(x.d)).map((x) => x.d);
+  const verdictBySrc = new Map<number, ImgVerdict>();
+  for (const x of descPairs) if (x.d) verdictBySrc.set(x.i, x.d);
+  const descs = [...verdictBySrc.values()].map((x) => x.desc);
   const cores = accentFromDescriptions(descs);
   onStep?.(50, publicUrls.length
     ? `Reunindo ${publicUrls.length} imagens reais do negócio`
@@ -2560,7 +2587,15 @@ async function publishPremiumSite(
   if (!Array.isArray(config.servicos) || !config.servicos.length) {
     config.servicos = defaultServicos(paleta, siteLang);
   }
-  const realPhotos = publicUrls.filter((x) => x.real).map((x) => x.url);
+  // Curadoria de mídia: a visão já classificou cada foto real (KIND/HERO).
+  // Anúncio panfleto/gráfico textual nunca vira hero nem entra na galeria
+  // quando existem fotos de verdade — a ordem segue a nota de apelo.
+  const realRanked = publicUrls.filter((x) => x.real).map((x) => {
+    const v = verdictBySrc.get(x.src);
+    return { url: x.url, hero: v?.hero ?? 5, kind: v?.kind ?? ("photo" as const) };
+  });
+  const sellable = realRanked.filter((x) => x.kind === "photo").sort((a, b) => b.hero - a.hero);
+  const realPhotos = (sellable.length ? sellable : realRanked).map((x) => x.url);
   const genPhotos = publicUrls.filter((x) => !x.real).map((x) => x.url);
   config.fotos = {
     hero: realPhotos[0] ?? genPhotos[0],

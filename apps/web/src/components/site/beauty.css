@@ -173,20 +173,15 @@
 }
 
 /* ---------- Variantes de composição (o mesmo nicho não sai clone) ---------- */
-/* b: fotos à esquerda, frame retangular, polaroid pro outro lado. */
+/* b: fotos à esquerda, frame retangular, coluna de apoio subindo. */
 .bbeauty[data-variant="b"] .bbeauty-hero-photos { order: -1; }
-.bbeauty[data-variant="b"] .bbeauty-hero-photo {
-  right: auto; left: 0; border-radius: 26px;
-}
-.bbeauty[data-variant="b"] .bbeauty-hero-polaroid {
-  left: auto; right: 0; transform: rotate(4deg);
-}
-.bbeauty[data-variant="b"] .bbeauty-hero-ring { right: auto; left: -34px; }
+.bbeauty[data-variant="b"] .bbeauty-hero-photo { border-radius: 26px; }
+.bbeauty[data-variant="b"] .bbeauty-hero-side { transform: translateY(-30px); }
 /* c: frame orgânico invertido + serviços em lista única. */
 .bbeauty[data-variant="c"] .bbeauty-hero-photo {
   border-radius: 22px 22px 200px 200px;
 }
-.bbeauty[data-variant="c"] .bbeauty-hero-polaroid { transform: rotate(6deg) translateY(-10px); }
+.bbeauty[data-variant="c"] .bbeauty-hero-side { transform: translateY(-16px); }
 .bbeauty[data-variant="c"] .bbeauty-services { grid-template-columns: 1fr; max-width: 720px; }
 .bbeauty[data-variant="c"] .bbeauty-service-cat h3 { font-size: 36px; }
 
@@ -379,41 +374,42 @@
 }
 .bbeauty-hero-scroll span { width: 3px; height: 8px; border-radius: 3px; background: var(--bb-accent); }
 
-/* Composição fotográfica do hero: frame principal + polaroid flutuante */
-.bbeauty-hero-photos { position: relative; min-height: 60vh; }
+/* Composição fotográfica do hero: foto principal protagonista +
+   coluna de apoio com até 2 detalhes deslocados (grid editorial,
+   sem efeito scrapbook). No mobile vira foto única. */
+.bbeauty-hero-photos {
+  display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: 22px; align-items: center;
+}
+.bbeauty-hero-photos:not(:has(.bbeauty-hero-side)) { grid-template-columns: minmax(0, 1fr); }
 .bbeauty-hero-photo {
-  position: absolute; margin: 0; overflow: hidden;
-  border-radius: 200px 200px 22px 22px;
+  position: relative; margin: 0; overflow: hidden;
+  border-radius: 28px;
   border: 1px solid var(--bb-line-2);
   box-shadow: 0 50px 110px -40px color-mix(in srgb, var(--bb-espresso) 34%, transparent), 0 0 0 8px color-mix(in srgb, var(--bb-panel-2) 55%, transparent);
-  width: min(78%, 420px); aspect-ratio: 4/5; right: 0; top: 0;
+  width: 100%; aspect-ratio: 4/5; max-height: 74vh;
 }
 .bbeauty-hero-photo img { width: 100%; height: 100%; object-fit: cover; }
 .bbeauty-hero-photo::after {
   content: ""; position: absolute; inset: 0; pointer-events: none;
   background: linear-gradient(200deg, #ffffff26, transparent 40%);
 }
-.bbeauty-hero-polaroid {
-  position: absolute; margin: 0; left: 0; bottom: 0; z-index: 2;
-  width: min(44%, 220px); aspect-ratio: 4/5; overflow: hidden;
-  border-radius: 16px; transform: rotate(-5deg);
+.bbeauty-hero-side {
+  display: flex; flex-direction: column; gap: 22px;
+  transform: translateY(30px);
+}
+.bbeauty-hero-side-photo {
+  margin: 0; aspect-ratio: 4/5; overflow: hidden; border-radius: 22px;
   border: 1px solid var(--bb-line-2);
-  box-shadow: 0 30px 70px -28px color-mix(in srgb, var(--bb-espresso) 40%, transparent), 0 0 0 7px var(--bb-panel-2);
+  box-shadow: 0 30px 70px -28px color-mix(in srgb, var(--bb-espresso) 40%, transparent), 0 0 0 6px color-mix(in srgb, var(--bb-panel-2) 60%, transparent);
 }
-.bbeauty-hero-polaroid img { width: 100%; height: 100%; object-fit: cover; }
-.bbeauty-hero-ring {
-  position: absolute; z-index: 0; width: 180px; height: 180px; right: -34px; top: -34px;
-  left: auto; border: 1px solid var(--bb-accent-2); border-radius: 50%; opacity: .55;
-}
+.bbeauty-hero-side-photo img { width: 100%; height: 100%; object-fit: cover; }
 @media (max-width: 900px) {
   .bbeauty-hero { padding-top: 104px; }
   .bbeauty-hero-content { grid-template-columns: 1fr; }
-  .bbeauty-hero-photos { order: -1; min-height: 0; display: flex; }
-  .bbeauty-hero-photo {
-    position: relative; width: 100%; max-width: 100%; aspect-ratio: 4/5; max-height: 56vh;
-    right: auto; top: auto;
-  }
-  .bbeauty-hero-polaroid { display: none; }
+  .bbeauty-hero-photos { order: -1; grid-template-columns: 1fr; }
+  .bbeauty-hero-photo { aspect-ratio: 4/5; max-height: 56vh; }
+  .bbeauty-hero-side { display: none; }
   .bbeauty-hero-main { text-align: center; }
   .bbeauty-hero h1 { font-size: clamp(46px, 12.5vw, 72px); }
   .bbeauty-hero-bottom { align-items: center; }
@@ -483,13 +479,22 @@
 .bbeauty-video-info p { color: var(--bb-muted); font-size: 13.5px; line-height: 1.6; margin: 4px 0 0; }
 .bbeauty-video.reel .bbeauty-video-info strong { font-size: 17px; }
 
-/* Reels: esteira horizontal com snap-scroll */
+/* Reels: esteira horizontal com snap-scroll no mobile; grade que
+   preenche a linha no desktop (sem miolo vazio à direita). */
 .bbeauty-reels-wrap { margin-top: clamp(40px, 6vw, 72px); }
 .bbeauty-reels {
   display: flex; gap: 18px; overflow-x: auto; padding: 26px 4px 18px;
   scroll-snap-type: x mandatory; scrollbar-width: thin;
 }
 .bbeauty-reel { flex: 0 0 min(240px, 62vw); scroll-snap-align: start; }
+@media (min-width: 861px) {
+  .bbeauty-reels {
+    display: grid; overflow: visible;
+    grid-template-columns: repeat(auto-fit, minmax(215px, 300px));
+    justify-content: center; gap: 22px;
+  }
+  .bbeauty-reel { max-width: 300px; width: 100%; }
+}
 
 /* ---------- Serviços: menu editorial por categoria ---------- */
 .bbeauty-services { display: grid; grid-template-columns: repeat(2, 1fr); gap: clamp(24px, 4vw, 56px); }

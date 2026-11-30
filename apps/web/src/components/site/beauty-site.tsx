@@ -279,9 +279,8 @@ export function BeautySite({ slug, config }: { slug: string; config: SiteConfig 
             </div>
           </div>
 
-          {/* Composição editorial: frame em arco + polaroid */}
+          {/* Composição editorial: foto principal + coluna de apoio */}
           <div className="bbeauty-hero-photos">
-            <span className="bbeauty-hero-ring" aria-hidden />
             {cfg.fotos.hero && (
               <motion.figure className="bbeauty-hero-photo"
                 initial={{ opacity: 0, y: 40, scale: 0.96 }}
@@ -291,14 +290,18 @@ export function BeautySite({ slug, config }: { slug: string; config: SiteConfig 
                 <img ref={heroImgRef} src={cfg.fotos.hero} alt={`${cfg.nome} — trabalho realizado`} />
               </motion.figure>
             )}
-            {galeria[0] && (
-              <motion.figure className="bbeauty-hero-polaroid"
-                initial={{ opacity: 0, y: 30, rotate: -10 }}
-                animate={{ opacity: 1, y: 0, rotate: -5 }}
-                transition={{ duration: 1, delay: 0.7, ease: EASE }}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={galeria[0]} alt={`${cfg.nome} — detalhe`} />
-              </motion.figure>
+            {galeria.length > 0 && (
+              <div className="bbeauty-hero-side">
+                {galeria.slice(0, 2).map((src, i) => (
+                  <motion.figure key={src} className="bbeauty-hero-side-photo"
+                    initial={{ opacity: 0, y: 30 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 1, delay: 0.7 + i * 0.15, ease: EASE }}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={src} alt={`${cfg.nome} — detalhe`} />
+                  </motion.figure>
+                ))}
+              </div>
             )}
           </div>
         </div>

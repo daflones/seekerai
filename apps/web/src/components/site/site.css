@@ -317,7 +317,8 @@
 .bshop-video.tall video { aspect-ratio: 9/16; max-height: 78vh; }
 .bshop-video.tall { border-color: var(--bs-line-2); box-shadow: 0 36px 80px -32px #000d; }
 
-/* Esteira horizontal de reels (snap-scroll, estilo Instagram) */
+/* Esteira horizontal de reels (snap-scroll) no mobile; grade que
+   preenche a linha no desktop — sem espaço morto à direita. */
 .bshop-reels-wrap { margin-top: clamp(36px, 5vw, 56px); }
 .bshop-eyebrow-solo::before { display: none; }
 .bshop-reels {
@@ -325,6 +326,14 @@
   scroll-snap-type: x mandatory; scrollbar-width: thin; scrollbar-color: var(--bs-line-2) transparent;
 }
 .bshop-reel { flex: 0 0 auto; width: clamp(180px, 22vw, 240px); scroll-snap-align: start; }
+@media (min-width: 861px) {
+  .bshop-reels {
+    display: grid; overflow: visible;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 280px));
+    justify-content: center; gap: 18px;
+  }
+  .bshop-reel { width: 100%; max-width: 280px; }
+}
 .bshop-video.reel video { aspect-ratio: 9/16; }
 .bshop-video.reel .bshop-video-info { padding: 10px 14px; }
 .bshop-video.reel .bshop-video-playbtn { width: 52px; height: 52px; }
