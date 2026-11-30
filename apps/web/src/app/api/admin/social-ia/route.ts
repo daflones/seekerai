@@ -54,6 +54,7 @@ const postSchema = z.discriminatedUnion("acao", [
     formato: z.enum(["feed", "portrait", "story", "carousel", "reels_cover"]).default("feed"),
     modelos: z.array(z.string().max(120)).min(1).max(6),
     prompt: z.string().max(800).optional(),
+    direcao: z.string().max(500).optional(),
     confirmar: z.boolean().optional(),
   }),
   z.object({
@@ -218,7 +219,7 @@ export async function POST(request: NextRequest) {
   const lab = await runArtLab({
     admin, ws, kit: kitRow?.kit ?? null, diag: diagRow?.conteudo ?? null,
     lead: leadRow ?? null, formato: body.formato,
-    modelos: body.modelos, prompt: body.prompt,
+    modelos: body.modelos, prompt: body.prompt, direcao: body.direcao,
     refImages: (assets ?? []).map((a: { url: string }) => a.url),
   });
 

@@ -1,0 +1,161 @@
+// Biblioteca de linguagens visuais e doutrinas de direção de arte do
+// Social Studio. Princípios criativos (não templates): o diretor de arte
+// escolhe e combina livremente conforme nicho, Brand Kit e objetivo.
+
+export interface VisualLanguage {
+  nome: string;
+  essencia: string;
+  composicao: string;
+  tipografia: string;
+  fotografia: string;
+  quando: string; // nichos/objetivos que combinam
+}
+
+export const VISUAL_LANGUAGES: VisualLanguage[] = [
+  { nome: "editorial premium", essencia: "hierarquia de revista, margens generosas, refinamento",
+    composicao: "grid editorial, respiro lateral, assimetria controlada, uma imagem protagonista",
+    tipografia: "serifada expressiva no título + sans limpa no apoio; contraste de escala 4-6x",
+    fotografia: "macro ou plano fechado, luz direcional, fundo limpo, textura visível",
+    quando: "gastronomia, moda, beleza, serviços premium, posicionamento de autoridade" },
+  { nome: "minimalista", essencia: "uma ideia só, espaço negativo como elemento de design",
+    composicao: "1 elemento protagonista + 1 frase; nada decorativo",
+    tipografia: "uma família, peso único ou 2 pesos; tracking aberto; tamanho médio",
+    fotografia: "fundo neutro, luz suave e homogênea, objeto isolado",
+    quando: "marcas sofisticadas, produto único, mensagem institucional" },
+  { nome: "cinematográfico", essencia: "frame de filme — atmosfera e narrativa",
+    composicao: "enquadramento widescreen mental, letterbox implícito, profundidade em planos",
+    tipografia: "discreta, canto ou centro inferior; serifada ou grotesca fina",
+    fotografia: "luz dura direcional ou golden hour, contraste alto, grain leve, mood",
+    quando: "experiência, ambiente, hotelaria, restaurantes à noite, lifestyle" },
+  { nome: "comercial expressivo", essencia: "clareza de varejo com acabamento de agência",
+    composicao: "hierarquia clara oferta→produto→CTA, energia por cor e escala",
+    tipografia: "sans pesada condensada, escala agressiva, caixa alta pontual",
+    fotografia: "produto herói iluminado, cor saturada controlada",
+    quando: "promoção real autorizada, lançamento, chamada de agenda" },
+  { nome: "tipográfico", essencia: "a letra é a imagem",
+    composicao: "tipografia ocupa 50%+ do canvas; imagem ausente ou pontual",
+    tipografia: "display autoral, kerning customizado, texturas e cortes na letra",
+    fotografia: "secundária ou nenhuma; quando presente, vira textura",
+    quando: "frases de impacto, quotes, campanhas conceituais" },
+  { nome: "conceitual", essencia: "metáfora visual — a ideia antes do produto",
+    composicao: "elementos inesperados justapostos, leitura em 2 tempos",
+    tipografia: "mínima, complementar ao conceito",
+    fotografia: "estilizada, surrealismo controlado ou composição de objetos",
+    quando: "diferenciação de marca, temas abstratos (sabor, cuidado, tradição)" },
+  { nome: "autoral", essencia: "assinatura criativa única — ilustração e elementos desenhados",
+    composicao: "formas orgânicas, overlays ilustrados, composição assimétrica",
+    tipografia: "manuscrita pontual + sans moderna; nunca só manuscrita",
+    fotografia: "integrada com ilustração; pode ser substituída por arte própria",
+    quando: "marcas jovens, cafés, beach vibes, comunidade" },
+  { nome: "fotográfico", essencia: "a foto é a peça — texto quase invisível",
+    composicao: "foto full-bleed, texto em overlay mínimo em zona segura",
+    tipografia: "pequena, elegante, alta legibilidade sobre imagem",
+    fotografia: "qualidade editorial obrigatória; enquadramento e luz impecáveis",
+    quando: "produto fotogênico, portfólio, destino, gastronomia visual" },
+  { nome: "luxo", essencia: "restrição máxima — menos é status",
+    composicao: "muito espaço vazio, elemento único central ou terço, dourado/preto/neutro",
+    tipografia: "serifada fina ou sans ultrafina, tracking largo, caixa alta espaçada",
+    fotografia: "low-key, luz especular, preto profundo, material nobre visível",
+    quando: "joalheria, clínicas premium, vinhos, serviços high-ticket" },
+  { nome: "modernista", essencia: "geometria e cor — design gráfico como conteúdo",
+    composicao: "formas geométricas construtivas, cor plana, grade rígida",
+    tipografia: "geométrica ou grotesca; alinhamentos rígidos",
+    fotografia: "opcional; quando presente, recortada em forma geométrica",
+    quando: "marca jovem/urbana, serviços digitais, arquitetura" },
+  { nome: "colagem", essencia: "múltiplas imagens como narrativa",
+    composicao: "recortes justapostos, molduras irregulares, camadas de papel",
+    tipografia: "eclética controlada — 2 famílias no máximo",
+    fotografia: "múltiplas fotos recortadas; tratamento unificador (cor/grão)",
+    quando: "bastidores, mix de produtos, retrospectiva, pluralidade" },
+  { nome: "maximalista controlado", essencia: "abundância com ordem — riqueza sem caos",
+    composicao: "camadas densas com hierarquia clara, paleta limitada a 3-4 cores",
+    tipografia: "contraste de estilos dentro de sistema; escala variada",
+    fotografia: "rica, texturas sobrepostas, padrões",
+    quando: "festa, cultura popular, gastronomia abundante, nichos vibrantes" },
+  { nome: "institucional", essencia: "credibilidade e clareza",
+    composicao: "simétrico ou em blocos estáveis, logo presente, cores de marca",
+    tipografia: "a família do Brand Kit, hierarquia conservadora",
+    fotografia: "ambiente real/ilustrado limpo, pessoas naturais",
+    quando: "comunicados, cultura da marca, datas institucionais" },
+  { nome: "experimental", essencia: "quebra de convenção — gerar lembrança",
+    composicao: "regras dobradas: rotação, recorte radical, glitch controlado",
+    tipografia: "disposta de forma inesperada (curva, vertical, sobreposta)",
+    fotografia: "não-convencional: flash direto, ângulo extremo, dupla exposição",
+    quando: "marcas disruptivas, lançamentos ousados, público jovem" },
+];
+
+// Afinidade nicho → linguagens sugeridas (o AD escolhe além desta lista).
+export const NICHE_AFFINITY: Record<string, string[]> = {
+  gastronomia: ["editorial premium", "fotográfico", "cinematográfico", "conceitual", "maximalista controlado"],
+  praia_tropical: ["autoral", "fotográfico", "editorial premium", "cinematográfico"],
+  beleza_estetica: ["luxo", "editorial premium", "minimalista", "fotográfico"],
+  saude_clinica: ["institucional", "minimalista", "editorial premium"],
+  moda_varejo: ["editorial premium", "experimental", "tipográfico", "colagem"],
+  servicos_locais: ["institucional", "comercial expressivo", "modernista"],
+  casa_decoracao: ["fotográfico", "editorial premium", "minimalista"],
+  fitness: ["comercial expressivo", "experimental", "tipográfico"],
+};
+
+// ── Doutrinas compartilhadas (injetadas nos prompts) ──────────
+
+/** Densidade textual — a arte não precisa de todas as informações. */
+export const TEXT_DENSITY_DOCTRINE = [
+  "DENSIDADE TEXTUAL: separe mentalmente mensagem principal / apoio / CTA /",
+  "informações comerciais / legenda. Na ARTE entra o mínimo necessário —",
+  "informações comerciais (horário, endereço, condições, lista de serviços)",
+  "vivem na legenda, não na imagem. NÃO force a existência de título +",
+  "subtítulo + descrição + selo + CTA juntos. Uma frase forte sozinha é",
+  "melhor que cinco medianas. Artes sem texto nenhum são VÁLIDAS quando",
+  "a fotografia carrega a mensagem (use body/subtitle/cta vazios).",
+].join("\n");
+
+/** Elementos com aparência de interface — proibidos. */
+export const ANTI_UI_RULES = [
+  "PROIBIDO aparência de interface: botões 3D, botões arredondados genéricos,",
+  "cards, caixas de UI, pills clicáveis com cara de app, selos promocionais",
+  "sem função, sombras artificiais pesadas, retângulos só para preencher",
+  "espaço, molduras de device/mockup. CTA quando necessário deve ser",
+  "integrado artisticamente (tipografia, carimbo discreto, elemento da",
+  "marca) — nunca um 'botão de app'. O resultado é uma CAMPANHA, não uma tela.",
+].join("\n");
+
+/** Veracidade comercial — não inventar a realidade do estabelecimento. */
+export const VERACITY_RULES = [
+  "VERACIDADE: proibido inventar fachada, produtos, pratos, promoções,",
+  "preços, ambientes, logotipo, eventos ou características de serviço.",
+  "Com referências reais: respeite a permissão de cada uma (protegida =",
+  "inalterada). Sem referências: prefira composição gráfica/editorial ou",
+  "cenário conceitual — NUNCA apresente cena inventada como foto real do",
+  "estabelecimento. A arte comunica só os textos exatos da copy, em pt-BR.",
+].join("\n");
+
+/** Pistas de tipografia para o briefing. */
+export const TYPO_DIRECTION = [
+  "TIPOGRAFIA: dê direção real — personalidade da família (não só nome),",
+  "contraste entre título e apoio (serifada×sans, peso×peso), hierarquia",
+  "de escala, caixa, tracking (aberto para luxo, fechado para densidade),",
+  "entrelinhas, alinhamento intencional, integração com a foto (letra",
+  "atrás/à frente, respiro na zona da foto), espaço negativo como respiro",
+  "tipográfico. Nunca a mesma fonte e peso para todos os textos.",
+].join("\n");
+
+/** Pistas de fotografia para o briefing. */
+export const PHOTO_DIRECTION = [
+  "FOTOGRAFIA: defina enquadramento, distância focal sugerida (macro 100mm,",
+  "normal 50mm, grande-angular 24mm...), perspectiva (aéreo, olho-a-olho,",
+  "contraplongée), profundidade de campo, iluminação (dura/suave, direção,",
+  "hora do dia), temperatura de cor, textura, atmosfera, tratamento",
+  "(filme, clean, matte), posição do produto/sujeito, ponto focal e a",
+  "relação foto↔elementos gráficos. A foto carrega a mensagem — não é preenchimento.",
+].join("\n");
+
+/** Menu de linguagens para o system prompt do diretor de arte. */
+export function languagesMenu(nicho: string): string {
+  const key = Object.keys(NICHE_AFFINITY).find((k) =>
+    nicho.toLowerCase().includes(k.split("_")[0]));
+  const hint = key
+    ? ` Para este nicho, considere especialmente: ${NICHE_AFFINITY[key].join(", ")}.`
+    : "";
+  return "LINGUAGENS VISUAIS disponíveis (combine, não copie): " +
+    VISUAL_LANGUAGES.map((l) => l.nome).join(", ") + "." + hint;
+}

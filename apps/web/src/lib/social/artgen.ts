@@ -224,22 +224,26 @@ export interface ArtReview {
 }
 
 const RUBRIC = [
-  "composicao (20%) — hierarquia, ponto focal, espaço negativo, equilíbrio",
-  "tipografia (15%) — legibilidade, hierarquia, sem corte nem sobreposição",
-  "fotografia (15%) — qualidade, enquadramento, iluminação",
-  "brand_kit (15%) — paleta e personalidade da marca aprovadas",
-  "profissionalismo (15%) — parece trabalho de agência, não template",
-  "criatividade (10%) — conceito original, não genérico",
-  "comercial (5%) — mensagem e CTA claros",
+  "composicao (15%) — hierarquia, ponto focal, espaço negativo, equilíbrio",
+  "direcao_arte (15%) — sofisticação e coerência artística da PEÇA (foto bonita ≠ boa direção de arte)",
+  "tipografia (15%) — personalidade tipográfica, contraste de famílias, hierarquia, sem corte nem sobreposição",
+  "densidade_texto (10%) — economia verbal: poucos elementos bem escolhidos; excesso de texto/selos/botões penaliza",
+  "fotografia (10%) — qualidade, enquadramento, iluminação, atmosfera",
+  "identidade_marca (10%) — fidelidade ao Brand Kit e à realidade do estabelecimento",
+  "originalidade (10%) — conceito autoral; parecer template ou anúncio genérico penaliza forte",
+  "qualidade_publicitaria (10%) — parece campanha profissional, não interface/mockup/arte amadora",
   "referencias (5%) — fidelidade às imagens/instruções enviadas",
 ].join("\n");
 
 const CRITICAL_RULES = [
   "texto ilegível ou sobreposto", "texto cortado nas bordas",
-  "erro ortográfico relevante", "preço/oferta inventada",
+  "erro ortográfico relevante", "preço/oferta/promoção inventada",
+  "fachada, produto, prato, ambiente ou logotipo inventados que se apresentam como reais do estabelecimento",
   "produto ou logo que não corresponde às referências",
   "imagem obrigatória ausente", "foto protegida alterada",
-  "aparência de interface/mockup em vez de peça publicitária",
+  "elementos de interface (botão 3D, card, caixa de app, pill clicável)",
+  "aparência de mockup/template genérico em vez de peça publicitária",
+  "excesso de texto — mais de ~3 blocos tipográficos ou parágrafos longos na arte",
 ].join("; ");
 
 /** Avaliador multimodal — recebe o PNG gerado em resolução real. */
@@ -247,6 +251,11 @@ export function reviewPrompt(extra: string): string {
   return [
     "Você é um diretor de arte sênior e exigente avaliando uma peça",
     "publicitária gerada para Instagram. Analise a IMAGEM real (não o prompt).",
+    "Seja duro: nota alta exige excelência de DIREÇÃO DE ARTE, não só de",
+    "fotografia. Uma foto bonita com layout genérico é nota 5-6 no máximo.",
+    "Anúncio com cara de anúncio genérico, poluição verbal ou elementos de",
+    "interface NÃO passa de 6. Arte sofisticada e econômica em texto pode",
+    "chegar a 9+.",
     extra,
     "",
     "Dê nota 0–10 por critério:",
@@ -255,7 +264,7 @@ export function reviewPrompt(extra: string): string {
     `FALHAS CRÍTICAS (qualquer uma → reprovar): ${CRITICAL_RULES}.`,
     "",
     'Responda SOMENTE JSON:',
-    '{"scores":{"composicao":0,"tipografia":0,"fotografia":0,"brand_kit":0,"profissionalismo":0,"criatividade":0,"comercial":0,"referencias":0},',
+    '{"scores":{"composicao":0,"direcao_arte":0,"tipografia":0,"densidade_texto":0,"fotografia":0,"identidade_marca":0,"originalidade":0,"qualidade_publicitaria":0,"referencias":0},',
     '"total":0.0,"critical":["..."],"fixes":["correção ESPECÍFICA e acionável"]}',
   ].join("\n");
 }
@@ -268,10 +277,11 @@ export function parseReview(content: string | null): ArtReview | null {
     const j = JSON.parse(m[0]) as Record<string, unknown>;
     const scores = (j.scores ?? {}) as Record<string, unknown>;
     const num = (v: unknown) => typeof v === "number" ? v : 0;
-    const weighted = num(scores.composicao) * 0.20 + num(scores.tipografia) * 0.15
-      + num(scores.fotografia) * 0.15 + num(scores.brand_kit) * 0.15
-      + num(scores.profissionalismo) * 0.15 + num(scores.criatividade) * 0.10
-      + num(scores.comercial) * 0.05 + num(scores.referencias) * 0.05;
+    const weighted = num(scores.composicao) * 0.15 + num(scores.direcao_arte) * 0.15
+      + num(scores.tipografia) * 0.15 + num(scores.densidade_texto) * 0.10
+      + num(scores.fotografia) * 0.10 + num(scores.identidade_marca) * 0.10
+      + num(scores.originalidade) * 0.10 + num(scores.qualidade_publicitaria) * 0.10
+      + num(scores.referencias) * 0.05;
     const declared = typeof j.total === "number" ? j.total : null;
     // Modelos às vezes devolvem "total" como soma dos critérios (0–80) ou
     // escala 0–100 — fora de 0–10, prefere a média ponderada dos scores.

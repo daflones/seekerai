@@ -14,6 +14,7 @@ import { chatText, editImage, generateImage, getAppSetting, getSecret, parseJson
 import { igHandle, igMedia, igProfile } from "./instagram";
 import { canvasSize, checkArt, fallbackSpec, sanitizeSpec, sniffImageMime, type ArtLayer, type ArtSpec } from "./layers";
 import { editArtImage, genArtImage, IMG_TIERS, layerizeArt, parseReview, reviewPrompt, type ArtMode } from "./artgen";
+import { ANTI_UI_RULES, languagesMenu, PHOTO_DIRECTION, TEXT_DENSITY_DOCTRINE, TYPO_DIRECTION, VERACITY_RULES } from "./artstyles";
 import { slideElement } from "./render";
 import { loadArtFonts } from "./fonts";
 
@@ -567,6 +568,7 @@ interface PostJobInput {
   refs?: PostRef[];         // referências visuais escolhidas pelo usuário
   modo?: ArtMode;           // essencial|premium|avancado (gen) | layers (motor de templates)
   direction?: "auto";       // deixar a IA escolher tudo
+  direcao?: string;         // direção criativa obrigatória p/ o diretor de arte
 }
 
 function copyPromptBlock(item: {
@@ -600,6 +602,10 @@ interface GenArtResult {
 
 export interface AdBriefing {
   conceito?: string; estilo?: string; briefing?: string; briefing_fundo?: string;
+  conceitos?: { nome?: string; linguagem?: string; ideia?: string; nota?: number }[];
+  escolhido?: { nome?: string; motivo?: string };
+  linguagem?: string; densidade?: string;
+  tipografia?: string; fotografia?: string;
   zonas?: { ref?: number; x?: number; y?: number; w?: number; h?: number; radius?: number; rotation?: number; fit?: "cover" | "contain"; border?: string; borderWidth?: number; shadow?: boolean }[];
   textos?: { role?: string; x?: number; y?: number; w?: number; align?: string; size?: number; weight?: number; color?: string; uppercase?: boolean; pill?: boolean }[];
   ponto_focal?: string; negativos?: string;
@@ -615,31 +621,50 @@ async function callArtDirector(params: {
   copy: Record<string, unknown>;
   slidesCopy: { title?: string; subtitle?: string; body?: string; cta?: string }[];
   refDescs: string[];
+  direcao?: string; // direção criativa obrigatória (lab/testes/override)
 }): Promise<{ ad: AdBriefing | null; modelo: string | null }> {
   const { ws, lead, diag, kit, aspect, composite, protectedIdx,
-    copy, slidesCopy, refDescs } = params;
+    copy, slidesCopy, refDescs, direcao } = params;
   const slideCount = slidesCopy.length;
+  const nicho = s(diag?.nicho ?? lead?.categoria, 120);
   const adRes = await chatText({
     system: [
-      "Você é o DIRETOR DE ARTE de uma agência de publicidade premiada.",
-      "Escreva o BRIEFING VISUAL completo que será enviado a um modelo de",
-      "geração de imagem de última geração. O briefing deve ler como uma",
-      "direção de arte real: conceito, mensagem, estilo gráfico, direção",
-      "fotográfica, composição, ponto focal, hierarquia tipográfica,",
-      "tratamento de imagem, iluminação, perspectiva, profundidade, uso do",
-      "logo, aplicação da paleta, texturas, elementos decorativos,",
-      "espaçamento e margens de segurança. NADA genérico — cada escolha",
-      "deve sair da marca e do objetivo.",
+      "Você é o DIRETOR DE ARTE de uma agência de publicidade premiada,",
+      "com repertório de design editorial, branding e fotografia publicitária.",
+      "",
+      "ETAPA 1 — IDEAÇÃO: desenvolva TRÊS conceitos criativos distintos para",
+      "esta publicação (ex.: editorial macro minimalista / atmosfera",
+      "cinematográfica sensorial / branding gráfico contemporâneo). Para cada",
+      "um avalie originalidade, adequação à marca, clareza comercial, impacto",
+      "visual e potencial de diferenciação (nota 0-10 ponderada).",
+      "ETAPA 2 — SELEÇÃO: escolha o conceito mais adequado e justifique.",
+      "ETAPA 3 — BRIEFING: escreva o briefing visual completo do conceito",
+      "escolhido para um modelo de geração de imagem de última geração —",
+      "como uma direção de arte real, não uma descrição genérica.",
+      "",
+      languagesMenu(nicho),
+      "",
+      TEXT_DENSITY_DOCTRINE,
+      "",
+      ANTI_UI_RULES,
+      "",
+      TYPO_DIRECTION,
+      "",
+      PHOTO_DIRECTION,
+      "",
+      VERACITY_RULES,
       "",
       'Responda SOMENTE JSON:',
-      '{"conceito":"...","estilo":"...",',
+      '{"conceitos":[{"nome":"...","linguagem":"...","ideia":"1-2 frases","nota":0.0}],',
+      '"escolhido":{"nome":"...","motivo":"..."},',
+      '"conceito":"...","linguagem":"combinação escolhida","densidade":"sem_texto|minima|equilibrada",',
+      '"tipografia":"direção tipográfica concreta (famílias, contraste, tracking, escala, integração)",',
+      '"fotografia":"direção fotográfica concreta (enquadramento, luz, atmosfera, tratamento, ponto focal)",',
       '"briefing":"prompt COMPLETO em português para gerar a arte final (com os textos)",',
       '"briefing_fundo":"(só se composite) prompt para arte SEM nenhum texto/letra e SEM as fotos protegidas, deixando a zona reservada limpa e harmonizada",',
       '"zonas":[{"ref":0,"x":55,"y":18,"w":34,"h":62,"radius":24,"rotation":0,',
       '  "fit":"cover","border":"#hex","borderWidth":0,"shadow":true}],',
       '"textos":[{"role":"title","x":7,"y":8,"w":55,"align":"left","size":72,"weight":800,"color":"#hex","uppercase":true},',
-      '           {"role":"subtitle","x":7,"y":24,"w":48,"size":34,"weight":600,"color":"#hex"},',
-      '           {"role":"body","x":7,"y":70,"w":44,"size":24,"color":"#hex"},',
       '           {"role":"cta","x":7,"y":84,"w":30,"size":26,"weight":700,"color":"#hex","pill":true}],',
       '"ponto_focal":"...","negativos":"o que NÃO pode aparecer"}',
       "",
@@ -656,7 +681,7 @@ async function callArtDirector(params: {
         : "MODO: gen — o briefing gera a arte COMPLETA incluindo os textos exatos.",
       "Regras do briefing: peça publicitária REAL (não mockup, não UI,",
       "não tela de app); fotografia protagonista; tipografia com hierarquia;",
-      "espaço negativo intencional; nada de caixas/selos/botões genéricos.",
+      "espaço negativo intencional.",
       composite
         ? "As 'zonas' posicionam as fotos protegidas e os 'textos' compõem a tipografia."
         : "NÃO descreva coordenadas, percentuais, caixas ou molduras no briefing —",
@@ -664,9 +689,8 @@ async function callArtDirector(params: {
         : "dê só direção criativa (conceito, atmosfera, hierarquia, estilo) e",
       composite ? ""
         : "deixe o modelo de imagem tomar as decisões de composição.",
-      "VERACIDADE COMERCIAL: proibido inventar 'amostra do dia', 'oferta',",
-      "'só hoje', preços, novidades ou urgências — a arte comunica com o",
-      "cliente final usando SOMENTE os textos exatos da copy, em pt-BR.",
+      "Em 'textos' inclua SOMENTE os blocos que a copy realmente tem — se a",
+      "copy não tem body/cta, não invente elementos para preencher.",
     ].join("\n"),
     user: [
       `MARCA: ${s(ws.nome, 160)}${lead?.categoria ? ` — ${s(lead.categoria, 80)}` : ""}`,
@@ -676,9 +700,10 @@ async function callArtDirector(params: {
       `COPY FINAL (textos EXATOS): ${copyPromptBlock(slidesCopy[0] ?? {})} badge=${s(copy.badge, 40) || "—"}`,
       slideCount > 1 ? `CARROSSEL ${slideCount} slides — textos por slide: ${JSON.stringify(slidesCopy)}` : "",
       refDescs.length ? `REFERÊNCIAS:\n${refDescs.join("\n")}` : "Sem referências do usuário.",
+      direcao ? `DIREÇÃO CRIATIVA OBRIGATÓRIA (ignora a escolha livre da ETAPA 2 — os 3 conceitos ainda devem ser descritos, mas o briefing segue esta direção): ${s(direcao, 500)}` : "",
       (await getSetting("social_ad_prompt_extra", "")) || "",
     ].filter(Boolean).join("\n"),
-    maxTokens: 2200, prefer: "groq",
+    maxTokens: 3200, prefer: "groq",
     model: (await getSetting("social_modelo_ad", "")) || undefined,
   });
   return { ad: parseJson<AdBriefing>(adRes?.content), modelo: adRes?.modelo ?? null };
@@ -697,10 +722,12 @@ async function runGenArt(params: {
   refEntries: RefEntry[]; refs: PostRef[];
   tier: ArtMode; target: number; maxAttempts: number;
   userId: string; renderRef: string; modeloTrail: string[];
+  direcao?: string;
 }): Promise<GenArtResult> {
   const { admin, ws, kit, diag, lead, formato, W, H, slideCount,
     slidesCopy, copy, palette, fontTitle, fontBody,
-    refEntries, refs, tier, target, maxAttempts, userId, renderRef, modeloTrail } = params;
+    refEntries, refs, tier, target, maxAttempts, userId, renderRef, modeloTrail,
+    direcao } = params;
 
   const aspect = ASPECT_TXT[formato] ?? ASPECT_TXT.feed;
   const ratio = ASPECT_RATIO[formato] ?? "1:1";
@@ -733,10 +760,23 @@ async function runGenArt(params: {
   // ── Direção de arte ──
   const { ad, modelo: adModelo } = await callArtDirector({
     ws, lead, diag, kit, aspect, composite, protectedIdx,
-    copy, slidesCopy, refDescs,
+    copy, slidesCopy, refDescs, direcao,
   });
   if (adModelo) modeloTrail.push(adModelo);
   if (!ad?.briefing) throw new Error("A direção de arte não saiu — tente novamente.");
+
+  // Registro da ideação: conceitos avaliados + direção escolhida (meta do post).
+  const adMeta: Record<string, unknown> = {
+    ad_conceitos: (ad.conceitos ?? []).slice(0, 3).map((c) => ({
+      nome: s(c.nome, 80), linguagem: s(c.linguagem, 80), nota: c.nota,
+    })),
+    ad_escolhido: ad.escolhido ?? null,
+    ad_linguagem: s(ad.linguagem ?? ad.estilo, 120) || null,
+    ad_densidade: s(ad.densidade, 20) || null,
+    ad_tipografia: s(ad.tipografia, 400) || null,
+    ad_fotografia: s(ad.fotografia, 400) || null,
+    ad_briefing: s(ad.briefing, 4000) || null,
+  };
 
   const textosBlock = slidesCopy
     .map((sl, i) => `slide ${i + 1}: ${JSON.stringify(sl)}`)
@@ -822,6 +862,9 @@ async function runGenArt(params: {
           "Requisitos finais: peça publicitária final (nunca mockup/UI/template);",
           "tipografia integrada à composição com hierarquia clara; ortografia",
           "perfeita em pt-BR; margens seguras (nada encostado na borda).",
+          "Economia verbal: somente os textos listados — nenhum selo, badge,",
+          "botão ou texto extra inventado. Nada de botões 3D, cards ou caixas",
+          "de interface: o CTA (se houver) é tratado tipograficamente.",
           ad.negativos ? `Não pode conter: ${ad.negativos}.` : "",
           globalNeg ? `Proibido: ${globalNeg}.` : "",
           genFresh && attempt > 1
@@ -939,7 +982,7 @@ async function runGenArt(params: {
       meta: {
         engine: "composite", modelo: [...new Set(modelos)].join(","),
         custo_usd: custoUsd.length ? +custoUsd.reduce((a, b) => a + b, 0).toFixed(4) : null,
-        avaliacao: quality || null, modo: tier,
+        avaliacao: quality || null, modo: tier, ...adMeta,
       },
     };
   }
@@ -988,7 +1031,7 @@ async function runGenArt(params: {
       engine: "gen", layerized,
       modelo: [...new Set(modelos)].join(","),
       custo_usd: custoUsd.length ? +custoUsd.reduce((a, b) => a + b, 0).toFixed(4) : null,
-      avaliacao: quality || null, modo: tier,
+      avaliacao: quality || null, modo: tier, ...adMeta,
     },
   };
 }
@@ -1009,10 +1052,10 @@ export interface LabResult {
 export async function runArtLab(params: {
   admin: Admin; ws: WorkspaceRow; kit: Record<string, unknown> | null;
   diag: Record<string, unknown> | null; lead: Record<string, unknown> | null;
-  formato: string; modelos: string[]; prompt?: string;
+  formato: string; modelos: string[]; prompt?: string; direcao?: string;
   refImages?: string[]; textos?: { title?: string; subtitle?: string; body?: string; cta?: string };
 }): Promise<{ copy: Record<string, unknown>; briefing: AdBriefing | null; resultados: LabResult[] }> {
-  const { admin, ws, kit, diag, lead, formato, modelos, prompt, refImages, textos } = params;
+  const { admin, ws, kit, diag, lead, formato, modelos, prompt, direcao, refImages, textos } = params;
   const aspect = ASPECT_TXT[formato] ?? ASPECT_TXT.feed;
   const ratio = ASPECT_RATIO[formato] ?? "1:1";
 
@@ -1040,7 +1083,7 @@ export async function runArtLab(params: {
   const refDescs = (refImages ?? []).map((u, i) => `REF${i + 1}: fotografia da marca — usar como referência de produto/estilo`);
   const { ad } = await callArtDirector({
     ws, lead, diag, kit, aspect, composite: false, protectedIdx: [],
-    copy, slidesCopy, refDescs,
+    copy, slidesCopy, refDescs, direcao,
   });
 
   const resultados: LabResult[] = [];
@@ -1149,19 +1192,24 @@ export async function runPostsJob(jobId: string): Promise<void> {
           "{",
           ' "objetivo": "o que o post deve alcançar",',
           ' "conceito": "conceito criativo em 1 frase",',
-          ' "title": "frase principal — forte, até ~60 chars",',
-          ' "subtitle": "apoio curto até ~80 chars (pode omitir)",',
-          ' "body": "1-2 frases até ~140 chars (pode omitir)",',
-          ' "badge": "selo curto opcional", "cta": "chamada curta",',
-          ' "caption": "legenda completa pro Instagram",',
+          ' "title": "mensagem principal da arte — forte, até ~60 chars",',
+          ' "subtitle": "apoio até ~80 chars — OMITA se a frase principal basta",',
+          ' "body": "até ~140 chars — OMITA quase sempre; detalhes vão na legenda",',
+          ' "badge": "selo curto — só com função real, senão omita",',
+          ' "cta": "chamada curta — só se o post pede ação",',
+          ' "caption": "legenda completa pro Instagram — aqui SIM entram',
+          '   informações comerciais, horários, endereço, condições",',
           ' "hashtags": "#tag #tag (6-10)",',
           ' "roteiro": "roteiro criativo — o que acontece na peça",',
+          ' "densidade_arte": "sem_texto|minima|equilibrada — quanto texto a arte merece",',
           ' "estilo_composicao": "um de: editorial, minimalista, tipografico,',
           '   produto, assimetrico, split, colagem, comercial"',
           "}",
           "Copy em pt-BR, natural, sem emojis na arte (na legenda só se o tom",
           "permitir). NÃO invente preços, descontos, datas, urgências ou",
-          "produtos. Os textos da arte falam com o CLIENTE FINAL da marca —",
+          "produtos. A ARTE carrega uma única ideia forte — subtitle/body/",
+          "badge/cta são todos opcionais; uma arte pode ter só a frase",
+          "principal. Os textos da arte falam com o CLIENTE FINAL da marca —",
           "jamais use as palavras 'amostra', 'exemplo', 'teste' ou 'demo'.",
         ].join("\n"),
         user: [
@@ -1252,6 +1300,7 @@ export async function runPostsJob(jobId: string): Promise<void> {
           refEntries, refs: (input.refs ?? []).slice(0, maxRefs),
           tier: modo, target, maxAttempts,
           userId: ws.user_id, renderRef, modeloTrail,
+          direcao: s(input.direcao, 500) || undefined,
         });
         spec = gen.spec; images = gen.images; quality = gen.quality;
         genMeta = gen.meta; reviewNotes = gen.reviewNotes;
@@ -1285,6 +1334,10 @@ export async function runPostsJob(jobId: string): Promise<void> {
             "  use fit cover e radius/sombra para criar planos.",
             "- Formas criam estrutura: barras, molduras, círculos, selos pill.",
             "- badge/cta ganham fundo próprio (shape pill + texto).",
+            "- Economia verbal: use SÓ os blocos de texto que a copy tem — não",
+            "  invente selos, badges ou textos extras para preencher espaço.",
+            "- Sem cara de interface: nada de botões de app ou cards genéricos;",
+            "  selo/pill só quando tem função real na peça.",
             "- Máx. ~14 camadas/slide. Sem emojis. Textos EXATOS da copy.",
             `- Fontes disponíveis: títulos em "${fontTitle}", textos em "${fontBody}".`,
             `- Paleta da marca: ${JSON.stringify(palette)} — pode derivar variações.`,
@@ -1339,7 +1392,9 @@ export async function runPostsJob(jobId: string): Promise<void> {
             `Marca: ${s(ws.nome, 120)}. Paleta esperada: ${JSON.stringify(palette)}.`,
             "Avalie a arte renderizada (NÃO a descrição): composição, hierarquia,",
             "legibilidade, contraste, harmonia de cores, aparência profissional,",
-            "aderência à marca, criatividade. JSON puro:",
+            "aderência à marca, criatividade. Penalize excesso de texto, selos/",
+            "botões sem função e aparência de interface ou template genérico.",
+            "JSON puro:",
             '{"total":0-10,"issues":["problema específico"],"fixes":["correção acionável"]}',
             "Seja exigente — nota 9+ só para peça de agência.",
           ].join("\n"),
@@ -1610,6 +1665,8 @@ async function runRefinePost(
         "  ter o texto alterado pela IA.",
         "- roles de texto: brand|kicker|title|subtitle|body|badge|cta|foot.",
         "- Fotos NUNCA só de fundo; use molduras, recortes, sobreposições.",
+        "- Economia verbal: não adicione selos, badges ou textos extras.",
+        "- Sem cara de interface: nada de botões de app ou cards genéricos.",
         "- Máx. ~14 camadas/slide. Sem emojis.",
         `- Fontes: títulos em "${fontTitle}", textos em "${fontBody}".`,
         `- Paleta da marca: ${JSON.stringify(palette)}.`,
