@@ -2786,11 +2786,28 @@ async function generateAppHtml(
 ): Promise<{ html: string; modelo: string }> {
   const target = asString(context.target, 10) === "mobile" ? "mobile" : "web";
   const refs = Array.isArray(context.refs) ? context.refs.filter(isRecord) : [];
-  const mediaLines = refs.map((r) => {
-    const url = asString(r.url, 800);
-    const kind = asString(r.kind, 10) ?? "image";
-    return url ? `- ${kind === "video" ? "Vídeo" : "Imagem"}: ${url}` : "";
-  }).filter(Boolean).join("\n");
+  const refItems = refs
+    .map((r) => ({ url: asString(r.url, 800), kind: asString(r.kind, 10) ?? "image" }))
+    .filter((r): r is { url: string; kind: string } => Boolean(r.url));
+  // Curadoria das referências do usuário: a visão classifica cada imagem
+  // (foto real × anúncio/post textual + nota de apelo) — a lista entra no
+  // prompt já ordenada e anotada, sem descartar escolhas explícitas.
+  const refVerdicts = apiKey
+    ? await Promise.all(refItems.map((r) =>
+        r.kind === "image" ? describeReferenceImage(apiKey, r.url).catch(() => null) : Promise.resolve(null)))
+    : refItems.map(() => null);
+  const refRanked = refItems.map((r, i) => ({ ...r, v: refVerdicts[i] }))
+    .sort((a, b) => (a.kind === "video" ? 1 : 0) - (b.kind === "video" ? 1 : 0)
+      || ((a.v?.kind === "photo" ? 0 : 1) - (b.v?.kind === "photo" ? 0 : 1))
+      || ((b.v?.hero ?? 5) - (a.v?.hero ?? 5)));
+  const bestRef = refRanked.findIndex((r) => r.v?.kind === "photo");
+  const mediaLines = refRanked.map((r, i) => {
+    if (r.kind === "video") return `- Vídeo: ${r.url}`;
+    const tag = i === bestRef ? " — melhor candidata a imagem principal/hero"
+      : r.v && r.v.kind !== "photo" ? " — anúncio/post textual: use somente se o pedido envolver essa informação"
+      : "";
+    return `- Imagem${tag}: ${r.url}`;
+  }).join("\n");
   const user = [
     `Pedido do usuário:\n${prompt}`,
     `\nAlvo: ${target === "mobile" ? "APLICATIVO MOBILE (UI de app, bottom nav, gestos)" : "APLICATIVO WEB (site/app web responsivo)"}`,

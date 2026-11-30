@@ -2793,11 +2793,28 @@ async function generateAppHtml(
 ): Promise<{ html: string; modelo: string }> {
   const target = asString(context.target, 10) === "mobile" ? "mobile" : "web";
   const refs = Array.isArray(context.refs) ? context.refs.filter(isRecord) : [];
-  const mediaLines = refs.map((r) => {
-    const url = asString(r.url, 800);
-    const kind = asString(r.kind, 10) ?? "image";
-    return url ? `- ${kind === "video" ? "Vídeo" : "Imagem"}: ${url}` : "";
-  }).filter(Boolean).join("\n");
+  const refItems = refs
+    .map((r) => ({ url: asString(r.url, 800), kind: asString(r.kind, 10) ?? "image" }))
+    .filter((r): r is { url: string; kind: string } => Boolean(r.url));
+  // Curadoria das referências do usuário: a visão classifica cada imagem
+  // (foto real × anúncio/post textual + nota de apelo) — a lista entra no
+  // prompt já ordenada e anotada, sem descartar escolhas explícitas.
+  const refVerdicts = apiKey
+    ? await Promise.all(refItems.map((r) =>
+        r.kind === "image" ? describeReferenceImage(apiKey, r.url).catch(() => null) : Promise.resolve(null)))
+    : refItems.map(() => null);
+  const refRanked = refItems.map((r, i) => ({ ...r, v: refVerdicts[i] }))
+    .sort((a, b) => (a.kind === "video" ? 1 : 0) - (b.kind === "video" ? 1 : 0)
+      || ((a.v?.kind === "photo" ? 0 : 1) - (b.v?.kind === "photo" ? 0 : 1))
+      || ((b.v?.hero ?? 5) - (a.v?.hero ?? 5)));
+  const bestRef = refRanked.findIndex((r) => r.v?.kind === "photo");
+  const mediaLines = refRanked.map((r, i) => {
+    if (r.kind === "video") return `- Vídeo: ${r.url}`;
+    const tag = i === bestRef ? " — melhor candidata a imagem principal/hero"
+      : r.v && r.v.kind !== "photo" ? " — anúncio/post textual: use somente se o pedido envolver essa informação"
+      : "";
+    return `- Imagem${tag}: ${r.url}`;
+  }).join("\n");
 
   // @instagram de referência: raspa perfil+mídia via ScrapeCreators e
   // injeta bio, legendas e URLs reais como inspiração/contexto da IA.
@@ -2815,13 +2832,24 @@ async function generateAppHtml(
       cap,
     ]) ?? [null, null];
     if (prof || media) {
-      const imgs = (media?.images ?? []).slice(0, 8);
+      const rawImgs = (media?.images ?? []).slice(0, 8);
+      // Curadoria das fotos raspadas — mídia de terceiros: só fotos reais
+      // entram, ordenadas por apelo (anúncio/aviso/post textual sai).
+      const igVerdicts = apiKey && rawImgs.length
+        ? await Promise.all(rawImgs.map((u) => describeReferenceImage(apiKey, u).catch(() => null)))
+        : rawImgs.map(() => null);
+      const igRanked = rawImgs.map((u, i) => ({ u, v: igVerdicts[i] }));
+      const igPhotos = igRanked
+        .filter((x) => (x.v?.kind ?? "photo") === "photo")
+        .sort((a, b) => (b.v?.hero ?? 5) - (a.v?.hero ?? 5))
+        .map((x) => x.u);
+      const imgs = igPhotos.length ? igPhotos : rawImgs;
       const caps = (media?.captions ?? []).slice(0, 6);
       igBlock = [
         `INSTAGRAM DE REFERÊNCIA @${igHandle}${prof?.categoria ? ` (${prof.categoria})` : ""} — use como inspiração de identidade visual, tom e conteúdo:`,
         prof?.bio ? `Bio: ${prof.bio}` : "",
         prof?.seguidores != null ? `Seguidores: ${prof.seguidores} · posts: ${prof.posts ?? "?"}` : "",
-        imgs.length ? `Imagens reais do perfil — incorpore estas URLs onde fizer sentido (hero, galeria, cards):\n${imgs.map((u) => `- Imagem: ${u}`).join("\n")}` : "",
+        imgs.length ? `Imagens reais do perfil (ordenadas por apelo — a primeira é a melhor candidata a hero) — incorpore estas URLs onde fizer sentido (hero, galeria, cards):\n${imgs.map((u) => `- Imagem: ${u}`).join("\n")}` : "",
         media?.videos.length ? `O perfil tem ${media.videos.length} reels/vídeos recentes.` : "",
         caps.length ? `Legendas reais (tom de voz, produtos, diferenciais):\n${caps.map((c) => `"${c.replace(/\s+/g, " ").slice(0, 160)}"`).join("\n")}` : "",
       ].filter(Boolean).join("\n");
