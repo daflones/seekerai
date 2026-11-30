@@ -17,6 +17,7 @@ import { editArtImage, genArtImage, IMG_TIERS, layerizeArt, parseReview, reviewP
 import { ANTI_UI_RULES, languagesMenu, PHOTO_DIRECTION, TEXT_DENSITY_DOCTRINE, TYPO_DIRECTION, VERACITY_RULES } from "./artstyles";
 import { slideElement } from "./render";
 import { loadArtFonts } from "./fonts";
+import { compositeLogoOnArt, discoverBrandLogo, getWorkspaceLogo } from "./logo";
 
 const BUCKET = "site-assets";
 const IMG_RE = /^https?:\/\/[^\s"'<>]+$/i;
@@ -453,13 +454,30 @@ export async function runBrandKitJob(jobId: string): Promise<void> {
     if (!diag) throw new Error("Rode a análise do lead antes de gerar a identidade visual.");
     const extra = s((job.input as Record<string, unknown>)?.instrucoes, 800);
 
+    // Brand Logo Discovery — extrai o arquivo real da marca (perfil, posts,
+    // site) antes de desenhar a identidade.
+    await report(admin, jobId, 16, "Buscando a logo oficial");
+    const logoRec = await discoverBrandLogo({
+      workspaceId: ws.id, userId: ws.user_id,
+      instagram: s(ws.instagram) || s(lead?.instagram) || null,
+      site: s(lead?.site) || null, nome: s(ws.nome) || s(lead?.nome) || "marca",
+    }).catch(() => null);
+
     // Visão sobre a marca real: logo/foto de perfil + posts recentes —
     // a identidade precisa nascer do que o cliente já publica.
     await report(admin, jobId, 20, "Observando a identidade atual");
     const handle = igHandle(s(ws.instagram) || s(lead?.instagram));
     const [perfil, media] = handle ? await Promise.all([igProfile(handle), igMedia(handle)]) : [null, null];
     let visual = "";
-    if (perfil?.foto) {
+    if (logoRec) {
+      visual += `LOGOTIPO REAL EXTRAÍDO: marca=${logoRec.marca ?? "?"} origem=${logoRec.origem} ` +
+        `confiança=${logoRec.confianca.toFixed(2)} ` +
+        (logoRec.cores.length ? `cores oficiais=${logoRec.cores.join(",")} ` : "") +
+        `fundo=${logoRec.fundo}. As cores OFICIAIS da logo têm prioridade na paleta.\n`;
+    } else {
+      visual += "LOGOTIPO: não encontramos um logotipo confiável — a identidade nasce dos posts.\n";
+    }
+    if (perfil?.foto && !logoRec) {
       const logoDesc = await visionDescribe(
         "This is a business Instagram profile picture (likely its logo). Describe the logo precisely: " +
         "symbol vs wordmark, style, colors (exact hex), background. Line: COLORS: #rrggbb, #rrggbb",
@@ -527,6 +545,20 @@ export async function runBrandKitJob(jobId: string): Promise<void> {
     const res = await chatText({ system, user, maxTokens: 2800, prefer: "groq" });
     const kit = parseJson(res?.content);
     if (!kit?.cores) throw new Error("A identidade não saiu no formato esperado — tente novamente.");
+    // Registro do arquivo real da marca no kit — a UI mostra a seção
+    // "Logotipo da marca" e o pipeline aplica esse arquivo nas artes.
+    kit.logo = {
+      ...(rec(kit.logo) ? kit.logo : {}),
+      existe: Boolean(logoRec),
+      ...(logoRec ? {
+        asset_id: logoRec.assetId, url: logoRec.url, url_original: logoRec.url_original,
+        origem: logoRec.origem, formato: logoRec.formato,
+        resolucao: logoRec.resolucao, confianca: logoRec.confianca,
+        status: logoRec.status, protegida: logoRec.protegida,
+        cores: logoRec.cores, fundo: logoRec.fundo,
+        candidatas: logoRec.candidatas,
+      } : {}),
+    };
 
     await report(admin, jobId, 75, "Versionando o guia");
     const { data: last } = await admin.from("brand_kits").select("versao")
@@ -608,6 +640,7 @@ export interface AdBriefing {
   tipografia?: string; fotografia?: string;
   zonas?: { ref?: number; x?: number; y?: number; w?: number; h?: number; radius?: number; rotation?: number; fit?: "cover" | "contain"; border?: string; borderWidth?: number; shadow?: boolean }[];
   textos?: { role?: string; x?: number; y?: number; w?: number; align?: string; size?: number; weight?: number; color?: string; uppercase?: boolean; pill?: boolean }[];
+  logo_zona?: { x?: number; y?: number; w?: number };
   ponto_focal?: string; negativos?: string;
 }
 
@@ -622,9 +655,10 @@ async function callArtDirector(params: {
   slidesCopy: { title?: string; subtitle?: string; body?: string; cta?: string }[];
   refDescs: string[];
   direcao?: string; // direção criativa obrigatória (lab/testes/override)
+  hasLogo?: boolean; // logo real será aplicada como camada após a geração
 }): Promise<{ ad: AdBriefing | null; modelo: string | null }> {
   const { ws, lead, diag, kit, aspect, composite, protectedIdx,
-    copy, slidesCopy, refDescs, direcao } = params;
+    copy, slidesCopy, refDescs, direcao, hasLogo } = params;
   const slideCount = slidesCopy.length;
   const nicho = s(diag?.nicho ?? lead?.categoria, 120);
   const adRes = await chatText({
@@ -666,7 +700,10 @@ async function callArtDirector(params: {
       '  "fit":"cover","border":"#hex","borderWidth":0,"shadow":true}],',
       '"textos":[{"role":"title","x":7,"y":8,"w":55,"align":"left","size":72,"weight":800,"color":"#hex","uppercase":true},',
       '           {"role":"cta","x":7,"y":84,"w":30,"size":26,"weight":700,"color":"#hex","pill":true}],',
-      '"ponto_focal":"...","negativos":"o que NÃO pode aparecer"}',
+      '"ponto_focal":"...","negativos":"o que NÃO pode aparecer"',
+      hasLogo
+        ? '"logo_zona":{"x":%,"y":%,"w":%} — escolha a zona adequada da composição para a LOGO REAL (será aplicada depois como arquivo, como camada independente). Reserve área limpa/calma nessa zona; NÃO é sempre o mesmo canto: escolha pelo equilíbrio da peça. w = largura da logo em % (8-16). O briefing NÃO deve pedir ao modelo para desenhar/incluir logotipo.'
+        : "",,
       "",
       `CANVAS: ${aspect}.`,
       composite
@@ -757,10 +794,15 @@ async function runGenArt(params: {
   });
   const composite = protectedIdx.length > 0;
 
+  // Logo real aprovada do workspace — aplicada como camada independente
+  // (arquivo, nunca redesenhada pelo modelo de imagem).
+  const logo = await getWorkspaceLogo(admin, ws.id);
+  const logoUrl = logo?.url ?? null;
+
   // ── Direção de arte ──
   const { ad, modelo: adModelo } = await callArtDirector({
     ws, lead, diag, kit, aspect, composite, protectedIdx,
-    copy, slidesCopy, refDescs, direcao,
+    copy, slidesCopy, refDescs, direcao, hasLogo: Boolean(logoUrl),
   });
   if (adModelo) modeloTrail.push(adModelo);
   if (!ad?.briefing) throw new Error("A direção de arte não saiu — tente novamente.");
@@ -800,7 +842,37 @@ async function runGenArt(params: {
     return uploadDataUrl(admin, data, `social/${userId}/gen/${renderRef}${tag}.png`);
   }
 
+  // Zona da logo definida pelo diretor de arte (ou fallback canto inferior).
+  const logoZona = (() => {
+    const z = ad.logo_zona ?? {};
+    const x = Number.isFinite(z.x) ? Math.max(0, Math.min(92, z.x!)) : 80;
+    const y = Number.isFinite(z.y) ? Math.max(0, Math.min(92, z.y!)) : 86;
+    const w = Number.isFinite(z.w) ? Math.max(6, Math.min(22, z.w!)) : 12;
+    return { x, y, w };
+  })();
+
+  /** Aplica a logo real sobre o PNG gerado (modo gen) — retorna a URL da
+   * arte COM a marca composta; o spec guarda a arte limpa + camada de logo
+   * separada para o editor. */
+  async function applyLogoPng(artUrl: string, tag: string): Promise<string | null> {
+    if (!logoUrl) return null;
+    const res = await fetch(artUrl, { signal: AbortSignal.timeout(20_000) }).catch(() => null);
+    if (!res?.ok) return null;
+    const out = await compositeLogoOnArt(Buffer.from(await res.arrayBuffer()), logoUrl, logoZona);
+    if (!out) return null;
+    const path = `social/${userId}/gen/${renderRef}${tag}-logo.png`;
+    const { error } = await admin.storage.from(BUCKET).upload(path, out, { contentType: "image/png", upsert: true });
+    if (error) return null;
+    return admin.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+  }
+  const logoLayer = (): ArtLayer => ({
+    id: "logo0", type: "image", src: logoUrl!, fit: "contain",
+    x: logoZona.x, y: logoZona.y, w: logoZona.w,
+    name: "Logotipo", locked: false,
+  });
+
   const images: string[] = [];
+  const cleanArts: (string | null)[] = []; // arte sem logo p/ o spec editável
   const slideLayers: ArtLayer[][] = [];
   let quality = 0;
   let bestReviewNotes: string[] = [];
@@ -865,6 +937,9 @@ async function runGenArt(params: {
           "Economia verbal: somente os textos listados — nenhum selo, badge,",
           "botão ou texto extra inventado. Nada de botões 3D, cards ou caixas",
           "de interface: o CTA (se houver) é tratado tipograficamente.",
+          logoUrl
+            ? `NÃO inclua logotipo, símbolo ou marca d'água — a logo oficial é aplicada depois como arquivo real na zona {x:${logoZona.x},y:${logoZona.y},w:${logoZona.w}}%; mantenha essa área visualmente calma.`
+            : "",
           ad.negativos ? `Não pode conter: ${ad.negativos}.` : "",
           globalNeg ? `Proibido: ${globalNeg}.` : "",
           genFresh && attempt > 1
@@ -909,7 +984,11 @@ async function runGenArt(params: {
 
     if (!artUrl) throw genUnavailable();
     artUrl = bestUrl ?? artUrl;
-    if (!composite) images[si] = artUrl;
+    if (!composite) {
+      cleanArts[si] = artUrl;
+      // Marca real por cima da arte — o spec editável mantém a camada limpa.
+      images[si] = (logoUrl ? await applyLogoPng(artUrl, `-s${si}`) : null) ?? artUrl;
+    }
     quality = Math.max(quality, bestScore);
 
     if (composite) {
@@ -960,6 +1039,7 @@ async function runGenArt(params: {
         });
         if (t.pill) layers[layers.length - 1].shadow = "0 6 18 #00000055";
       }
+      if (logoUrl) layers.push(logoLayer());
       slideLayers.push(layers);
       // Render da composição → revisa o PNG montado.
       const spec: ArtSpec = { v: 1, slides: [{ layers }], palette };
@@ -983,6 +1063,7 @@ async function runGenArt(params: {
         engine: "composite", modelo: [...new Set(modelos)].join(","),
         custo_usd: custoUsd.length ? +custoUsd.reduce((a, b) => a + b, 0).toFixed(4) : null,
         avaliacao: quality || null, modo: tier, ...adMeta,
+        ...(logo ? { logo: { asset_id: logo.id, url: logo.url, zona: logoZona } } : {}),
       },
     };
   }
@@ -992,7 +1073,9 @@ async function runGenArt(params: {
   let layerized = false;
   const ideogramKey = await getSecret("IDEOGRAM_API_KEY");
   for (let si = 0; si < images.length; si++) {
-    const url = images[si];
+    // Layerize/art0 rodam na arte LIMPA — a logo real fica numa camada
+    // independente do spec (move/redimensiona/esconde no editor).
+    const url = cleanArts[si] ?? images[si];
     const layers: ArtLayer[] = [];
     if (ideogramKey && url) {
       const data = await photoToDataUrl(url);
@@ -1021,6 +1104,7 @@ async function runGenArt(params: {
     if (!layers.length) {
       layers.push({ id: "art0", type: "image", src: url, x: 0, y: 0, w: 100, h: 100, fit: "cover", locked: true, name: "Arte gerada" });
     }
+    if (logoUrl) layers.push(logoLayer());
     spec.slides.push({ layers });
   }
 
@@ -1032,6 +1116,7 @@ async function runGenArt(params: {
       modelo: [...new Set(modelos)].join(","),
       custo_usd: custoUsd.length ? +custoUsd.reduce((a, b) => a + b, 0).toFixed(4) : null,
       avaliacao: quality || null, modo: tier, ...adMeta,
+      ...(logo ? { logo: { asset_id: logo.id, url: logo.url, zona: logoZona } } : {}),
     },
   };
 }
@@ -1569,9 +1654,34 @@ async function runRefinePost(
       if (pr && pr.critical.length === 0 && pr.total >= 7.5) break;
     }
     if (!artUrl) throw new Error("A edição generativa não produziu resultado — tente novamente.");
+    // Logo real por cima da arte editada — mesma regra da geração: arquivo
+    // como camada independente (spec guarda arte limpa + camada de logo).
+    const editLogo = await getWorkspaceLogo(admin, ws.id);
+    const editZona = rec(srcMeta.logo) && rec((srcMeta.logo as Record<string, unknown>).zona)
+      ? (srcMeta.logo as Record<string, unknown>).zona as { x?: number; y?: number; w?: number }
+      : null;
+    const zona = {
+      x: Math.max(0, Math.min(92, editZona?.x ?? 80)),
+      y: Math.max(0, Math.min(92, editZona?.y ?? 86)),
+      w: Math.max(6, Math.min(22, editZona?.w ?? 12)),
+    };
+    let displayUrl = artUrl;
+    if (editLogo) {
+      const artRes = await fetch(artUrl, { signal: AbortSignal.timeout(20_000) }).catch(() => null);
+      const composed = artRes?.ok
+        ? await compositeLogoOnArt(Buffer.from(await artRes.arrayBuffer()), editLogo.url, zona)
+        : null;
+      if (composed) {
+        const p = `social/${ws.user_id}/gen/${renderRef}ed-logo.png`;
+        const { error: upErr } = await admin.storage.from(BUCKET).upload(p, composed, { contentType: "image/png", upsert: true });
+        if (!upErr) displayUrl = admin.storage.from(BUCKET).getPublicUrl(p).data.publicUrl;
+      }
+    }
+    const editLayers: ArtLayer[] = [{ id: "art0", type: "image", src: artUrl, x: 0, y: 0, w: 100, h: 100, fit: "cover", locked: true, name: "Arte gerada" }];
+    if (editLogo) editLayers.push({ id: "logo0", type: "image", src: editLogo.url, fit: "contain", x: zona.x, y: zona.y, w: zona.w, name: "Logotipo" });
     const coresRef = (kit?.cores ?? {}) as Record<string, unknown>;
     const spec: ArtSpec = {
-      v: 1, slides: [{ layers: [{ id: "art0", type: "image", src: artUrl, x: 0, y: 0, w: 100, h: 100, fit: "cover", locked: true, name: "Arte gerada" }] }],
+      v: 1, slides: [{ layers: editLayers }],
       palette: {
         bg: s(coresRef.fundo_escuro) || "#171226",
         fg: s(coresRef.texto) || "#f6f1ff",
@@ -1590,7 +1700,7 @@ async function runRefinePost(
         formato, tipo: s(src.tipo, 60) || "avulsa",
         objetivo: s(src.objetivo, 300) || null,
         conceito: s(src.conceito, 600) || null,
-        spec, images: [artUrl],
+        spec, images: [displayUrl],
         caption: s(src.caption, 4000) || null,
         hashtags: s(src.hashtags, 1000) || null,
         roteiro: s(src.roteiro, 3000) || null,
@@ -1603,7 +1713,7 @@ async function runRefinePost(
       await jobDone(admin, jobId, { postIds: [post.id] }, modeloTrail.join(", "));
     } else {
       await admin.from("social_posts").update({
-        spec, images: [artUrl], status: "revisao",
+        spec, images: [displayUrl], status: "revisao",
         meta: { ...srcMeta, ...genMeta, ...(refEntries.length ? { refs } : {}) },
       }).eq("id", src.id);
       await jobDone(admin, jobId, { postIds: [src.id] }, modeloTrail.join(", "));

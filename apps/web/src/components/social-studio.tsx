@@ -30,6 +30,7 @@ interface WsRow {
   id: string; lead_id: string | null; nome: string; instagram: string | null;
   status: string; created_at: string;
   preferencias: Record<string, unknown> | null;
+  avatar?: string | null;
 }
 interface DiagRow { id: string; fontes: string[]; conteudo: Record<string, unknown>; confianca: string; created_at: string }
 interface KitRow { id: string; versao: number; status: string; kit: Record<string, unknown>; created_at: string }
@@ -167,6 +168,11 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
   const [assetAi, setAssetAi] = useState(false);
   const [selKitId, setSelKitId] = useState("");
   const [delTarget, setDelTarget] = useState<{ kind: "kit" | "post"; id: string; versao?: number } | null>(null);
+  const [logoInfo, setLogoInfo] = useState<{
+    id: string; url: string; url_original: string | null; status: string;
+    protegida: boolean; meta: Record<string, unknown>;
+  } | null>(null);
+  const logoFileRef = useRef<HTMLInputElement>(null);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const batchRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const stopPoll = useCallback(() => {
@@ -190,6 +196,11 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
       const r = await fetch(`/api/social/workspaces?id=${id}`);
       const j = await r.json();
       if (r.ok && j.workspace) setD(j as Detail);
+      // Logo ativa vem dos assets (estado vivo — aprovação/substituição
+      // não dependem de regerar o Brand Kit).
+      const lr = await fetch(`/api/social/logo?workspaceId=${id}`);
+      const lj = await lr.json().catch(() => null);
+      setLogoInfo(lj?.logo ?? null);
     } catch { /* mantém anterior */ }
   }, []);
 
@@ -480,6 +491,36 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
     if (wsId) void loadDetail(wsId);
   }
 
+  // ── logotipo da marca ─────────────────────────────────────
+
+  async function logoAction(action: string, extra?: Record<string, unknown>) {
+    if (!d) return;
+    setBusy(true); setError("");
+    try {
+      const r = await fetch("/api/social/logo", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ workspaceId: d.workspace.id, action, ...extra }),
+      });
+      const j = await r.json();
+      if (!r.ok) { setError(typeof j.error === "string" ? j.error : t.fail); return; }
+      setLogoInfo(j.logo ?? null);
+      if (typeof j.error === "string") setError(j.error); // "não encontrada"
+    } finally { setBusy(false); }
+  }
+
+  async function uploadLogo(file: File) {
+    if (!d) return;
+    setBusy(true); setError("");
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      const up = await fetch("/api/studio/upload", { method: "POST", body: form });
+      const j = await up.json();
+      if (!up.ok || !j.url) { setError(typeof j.error === "string" ? j.error : t.fail); return; }
+      await logoAction("upload", { url: j.url });
+    } finally { setBusy(false); }
+  }
+
   async function removePost(id: string) {
     const r = await fetch("/api/social/posts", {
       method: "DELETE", headers: { "Content-Type": "application/json" },
@@ -714,7 +755,12 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
                 <div className="so-spaces">
                   {list.map((w) => (
                     <button key={w.id} className="so-space-card" onClick={() => setWsId(w.id)}>
-                      <span className="so-space-avatar"><Store size={14} /></span>
+                      <span className="so-space-avatar">
+                        {w.avatar
+                          // eslint-disable-next-line @next/next/no-img-element
+                          ? <img src={w.avatar} alt="" />
+                          : <Store size={14} />}
+                      </span>
                       <span className="so-space-name">{w.nome}</span>
                       {w.instagram && <span className="so-ig">@{w.instagram}</span>}
                       <span className="so-chip">{stLabel(t, w.status)}</span>
@@ -784,7 +830,12 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
               <button className="pe-reset" onClick={() => setWsId("")} title={t.back}>
                 <ChevronLeft size={15} />
               </button>
-              <span className="so-hero-avatar"><Store size={17} /></span>
+              <span className="so-hero-avatar">
+                {d?.ig?.perfil?.foto
+                  // eslint-disable-next-line @next/next/no-img-element
+                  ? <img src={d.ig.perfil.foto} alt={ws.nome} />
+                  : <Store size={17} />}
+              </span>
               <div className="so-hero-info">
                 <strong>{ws.nome}</strong>
                 <span>{ws.instagram ? `@${ws.instagram}` : ""}{diag?.nicho ? ` · ${String(diag.nicho)}` : ""}</span>
@@ -809,6 +860,45 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
             {/* ── VISÃO GERAL ── */}
             {section === "overview" && d && (
               <div className="so-grid">
+                {/* Marca — personalizada com os dados do Instagram raspados
+                    na busca (ig_cache), sem depender da análise. */}
+                {d.ig?.perfil && (
+                  <div className="so-card so-brand">
+                    <div className="so-ig-head">
+                      {d.ig.perfil.foto
+                        // eslint-disable-next-line @next/next/no-img-element
+                        ? <img className="so-ig-pic lg" src={d.ig.perfil.foto} alt={ws.nome} />
+                        : <span className="so-ig-pic lg so-ig-mono">{initials(ws.nome)}</span>}
+                      <div className="so-ig-id">
+                        <strong>{ws.nome}</strong>
+                        <span>
+                          {ws.instagram ? `@${ws.instagram}` : ""}
+                          {d.ig.perfil.verificado ? " ✓" : ""}
+                          {d.ig.perfil.categoria ? ` · ${d.ig.perfil.categoria}` : ""}
+                        </span>
+                        {d.ig.perfil.bio && <p>{d.ig.perfil.bio}</p>}
+                      </div>
+                      {ws.instagram && (
+                        <a className="so-taglink" href={`https://instagram.com/${ws.instagram}`} target="_blank" rel="noreferrer">
+                          {t.openIg} ↗
+                        </a>
+                      )}
+                    </div>
+                    <div className="so-ig-stats">
+                      <div><strong>{fmtNum(d.ig.perfil.seguidores)}</strong><span>{t.folwers}</span></div>
+                      {d.ig.perfil.seguindo != null && <div><strong>{fmtNum(d.ig.perfil.seguindo)}</strong><span>{t.folwing}</span></div>}
+                      <div><strong>{fmtNum(d.ig.perfil.posts)}</strong><span>{t.postsLbl}</span></div>
+                    </div>
+                    {igImgs.length > 0 && (
+                      <div className="so-ig-thumbs">
+                        {igImgs.slice(0, 5).map((u, i) => (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img key={i} src={u} alt="" loading="lazy" />
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
                 <div className="so-card">
                   <h4><FileText size={14} /> {t.analyzeTitle}</h4>
                   <p>{diag ? t.analyzeDone : t.analyzeDesc}</p>
@@ -1125,24 +1215,96 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
                       )}
                     </section>
 
-                    {/* Aplicação do logo */}
+                    {/* Logotipo da marca — arquivo real extraído */}
                     <section className="so-c">
-                      <h4><Layers size={14} /> {t.logoApp}<span className="so-tag">{t.logoSub}</span></h4>
-                      <div className="so-logoapps">
-                        <div className="so-logoapp" style={{ background: String(kitCores?.fundo_claro ?? "#f6f1ff") }}>
-                          <span className="so-mono" style={{ color: String(kitCores?.primaria ?? "#7A38A0"), fontFamily: `"${String(kitFontes?.titulo ?? "Montserrat")}", sans-serif` }}>
-                            {initials(ws.nome)}
+                      <h4><Layers size={14} /> {t.logoTitle}
+                        {logoInfo && (
+                          <span className="so-tag">
+                            {logoInfo.status === "aprovada" ? t.logoApprovedSt : t.logoPendingSt}
                           </span>
-                          <em>{t.fundoClaro}</em>
-                        </div>
-                        <div className="so-logoapp" style={{ background: String(kitCores?.fundo_escuro ?? "#1A0F26") }}>
-                          <span className="so-mono" style={{ color: String(kitCores?.texto ?? "#f6f1ff"), fontFamily: `"${String(kitFontes?.titulo ?? "Montserrat")}", sans-serif` }}>
-                            {initials(ws.nome)}
-                          </span>
-                          <em>{t.fundoEscuro}</em>
-                        </div>
-                      </div>
+                        )}
+                      </h4>
+                      {logoInfo ? (
+                        <>
+                          <div className="so-logoapps">
+                            <div className="so-logoapp" style={{ background: String(kitCores?.fundo_claro ?? "#f6f1ff") }}>
+                              <img src={logoInfo.url} alt={ws.nome} className="so-logoimg" />
+                              <em>{t.fundoClaro}</em>
+                            </div>
+                            <div className="so-logoapp" style={{ background: String(kitCores?.fundo_escuro ?? "#1A0F26") }}>
+                              <img src={logoInfo.url} alt={ws.nome} className="so-logoimg" />
+                              <em>{t.fundoEscuro}</em>
+                            </div>
+                            <div className="so-logoapp so-logoapp-checker">
+                              <img src={logoInfo.url} alt={ws.nome} className="so-logoimg" />
+                              <em>alpha</em>
+                            </div>
+                          </div>
+                          <p className="so-muted">
+                            {t.logoOrigin}: {String(logoInfo.meta.origem ?? "—")}
+                            {logoInfo.meta.resolucao && typeof logoInfo.meta.resolucao === "object"
+                              ? ` · ${(logoInfo.meta.resolucao as { w?: number }).w ?? "?"}×${(logoInfo.meta.resolucao as { h?: number }).h ?? "?"}`
+                              : ""}
+                            {typeof logoInfo.meta.formato === "string" ? ` · ${logoInfo.meta.formato}` : ""}
+                            {typeof logoInfo.meta.confianca === "number" ? ` · ${(logoInfo.meta.confianca * 100).toFixed(0)}%` : ""}
+                          </p>
+                          <div className="so-row so-logoactions">
+                            {logoInfo.status !== "aprovada" && (
+                              <button className="so-mini" disabled={busy} onClick={() => void logoAction("approve")}>{t.logoApprove}</button>
+                            )}
+                            <button className="so-mini" disabled={busy} onClick={() => void logoAction("discover")}>{t.logoRescan}</button>
+                            <button className="so-mini" disabled={busy} onClick={() => logoFileRef.current?.click()}>{t.logoUpload}</button>
+                            <button className="so-mini" disabled={busy} onClick={() => void logoAction("remove_bg")}>{t.logoRemoveBg}</button>
+                            {logoInfo.url_original && logoInfo.url_original !== logoInfo.url && (
+                              <button className="so-mini" disabled={busy} onClick={() => void logoAction("restore")}>{t.logoRestore}</button>
+                            )}
+                            <a className="so-mini" href={logoInfo.url_original ?? logoInfo.url} target="_blank" rel="noreferrer">↓</a>
+                          </div>
+                          <label className="so-check">
+                            <input type="checkbox" checked={logoInfo.protegida}
+                              onChange={(e) => void logoAction("protect", { protegida: e.target.checked })} />
+                            {t.logoProtect}
+                          </label>
+                          {Array.isArray(logoInfo.meta.candidatas) && (logoInfo.meta.candidatas as { url: string }[]).length > 1 && (
+                            <div className="so-logocands">
+                              <em>{t.logoCandidates}</em>
+                              <div>
+                                {(logoInfo.meta.candidatas as { url: string; origem?: string }[]).slice(0, 8).map((c, i) => (
+                                  <button key={i} className="so-logocand" title={c.origem ?? ""}
+                                    onClick={() => void logoAction("select", { url: c.url })}>
+                                    <img src={c.url} alt="" />
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+                        </>
+                      ) : (
+                        <>
+                          <p className="so-muted">{t.logoNone}</p>
+                          <div className="so-logoapps">
+                            <div className="so-logoapp" style={{ background: String(kitCores?.fundo_claro ?? "#f6f1ff") }}>
+                              <span className="so-mono" style={{ color: String(kitCores?.primaria ?? "#7A38A0"), fontFamily: `"${String(kitFontes?.titulo ?? "Montserrat")}", sans-serif` }}>
+                                {initials(ws.nome)}
+                              </span>
+                              <em>{t.fundoClaro}</em>
+                            </div>
+                            <div className="so-logoapp" style={{ background: String(kitCores?.fundo_escuro ?? "#1A0F26") }}>
+                              <span className="so-mono" style={{ color: String(kitCores?.texto ?? "#f6f1ff"), fontFamily: `"${String(kitFontes?.titulo ?? "Montserrat")}", sans-serif` }}>
+                                {initials(ws.nome)}
+                              </span>
+                              <em>{t.fundoEscuro}</em>
+                            </div>
+                          </div>
+                          <div className="so-row so-logoactions">
+                            <button className="so-mini" disabled={busy} onClick={() => void logoAction("discover")}>{t.logoRescan}</button>
+                            <button className="so-mini" disabled={busy} onClick={() => logoFileRef.current?.click()}>{t.logoUpload}</button>
+                          </div>
+                        </>
+                      )}
                       {typeof kitLogo?.orientacao === "string" && <p className="so-muted">{kitLogo.orientacao}</p>}
+                      <input ref={logoFileRef} type="file" accept="image/*" hidden
+                        onChange={(e) => { const f = e.target.files?.[0]; if (f) void uploadLogo(f); e.target.value = ""; }} />
                     </section>
 
                     {/* Tom de voz */}

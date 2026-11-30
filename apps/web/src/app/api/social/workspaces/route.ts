@@ -62,7 +62,22 @@ export async function GET(request: NextRequest) {
   const { data: list } = await admin.from("social_workspaces")
     .select("id,lead_id,nome,instagram,status,created_at")
     .eq("user_id", session.user.id).order("created_at", { ascending: false }).limit(60);
-  return NextResponse.json({ workspaces: list ?? [] }, { headers: { "Cache-Control": "no-store" } });
+  // Avatar = foto do perfil do Instagram raspado na busca (ig_cache) —
+  // o card do espaço já nasce personalizado, sem depender da análise.
+  const handles = (list ?? [])
+    .map((w) => igHandle(String(w.instagram ?? ""))).filter(Boolean);
+  const { data: igs } = handles.length
+    ? await admin.from("ig_cache").select("handle,perfil").in("handle", handles)
+    : { data: [] as { handle: string; perfil: unknown }[] };
+  const fotoBy = new Map((igs ?? []).map((x) => [
+    String(x.handle),
+    ((x.perfil as { foto?: string | null } | null)?.foto) ?? null,
+  ]));
+  const workspaces = (list ?? []).map((w) => ({
+    ...w,
+    avatar: fotoBy.get(igHandle(String(w.instagram ?? ""))) ?? null,
+  }));
+  return NextResponse.json({ workspaces }, { headers: { "Cache-Control": "no-store" } });
 }
 
 export async function POST(request: NextRequest) {

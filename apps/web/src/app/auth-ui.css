@@ -1878,8 +1878,9 @@ a.lead-action { text-decoration: none; }
 .so-hero-avatar {
   display: grid; place-items: center; width: 38px; height: 38px; flex-shrink: 0;
   border-radius: 11px; background: linear-gradient(140deg, #9667ff, #6f3fd1);
-  color: #fff;
+  color: #fff; overflow: hidden;
 }
+.so-hero-avatar img { width: 100%; height: 100%; object-fit: cover; }
 .so-hero-info { display: flex; flex-direction: column; min-width: 0; }
 .so-hero-info strong { font-size: 14.5px; color: var(--white); }
 .so-hero-info span { font-size: 11.5px; color: var(--fg2, #b9a8cf); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -2086,6 +2087,21 @@ a.lead-action { text-decoration: none; }
   font-size: 19px; font-weight: 800; letter-spacing: .02em;
 }
 .so-logoapp em { font-style: normal; font-size: 10px; color: #8f83a3; }
+.so-logoimg { max-width: 72%; max-height: 64px; object-fit: contain; display: block; }
+.so-logoapp-checker {
+  background:
+    repeating-conic-gradient(#cfc8dd 0% 25%, #f5f2fa 0% 50%) 0 0 / 16px 16px !important;
+}
+.so-logoactions { flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.so-logocands { margin-top: 10px; }
+.so-logocands > em { display: block; font-style: normal; font-size: 10.5px; color: #8f83a3; margin-bottom: 6px; }
+.so-logocands > div { display: flex; gap: 6px; flex-wrap: wrap; }
+.so-logocand {
+  width: 46px; height: 46px; padding: 3px; border-radius: 9px; cursor: pointer;
+  border: 1px solid var(--border); background: #fff;
+}
+.so-logocand img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.so-logocand:hover { border-color: var(--violet); }
 .so-moodgrid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
 .so-moodgrid img {
   width: 100%; aspect-ratio: 1; object-fit: cover;
@@ -2339,7 +2355,13 @@ a.lead-action { text-decoration: none; }
 .so-space-avatar {
   display: grid; place-items: center; width: 30px; height: 30px;
   border-radius: 9px; background: #9667ff22; color: var(--violet);
+  overflow: hidden; flex-shrink: 0;
 }
+.so-space-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.so-brand { grid-column: 1 / -1; }
+.so-brand .so-ig-head { align-items: center; }
+.so-brand .so-taglink { align-self: flex-start; margin-left: auto; }
+.so-ig-pic.lg { width: 64px; height: 64px; font-size: 19px; }
 .so-empty.sm { padding: 26px 18px; }
 .so-empty.sm em { font-size: 11px; }
 
