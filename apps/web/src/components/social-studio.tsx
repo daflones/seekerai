@@ -153,6 +153,9 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
 
   // referências visuais (compartilhadas pelos fluxos de criação)
   const [refs, setRefs] = useState<PostRef[]>([]);
+  // Controles de criação (override por arte sobre o Brand Kit).
+  const [artOpts, setArtOpts] = useState<{ textos: boolean; logo: "kit" | "sim" | "nao"; igrefs: boolean }>
+    ({ textos: true, logo: "kit", igrefs: true });
 
   // edição
   const [editPost, setEditPost] = useState<{ id: string; spec: ArtSpec; formato: string; images: string[]; refs: PostRef[] } | null>(null);
@@ -1246,6 +1249,7 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
                               ? ` · ${(logoInfo.meta.resolucao as { w?: number }).w ?? "?"}×${(logoInfo.meta.resolucao as { h?: number }).h ?? "?"}`
                               : ""}
                             {typeof logoInfo.meta.formato === "string" ? ` · ${logoInfo.meta.formato}` : ""}
+                            {logoInfo.meta.tem_alpha === true ? " · α" : logoInfo.meta.tem_alpha === false ? " · sem-α" : ""}
                             {typeof logoInfo.meta.confianca === "number" ? ` · ${(logoInfo.meta.confianca * 100).toFixed(0)}%` : ""}
                           </p>
                           <div className="so-row so-logoactions">
@@ -1264,6 +1268,13 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
                             <input type="checkbox" checked={logoInfo.protegida}
                               onChange={(e) => void logoAction("protect", { protegida: e.target.checked })} />
                             {t.logoProtect}
+                          </label>
+                          <label className="so-check">
+                            <input type="checkbox" checked={d?.workspace?.preferencias?.usar_logo !== false}
+                              onChange={(e) => void patchWorkspace({
+                                preferencias: { ...(d?.workspace?.preferencias ?? {}), usar_logo: e.target.checked },
+                              })} />
+                            {t.logoUseInArts}
                           </label>
                           {Array.isArray(logoInfo.meta.candidatas) && (logoInfo.meta.candidatas as { url: string }[]).length > 1 && (
                             <div className="so-logocands">
@@ -1570,12 +1581,32 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
                       onChange={(e) => setArtPrompt(e.target.value)} placeholder={t.artPromptPh} />
                   </div>
                   <RefPicker t={t} refs={refs} onChange={setRefs} sources={refSources} />
+                  <div className="so-row so-artopts">
+                    <label className="so-check">
+                      <input type="checkbox" checked={artOpts.textos}
+                        onChange={(e) => setArtOpts((o) => ({ ...o, textos: e.target.checked }))} />
+                      {t.optTextos}
+                    </label>
+                    <label className="so-check">
+                      <input type="checkbox" checked={artOpts.igrefs}
+                        onChange={(e) => setArtOpts((o) => ({ ...o, igrefs: e.target.checked }))} />
+                      {t.optIgRefs}
+                    </label>
+                    <select className="so-minisel" value={artOpts.logo}
+                      onChange={(e) => setArtOpts((o) => ({ ...o, logo: e.target.value as "kit" | "sim" | "nao" }))}>
+                      <option value="kit">{t.optLogoKit}</option>
+                      <option value="sim">{t.optLogoSim}</option>
+                      <option value="nao">{t.optLogoNao}</option>
+                    </select>
+                  </div>
                   <div className="so-quick">
                     <button className="st-btn st-btn-primary" disabled={busy || !kit}
                       onClick={() => void startJob("/api/social/posts", {
                         workspaceId: ws.id, formato: fmt, count: 1,
                         slides: fmt === "carousel" ? slidesN : undefined,
                         prompt: artPrompt || undefined,
+                        incluir_textos: artOpts.textos,
+                        usar_logo: artOpts.logo, ig_refs: artOpts.igrefs,
                         ...(refs.length ? { refs } : {}),
                       })}>
                       {busy ? <Loader2 size={14} className="spin" /> : <Sparkles size={14} />} {t.genArt}

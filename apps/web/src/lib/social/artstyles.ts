@@ -98,15 +98,16 @@ export const NICHE_AFFINITY: Record<string, string[]> = {
 
 // ── Doutrinas compartilhadas (injetadas nos prompts) ──────────
 
-/** Densidade textual — a arte não precisa de todas as informações. */
+/** Densidade textual — a quantidade é decisão da direção, não uma regra. */
 export const TEXT_DENSITY_DOCTRINE = [
-  "DENSIDADE TEXTUAL: separe mentalmente mensagem principal / apoio / CTA /",
-  "informações comerciais / legenda. Na ARTE entra o mínimo necessário —",
-  "informações comerciais (horário, endereço, condições, lista de serviços)",
-  "vivem na legenda, não na imagem. NÃO force a existência de título +",
-  "subtítulo + descrição + selo + CTA juntos. Uma frase forte sozinha é",
-  "melhor que cinco medianas. Artes sem texto nenhum são VÁLIDAS quando",
-  "a fotografia carrega a mensagem (use body/subtitle/cta vazios).",
+  "DENSIDADE TEXTUAL: separe mensagem principal / apoio / CTA / informações",
+  "comerciais / legenda. A QUANTIDADE de texto na arte é uma decisão",
+  "estratégica da direção — campanha promocional pode pedir título, apoio e",
+  "CTA; peça institucional pode viver de uma frase; arte de produto pode",
+  "não ter texto. O que NÃO se faz: forçar todos os blocos por padrão, nem",
+  "esvaziar toda arte por minimalismo. Informações comerciais detalhadas",
+  "(horários, condições, lista de serviços) vivem na legenda — mas textos",
+  "que vendem a ideia ficam na arte, com hierarquia tipográfica real.",
 ].join("\n");
 
 /** Elementos com aparência de interface — proibidos. */
@@ -147,6 +148,19 @@ export const PHOTO_DIRECTION = [
   "hora do dia), temperatura de cor, textura, atmosfera, tratamento",
   "(filme, clean, matte), posição do produto/sujeito, ponto focal e a",
   "relação foto↔elementos gráficos. A foto carrega a mensagem — não é preenchimento.",
+].join("\n");
+
+/** Realismo fotográfico — direção de fotógrafo publicitário, não render. */
+export const PHOTO_REALISM = [
+  "FOTOGRAFIA ULTRARREALISTA (quando houver foto): aparência de fotografia",
+  "produzida por fotógrafo publicitário especializado. Iluminação",
+  "fisicamente plausível e JUSTIFICADA pelo cenário (nunca pôr do sol",
+  "dourado obrigatório), sombras naturais, reflexos coerentes, texturas",
+  "autênticas, profundidade de campo realista, temperatura de cor correta.",
+  "PROIBIDO: saturação excessiva, HDR forçado, aparência plástica, pele",
+  "artificial, alimentos com textura irreal, cenário excessivamente",
+  "perfeito, pessoas artificiais, iluminação fantasiosa sem justificativa,",
+  "cara de render 3D quando o objetivo é fotografia.",
 ].join("\n");
 
 /** Menu de linguagens para o system prompt do diretor de arte. */

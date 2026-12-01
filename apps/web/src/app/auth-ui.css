@@ -1803,6 +1803,8 @@ a.lead-action { text-decoration: none; }
 .so-check { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--fg2, var(--white)); cursor: pointer; }
 .so-check.sm { font-size: 10.5px; }
 .so-check input { accent-color: var(--violet); }
+.so-artopts { gap: 14px; align-items: center; flex-wrap: wrap; }
+.so-minisel { font-size: 12px; padding: 4px 8px; border-radius: 8px; background: var(--bg2, #1a1530); color: var(--fg2, var(--white)); border: 1px solid var(--border, #3a3350); }
 .so-assets { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; }
 .so-asset > img {
   width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px;

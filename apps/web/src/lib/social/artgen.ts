@@ -236,6 +236,8 @@ const RUBRIC = [
 ].join("\n");
 
 const CRITICAL_RULES = [
+  "logotipo sobreposto a texto, rosto ou produto",
+  "logotipo cortado, deformado ou com fundo quadrado indesejado",
   "texto ilegível ou sobreposto", "texto cortado nas bordas",
   "erro ortográfico relevante", "preço/oferta/promoção inventada",
   "fachada, produto, prato, ambiente ou logotipo inventados que se apresentam como reais do estabelecimento",

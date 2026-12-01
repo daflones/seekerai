@@ -168,6 +168,65 @@ async function download(url: string): Promise<Buffer | null> {
   return buf.length > 200 ? buf : null;
 }
 
+/** Verifica alfa REAL — uma imagem quadrada salva como PNG não é
+ * "transparente" só por ser PNG. Checa a faixa da borda por pixels
+ * com alpha < 250. */
+async function hasRealAlpha(buf: Buffer): Promise<boolean> {
+  try {
+    const { data: px, info } = await sharp(buf, { failOn: "none" })
+      .ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    const ch = info.channels;
+    const band = Math.max(2, Math.round(Math.min(info.width, info.height) * 0.06));
+    for (let y = 0; y < info.height; y += 2) {
+      for (let x = 0; x < info.width; x += 2) {
+        if (x >= band && x < info.width - band && y >= band && y < info.height - band) continue;
+        if (px[(y * info.width + x) * ch + 3] < 250) return true;
+      }
+    }
+    return false;
+  } catch { return false; }
+}
+
+/** Núcleo da remoção segura de fundo sólido — usada pelo discovery
+ * (fundo "solido" → tenta automaticamente) e pela ação manual. */
+async function removeSolidBg(raw: Buffer): Promise<Buffer | null> {
+  const img = sharp(raw, { failOn: "none" }).ensureAlpha().png();
+  const { data: px, info } = await img.raw().toBuffer({ resolveWithObject: true });
+  const ch = info.channels; // rgba
+  const corner = (x: number, y: number) => {
+    const i = (y * info.width + x) * ch;
+    return [px[i], px[i + 1], px[i + 2]];
+  };
+  const corners = [corner(0, 0), corner(info.width - 1, 0), corner(0, info.height - 1), corner(info.width - 1, info.height - 1)];
+  const near = (c: number[], t: number[]) => c.every((v, i) => Math.abs(v - t[i]) <= 22);
+  if (!corners.every((c) => near(c, corners[0]))) return null;
+  const bg = corners[0];
+  const band = Math.max(2, Math.round(Math.min(info.width, info.height) * 0.05));
+  let borderPx = 0, borderOk = 0;
+  for (let y = 0; y < info.height; y += 2) {
+    for (let x = 0; x < info.width; x += 2) {
+      if (x >= band && x < info.width - band && y >= band && y < info.height - band) continue;
+      borderPx++;
+      if (near(corner(x, y), bg)) borderOk++;
+    }
+  }
+  if (borderPx === 0 || borderOk / borderPx < 0.92) return null;
+  for (let i = 0; i < px.length; i += ch) {
+    if (Math.abs(px[i] - bg[0]) <= 26 && Math.abs(px[i + 1] - bg[1]) <= 26 && Math.abs(px[i + 2] - bg[2]) <= 26) px[i + 3] = 0;
+  }
+  const W = info.width, H = info.height;
+  const alpha = (x: number, y: number) => px[(y * W + x) * ch + 3];
+  let holes = 0;
+  for (let y = 1; y < H - 1; y += 2) {
+    for (let x = 1; x < W - 1; x += 2) {
+      if (alpha(x, y) === 0 && alpha(x - 1, y) > 0 && alpha(x + 1, y) > 0 && alpha(x, y - 1) > 0 && alpha(x, y + 1) > 0) holes += 4;
+    }
+  }
+  if (holes / (W * H) > 0.02) return null;
+  return sharp(px, { raw: { width: info.width, height: info.height, channels: ch as 1 | 2 | 3 | 4 } })
+    .trim({ threshold: 6 }).png().toBuffer();
+}
+
 /** Recorta a região da logo (quando embutida), apara margens uniformes e
  * normaliza para PNG ≤ 640px — sem tocar em letra, cor ou proporção. */
 async function treatLogo(
@@ -239,8 +298,21 @@ export async function discoverBrandLogo(params: {
   const raw = await download(best.c.url);
   if (!raw) return null;
   const regiao = best.c.dentroDeArte || best.v.regiao ? best.v.regiao : undefined;
-  const treated = await treatLogo(raw, regiao);
+  let treated = await treatLogo(raw, regiao);
   if (!treated || treated.w < 40 || treated.h < 40) return null;
+
+  // Fundo sólido detectado pela visão → remove automaticamente com o
+  // chroma seguro (mesma rotina da ação manual). Fundo "cena" (foto,
+  // textura) NÃO recebe remoção grosseira — fica marcada p/ decisão.
+  let bgRemoved = false;
+  if (best.v.fundo === "solido") {
+    const alpha = await removeSolidBg(treated.png).catch(() => null);
+    if (alpha && (await hasRealAlpha(alpha))) {
+      treated = { png: alpha, w: treated.w, h: treated.h };
+      bgRemoved = true;
+    }
+  }
+  const temAlpha = bgRemoved || (await hasRealAlpha(treated.png));
 
   const ref = crypto.randomUUID().slice(0, 10);
   const base = `social/${userId}/logo/${ref}`;
@@ -264,6 +336,8 @@ export async function discoverBrandLogo(params: {
     `coletada de ${best.c.origem}`,
     regiao ? `recortada da região ${Math.round(regiao.x)},${Math.round(regiao.y)} ${Math.round(regiao.w)}x${Math.round(regiao.h)}%` : "imagem inteira",
     "margens aparadas + normalizada PNG",
+    ...(bgRemoved ? ["fundo sólido removido (chroma simples) — alfa verificado"] : []),
+    ...(!temAlpha ? ["SEM alfa real — imagem opaca; use 'remover fundo' ou envie PNG transparente"] : []),
   ];
   const meta: Record<string, unknown> = {
     status: "pendente",
@@ -279,7 +353,8 @@ export async function discoverBrandLogo(params: {
     origem_url: best.c.origem_url,
     url_original: urlOrig ?? best.c.origem_url,
     resolucao: { w: treated.w, h: treated.h },
-    formato: "png",
+    formato: "png", tem_alpha: temAlpha,
+    precisa_tratamento: !temAlpha && best.v.fundo !== "solido",
     coletado_em: new Date().toISOString(),
     historico,
     candidatas: candidatas.slice(0, 8),
@@ -335,51 +410,13 @@ export async function tryRemoveBackground(
   const raw = await download(a.url);
   if (!raw) return { error: "Não consegui baixar a logo." };
   try {
-    const img = sharp(raw, { failOn: "none" }).ensureAlpha().png();
-    const { data: px, info } = await img.raw().toBuffer({ resolveWithObject: true });
-    const ch = info.channels; // rgba
-    const corner = (x: number, y: number) => {
-      const i = (y * info.width + x) * ch;
-      return [px[i], px[i + 1], px[i + 2]];
-    };
-    const corners = [corner(0, 0), corner(info.width - 1, 0), corner(0, info.height - 1), corner(info.width - 1, info.height - 1)];
-    const near = (c: number[], t: number[]) => c.every((v, i) => Math.abs(v - t[i]) <= 22);
-    if (!corners.every((c) => near(c, corners[0]))) {
-      return { error: "O fundo não é uma cor sólida uniforme — remoção segura indisponível sem serviço externo." };
+    const out = await removeSolidBg(raw);
+    if (!out) {
+      // Distingue "fundo não sólido" de "cor do fundo integra o desenho"
+      // via a mesma checagem de borda que o removeSolidBg faz interno —
+      // aqui reportamos a limitação genérica (sem IA pesada local).
+      return { error: "O fundo não é uma cor sólida uniforme, ou integra o desenho da marca — remoção automática prejudicaria a logo. Envie uma versão transparente manualmente." };
     }
-    const bg = corners[0];
-    // Segurança: a faixa inteira da borda (5% externo) precisa ser ~uniforme.
-    // Evita remover "fundo" de logos cujo fundo é uma foto (cantos enganam).
-    const band = Math.max(2, Math.round(Math.min(info.width, info.height) * 0.05));
-    let borderPx = 0, borderOk = 0;
-    for (let y = 0; y < info.height; y += 2) {
-      for (let x = 0; x < info.width; x += 2) {
-        if (x >= band && x < info.width - band && y >= band && y < info.height - band) continue;
-        borderPx++;
-        if (near(corner(x, y), bg)) borderOk++;
-      }
-    }
-    if (borderPx === 0 || borderOk / borderPx < 0.92) {
-      return { error: "O fundo não é uma cor sólida uniforme — remoção segura indisponível sem serviço externo." };
-    }
-    for (let i = 0; i < px.length; i += ch) {
-      if (Math.abs(px[i] - bg[0]) <= 26 && Math.abs(px[i + 1] - bg[1]) <= 26 && Math.abs(px[i + 2] - bg[2]) <= 26) px[i + 3] = 0;
-    }
-    // Segurança: "buracos" = pixel transparente cercado de opacos indica que
-    // a cor removida integra o desenho (ex.: foto de fundo) — aí abortamos.
-    const W = info.width, H = info.height;
-    const alpha = (x: number, y: number) => px[(y * W + x) * ch + 3];
-    let holes = 0;
-    for (let y = 1; y < H - 1; y += 2) {
-      for (let x = 1; x < W - 1; x += 2) {
-        if (alpha(x, y) === 0 && alpha(x - 1, y) > 0 && alpha(x + 1, y) > 0 && alpha(x, y - 1) > 0 && alpha(x, y + 1) > 0) holes += 4;
-      }
-    }
-    if (holes / (W * H) > 0.02) {
-      return { error: "A cor de fundo integra o desenho da marca — remoção automática prejudicaria a logo. Envie uma versão transparente manualmente." };
-    }
-    const out = await sharp(px, { raw: { width: info.width, height: info.height, channels: ch as 1 | 2 | 3 | 4 } })
-      .trim({ threshold: 6 }).png().toBuffer();
     const url = await uploadBuf(admin, `social/${userId}/logo/${assetId.slice(0, 8)}-alpha.png`, out, "image/png");
     if (!url) return { error: "Falha no upload." };
     const meta = rec(a.meta) ? a.meta : {};

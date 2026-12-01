@@ -25,6 +25,10 @@ const postSchema = z.object({
   prompt: z.string().max(2000).optional(),
   // Motor de geração: modelos de imagem (padrão) ou templates em camadas.
   modo: z.enum(["essencial", "premium", "avancado", "layers"]).optional(),
+  // Controles de criação (override por post sobre o Brand Kit).
+  incluir_textos: z.boolean().optional(),
+  usar_logo: z.enum(["kit", "sim", "nao"]).optional(),
+  ig_refs: z.boolean().optional(),
   planItemId: z.string().uuid().optional(),
   refinePostId: z.string().uuid().optional(),
   variacaoDe: z.string().uuid().optional(),
@@ -128,6 +132,8 @@ export async function POST(request: NextRequest) {
       formato: parsed.data.formato, tipoPost: parsed.data.tipoPost,
       count, slides: parsed.data.slides,
       prompt: parsed.data.prompt, modo: parsed.data.modo,
+      incluir_textos: parsed.data.incluir_textos,
+      usar_logo: parsed.data.usar_logo, ig_refs: parsed.data.ig_refs,
       planItemId: parsed.data.planItemId,
       refinePostId: parsed.data.refinePostId, variacaoDe: parsed.data.variacaoDe,
       refs: parsed.data.refs,
