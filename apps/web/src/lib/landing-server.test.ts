@@ -34,7 +34,7 @@ describe("vitrine pública com curadoria", () => {
     expect(mocks.in).not.toHaveBeenCalled();
     expect(mocks.eq).toHaveBeenCalledWith("publicado", true);
     expect(mocks.order).toHaveBeenCalledWith("created_at", { ascending: false });
-    expect(mocks.limit).toHaveBeenCalledWith(8);
+    expect(mocks.limit).toHaveBeenCalledWith(120);
     expect(result.sites).toEqual([{ slug: "segundo-site", name: "Segundo" }, { slug: "primeiro-site", name: "Primeiro" }]);
   });
 

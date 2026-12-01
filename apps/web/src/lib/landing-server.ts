@@ -16,43 +16,58 @@ const NICHE_MATCH: [number, RegExp][] = [
 
 export type NicheSite = { slug: string; name: string } | null;
 
-export async function publicLandingContent() {
+// Rótulo de nicho de um site sem lead vinculado (demos): usa o schema do
+// vocab ("BarberShop", "Restaurant") + nome — mesma regex dos nichos.
+const siteNicheText = (row: { nome?: string | null; config?: { vocab?: { schema?: string; rotulo?: string } } | null }) =>
+  `${row.config?.vocab?.schema ?? ""} ${row.config?.vocab?.rotulo ?? ""} ${row.nome ?? ""}`;
+
+export async function publicLandingContent(lang: "pt" | "en" | "es" | "fr" | "de" | "it" = "pt") {
   const admin = createSupabaseAdminClient();
+  // Visitante fora do BR vê só sites no idioma internacional (en); a base
+  // BR mantém o comportamento atual (todos os publicados, maioria pt).
+  const siteLang = lang === "pt" ? null : "en";
   const [{ data }, { data: ovRow }, { data: nicheRows }] = await Promise.all([
     admin.from("app_settings").select("value").eq("key", "landing_content").maybeSingle(),
     admin.from("app_settings").select("value").eq("key", "landing_overrides").maybeSingle(),
-    admin.from("sites").select("slug,nome,leads(categoria)")
+    admin.from("sites").select("slug,nome,config,leads(categoria)")
       .eq("publicado", true).order("created_at", { ascending: false }).limit(120),
   ]);
   const content = parseLandingContent(data?.value);
   const overrides = parseLandingOverrides(ovRow?.value);
+  const langRows = (nicheRows ?? []).filter((row) => {
+    const l = ((row.config as { lang?: string } | null)?.lang) ?? "pt";
+    return siteLang ? l === siteLang : l === "pt";
+  });
 
   // Site publicado mais recente por nicho — para a seção de nichos mostrar
   // exemplos reais (com mídias e avaliações) em vez de só mockups.
   const nicheSites: NicheSite[] = NICHE_MATCH.map(() => null);
-  for (const row of nicheRows ?? []) {
+  for (const row of langRows) {
     const categoria = (row.leads as { categoria?: unknown } | null)?.categoria;
-    if (typeof categoria !== "string" || !categoria) continue;
-    const hit = NICHE_MATCH.find(([index, re]) => !nicheSites[index] && re.test(categoria));
+    const hay = typeof categoria === "string" && categoria ? categoria : siteNicheText(row);
+    const hit = NICHE_MATCH.find(([index, re]) => !nicheSites[index] && re.test(hay));
     if (hit) nicheSites[hit[0]] = { slug: row.slug, name: row.nome };
   }
 
   // Site em destaque no topo (hero) — escolha manual do admin; vazio cai
-  // pro automático (nicho mais recente / vitrine).
+  // pro automático (nicho mais recente / vitrine). Fora do BR, um hero
+  // manual em PT não pode vazar: cai pro primeiro site do idioma.
   let heroSite: NicheSite = null;
   if (content.hero_slug) {
-    const { data: hero } = await admin.from("sites").select("slug,nome")
+    const { data: hero } = await admin.from("sites").select("slug,nome,config")
       .eq("slug", content.hero_slug).eq("publicado", true).maybeSingle();
-    if (hero) heroSite = { slug: hero.slug, name: hero.nome };
+    if (hero && (!siteLang || (hero.config as { lang?: string } | null)?.lang === siteLang)) {
+      heroSite = { slug: hero.slug, name: hero.nome };
+    }
   }
+  if (!heroSite && siteLang) heroSite = langRows[0] ? { slug: langRows[0].slug, name: langRows[0].nome } : null;
 
   // Sem curadoria manual, a vitrine cai para os sites publicados mais
   // recentes — já são públicos em /site/<slug>, então mostrar na landing
   // não expõe nada novo.
-  if (!content.showcase_slugs.length) {
-    const { data: latest } = await admin.from("sites").select("slug,nome")
-      .eq("publicado", true).order("created_at", { ascending: false }).limit(8);
-    return { content, overrides, heroSite, sites: (latest ?? []).map((row) => ({ slug: row.slug, name: row.nome })), nicheSites };
+  // A curadoria manual é da vitrine BR — fora dele, os demos localizados.
+  if (!content.showcase_slugs.length || siteLang) {
+    return { content, overrides, heroSite, sites: langRows.slice(0, 8).map((row) => ({ slug: row.slug, name: row.nome })), nicheSites };
   }
   const { data: rows } = await admin.from("sites").select("slug,nome")
     .eq("publicado", true).in("slug", content.showcase_slugs);

@@ -5,6 +5,8 @@ import { allowedOrigin } from "@/lib/auth/validation";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { supabasePublicConfig } from "@/lib/auth/config";
 import { signPhotoRef } from "@/lib/demo-photo";
+import { intlLeadsForQuery, type IntlDemoLead } from "@/lib/demo-intl";
+import type { Lang } from "@/lib/i18n/shared";
 
 // Demo da landing/explorar: resultados são leads REAIS já salvos no
 // banco (leads), filtrados pelo nicho/cidade escolhidos e com contatos
@@ -233,9 +235,33 @@ function sanitize(p: RawPlace) {
   };
 }
 
-async function randomSite(admin: ReturnType<typeof createSupabaseAdminClient>) {
-  const { data } = await admin.from("sites")
-    .select("slug,nome").eq("publicado", true).limit(40);
+// Locale do visitante — cookie sk_locale ("en-US") setado pelo middleware.
+// Visitantes fora do BR veem a demo localizada (leads ilustrativos + sites em inglês).
+function reqLang(request: NextRequest): Lang {
+  const raw = request.cookies.get("sk_locale")?.value ?? "pt-BR";
+  const lang = raw.split("-")[0] as Lang;
+  return (["pt", "en", "es", "fr", "de", "it"] as Lang[]).includes(lang) ? lang : "en";
+}
+
+const intlToPlace = (l: IntlDemoLead): RawPlace => ({
+  id: null, leadId: null,
+  nome: l.nome, cidade: l.cidade, bairro: l.bairro, uf: l.uf,
+  categoria: l.categoria,
+  avaliacao: l.avaliacao, totalAvaliacoes: l.totalAvaliacoes,
+  site: l.siteEstado ? "https://seekerai.digital" : null,
+  telefone: l.whatsapp ? "+15550100123" : null,
+  whatsapp: l.whatsapp,
+  instagram: l.instagram,
+  imagem: null,
+  siteCheck: l.siteEstado ? { estado: l.siteEstado } : null,
+});
+
+async function randomSite(admin: ReturnType<typeof createSupabaseAdminClient>, intl = false) {
+  let q = admin.from("sites").select("slug,nome").eq("publicado", true).limit(60);
+  q = intl
+    ? q.filter("config->>lang", "eq", "en")
+    : q.or("config->>lang.is.null,config->>lang.eq.pt");
+  const { data } = await q;
   const list = data ?? [];
   return list.length ? list[Math.floor(Math.random() * list.length)] : null;
 }
@@ -250,7 +276,17 @@ async function respond(leads: RawPlace[], restante: number, site: unknown, extra
 // GET = amostra grátis (não consome cota): a primeira dobra da landing
 // já abre mostrando resultados reais.
 export async function GET(request: NextRequest) {
+  const lang = reqLang(request);
+  const tag = request.cookies.get("sk_locale")?.value;
+  const region = tag ? (tag.split("-")[1] ?? "").toUpperCase()
+    : (request.headers.get("cf-ipcountry") ?? "BR").toUpperCase();
+  const intl = Boolean(region) && region !== "BR";
   const admin = createSupabaseAdminClient();
+  if (intl) {
+    const sample = intlLeadsForQuery(lang === "pt" ? "en" : lang, "Barbearias").map(intlToPlace);
+    const site = await randomSite(admin, true).catch(() => null);
+    return respond(sample, MAX_BUSCAS - readCount(request), site);
+  }
   const sample = await leadsForQuery(admin, SAMPLE_QUERY).catch(() => null);
   const site = await randomSite(admin).catch(() => null);
   if (!sample?.length) return NextResponse.json({ error: "Indisponível." }, { status: 500 });
@@ -270,12 +306,16 @@ export async function POST(request: NextRequest) {
   if (usado >= MAX_BUSCAS || !(await ipCap(admin, request.headers))) {
     return NextResponse.json({ limit: true, restante: 0 }, { status: 403 });
   }
-  const found = await leadsForQuery(admin, parsed.data.query).catch(() => null);
-  const site = await randomSite(admin).catch(() => null);
+  const intl = parsed.data.regionCode.toUpperCase() !== "BR";
+  const lang = reqLang(request);
+  const found = intl
+    ? intlLeadsForQuery(lang === "pt" ? "en" : lang, parsed.data.query).map(intlToPlace)
+    : await leadsForQuery(admin, parsed.data.query).catch(() => null);
+  const site = await randomSite(admin, intl).catch(() => null);
   if (!found) {
     return NextResponse.json({ error: "Busca indisponível agora. Tente mais tarde." }, { status: 500 });
   }
-  await resolvePhotos(admin, found);
+  if (!intl) await resolvePhotos(admin, found);
   const restante = MAX_BUSCAS - usado - 1;
   return respond(found, restante, site);
 }

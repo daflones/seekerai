@@ -97,7 +97,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ b
     admin.from("app_settings").select("value").eq("key", "landing_show_prices").maybeSingle(),
     admin.from("leads").select("id", { count: "exact", head: true }),
     admin.from("sites").select("slug", { count: "exact", head: true }).eq("publicado", true),
-    publicLandingContent(),
+    publicLandingContent(loc.lang),
   ]);
   const ov = landing.overrides;
   const SHOW_LANDING_PRICES = priceRow?.value !== false;
