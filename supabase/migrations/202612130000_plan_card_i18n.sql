@@ -27,6 +27,7 @@ create view public.public_plan_cards with (security_invoker = true) as
   from public.plans where landing_visible;
 revoke all on public.public_plan_cards from anon, authenticated;
 grant select on public.public_plan_cards to anon, authenticated, service_role;
+grant select (card_i18n) on public.plans to anon;
 
 -- configure_plan_card ganha p_i18n (drop da assinatura anterior).
 drop function public.configure_plan_card(uuid,text,integer,integer,boolean,boolean,jsonb,integer,text,jsonb);

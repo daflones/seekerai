@@ -3,6 +3,8 @@ import { publicPlanCards } from "@/lib/plans/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getLocale, planIntlCents } from "@/lib/i18n";
 import { CREDIT_PACKS, parseCreditPacks } from "@/lib/i18n/shared";
+import { contentFor } from "@/lib/plans/model";
+import { planText } from "@/lib/catalog-i18n";
 import { periodMonthlyCents, periodDef } from "@/lib/plans/periods";
 
 // Oferta de planos pra upsells dentro do app (modal de upgrade, card de
@@ -42,11 +44,12 @@ export async function GET() {
       const priceCents = discountPct > 0
         ? Math.max(100, Math.round(monthly * (100 - discountPct) / 100))
         : monthly;
+      const name = planText(p.name, loc.lang);
       return {
         slug: p.slug,
-        name: p.name,
+        name,
         featured: p.featured,
-        cta: p.content.cta || p.name,
+        cta: planText(contentFor(p, loc.lang).cta || p.name, loc.lang),
         priceCents,
         wasCents: discountPct > 0 && priceCents < monthly ? monthly : null,
       };

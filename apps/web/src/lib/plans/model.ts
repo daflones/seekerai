@@ -45,8 +45,13 @@ export const cardContentSchema = z.object({
 
 /** Versões localizadas do card — chaves são os idiomas ≠ pt;
  * o valor é o CardContent completo daquele idioma. */
-export const cardI18nSchema = z.record(
-  z.enum(["en", "es", "fr", "de", "it"]), cardContentSchema);
+export const cardI18nSchema = z.object({
+  en: cardContentSchema.optional(),
+  es: cardContentSchema.optional(),
+  fr: cardContentSchema.optional(),
+  de: cardContentSchema.optional(),
+  it: cardContentSchema.optional(),
+}).strict();
 export type CardI18n = Partial<Record<"en" | "es" | "fr" | "de" | "it", CardContent>>;
 
 export function parseCardI18n(value: unknown): CardI18n {

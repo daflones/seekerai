@@ -11,6 +11,15 @@ import { metaCookies, trackMeta } from "@/lib/meta";
 import { CREDIT_PACKS, formatMoney, planIntlCents, type CreditPack, type Locale } from "@/lib/i18n/shared";
 import { BILLING_PERIODS, periodDef, periodMonthlyCents, periodTotalCents, type BillingPeriod } from "@/lib/plans/periods";
 import { getMessages, type Messages } from "@/lib/i18n/messages";
+import { planText } from "@/lib/catalog-i18n";
+
+interface PlanItemContent {
+  badge?: string;
+  description?: string;
+  features?: { id: string; text: string; visible: boolean }[];
+  theme?: "cream" | "teal" | "violet" | "gold";
+  buttonStyle?: "solid" | "light" | "outline";
+}
 
 interface PlanItem {
   slug: string;
@@ -19,13 +28,9 @@ interface PlanItem {
   featured: boolean;
   order: number;
   intlPrices?: import("@/lib/i18n/shared").IntlPrices;
-  content: {
-    badge?: string;
-    description?: string;
-    features?: { id: string; text: string; visible: boolean }[];
-    theme?: "cream" | "teal" | "violet" | "gold";
-    buttonStyle?: "solid" | "light" | "outline";
-  };
+  content: PlanItemContent;
+  /** Versões localizadas do card — resolve antes de exibir fora do PT. */
+  i18n?: Partial<Record<"en" | "es" | "fr" | "de" | "it", PlanItemContent>>;
 }
 
 interface PixResult {
@@ -213,12 +218,13 @@ export function PlanCheckout({ plans, allPlans, hasSubscription, currentPlanSlug
 
   function planCard(plan: PlanItem, flag?: string | null, offPct = 0, offLabel = "") {
     const isFree = plan.priceCents === 0;
+    const content = locale.lang === "pt" ? plan.content : (plan.i18n?.[locale.lang] ?? plan.content);
     // Desconto exibido = upgrade (transição) ou primeira compra — nunca os dois.
     const pct = offPct > 0 ? offPct : discountPct;
     const off = (cents: number) => pct > 0 ? Math.max(100, Math.round(cents * (100 - pct) / 100)) : cents;
     return <article key={plan.slug} className={`plan-card-checkout${plan.featured ? " featured" : ""}`}>
       {flag && <span className="plan-flag">{flag}</span>}
-      <h3>{plan.name}</h3>
+      <h3>{planText(plan.name, locale.lang)}</h3>
       <p className="plan-price">
         {!isFree && pct > 0 && <s className="plan-price-was">{money(priceFor(plan))}</s>}
         {isFree ? money(0) : money(off(priceFor(plan)))}
@@ -230,12 +236,12 @@ export function PlanCheckout({ plans, allPlans, hasSubscription, currentPlanSlug
           {money(off(totalFor(plan)))} {period === "trimestral" ? t.billedTri : t.billedYear}
         </p>
       )}
-      {plan.content.description && <p className="plan-tagline">{plan.content.description}</p>}
-      {plan.content.features && <details className="plan-more" open
+      {content.description && <p className="plan-tagline">{content.description}</p>}
+      {content.features && <details className="plan-more" open
           ref={(el) => { moreRefs.current[plans.indexOf(plan)] = el; }}>
         <summary>{t.seeBenefits}<ChevronDown size={13} /></summary>
         <ul className="plan-features">
-          {plan.content.features.filter((f) => f.visible).slice(0, 6).map((f) => <li key={f.id}>{f.text}</li>)}
+          {content.features.filter((f) => f.visible).slice(0, 6).map((f) => <li key={f.id}>{f.text}</li>)}
         </ul>
       </details>}
       {isFree ? <p className="plan-current-note">{t.freeNote}</p> : planActions(plan)}
@@ -246,7 +252,7 @@ export function PlanCheckout({ plans, allPlans, hasSubscription, currentPlanSlug
     {hasSubscription && current && <section className="plan-now">
       <div className="plan-now-info">
         <small>{t.yourPlan}</small>
-        <strong>{current.name}</strong>
+        <strong>{planText(current.name, locale.lang)}</strong>
         <span>
           {subMonths > 1 ? `${money(disc(totalFor(current)))} ${subMonths === 3 ? t.billedTri : t.billedYear}`
             : `${money(priceFor(current))}${t.perMonth}`}
@@ -331,12 +337,13 @@ export function PlanCheckout({ plans, allPlans, hasSubscription, currentPlanSlug
         <button type="button" className="pix-close" aria-label="×" onClick={() => { setPix(null); setPaid(null); }}>×</button>
         {paid ? (() => {
           const paidPlan = lookup.find((p) => p.slug === (paid.planSlug ?? pix.plan));
-          const feats = paidPlan?.content.features?.filter((f) => f.visible).slice(0, 6) ?? [];
+          const paidContent = paidPlan && locale.lang !== "pt" ? (paidPlan.i18n?.[locale.lang] ?? paidPlan.content) : paidPlan?.content;
+          const feats = paidContent?.features?.filter((f) => f.visible).slice(0, 6) ?? [];
           return <div className="pix-paid" role="status">
             <CheckCircle2 size={42} className="pix-paid-check" />
             <h2>{tc.paidT}</h2>
             <p className="pix-paid-plan">
-              {pix.pack ? `+${pix.pack.credits} ${t.packCredits}` : paidPlan?.name}
+              {pix.pack ? `+${pix.pack.credits} ${t.packCredits}` : paidPlan ? planText(paidPlan.name, locale.lang) : null}
             </p>
             {(paid.credits ?? 0) > 0 && (
               <span className="paid-credits"><Zap size={13} />+{paid.credits} {tc.paidCredits}</span>
@@ -347,7 +354,7 @@ export function PlanCheckout({ plans, allPlans, hasSubscription, currentPlanSlug
             <Link href="/app/buscar?checkout=1" className="button button-primary button-small">{tc.paidCta}</Link>
           </div>;
         })() : <>
-          <h2><QrCode size={18} /> {t.pixPay} {pix.pack ? `+${pix.pack.credits}` : lookup.find((p) => p.slug === pix.plan)?.name}</h2>
+          <h2><QrCode size={18} /> {t.pixPay} {pix.pack ? `+${pix.pack.credits}` : planText(lookup.find((p) => p.slug === pix.plan)?.name ?? "", locale.lang)}</h2>
           {(() => {
             const pp = lookup.find((p) => p.slug === pix.plan);
             const pct = pix.pack ? 0 : effPctFor(pix.plan);

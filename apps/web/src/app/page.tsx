@@ -8,7 +8,8 @@ import { Pricing } from "@/components/pricing";
 import { ProductDemo } from "@/components/product-demo";
 import { publicPlanCards } from "@/lib/plans/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import { formatPlanPrice } from "@/lib/plans/model";
+import { contentFor, formatPlanPrice } from "@/lib/plans/model";
+import { planText } from "@/lib/catalog-i18n";
 import { formatMoney, planIntlCents } from "@/lib/i18n/shared";
 import { getLocale, getTheme } from "@/lib/i18n";
 import { getMessages } from "@/lib/i18n/messages";
@@ -230,11 +231,14 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ b
         <p {...P("final.desc")}>{T("final.desc", l.closeDescription)}</p>
         <ul className="cta-benefits"><li><Check size={13} /><span {...P("final.b0")}>{T("final.b0", h.re2)}</span></li><li><Check size={13} /><span {...P("final.b1")}>{T("final.b1", h.re3)}</span></li></ul>
         {SHOW_LANDING_PRICES && pricing.plans.length > 0
-          ? <div className="cta-plans">{pricing.plans.map((plan) => (
+          ? <div className="cta-plans">{pricing.plans.map((plan) => {
+              const content = contentFor(plan, loc.lang);
+              const pt = (s: string) => planText(s, loc.lang);
+              return (
               <Link key={plan.slug} href={`/cadastro?plano=${plan.slug}`}
                 className={`cta-plan${plan.featured ? " is-featured" : ""}`}>
-                <strong>{plan.name}</strong>
-                {plan.content.description && <span className="cta-plan-desc">{plan.content.description}</span>}
+                <strong>{pt(plan.name)}</strong>
+                {content.description && <span className="cta-plan-desc">{pt(content.description)}</span>}
                 <span className="cta-plan-price">
                   {plan.priceCents > 0 && discountPct > 0 &&
                     <s className="cta-plan-was">{loc.isBrazil
@@ -245,9 +249,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ b
                     : formatMoney(disc(planIntlCents(plan, loc.currency) ?? 0), loc.currency, loc.lang)}
                   <small>{t.pricing.perMonth}</small>
                 </span>
-                <em>{plan.content.cta} <ArrowUpRight size={13} /></em>
-              </Link>
-            ))}</div>
+                <em>{pt(content.cta)} <ArrowUpRight size={13} /></em>
+              </Link>);
+            })}</div>
           : <Link href="/cadastro" className="button button-primary"><span {...P("final.cta")}>{T("final.cta", h.ctab)}</span> <ArrowUpRight size={17} /></Link>}
         <span className="cta-speed"><Timer size={14} /><span {...P("final.speed")}>{T("final.speed", l.closeSpeed)}</span></span>
         <span className="final-note" {...P("final.note")}>{T("final.note", h.ctanote)}</span>

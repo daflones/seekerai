@@ -250,6 +250,7 @@ export function cityGroupsFor(loc: Locale): { region: string; cities: DemoCity[]
 const PLAN_TEXT: Record<string, Partial<Record<Lang, string>>> = {
   // nomes
   "Grátis": { en: "Free", es: "Gratis", fr: "Gratuit", de: "Kostenlos", it: "Gratis" },
+  "Essencial": { en: "Essential", es: "Essential", fr: "Essential", de: "Essential", it: "Essential" },
   // badges
   "SEU PRIMEIRO PASSO": { en: "YOUR FIRST STEP", es: "TU PRIMER PASO", fr: "VOTRE PREMIER PAS", de: "DEIN ERSTER SCHRITT", it: "IL TUO PRIMO PASSO" },
   "PARA CRIAR CONSTÂNCIA": { en: "TO BUILD CONSISTENCY", es: "PARA CREAR CONSTANCIA", fr: "POUR CRÉER DE LA CONSTANCE", de: "FÜR KONSTANZ", it: "PER CREARE COSTANZA" },
@@ -269,7 +270,7 @@ const PLAN_TEXT: Record<string, Partial<Record<Lang, string>>> = {
   "3 Buscas de lead Grátis + Geração de site e estratégia de acordo com o lead.": { en: "3 free lead searches + site and strategy generation per lead.", es: "3 búsquedas de leads gratis + generación de sitio y estrategia por lead.", fr: "3 recherches de leads gratuites + génération de site et stratégie par lead.", de: "3 kostenlose Lead-Suchen + Website- und Strategie-Generierung pro Lead.", it: "3 ricerche lead gratis + generazione di sito e strategia per lead." },
   "Sinais de oportunidade por serviço": { en: "Opportunity signals per service", es: "Señales de oportunidad por servicio", fr: "Signaux d'opportunité par service", de: "Opportunitätssignale pro Service", it: "Segnali di opportunità per servizio" },
   "Abordagens para iniciar conversas": { en: "Openers to start conversations", es: "Enfoques para iniciar conversaciones", fr: "Approches pour démarrer des conversations", de: "Ansprachen zum Gesprächsstart", it: "Approcci per avviare conversazioni" },
-  "Sem cartão de crédito": { en: "No credit card required", es: "Sin tarjeta de crédito", fr: "Sans carte bancaire", de: "Keine Kreditkarte nötig", it: "Nessuna carta di credito" },
+  "Sem cartão de crédito": { en: "No credit card required", es: "Sin tarjeta bancaria", fr: "Sans carte bancaire", de: "Keine Kreditkarte nötig", it: "Nessuna carta richiesta" },
   "Até 10 leads por busca": { en: "Up to 10 leads per search", es: "Hasta 10 leads por búsqueda", fr: "Jusqu'à 10 leads par recherche", de: "Bis zu 10 Leads pro Suche", it: "Fino a 10 lead per ricerca" },
   "Até 30 leads por busca": { en: "Up to 30 leads per search", es: "Hasta 30 leads por búsqueda", fr: "Jusqu'à 30 leads par recherche", de: "Bis zu 30 Leads pro Suche", it: "Fino a 30 lead per ricerca" },
   "Até 50 leads por busca": { en: "Up to 50 leads per search", es: "Hasta 50 leads por búsqueda", fr: "Jusqu'à 50 leads par recherche", de: "Bis zu 50 Leads pro Suche", it: "Fino a 50 lead per ricerca" },
@@ -285,7 +286,7 @@ const PLAN_TEXT: Record<string, Partial<Record<Lang, string>>> = {
   "Histórico das suas conversas": { en: "Your conversation history", es: "Historial de tus conversaciones", fr: "Historique de vos conversations", de: "Ihr Gesprächsverlauf", it: "Cronologia delle tue conversazioni" },
   "Todos os modelos de portfólio": { en: "All portfolio themes", es: "Todos los modelos de portafolio", fr: "Tous les modèles de portfolio", de: "Alle Portfolio-Designs", it: "Tutti i temi portfolio" },
   "Mais capacidade para sua prospecção": { en: "More capacity for your prospecting", es: "Más capacidad para tu prospección", fr: "Plus de capacité pour votre prospection", de: "Mehr Kapazität für Ihre Akquise", it: "Più capacità per la tua prospezione" },
-  "Trabalhos ilimitados no portfólio": { en: "Unlimited portfolio pieces", es: "Trabajos ilimitados en el portafolio", fr: "Réalisations illimitées au portfolio", de: "Unbegrenzte Portfolio-Projekte", it: "Lavori illimitati nel portfolio" },
+  "Trabalhos ilimitados no portfólio": { en: "Unlimited portfolio pieces", es: "Trabajos sin límite en el portafolio", fr: "Réalisations illimitées au portfolio", de: "Unbegrenzte Portfolio-Projekte", it: "Lavori illimitati nel portfolio" },
   "Sua presença profissional, sem a marca": { en: "Your professional presence, unbranded", es: "Tu presencia profesional, sin la marca", fr: "Votre présence professionnelle, sans la marque", de: "Ihre professionelle Präsenz, markenfrei", it: "La tua presenza professionale, senza marchio" },
 };
 
