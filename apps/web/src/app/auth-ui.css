@@ -1951,6 +1951,16 @@ a.lead-action { text-decoration: none; }
 }
 .so-frow p { margin: 0; font-size: 12.5px; line-height: 1.55; color: var(--fg2, #cfc3e0); }
 .so-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; }
+button.so-mini, a.so-mini {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 6px 11px; border-radius: 9px; cursor: pointer;
+  font-size: 11.5px; font-weight: 650; text-decoration: none;
+  color: var(--violet-light, #c4a5f0);
+  background: #a879d114; border: 1px solid #a879d138;
+  transition: background .15s, border-color .15s;
+}
+button.so-mini:hover, a.so-mini:hover { background: #a879d128; border-color: #a879d15c; }
+button.so-mini:disabled { opacity: .45; cursor: default; }
 .so-mini em { font-style: normal; font-size: 11px; font-weight: 700; }
 .so-mini em.ok { color: #7df0d5; }
 .so-mini em.warn { color: #f4c779; }
