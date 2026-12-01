@@ -242,7 +242,7 @@ describe("migrations de créditos em PostgreSQL embarcado", () => {
     const content = defaultCardContent("pro");
     await db.query("insert into public.plans (id,slug,nome,preco_centavos,creditos_mensais,ativo) values ($1,'pro','Pro',4990,300,false)", [id]);
     await authenticated(admin, (tx) => tx.query(
-      "select public.configure_plan_card($1,'Pro',5990,2,true,true,$2::jsonb,0,'Revisão de oferta')", [id, JSON.stringify(content)],
+      "select public.configure_plan_card($1,'Pro',5990,2,true,true,$2::jsonb,0,'Revisão de oferta','{}'::jsonb,'{}'::jsonb)", [id, JSON.stringify(content)],
     ));
     expect((await db.query<{ ativo: boolean; creditos_mensais: number }>("select ativo,creditos_mensais from public.plans where id=$1", [id])).rows[0]).toEqual({ ativo: false, creditos_mensais: 300 });
     await db.transaction(async (tx) => {
@@ -255,7 +255,7 @@ describe("migrations de créditos em PostgreSQL embarcado", () => {
       return tx.exec("select creditos_mensais from public.plans");
     })).rejects.toThrow("permission denied");
     await expect(authenticated(admin, (tx) => tx.query(
-      "select public.configure_plan_card($1,'Pro',6990,2,true,true,$2::jsonb,0,'Revisão repetida')", [id, JSON.stringify(content)],
+      "select public.configure_plan_card($1,'Pro',6990,2,true,true,$2::jsonb,0,'Revisão repetida','{}'::jsonb,'{}'::jsonb)", [id, JSON.stringify(content)],
     ))).rejects.toThrow("modified by another request");
   });
 
@@ -266,7 +266,7 @@ describe("migrations de créditos em PostgreSQL embarcado", () => {
     const content = defaultCardContent("essencial");
     await db.query("insert into public.plans (id,slug,nome,preco_centavos) values ($1,'essencial','Essencial',2490)", [id]);
     const call = (who: string, card: unknown) => authenticated(who, (tx) => tx.query(
-      "select public.configure_plan_card($1,'Essencial',2490,1,false,true,$2::jsonb,0,'Revisão do card')", [id, JSON.stringify(card)],
+      "select public.configure_plan_card($1,'Essencial',2490,1,false,true,$2::jsonb,0,'Revisão do card','{}'::jsonb,'{}'::jsonb)", [id, JSON.stringify(card)],
     ));
     await expect(call(ordinary, content)).rejects.toThrow("Admin access required");
     await expect(call(admin, { ...content, description: "150 créditos por mês" })).rejects.toThrow("Invalid plan card configuration");

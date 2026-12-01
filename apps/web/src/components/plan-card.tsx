@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowUpRight, Bot, Check, Crown, Globe, Sparkles, Zap } from "lucide-react";
-import { formatPlanPrice, type PlanCard } from "@/lib/plans/model";
+import { contentFor, formatPlanPrice, type PlanCard } from "@/lib/plans/model";
 import { periodDef, periodMonthlyCents, type BillingPeriod } from "@/lib/plans/periods";
 import { formatMoney, planIntlCents, type Locale } from "@/lib/i18n/shared";
 import { planText } from "@/lib/catalog-i18n";
@@ -35,8 +35,8 @@ export function PlanCardView({
   discountPct?: number;
   firstBuy?: string;
 }) {
-  const { content } = plan;
   const lang = locale?.lang ?? "pt";
+  const content = contentFor(plan, lang);
   const L = (s: string) => planText(s, lang);
   const BadgeIcon = plan.slug === "king" ? Crown : plan.featured ? Sparkles : Zap;
   const isIntl = locale && !locale.isBrazil;

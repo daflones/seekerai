@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { IntlPrices } from "@/lib/i18n/shared";
+import type { IntlPrices, Lang } from "@/lib/i18n/shared";
 
 export const planSlug = z.enum(["gratis", "essencial", "pro", "king"]);
 
@@ -43,6 +43,17 @@ export const cardContentSchema = z.object({
     .refine((items) => items.some((item) => item.visible), "Mostre pelo menos um benefício."),
 }).strict();
 
+/** Versões localizadas do card — chaves são os idiomas ≠ pt;
+ * o valor é o CardContent completo daquele idioma. */
+export const cardI18nSchema = z.record(
+  z.enum(["en", "es", "fr", "de", "it"]), cardContentSchema);
+export type CardI18n = Partial<Record<"en" | "es" | "fr" | "de" | "it", CardContent>>;
+
+export function parseCardI18n(value: unknown): CardI18n {
+  const parsed = cardI18nSchema.safeParse(value ?? {});
+  return parsed.success ? parsed.data : {};
+}
+
 export const planEditSchema = z.object({
   id: z.string().uuid(),
   name: text(1, 60),
@@ -53,6 +64,7 @@ export const planEditSchema = z.object({
   revision: z.number().int().nonnegative(),
   reason: z.string().trim().min(5).max(300),
   content: cardContentSchema,
+  i18n: cardI18nSchema,
   intlPrices: intlPricesSchema,
 }).strict();
 
@@ -68,8 +80,16 @@ export type PlanCard = {
   visible: boolean;
   revision: number;
   content: CardContent;
+  i18n?: CardI18n;
   intlPrices: IntlPrices;
 };
+
+/** Conteúdo do card no idioma pedido — versão editada do admin quando
+ * existe, senão o PT canônico (a camada de exibição ainda passa pelo
+ * dicionário planText como fallback de tradução). */
+export function contentFor(plan: PlanCard, lang: Lang): CardContent {
+  return lang === "pt" ? plan.content : (plan.i18n?.[lang as keyof CardI18n] ?? plan.content);
+}
 export type PlanSource = "database" | "preview" | "unavailable";
 
 export function formatPlanPrice(cents: number): string {
