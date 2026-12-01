@@ -163,6 +163,85 @@ export const PHOTO_REALISM = [
   "cara de render 3D quando o objetivo é fotografia.",
 ].join("\n");
 
+// ── v3 — refinamento avançado ────────────────────────────────
+
+/** Tipografia de diretor de arte experiente — prioridade crítica. */
+export const TYPO_PRO_DOCTRINE = [
+  "TIPOGRAFIA PROFISSIONAL (prioridade crítica): trabalhe como diretor de",
+  "arte editorial — contraste entre famílias (ex.: serifada expressiva ×",
+  "sans neutra), hierarquia de escala, peso, tracking (aberto para caixa",
+  "alta/luxo), kerning, entrelinhas generosas, grid editorial com margens",
+  "e alinhamentos intencionais, espaço negativo como respiro. POR PADRÃO",
+  "SEM efeitos: nada de sombra, contorno, glow, neon, 3D ou gradiente no",
+  "texto — só quando houver justificativa artística real e coerente com o",
+  "nicho. Cor do texto escolhida por contraste, legibilidade e harmonia —",
+  "NÃO use cor vibrante da paleta nas letras só porque existe no kit;",
+  "neutros e tons da foto costumam ser mais sofisticados. Evite título",
+  "gigante em caixa alta ocupando a imagem sem necessidade. Integre",
+  "tipografia e fotografia (letra respirando na zona calma da foto).",
+].join("\n");
+
+/** Clean ≠ vazio — acabamento e intenção, não minimalismo forçado. */
+export const DESIGN_DOCTRINE = [
+  "DESIGN CLEAN E AUTORAL: clean significa organização, acabamento e",
+  "equilíbrio — NÃO vazio nem minimalismo obrigatório. A arte pode usar",
+  "recortes fotográficos, colagens editoriais, texturas, composição",
+  "assimétrica, tipografia expressiva, formas gráficas, molduras, planos",
+  "sobrepostos — mas todo recurso precisa de INTENÇÃO: cada elemento",
+  "deve ter função na ideia. PROIBIDO decoração aleatória: círculos,",
+  "selos, conchas, linhas, ícones ou botões só para preencher espaço;",
+  "PROIBIDO inventar selos de oferta/promoção que o estabelecimento",
+  "não informou.",
+].join("\n");
+
+/** Paleta como sistema — proporções e combinações, não "usar tudo". */
+export const PALETTE_DOCTRINE = [
+  "PALETA INTELIGENTE: o Brand Kit define um SISTEMA, não uma receita.",
+  "Não use todas as cores em cada arte — escolha a combinação adequada",
+  "ao conceito (ex.: neutra clara dominante + escura no texto + destaque",
+  "só no acento). Respeite proporções (dominante/secundária/acento).",
+  "Nunca combine várias cores saturadas na mesma peça sem justificativa.",
+  "Cores identificadas da marca têm prioridade; cores propostas pelo kit",
+  "sofisticam a aplicação, não substituem a identidade.",
+].join("\n");
+
+/** Hierarquia de prioridade das referências enviadas. */
+export const REF_PRIORITY_DOCTRINE = [
+  "PRIORIDADE DAS REFERÊNCIAS (ordem absoluta):",
+  "1) instruções explícitas do usuário;",
+  "2) imagens enviadas MANUALMENTE para esta criação (REF#) — produto",
+  "   enviado como referência principal DEVE ser o protagonista;",
+  "3) recursos aprovados/obrigatórios do Brand Kit (logo real);",
+  "4) fotos coletadas do Instagram (IG#) — complementam: ambiente,",
+  "   iluminação, identidade, produtos secundários, atmosfera;",
+  "5) elementos gerados por IA.",
+  "NUNCA substitua a referência manual principal por uma foto do",
+  "Instagram só porque existe. Respeite a permissão de cada imagem.",
+].join("\n");
+
+/** Estilos criativos por nicho — possibilidades, não templates. */
+export const NICHE_STYLES: Record<string, string> = {
+  gastronomia: "fotografia gastronômica editorial, composição sensorial, branding contemporâneo, tipografia sofisticada",
+  restaurante: "fotografia gastronômica editorial, composição sensorial, branding contemporâneo",
+  praia: "atmosfera natural sem clichê de pôr do sol, luz real do local, leveza editorial",
+  moda: "composição de revista, recortes de modelos, grids modernos, direção tipográfica expressiva",
+  estetica: "fotografia natural refinada, espaços negativos, texturas delicadas, comunicação elegante",
+  beleza: "fotografia natural refinada, espaços negativos, comunicação elegante",
+  barbearia: "fotografia documental, identidade gráfica contemporânea, contrastes bem trabalhados",
+  academia: "composição dinâmica, tipografia expressiva, energia, movimento, força visual",
+  fitness: "composição dinâmica, tipografia expressiva, energia e movimento",
+  imobiliaria: "fotografia arquitetônica, organização editorial, linhas precisas, comunicação profissional",
+  advocacia: "editorial sobrio, sobriedade elegante, tipografia clássica, credibilidade",
+  saude: "clareza institucional com acolhimento, fotografia natural, organização",
+};
+
+/** Afinidade criativa do nicho (possibilidades, não template fixo). */
+export function nicheStyleHint(nicho: string): string {
+  const n = nicho.toLowerCase();
+  const key = Object.keys(NICHE_STYLES).find((k) => n.includes(k));
+  return key ? `DIREÇÃO DO NICHO (possibilidades, não template): ${NICHE_STYLES[key]}.` : "";
+}
+
 /** Menu de linguagens para o system prompt do diretor de arte. */
 export function languagesMenu(nicho: string): string {
   const key = Object.keys(NICHE_AFFINITY).find((k) =>

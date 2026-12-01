@@ -2485,3 +2485,9 @@ button.so-mini:disabled { opacity: .45; cursor: default; }
 .so-refsblock .so-refs { border: 0; border-top: 1px solid var(--border); border-radius: 0; }
 .so-refsblock.sm .so-refs { padding: 10px; }
 .so-ed-ai .so-refs { margin-bottom: 10px; }
+
+/* Brand Kit — edição individual da paleta */
+label.so-pal-swatch { position: relative; cursor: pointer; }
+.so-pal-input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
+.so-palette-id { margin-top: 10px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.so-palette-id .so-tag { margin: 0; }

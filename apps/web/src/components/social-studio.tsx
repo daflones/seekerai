@@ -17,6 +17,7 @@ import {
 import type { Messages } from "@/lib/i18n/messages";
 import type { Lang, Locale } from "@/lib/i18n/shared";
 import type { ArtSpec } from "@/lib/social/layers";
+import { ART_FONTS } from "@/lib/social/fonts-list";
 import { SocialEditor } from "./social-editor";
 import { RefPicker, type PostRef, type RefSources } from "./social-ref-picker";
 import { isCreditsError, OutOfCredits } from "./out-of-credits";
@@ -491,6 +492,24 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
       body: JSON.stringify({ id }),
     });
     if (r.ok) { setSelKitId(""); setDelTarget(null); }
+    if (wsId) void loadDetail(wsId);
+  }
+
+  /** Edita UM campo do kit (cor, fonte...) sem regenerar o guia —
+   * PATCH com o objeto kit atualizado (merge profundo por path). */
+  async function patchKitField(path: string[], value: string) {
+    if (!kit) return;
+    const next = JSON.parse(JSON.stringify(kit.kit)) as Record<string, unknown>;
+    let cur = next;
+    for (const k of path.slice(0, -1)) {
+      if (typeof cur[k] !== "object" || !cur[k]) cur[k] = {};
+      cur = cur[k] as Record<string, unknown>;
+    }
+    cur[path[path.length - 1]] = value;
+    await fetch("/api/social/brandkit", {
+      method: "PATCH", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: kit.id, kit: next }),
+    });
     if (wsId) void loadDetail(wsId);
   }
 
@@ -1163,16 +1182,31 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
                     <section className="so-c">
                       <h4><Palette size={14} /> {t.kColors}<span className="so-tag">{t.paletteSub}</span></h4>
                       <div className="so-palette">
-                        {(["primaria", "secundaria", "complementar", "destaque", "fundo_escuro"] as const)
+                        {(["primaria", "secundaria", "complementar", "destaque", "fundo_escuro", "fundo_claro", "texto"] as const)
                           .filter((k) => typeof kitCores?.[k] === "string")
                           .map((k) => (
                             <div key={k} className="so-pal">
-                              <span className="so-pal-swatch" style={{ background: String(kitCores![k]) }} />
+                              <label className="so-pal-swatch" style={{ background: String(kitCores![k]) }} title={t.kEdit ?? ""}>
+                                <input type="color" className="so-pal-input"
+                                  value={/^#[0-9a-f]{6}$/i.test(String(kitCores![k])) ? String(kitCores![k]) : "#888888"}
+                                  onChange={(e) => void patchKitField(["cores", k], e.target.value)} />
+                              </label>
                               <code>{String(kitCores![k]).toUpperCase()}</code>
-                              <em>{({ primaria: t.swPrimaria, secundaria: t.swSecundaria, complementar: t.swApoio, destaque: t.swDestaque, fundo_escuro: t.swNeutra } as Record<string, string>)[k]}</em>
+                              <em>{({ primaria: t.swPrimaria, secundaria: t.swSecundaria, complementar: t.swApoio, destaque: t.swDestaque, fundo_escuro: t.swNeutra, fundo_claro: t.swNeutraClara ?? t.swNeutra, texto: t.swTexto ?? "Texto" } as Record<string, string>)[k]}</em>
                             </div>
                           ))}
                       </div>
+                      {Array.isArray(kit?.kit.cores_identificadas) && (kit.kit.cores_identificadas as unknown[]).length > 0 && (
+                        <div className="so-palette so-palette-id">
+                          <em className="so-tag">{t.kIdent ?? "Identificadas na marca"}</em>
+                          {(kit.kit.cores_identificadas as unknown[]).filter((c) => typeof c === "string").slice(0, 6).map((c, i) => (
+                            <div key={i} className="so-pal">
+                              <span className="so-pal-swatch" style={{ background: String(c) }} />
+                              <code>{String(c).toUpperCase()}</code>
+                            </div>
+                          ))}
+                        </div>
+                      )}
                       {typeof kitCores?.uso === "string" && <p className="so-muted">{kitCores.uso}</p>}
                     </section>
 
@@ -1183,14 +1217,20 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
                         <div className="so-font">
                           <span className="so-aa" style={{ fontFamily: `"${String(kitFontes?.titulo ?? "Montserrat")}", sans-serif` }}>Aa</span>
                           <div>
-                            <strong>{String(kitFontes?.titulo ?? "—")}</strong>
+                            <select className="so-minisel" value={String(kitFontes?.titulo ?? "Montserrat")}
+                              onChange={(e) => void patchKitField(["fontes", "titulo"], e.target.value)}>
+                              {ART_FONTS.map((f) => <option key={f} value={f}>{f}</option>)}
+                            </select>
                             <em>{t.titlesLbl}</em>
                           </div>
                         </div>
                         <div className="so-font">
                           <span className="so-aa sm" style={{ fontFamily: `"${String(kitFontes?.texto ?? "Inter")}", sans-serif` }}>Aa</span>
                           <div>
-                            <strong>{String(kitFontes?.texto ?? "—")}</strong>
+                            <select className="so-minisel" value={String(kitFontes?.texto ?? "Inter")}
+                              onChange={(e) => void patchKitField(["fontes", "texto"], e.target.value)}>
+                              {ART_FONTS.map((f) => <option key={f} value={f}>{f}</option>)}
+                            </select>
                             <em>{t.textsLbl}</em>
                           </div>
                         </div>

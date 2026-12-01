@@ -271,6 +271,71 @@ export function reviewPrompt(extra: string): string {
   ].join("\n");
 }
 
+// ── Rubrica v3 — avaliação artística mais exigente ────────────
+
+const RUBRIC_V3 = [
+  "tipografia (15%) — contraste de famílias, hierarquia, escala, tracking, sem efeitos gratuitos (sombra/contorno/glow/3D penaliza)",
+  "diagramacao (15%) — grid, margens, alinhamentos intencionais, espaço negativo, integração texto↔foto",
+  "direcao_arte (15%) — sofisticação e coerência artística da PEÇA (foto bonita ≠ boa direção de arte)",
+  "fotografia (10%) — realismo, iluminação plausível, enquadramento, atmosfera",
+  "originalidade (10%) — conceito autoral; template ou anúncio genérico penaliza forte",
+  "fidelidade_refs (10%) — respeito às referências MANUAIS e suas permissões (produto enviado deve protagonizar)",
+  "identidade_marca (10%) — fidelidade ao Brand Kit e à realidade do estabelecimento",
+  "densidade_texto (10%) — blocos necessários e bem escolhidos; excesso ou carência injustificada penaliza",
+  "qualidade_publicitaria (5%) — campanha profissional, não interface/mockup/arte amadora",
+].join("\n");
+
+const CRITICAL_RULES_V3 = CRITICAL_RULES + "; " + [
+  "referência manual obrigatória ignorada ou produto enviado substituído por outro",
+  "sombra tipográfica pesada, contorno exagerado, brilho, neon ou efeito 3D sem justificativa",
+  "selo/insígnia sem finalidade ou promoção inventada",
+  "combinação de cores sem harmonia (várias saturadas competindo)",
+  "título gigante em caixa alta dominando a arte sem necessidade",
+].join("; ");
+
+/** Avaliador multimodal v3 — mais exigente em tipografia, diagramação,
+ * fidelidade às referências manuais e diversidade. */
+export function reviewPromptV3(extra: string): string {
+  return [
+    "Você é um diretor de arte sênior premiado avaliando uma peça",
+    "publicitária gerada para Instagram. Analise a IMAGEM real (não o prompt).",
+    "Seja duro: nota alta exige excelência de DIREÇÃO DE ARTE — tipografia,",
+    "diagramação e conceito — não só fotografia bonita. Uma foto bonita com",
+    "layout genérico é nota 5-6 no máximo. Cara de anúncio genérico, poluição",
+    "verbal ou elementos de interface NÃO passa de 6. Tipografia mal tratada",
+    "(sombra, contorno, caixa alta gigante sem motivo) derruba a nota.",
+    "Arte sofisticada, original e econômica pode chegar a 9+.",
+    extra,
+    "",
+    "Dê nota 0–10 por critério:",
+    RUBRIC_V3,
+    "",
+    `FALHAS CRÍTICAS (qualquer uma → reprovar): ${CRITICAL_RULES_V3}.`,
+    "",
+    'Responda SOMENTE JSON:',
+    '{"scores":{"tipografia":0,"diagramacao":0,"direcao_arte":0,"fotografia":0,"originalidade":0,"fidelidade_refs":0,"identidade_marca":0,"densidade_texto":0,"qualidade_publicitaria":0},',
+    '"total":0.0,"critical":["..."],"fixes":["correção ESPECÍFICA e acionável"]}',
+  ].join("\n");
+}
+
+export function parseReviewV3(content: string | null): ArtReview | null {
+  const base = parseReview(content);
+  if (!base) return null;
+  // Recalcula com os pesos v3 (scores vêm com os nomes da rubrica v3).
+  try {
+    const m = content!.match(/\{[\s\S]*\}/);
+    const scores = m ? (JSON.parse(m[0]) as Record<string, unknown>).scores as Record<string, unknown> ?? {} : {};
+    const num = (v: unknown) => typeof v === "number" ? v : 0;
+    const weighted = num(scores.tipografia) * 0.15 + num(scores.diagramacao) * 0.15
+      + num(scores.direcao_arte) * 0.15 + num(scores.fotografia) * 0.10
+      + num(scores.originalidade) * 0.10 + num(scores.fidelidade_refs) * 0.10
+      + num(scores.identidade_marca) * 0.10 + num(scores.densidade_texto) * 0.10
+      + num(scores.qualidade_publicitaria) * 0.05;
+    if (Object.keys(scores).length) base.total = Math.min(10, Math.max(0, weighted));
+  } catch { /* mantém o total do parse base */ }
+  return base;
+}
+
 export function parseReview(content: string | null): ArtReview | null {
   if (!content) return null;
   try {

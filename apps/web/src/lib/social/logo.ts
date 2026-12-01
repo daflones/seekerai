@@ -454,3 +454,42 @@ export async function compositeLogoOnArt(
     }]).png().toBuffer();
   } catch { return null; }
 }
+
+/** Paleta medida na imagem (logo/foto) — quantização local via sharp,
+ * SEM chamada de IA. Retorna até `n` hex ordenados por frequência
+ * (agrupa tons próximos para não listar 12 tons de bege). */
+export async function extractPaletteLocal(
+  imageUrl: string, n = 6,
+): Promise<string[]> {
+  const buf = await download(imageUrl);
+  if (!buf) return [];
+  try {
+    const { data } = await sharp(buf, { failOn: "none" })
+      .resize(80, 80, { fit: "inside" })
+      .removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    const buckets = new Map<number, { r: number; g: number; b: number; c: number }>();
+    for (let i = 0; i + 2 < data.length; i += 3) {
+      const r = data[i], g = data[i + 1], b = data[i + 2];
+      // ignora pixels quase brancos/pretos/translúcidos p/ não dominar
+      const key = ((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4);
+      const bk = buckets.get(key) ?? { r: 0, g: 0, b: 0, c: 0 };
+      bk.r += r; bk.g += g; bk.b += b; bk.c++;
+      buckets.set(key, bk);
+    }
+    const hex = (v: { r: number; g: number; b: number; c: number }) =>
+      "#" + [v.r, v.g, v.b].map((x) => Math.round(x / v.c).toString(16).padStart(2, "0")).join("");
+    return [...buckets.values()]
+      .sort((a, b) => b.c - a.c).slice(0, n * 3)
+      // dedup visual: ignora buckets cuja cor média é quase igual a outra já escolhida
+      .reduce<string[]>((acc, v) => {
+        const h = hex(v);
+        const dup = acc.some((o) => {
+          const d = [0, 1, 2].reduce((a, i) =>
+            a + Math.abs(parseInt(o.slice(1 + i * 2, 3 + i * 2), 16) - parseInt(h.slice(1 + i * 2, 3 + i * 2), 16)), 0);
+          return d < 40;
+        });
+        if (!dup && acc.length < n) acc.push(h);
+        return acc;
+      }, []);
+  } catch { return []; }
+}

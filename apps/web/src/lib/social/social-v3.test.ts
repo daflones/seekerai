@@ -1,0 +1,112 @@
+import { describe, expect, it } from "vitest";
+
+// v3 — refinamento do motor criativo: versionamento de prompts,
+// rubrica de avaliação v3, hash perceptual e memória (funções puras).
+// Sem chamadas de API — só parsing/hashing local.
+
+describe("artprompts — versionamento", () => {
+  it("normalizePromptVersion mapeia v1/v2 e default v3", async () => {
+    const { normalizePromptVersion } = await import("./artprompts");
+    expect(normalizePromptVersion("v1")).toBe("v1");
+    expect(normalizePromptVersion("v2")).toBe("v2");
+    expect(normalizePromptVersion("v3")).toBe("v3");
+    expect(normalizePromptVersion("")).toBe("v3");
+    expect(normalizePromptVersion("abc")).toBe("v3");
+    expect(normalizePromptVersion(undefined)).toBe("v3");
+  });
+
+  it("adSystemV3 inclui doutrinas v3 e respeita flags", async () => {
+    const { adSystemV3 } = await import("./artprompts");
+    const p = adSystemV3({ aspect: "1:1", composite: false, protectedIdx: [], nicho: "gastronomia", hasLogo: true });
+    expect(p).toContain("DIRETOR DE ARTE");
+    expect(p).toContain("TIPOGRAFIA PROFISSIONAL");
+    expect(p).toContain("PRIORIDADE DAS REFERÊNCIAS");
+    expect(p).toContain("DESIGN CLEAN");
+    expect(p).toContain("PALETA INTELIGENTE");
+    expect(p).toContain("logo_zona");
+    expect(p).toContain("MEMÓRIA CRIATIVA");
+    const semLogo = adSystemV3({ aspect: "1:1", composite: false, protectedIdx: [], nicho: "academia", hasLogo: false });
+    expect(semLogo).not.toContain("logo_zona");
+    expect(semLogo).toContain("dinâmica");
+  });
+
+  it("adSystemV1 preservado verbatim (rollback)", async () => {
+    const { adSystemV1 } = await import("./artprompts");
+    const p = adSystemV1({ aspect: "1:1", composite: false, protectedIdx: [] });
+    expect(p).toContain("BRIEFING VISUAL completo");
+    expect(p).not.toContain("MEMÓRIA CRIATIVA");
+  });
+});
+
+describe("artgen — rubrica v3", () => {
+  it("reviewPromptV3 lista novos critérios e falhas críticas", async () => {
+    const { reviewPromptV3 } = await import("./artgen");
+    const p = reviewPromptV3("EXTRA");
+    expect(p).toContain("tipografia");
+    expect(p).toContain("fidelidade_refs");
+    expect(p).toContain("sombra tipográfica");
+    expect(p).toContain("referência manual obrigatória ignorada");
+    expect(p).toContain("EXTRA");
+  });
+
+  it("parseReviewV3 recalcula o total com pesos v3", async () => {
+    const { parseReviewV3 } = await import("./artgen");
+    const json = JSON.stringify({
+      scores: {
+        tipografia: 10, diagramacao: 10, direcao_arte: 10, fotografia: 10,
+        originalidade: 10, fidelidade_refs: 10, identidade_marca: 10,
+        densidade_texto: 10, qualidade_publicitaria: 10,
+      },
+      total: 99, // fora de 0-10 → usa média ponderada
+      critical: [], fixes: [],
+    });
+    const r = parseReviewV3(json);
+    expect(r).not.toBeNull();
+    expect(r!.total).toBeCloseTo(10, 5);
+
+    const fraco = parseReviewV3(JSON.stringify({
+      scores: {
+        tipografia: 2, diagramacao: 2, direcao_arte: 4, fotografia: 9,
+        originalidade: 3, fidelidade_refs: 2, identidade_marca: 5,
+        densidade_texto: 4, qualidade_publicitaria: 4,
+      },
+      critical: ["sombra tipográfica pesada"], fixes: ["remova a sombra"],
+    }));
+    // foto bonita (9) não salva tipografia fraca — total fica baixo
+    expect(fraco!.total).toBeLessThan(5);
+    expect(fraco!.critical).toContain("sombra tipográfica pesada");
+  });
+});
+
+describe("phash — hash perceptual", () => {
+  it("hammingHex compara hashes iguais/diferentes", async () => {
+    const { hammingHex } = await import("./phash");
+    expect(hammingHex("00ff", "00ff")).toBe(0);
+    expect(hammingHex("0000", "ffff")).toBe(16);
+    expect(hammingHex("00", "0000")).toBe(999);
+  });
+
+  it("aHashPng gera hash estável e distingue imagens", async () => {
+    const { aHashPng } = await import("./phash");
+    const sharp = (await import("sharp")).default;
+    // metade esquerda preta vs metade superior preta — composições distintas
+    const mk = async (composite: "h" | "v") => {
+      const base = sharp({ create: { width: 64, height: 64, channels: 3, background: "#fff" } });
+      const region = composite === "h"
+        ? { input: Buffer.from(`<svg width="64" height="64"><rect width="32" height="64" fill="#000"/></svg>`), top: 0, left: 0 }
+        : { input: Buffer.from(`<svg width="64" height="64"><rect width="64" height="32" fill="#000"/></svg>`), top: 0, left: 0 };
+      return base.composite([region]).png().toBuffer();
+    };
+    const a = await mk("h"); const b = await mk("h"); const c = await mk("v");
+    const h1 = await aHashPng(a);
+    const h2 = await aHashPng(b);
+    const h3 = await aHashPng(c);
+    expect(h1).toBeTruthy();
+    expect(h1).toBe(h2); // determinístico
+    expect(h1!.length).toBe(64); // 256 bits em hex
+    expect(h3).toBeTruthy();
+    const { hammingHex } = await import("./phash");
+    expect(hammingHex(h1!, h3!)).toBeGreaterThan(60); // layouts diferentes divergem
+    expect(hammingHex(h1!, h2!)).toBe(0); // mesma arte → distância zero
+  });
+});

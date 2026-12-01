@@ -13,12 +13,13 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { chatText, editImage, generateImage, getAppSetting, getSecret, parseJson, visionDescribe } from "./ai";
 import { igHandle, igMedia, igProfile } from "./instagram";
 import { canvasSize, checkArt, fallbackSpec, sanitizeSpec, sniffImageMime, type ArtLayer, type ArtSpec } from "./layers";
-import { editArtImage, genArtImage, IMG_TIERS, layerizeArt, parseReview, reviewPrompt, type ArtMode } from "./artgen";
-import { ANTI_UI_RULES, languagesMenu, PHOTO_DIRECTION, PHOTO_REALISM, TEXT_DENSITY_DOCTRINE, TYPO_DIRECTION, VERACITY_RULES } from "./artstyles";
-import { adSystemV1, normalizePromptVersion } from "./artprompts";
+import { editArtImage, genArtImage, IMG_TIERS, layerizeArt, parseReview, parseReviewV3, reviewPrompt, reviewPromptV3, type ArtMode } from "./artgen";
+import { ANTI_UI_RULES, DESIGN_DOCTRINE, languagesMenu, PALETTE_DOCTRINE, PHOTO_DIRECTION, PHOTO_REALISM, REF_PRIORITY_DOCTRINE, TEXT_DENSITY_DOCTRINE, TYPO_DIRECTION, TYPO_PRO_DOCTRINE, VERACITY_RULES } from "./artstyles";
+import { adSystemV1, adSystemV3, normalizePromptVersion } from "./artprompts";
 import { slideElement } from "./render";
 import { loadArtFonts } from "./fonts";
-import { compositeLogoOnArt, discoverBrandLogo, getWorkspaceLogo } from "./logo";
+import { compositeLogoOnArt, discoverBrandLogo, extractPaletteLocal, getWorkspaceLogo } from "./logo";
+import { aHashPng, hammingHex } from "./phash";
 
 const BUCKET = "site-assets";
 const IMG_RE = /^https?:\/\/[^\s"'<>]+$/i;
@@ -471,10 +472,14 @@ export async function runBrandKitJob(jobId: string): Promise<void> {
     const [perfil, media] = handle ? await Promise.all([igProfile(handle), igMedia(handle)]) : [null, null];
     let visual = "";
     if (logoRec) {
+      // Medição LOCAL da paleta da logo (sharp, sem IA) — ground truth
+      // das cores identificadas; a IA propõe o sistema em cima disso.
+      const medidas = await extractPaletteLocal(logoRec.url, 6);
       visual += `LOGOTIPO REAL EXTRAÍDO: marca=${logoRec.marca ?? "?"} origem=${logoRec.origem} ` +
         `confiança=${logoRec.confianca.toFixed(2)} ` +
+        (medidas.length ? `cores MEDIDAS no arquivo=${medidas.join(",")} ` : "") +
         (logoRec.cores.length ? `cores oficiais=${logoRec.cores.join(",")} ` : "") +
-        `fundo=${logoRec.fundo}. As cores OFICIAIS da logo têm prioridade na paleta.\n`;
+        `fundo=${logoRec.fundo}. As cores MEDIDAS/oficiais da logo são a base obrigatória da paleta.\n`;
     } else {
       visual += "LOGOTIPO: não encontramos um logotipo confiável — a identidade nasce dos posts.\n";
     }
@@ -515,12 +520,18 @@ export async function runBrandKitJob(jobId: string): Promise<void> {
       ' "personalidade": ["3-5 traços"], "posicionamento": "1 frase",',
       ' "publico_alvo": "perfil", "percepcao_desejada": "o que deve transmitir",',
       ' "sensacoes": ["2-4"], "keywords": ["4-8 palavras-chave da identidade"],',
+      ' "cores_identificadas": ["#hex — cores presentes na logo/fotos reais da marca"],',
       ' "cores": {',
       '   "primaria": "#hex", "secundaria": "#hex", "complementar": "#hex",',
       '   "destaque": "#hex", "fundo_claro": "#hex", "fundo_escuro": "#hex",',
       '   "texto": "#hex", "neutras": ["#hex","#hex"],',
+      '   "identificada": true|false por papel (a cor veio da marca ou é proposta?),',
       '   "uso": "quando usar cada cor — 1-2 frases"',
       " },",
+      ' "combinacoes": [',
+      '   { "cores": ["#hex","#hex","#hex"], "proporcao": "ex.: 60/30/10",',
+      '     "quando": "situação ideal desta combinação" } — 2-3 combinações',
+      " ],",
       ' "fontes": {',
       '   "titulo": "UMA destas: Montserrat, Poppins, Inter, Oswald, Anton,',
       '     Bebas Neue, Playfair Display, Lora, Merriweather, DM Sans, Sora,',
@@ -532,7 +543,10 @@ export async function runBrandKitJob(jobId: string): Promise<void> {
       '   "fotografia": "estilo fotográfico recomendado",',
       '   "composicoes": ["2-4 estilos de composição que combinam com a marca"],',
       '   "elementos": "formas, texturas, gradientes, molduras recomendados",',
-      '   "densidade": "leve|media|cheia", "ctas": "estilo dos botões/selos"',
+      '   "densidade": "leve|media|cheia", "ctas": "estilo dos botões/selos",',
+      '   "tipografia": "como combinar título×texto — contraste de famílias,',
+      '     tracking, pesos; PROIBIDO impor uma única família para tudo",',
+      '   "evitar": ["recursos visuais que NÃO combinam com esta marca"]',
       " },",
       ' "tom_voz": {',
       '   "personalidade": "como a marca fala", "formalidade": "informal|equilibrado|formal",',
@@ -541,6 +555,12 @@ export async function runBrandKitJob(jobId: string): Promise<void> {
       " }",
       "}",
       "Português pt-BR. Cores sempre #rrggbb. Sem clichês de agência.",
+      "A paleta nasce da análise REAL: logo, fotos e materiais existentes —",
+      "não de associação genérica de nicho. Estrutura: principal,",
+      "secundária, neutra clara, neutra escura e destaque; 'identificada'",
+      "marca o que veio da marca vs. o que você propôs. A paleta orienta",
+      "combinações e proporções — NÃO exige usar todas as cores por arte",
+      "nem cores vibrantes em todos os textos.",
     ].join("\n");
 
     const res = await chatText({ system, user, maxTokens: 2800, prefer: "groq" });
@@ -660,12 +680,13 @@ async function callArtDirector(params: {
   refDescs: string[];
   direcao?: string; // direção criativa obrigatória (lab/testes/override)
   hasLogo?: boolean; // logo real será aplicada como camada após a geração
+  memoria?: string; // bloco da memória criativa antirrepetição (v3)
 }): Promise<{ ad: AdBriefing | null; modelo: string | null; promptV: string }> {
   const { ws, lead, diag, kit, aspect, composite, protectedIdx,
-    copy, slidesCopy, refDescs, direcao, hasLogo } = params;
+    copy, slidesCopy, refDescs, direcao, hasLogo, memoria } = params;
   const slideCount = slidesCopy.length;
   const nicho = s(diag?.nicho ?? lead?.categoria, 120);
-  const promptV = normalizePromptVersion(await getSetting("social_prompt_v", "v2"));
+  const promptV = normalizePromptVersion(await getSetting("social_prompt_v", "v3"));
   const adRes = promptV === "v1" ? await chatText({
     system: adSystemV1({ aspect, composite, protectedIdx }),
     user: [
@@ -681,6 +702,22 @@ async function callArtDirector(params: {
       (await getSetting("social_ad_prompt_extra", "")) || "",
     ].filter(Boolean).join("\n"),
     maxTokens: 2200, prefer: "groq",
+    model: (await getSetting("social_modelo_ad", "")) || undefined,
+  }) : promptV === "v3" ? await chatText({
+    system: adSystemV3({ aspect, composite, protectedIdx, nicho, hasLogo: Boolean(hasLogo) }),
+    user: [
+      `MARCA: ${s(ws.nome, 160)}${lead?.categoria ? ` — ${s(lead.categoria, 80)}` : ""}`,
+      diag ? `DIAGNÓSTICO: nicho=${s(diag.nicho, 120)} público=${s(diag.publico_alvo, 200)} posicionamento=${s(diag.posicionamento_recomendado ?? diag.posicionamento_atual, 200)}` : "",
+      kit ? `BRAND KIT: cores=${JSON.stringify(kit.cores ?? {}).slice(0, 500)} cores_identificadas=${JSON.stringify(kit.cores_identificadas ?? []).slice(0, 200)} fontes=${JSON.stringify(kit.fontes ?? {}).slice(0, 200)} tom=${JSON.stringify(kit.tom_voz ?? {}).slice(0, 300)} direção=${JSON.stringify(kit.direcao_arte ?? {}).slice(0, 800)} combinacoes=${JSON.stringify(kit.combinacoes ?? []).slice(0, 400)}` : "",
+      `OBJETIVO DO POST: ${s(copy.objetivo, 300)}`,
+      `COPY FINAL (textos EXATOS): ${copyPromptBlock(slidesCopy[0] ?? {})} badge=${s(copy.badge, 40) || "—"}`,
+      slideCount > 1 ? `CARROSSEL ${slideCount} slides — textos por slide: ${JSON.stringify(slidesCopy)}` : "",
+      refDescs.length ? `REFERÊNCIAS (prioridade absoluta: REF# manual > IG# automático):\n${refDescs.join("\n")}` : "Sem referências do usuário.",
+      memoria || "",
+      direcao ? `DIREÇÃO CRIATIVA OBRIGATÓRIA (ignora a escolha livre da ETAPA 2 — os 3 conceitos ainda devem ser descritos, mas o briefing segue esta direção): ${s(direcao, 500)}` : "",
+      (await getSetting("social_ad_prompt_extra", "")) || "",
+    ].filter(Boolean).join("\n"),
+    maxTokens: 3200, prefer: "groq",
     model: (await getSetting("social_modelo_ad", "")) || undefined,
   }) : await chatText({
     system: [
@@ -825,6 +862,75 @@ async function selectIgReferences(
   return scored.slice(0, 3).map((x) => x.u);
 }
 
+// ── Memória criativa (antirrepetição por workspace) ──────────
+// Analisa as artes recentes geradas para o lead e injeta no AD um bloco
+// "o que já foi feito" — temas, linguagens, tipografias, títulos e hashes
+// perceptuais. Zero chamadas pagas: só leitura do meta dos posts + aHash
+// local via sharp sobre PNGs do nosso próprio storage.
+
+interface CreativeMemory {
+  texto: string;             // bloco para o prompt do AD
+  phashes: string[];         // aHash das artes recentes
+  temas: string[];
+}
+
+async function fetchBuf(url: string, ms = 12_000): Promise<Buffer | null> {
+  const res = await fetch(url, { signal: AbortSignal.timeout(ms) }).catch(() => null);
+  return res?.ok ? Buffer.from(await res.arrayBuffer()) : null;
+}
+
+/** Recupera a memória criativa: meta dos últimos posts do workspace.
+ * pHash ausente em artes antigas é computado sob demanda (download do
+ * nosso storage, grátis) e persistido de volta no meta. */
+async function creativeMemory(admin: Admin, workspaceId: string): Promise<CreativeMemory> {
+  const { data: posts } = await admin.from("social_posts")
+    .select("id,meta,copy").eq("workspace_id", workspaceId)
+    .order("created_at", { ascending: false }).limit(10);
+  const temas: string[] = [];
+  const linguagens = new Set<string>();
+  const tipos = new Set<string>();
+  const pilares = new Set<string>();
+  const titulos: string[] = [];
+  const phashes: string[] = [];
+  for (const p of posts ?? []) {
+    const m = rec(p.meta) ? p.meta : {};
+    const escolhido = rec(m.ad_escolhido) ? m.ad_escolhido : null;
+    const tema = s(escolhido?.nome ?? m.ad_linguagem, 80);
+    if (tema) temas.push(tema);
+    if (m.ad_linguagem) linguagens.add(s(m.ad_linguagem, 60));
+    if (m.ad_tipografia) tipos.add(s(m.ad_tipografia, 60));
+    if (escolhido?.pilar) pilares.add(s(escolhido.pilar, 40));
+    const copy = rec(p.copy) ? p.copy : {};
+    if (copy.title) titulos.push(`"${s(copy.title, 70)}"`);
+    // aHash da arte — meta.phash ou sob demanda da arte final.
+    let ph = typeof m.phash === "string" ? m.phash : null;
+    if (!ph) {
+      const artUrl = Array.isArray(m.artes) ? s((m.artes as unknown[])[0], 500)
+        : s(m.arte ?? m.imagem, 500);
+      if (artUrl.startsWith("http")) {
+        const buf = await fetchBuf(artUrl).catch(() => null);
+        ph = buf ? await aHashPng(buf) : null;
+        if (ph) {
+          await admin.from("social_posts")
+            .update({ meta: { ...m, phash: ph } }).eq("id", p.id).then(() => {}, () => {});
+        }
+      }
+    }
+    if (ph) phashes.push(ph);
+  }
+  const linhas = [
+    temas.length ? `conceitos: ${[...new Set(temas)].slice(0, 8).join("; ")}` : "",
+    linguagens.size ? `linguagens: ${[...linguagens].slice(0, 6).join(", ")}` : "",
+    tipos.size ? `tipografias: ${[...tipos].slice(0, 5).join(" | ")}` : "",
+    titulos.length ? `títulos usados: ${titulos.slice(0, 8).join(", ")}` : "",
+    pilares.size ? `pilares explorados: ${[...pilares].join(", ")}` : "",
+  ].filter(Boolean);
+  const texto = linhas.length
+    ? `MEMÓRIA CRIATIVA — artes RECENTES deste estabelecimento (NÃO repita composição, cenário, produto, linguagem ou tratamento tipográfico sem justificativa; explore outro pilar de conteúdo):\n${linhas.join("\n")}`
+    : "";
+  return { texto, phashes, temas };
+}
+
 /** Direção de arte por briefing → modelo de IMAGEM produz a peça; o
  * ArtSpec vira só o invólucro editável (texto+camadas protegidas). */
 async function runGenArt(params: {
@@ -869,24 +975,27 @@ async function runGenArt(params: {
   // Separa referências: protegidas (aparecem sem alteração → composite)
   // vs. liberadas/estéticas (entram como entrada do modelo de imagem).
   const protectedIdx: number[] = [];
-  const aiRefUrls: string[] = [];
+  const manualAiUrls: string[] = []; // refs MANUAIS que entram no modelo
+  const igAiUrls: string[] = [];     // refs coletadas do Instagram
   const refDescs: string[] = [];
   refEntries.forEach((e, i) => {
     const r = refs[i] ?? {};
     const fin = String(r.finalidade ?? "decidir");
     const protected_ = r.permiteIA !== true && (e.obrigatoria || FINALIDADES_PROTEGIDAS.has(fin));
     if (protected_) protectedIdx.push(i);
-    else if (r.permiteIA === true || FINALIDADES_ESTETICAS.has(fin)) aiRefUrls.push(e.urls[0]);
+    else if (r.permiteIA === true || FINALIDADES_ESTETICAS.has(fin)) manualAiUrls.push(e.urls[0]);
     refDescs.push(`REF${i + 1}: ${e.uso}`);
   });
   // Reference Intelligence — fotos reais do Instagram espelhadas no
   // bucket entram como referência multimodal de estilo (inspiração,
-  // nunca cópia literal). Permitidas pela origem (perfil público do
-  // próprio estabelecimento) — não confundir com finalidade "elemento".
+  // nunca cópia literal). PRIORIDADE: refs manuais primeiro — as do IG
+  // só ocupam a capacidade que sobrar (nunca deslocam uma manual).
   (igRefUrls ?? []).forEach((u, i) => {
-    aiRefUrls.push(u);
-    refDescs.push(`IG${i + 1}: fotografia real do estabelecimento — referência de ambiente, produtos e identidade visual (inspire-se, não copie literalmente)`);
+    igAiUrls.push(u);
+    refDescs.push(`IG${i + 1}: fotografia real do estabelecimento — referência de ambiente, produtos e identidade visual (inspire-se, não copie literalmente; NUNCA substitui uma referência manual)`);
   });
+  const REF_CAP = 5;
+  const aiRefUrls = [...manualAiUrls, ...igAiUrls].slice(0, Math.max(REF_CAP, manualAiUrls.length));
   const composite = protectedIdx.length > 0;
 
   // Logo real aprovada do workspace — aplicada como camada independente
@@ -894,10 +1003,14 @@ async function runGenArt(params: {
   const logo = comLogo ? await getWorkspaceLogo(admin, ws.id) : null;
   const logoUrl = logo?.url ?? null;
 
+  // ── Memória criativa antirrepetição (grátis — só DB + storage próprio)
+  const memoria = await creativeMemory(admin, ws.id).catch(() => null);
+
   // ── Direção de arte ──
   const { ad, modelo: adModelo, promptV } = await callArtDirector({
     ws, lead, diag, kit, aspect, composite, protectedIdx,
     copy, slidesCopy, refDescs, direcao, hasLogo: Boolean(logoUrl),
+    memoria: memoria?.texto ?? "",
   });
   if (adModelo) modeloTrail.push(adModelo);
   if (!ad?.briefing) throw new Error("A direção de arte não saiu — tente novamente.");
@@ -915,6 +1028,12 @@ async function runGenArt(params: {
     ad_briefing: s(ad.briefing, 4000) || null,
     prompt_v: promptV,
     refs_ig: (igRefUrls ?? []).length ? (igRefUrls ?? []).slice(0, 6) : null,
+    // Quais imagens foram EFETIVAMENTE encaminhadas ao modelo e seu papel:
+    refs_enviadas: aiRefUrls.map((u, i) => ({
+      url: u.slice(0, 200),
+      papel: i < manualAiUrls.length ? "referencia_manual" : "referencia_instagram",
+    })),
+    memoria_usada: Boolean(memoria?.texto),
     config: {
       incluir_textos: comTextos, usar_logo: comLogo,
       ig_refs: Boolean(igRefUrls?.length), modo_teste: Boolean(skipReview || skipLayerize),
@@ -938,6 +1057,8 @@ async function runGenArt(params: {
       ? "A LOGO oficial já está aplicada na arte como arquivo real: reprove se ela estiver sobre texto, sobre rosto/produto, cortada ou ilegível."
       : comLogo ? "" : "A arte NÃO deve conter logotipo nem marca d'água — reprove se houver.",
     `Referências obrigatórias (devem aparecer): ${refEntries.map((e, i) => e.obrigatoria ? `REF${i + 1}` : null).filter(Boolean).join(",") || "nenhuma"}.`,
+    manualAiUrls.length ? `Referências manuais enviadas ao modelo (protagonismo/fidelidade obrigatórios): ${manualAiUrls.length} imagem(ns).` : "",
+    memoria?.texto ? `Diversidade: esta arte NÃO pode repetir composição/cenário/tema recente — ${s(memoria.temas[0] ?? "", 100)} e similares já foram usados.` : "",
     ad.negativos ? `Não pode conter: ${ad.negativos}` : "",
     globalNeg ? `Proibido em qualquer arte: ${globalNeg}.` : "",
     reviewPromptExtra,
@@ -1042,7 +1163,7 @@ async function runGenArt(params: {
           globalNeg ? `Proibido: ${globalNeg}.` : "",
           fixes.length ? `CORREÇÕES da versão anterior: ${fixes.join("; ")}` : "",
         ].filter(Boolean).join("\n");
-        const gen = await genArtImage(bgPrompt, aiRefUrls.slice(0, 4), tier,
+        const gen = await genArtImage(bgPrompt, aiRefUrls, tier,
           { aspect: ratio, quality: imgQuality, candidates }, genDiag);
         if (!gen) {
           if (attempt >= maxAttempts) throw genUnavailable();
@@ -1083,9 +1204,9 @@ async function runGenArt(params: {
           fixes.length && !genFresh ? `CORREÇÕES OBRIGATÓRIAS desta versão: ${fixes.join("; ")}` : "",
         ].filter(Boolean).join("\n");
         const gen = !genFresh && artUrl
-          ? await editArtImage(bestUrl ?? artUrl, fixes.join("; "), aiRefUrls.slice(0, 4), tier,
+          ? await editArtImage(bestUrl ?? artUrl, fixes.join("; "), aiRefUrls, tier,
             { aspect: ratio, quality: imgQuality, candidates: editCandidates }, genDiag)
-          : await genArtImage(prompt, aiRefUrls.slice(0, 4), tier,
+          : await genArtImage(prompt, aiRefUrls, tier,
             { aspect: ratio, quality: imgQuality, candidates }, genDiag);
         if (!gen) {
           if (attempt >= maxAttempts && !artUrl) {
@@ -1112,9 +1233,9 @@ async function runGenArt(params: {
         if (!bestUrl) { bestUrl = artUrl; bestComposed = reviewUrl; bestScore = 0; }
         break;
       }
-      const rev = await visionDescribe(reviewPrompt(reviewExtra), [reviewUrl], 700, reviewModel);
+      const rev = await visionDescribe((promptV === "v3" ? reviewPromptV3 : reviewPrompt)(reviewExtra), [reviewUrl], 700, reviewModel);
       if (rev) modeloTrail.push(rev.modelo);
-      let parsed = parseReview(rev?.content ?? null);
+      let parsed = (promptV === "v3" ? parseReviewV3 : parseReview)(rev?.content ?? null);
       // Logo cobrindo conteúdo? Reposiciona (custo zero de geração) e
       // reavalia a composição uma única vez.
       if (parsed && !composite && logoUrl
@@ -1124,9 +1245,9 @@ async function runGenArt(params: {
           logoZona = alt;
           const retry = await applyLogoPng(artUrl, `-s${si}a${attempt}r`);
           if (!retry) break;
-          const rev2 = await visionDescribe(reviewPrompt(reviewExtra), [retry], 700, reviewModel);
+          const rev2 = await visionDescribe((promptV === "v3" ? reviewPromptV3 : reviewPrompt)(reviewExtra), [retry], 700, reviewModel);
           if (rev2) modeloTrail.push(rev2.modelo);
-          const parsed2 = parseReview(rev2?.content ?? null);
+          const parsed2 = (promptV === "v3" ? parseReviewV3 : parseReview)(rev2?.content ?? null);
           reviewUrl = retry;
           if (parsed2) { parsed = parsed2; if (!parsed2.critical.some((c) => /logo|marca/i.test(c))) break; }
           else break;
@@ -1215,6 +1336,25 @@ async function runGenArt(params: {
     }
   }
 
+  // pHash da arte final — registro na meta + detecção de repetição visual
+  // contra as artes recentes (aHash 256 bits; distância de Hamming baixa
+  // = composição essencialmente igual à anterior).
+  let phash: string | null = null;
+  let repetida = false;
+  if (images[0]?.startsWith("http")) {
+    const buf = await fetchBuf(images[0]).catch(() => null);
+    phash = buf ? await aHashPng(buf) : null;
+    if (phash && memoria?.phashes.length) {
+      const dists = memoria.phashes.map((h) => hammingHex(h, phash!));
+      const min = Math.min(...dists);
+      repetida = Number.isFinite(min) && min <= 24; // ~9% de diferença
+      if (repetida) {
+        bestReviewNotes = [...bestReviewNotes,
+          "arte visualmente muito semelhante a uma criação recente (hash perceptual) — varie composição, enquadramento ou conceito"];
+      }
+    }
+  }
+
   if (composite) {
     const spec: ArtSpec = { v: 1, slides: slideLayers.map((layers) => ({ layers })), palette };
     // O AD pode posicionar textos colidindo — checkArt registra nos issues
@@ -1230,6 +1370,7 @@ async function runGenArt(params: {
         engine: "composite", modelo: [...new Set(modelos)].join(","),
         custo_usd: custoUsd.length ? +custoUsd.reduce((a, b) => a + b, 0).toFixed(4) : null,
         avaliacao: skipReview ? "pendente" : (quality || null), modo: tier, ...adMeta,
+        phash, ...(repetida ? { repetida: true } : {}),
         ...(logo ? { logo: { asset_id: logo.id, url: logo.url, zona: logoZona } } : {}),
       },
     };
@@ -1283,6 +1424,7 @@ async function runGenArt(params: {
       modelo: [...new Set(modelos)].join(","),
       custo_usd: custoUsd.length ? +custoUsd.reduce((a, b) => a + b, 0).toFixed(4) : null,
       avaliacao: skipReview ? "pendente" : (quality || null), modo: tier, ...adMeta,
+      phash, ...(repetida ? { repetida: true } : {}),
       ...(logo ? { logo: { asset_id: logo.id, url: logo.url, zona: logoZona } } : {}),
     },
   };
@@ -1838,9 +1980,9 @@ async function runRefinePost(
         : await uploadDataUrl(admin, gen.url, `social/${ws.user_id}/gen/${renderRef}ref${attempt}.png`);
       if (!up) continue;
       artUrl = up;
-      const rev = await visionDescribe(reviewPrompt(`Edição pedida: ${s(input.prompt, 300)}`), [artUrl], 700);
+      const rev = await visionDescribe(reviewPromptV3(`Edição pedida: ${s(input.prompt, 300)}`), [artUrl], 700);
       if (rev) modeloTrail.push(rev.modelo);
-      const pr = parseReview(rev?.content ?? null);
+      const pr = parseReviewV3(rev?.content ?? null);
       quality = Math.max(quality, pr?.total ?? 0);
       if (pr && pr.critical.length === 0 && pr.total >= 7.5) break;
     }
