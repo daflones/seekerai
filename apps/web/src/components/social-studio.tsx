@@ -1270,10 +1270,9 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
                             {t.logoProtect}
                           </label>
                           <label className="so-check">
-                            <input type="checkbox" checked={d?.workspace?.preferencias?.usar_logo !== false}
-                              onChange={(e) => void patchWorkspace({
-                                preferencias: { ...(d?.workspace?.preferencias ?? {}), usar_logo: e.target.checked },
-                              })} />
+                            <input type="checkbox" disabled={busy}
+                              checked={d?.workspace?.preferencias?.usar_logo !== false}
+                              onChange={(e) => void patchWorkspace({ preferencias: { usar_logo: e.target.checked } })} />
                             {t.logoUseInArts}
                           </label>
                           {Array.isArray(logoInfo.meta.candidatas) && (logoInfo.meta.candidatas as { url: string }[]).length > 1 && (

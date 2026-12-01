@@ -149,8 +149,18 @@ export async function PATCH(request: NextRequest) {
   const { id, preferencias, ...rest } = parsed.data;
   const patch: Record<string, unknown> = { ...rest };
   if (rest.instagram !== undefined) patch.instagram = igHandle(rest.instagram) || null;
-  if (preferencias) patch.preferencias = preferencias;
   const admin = createSupabaseAdminClient();
+  // preferencias = merge atômico de chaves (não substitui o objeto
+  // inteiro) — evita que um PATCH concorrente feito sobre estado velho
+  // apague chaves gravadas por outro.
+  if (preferencias) {
+    const { data: cur } = await admin.from("social_workspaces")
+      .select("preferencias").eq("id", id).eq("user_id", session.user.id).maybeSingle();
+    patch.preferencias = {
+      ...((cur?.preferencias && typeof cur.preferencias === "object" ? cur.preferencias : {}) as Record<string, unknown>),
+      ...preferencias,
+    };
+  }
   const { data: ws, error } = await admin.from("social_workspaces")
     .update(patch).eq("id", id).eq("user_id", session.user.id)
     .select("id,lead_id,status").single();
