@@ -5,7 +5,7 @@ const pt = {
   metaDescription: "Do lead à proposta em minutos: encontre negócios, crie sites com IA, gere abordagens personalizadas e conte com um copiloto para conduzir a venda.",
   heroKicker: "PROSPECÇÃO + CRIAÇÃO + VENDAS",
   heroTitle: "Não chegue só com uma proposta.",
-  heroAccent: "Chegue com o site pronto.",
+  heroAccent: "Chegue com o site pronto.", heroAccents: ["Chegue com a ideia na tela.", "Chegue com o link na mão."],
   heroDescription: "Encontre o negócio certo, crie uma prévia de site com IA e apresente com uma mensagem feita para aquele cliente. Tudo no mesmo fluxo.",
   primaryCta: "Criar minha primeira oportunidade",
   previewCta: "Ver como funciona",
@@ -102,7 +102,7 @@ export type LandingMessages = typeof pt;
 const en: LandingMessages = {
   metaTitle: "SeekerAi — Find clients. Build websites. Show your value.",
   metaDescription: "From lead to proposal in minutes: find businesses, create websites with AI, write tailored outreach and get a copilot to help move the conversation forward.",
-  heroKicker: "PROSPECTING + CREATION + SALES", heroTitle: "Don't just bring a proposal.", heroAccent: "Bring a website they can see.",
+  heroKicker: "PROSPECTING + CREATION + SALES", heroTitle: "Don't just bring a proposal.", heroAccent: "Bring a website they can see.", heroAccents: ["Show up with the idea on screen.", "Arrive with the link in hand."],
   heroDescription: "Find the right business, create an AI website preview and introduce it with a message written for that client. One connected workflow.",
   primaryCta: "Create my first opportunity", previewCta: "See how it works", heroNote: "You review, personalize and decide when to send.",
   heroSpeed: "From search to a proposal ready to present: minutes, not weeks.",
@@ -183,7 +183,7 @@ const en: LandingMessages = {
 const es: LandingMessages = {
   metaTitle: "SeekerAi — Encuentra clientes. Crea sitios. Muestra tu valor.",
   metaDescription: "Del lead a la propuesta en minutos: encuentra negocios, crea sitios con IA, escribe mensajes personalizados y cuenta con un copiloto para avanzar en la venta.",
-  heroKicker: "PROSPECCIÓN + CREACIÓN + VENTAS", heroTitle: "No llegues solo con una propuesta.", heroAccent: "Llega con el sitio listo para mostrar.",
+  heroKicker: "PROSPECCIÓN + CREACIÓN + VENTAS", heroTitle: "No llegues solo con una propuesta.", heroAccent: "Llega con el sitio listo para mostrar.", heroAccents: ["Llega con la idea en pantalla.", "Llega con el enlace en la mano."],
   heroDescription: "Encuentra el negocio adecuado, crea una vista previa con IA y preséntala con un mensaje pensado para ese cliente. Todo en un mismo flujo.",
   primaryCta: "Crear mi primera oportunidad", previewCta: "Ver cómo funciona", heroNote: "Tú revisas, personalizas y decides cuándo enviar.",
   heroSpeed: "De la búsqueda a la propuesta lista para presentar: minutos, no semanas.",
@@ -264,7 +264,7 @@ const es: LandingMessages = {
 const fr: LandingMessages = {
   metaTitle: "SeekerAi — Trouvez des clients. Créez des sites. Montrez votre valeur.",
   metaDescription: "Du prospect à la proposition en quelques minutes : trouvez des entreprises, créez des sites avec l’IA et des messages personnalisés, avec un copilote pour préparer la vente.",
-  heroKicker: "PROSPECTION + CRÉATION + VENTE", heroTitle: "Ne venez pas seulement avec une proposition.", heroAccent: "Montrez déjà le site.",
+  heroKicker: "PROSPECTION + CRÉATION + VENTE", heroTitle: "Ne venez pas seulement avec une proposition.", heroAccent: "Montrez déjà le site.", heroAccents: ["Présentez l'idée à l'écran.", "Arrivez avec le lien en main."],
   heroDescription: "Trouvez la bonne entreprise, créez un aperçu de site avec l’IA et présentez-le avec un message adapté à ce client. Un seul parcours.",
   primaryCta: "Créer ma première opportunité", previewCta: "Voir comment ça marche", heroNote: "Vous vérifiez, personnalisez et décidez quand envoyer.",
   heroSpeed: "De la recherche à la proposition prête à présenter : des minutes, pas des semaines.",
@@ -345,7 +345,7 @@ const fr: LandingMessages = {
 const de: LandingMessages = {
   metaTitle: "SeekerAi — Kunden finden. Websites erstellen. Mehrwert zeigen.",
   metaDescription: "Vom Lead zum Angebot in Minuten: Unternehmen finden, Websites mit KI erstellen, persönliche Nachrichten verfassen und Verkaufsgespräche mit einem Copiloten vorbereiten.",
-  heroKicker: "AKQUISE + KREATION + VERTRIEB", heroTitle: "Komm nicht nur mit einem Angebot.", heroAccent: "Zeig gleich die Website.",
+  heroKicker: "AKQUISE + KREATION + VERTRIEB", heroTitle: "Komm nicht nur mit einem Angebot.", heroAccent: "Zeig gleich die Website.", heroAccents: ["Zeig die Idee auf dem Screen.", "Komm mit dem Link in der Hand."],
   heroDescription: "Finde das passende Unternehmen, erstelle eine Website-Vorschau mit KI und präsentiere sie mit einer Nachricht für genau diesen Kunden. Ein durchgehender Ablauf.",
   primaryCta: "Meine erste Chance entdecken", previewCta: "So funktioniert es", heroNote: "Du prüfst, passt an und entscheidest, wann du sendest.",
   heroSpeed: "Von der Suche zum präsentierfähigen Angebot: Minuten, nicht Wochen.",
@@ -426,7 +426,7 @@ const de: LandingMessages = {
 const it: LandingMessages = {
   metaTitle: "SeekerAi — Trova clienti. Crea siti. Mostra il tuo valore.",
   metaDescription: "Dal lead alla proposta in pochi minuti: trova attività, crea siti con l’IA, scrivi messaggi personalizzati e usa un copilota per preparare la vendita.",
-  heroKicker: "PROSPEZIONE + CREAZIONE + VENDITE", heroTitle: "Non arrivare solo con una proposta.", heroAccent: "Arriva con un sito da mostrare.",
+  heroKicker: "PROSPEZIONE + CREAZIONE + VENDITE", heroTitle: "Non arrivare solo con una proposta.", heroAccent: "Arriva con un sito da mostrare.", heroAccents: ["Mostra l'idea sullo schermo.", "Arriva con il link pronto."],
   heroDescription: "Trova l’attività giusta, crea un’anteprima del sito con l’IA e presentala con un messaggio pensato per quel cliente. Tutto nello stesso flusso.",
   primaryCta: "Creare la mia prima opportunità", previewCta: "Scopri come funziona", heroNote: "Rivedi, personalizzi e decidi tu quando inviare.",
   heroSpeed: "Dalla ricerca alla proposta pronta da presentare: minuti, non settimane.",
