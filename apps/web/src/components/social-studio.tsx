@@ -1379,32 +1379,36 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
                         onChange={(e) => { const f = e.target.files?.[0]; if (f) void uploadLogo(f); e.target.value = ""; }} />
                     </section>
 
-                    {/* Tom de voz */}
-                    <section className="so-c">
-                      <h4><Megaphone size={14} /> {t.kTom}<span className="so-tag">{t.tomVozSub}</span></h4>
-                      <div className="so-chips">
-                        {[kitTom?.personalidade, kitTom?.formalidade]
-                          .filter((x): x is string => typeof x === "string" && Boolean(x))
-                          .flatMap((x) => x.split(/[,;]/).map((w) => w.trim()).filter(Boolean))
-                          .slice(0, 7).map((x, i) => <span key={i} className="so-chip">{x}</span>)}
-                      </div>
-                      {Array.isArray(kitTom?.exemplos) && (kitTom.exemplos as unknown[]).length > 0 && (
-                        <ul className="so-bulletlist">
-                          {(kitTom.exemplos as unknown[]).slice(0, 3).map((x, i) => <li key={i}>“{String(x)}”</li>)}
-                        </ul>
-                      )}
-                    </section>
+                    {/* Coluna direita do Logo: tom de voz + direção de
+                        arte empilhados — preenche a célula sem buraco. */}
+                    <div className="so-sidecol">
+                      {/* Tom de voz */}
+                      <section className="so-c">
+                        <h4><Megaphone size={14} /> {t.kTom}<span className="so-tag">{t.tomVozSub}</span></h4>
+                        <div className="so-chips">
+                          {[kitTom?.personalidade, kitTom?.formalidade]
+                            .filter((x): x is string => typeof x === "string" && Boolean(x))
+                            .flatMap((x) => x.split(/[,;]/).map((w) => w.trim()).filter(Boolean))
+                            .slice(0, 7).map((x, i) => <span key={i} className="so-chip">{x}</span>)}
+                        </div>
+                        {Array.isArray(kitTom?.exemplos) && (kitTom.exemplos as unknown[]).length > 0 && (
+                          <ul className="so-bulletlist">
+                            {(kitTom.exemplos as unknown[]).slice(0, 3).map((x, i) => <li key={i}>“{String(x)}”</li>)}
+                          </ul>
+                        )}
+                      </section>
 
-                    {/* Direção de arte */}
-                    <section className="so-c">
-                      <h4><Brush size={14} /> {t.direcaoLbl}<span className="so-tag">{t.direcaoSub}</span></h4>
-                      <ul className="so-bulletlist">
-                        {typeof kitDa?.fotografia === "string" && <li>{kitDa.fotografia}</li>}
-                        {typeof kitDa?.elementos === "string" && <li>{kitDa.elementos}</li>}
-                        {(Array.isArray(kitDa?.composicoes) ? (kitDa.composicoes as unknown[]) : []).slice(0, 3).map((x, i) => <li key={i}>{String(x)}</li>)}
-                        {typeof kitDa?.ctas === "string" && <li>{kitDa.ctas}</li>}
-                      </ul>
-                    </section>
+                      {/* Direção de arte */}
+                      <section className="so-c">
+                        <h4><Brush size={14} /> {t.direcaoLbl}<span className="so-tag">{t.direcaoSub}</span></h4>
+                        <ul className="so-bulletlist">
+                          {typeof kitDa?.fotografia === "string" && <li>{kitDa.fotografia}</li>}
+                          {typeof kitDa?.elementos === "string" && <li>{kitDa.elementos}</li>}
+                          {(Array.isArray(kitDa?.composicoes) ? (kitDa.composicoes as unknown[]) : []).slice(0, 3).map((x, i) => <li key={i}>{String(x)}</li>)}
+                          {typeof kitDa?.ctas === "string" && <li>{kitDa.ctas}</li>}
+                        </ul>
+                      </section>
+                    </div>
 
                     {/* Moodboard — referências REAIS do negócio (as demos
                         de cor/tipografia/composição vivem nas seções de
