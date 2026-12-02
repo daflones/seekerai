@@ -156,8 +156,8 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
   // referências visuais (compartilhadas pelos fluxos de criação)
   const [refs, setRefs] = useState<PostRef[]>([]);
   // Controles de criação (override por arte sobre o Brand Kit).
-  const [artOpts, setArtOpts] = useState<{ textos: boolean; logo: "kit" | "sim" | "nao"; igrefs: boolean }>
-    ({ textos: true, logo: "kit", igrefs: true });
+  const [artOpts, setArtOpts] = useState<{ textos: boolean; logo: "kit" | "sim" | "nao"; igrefs: boolean; human: "auto" | "priorizar" | "nunca" }>
+    ({ textos: true, logo: "kit", igrefs: true, human: "auto" });
 
   // edição
   const [editPost, setEditPost] = useState<{ id: string; spec: ArtSpec; formato: string; images: string[]; refs: PostRef[] } | null>(null);
@@ -1782,6 +1782,13 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
                       <option value="sim">{t.optLogoSim}</option>
                       <option value="nao">{t.optLogoNao}</option>
                     </select>
+                    <select className="so-minisel" value={artOpts.human}
+                      title={t.optHumanT ?? t.optHuman}
+                      onChange={(e) => setArtOpts((o) => ({ ...o, human: e.target.value as "auto" | "priorizar" | "nunca" }))}>
+                      <option value="auto">{t.optHumanAuto}</option>
+                      <option value="priorizar">{t.optHumanYes}</option>
+                      <option value="nunca">{t.optHumanNo}</option>
+                    </select>
                   </div>
                   <div className="so-quick">
                     <button className="st-btn st-btn-primary" disabled={busy || !kit}
@@ -1791,6 +1798,7 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
                         prompt: artPrompt || undefined,
                         incluir_textos: artOpts.textos,
                         usar_logo: artOpts.logo, ig_refs: artOpts.igrefs,
+                        humanizacao: artOpts.human,
                         ...(refs.length ? { refs } : {}),
                       })}>
                       {busy ? <Loader2 size={14} className="spin" /> : <Sparkles size={14} />} {t.genArt}
