@@ -11,7 +11,7 @@ const NICHE_MATCH: [number, RegExp][] = [
   [0, /barbearia|barber/i],
   [1, /cl[ií]nica|clinic|est[ée]tica|sal[aã]o|beleza|spa|dent|fisio/i],
   [2, /restaurante|restaurant|pizzaria|lanchonete|cafeteria|padaria|hamburgueria|churrascaria|sushi|food/i],
-  [3, /mercado|market|supermerc|mercearia|hortifr|a[cç]ougue|conveni|emp[óo]rio/i],
+  [3, /advog|advoc|jur[íi]d|oab|escrit[óo]rio de advocacia|law|attorney|legal/i],
 ];
 
 export type NicheSite = { slug: string; name: string } | null;
@@ -47,6 +47,23 @@ export async function publicLandingContent(lang: "pt" | "en" | "es" | "fr" | "de
     const hay = typeof categoria === "string" && categoria ? categoria : siteNicheText(row);
     const hit = NICHE_MATCH.find(([index, re]) => !nicheSites[index] && re.test(hay));
     if (hit) nicheSites[hit[0]] = { slug: row.slug, name: row.nome };
+  }
+
+  // Curadoria manual por nicho (admin): niche_slugs[idioma][i] sobrescreve o
+  // auto-pick daquele nicho — respeitando o filtro de idioma do visitante.
+  const picks = content.niche_slugs?.[siteLang ? "en" : "pt"];
+  if (picks?.some(Boolean)) {
+    const { data: pickRows } = await admin.from("sites").select("slug,nome,config")
+      .eq("publicado", true).in("slug", picks.filter(Boolean));
+    const bySlug = new Map((pickRows ?? []).map((row) => [row.slug, row]));
+    picks.forEach((slug, i) => {
+      if (!slug || i >= NICHE_MATCH.length) return;
+      const row = bySlug.get(slug);
+      const l = ((row?.config as { lang?: string } | null)?.lang) ?? "pt";
+      if (row && (siteLang ? l === siteLang : l === "pt")) {
+        nicheSites[i] = { slug: row.slug, name: row.nome };
+      }
+    });
   }
 
   // Site em destaque no topo (hero) — escolha manual do admin; vazio cai

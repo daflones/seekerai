@@ -35,6 +35,12 @@ export const landingContentSchema = z.object({
   // Site publicado exibido no mockup do topo da landing (hero). Vazio =
   // automático (mais recente do primeiro nicho / vitrine).
   hero_slug: z.string().regex(/^[a-z0-9-]{2,80}$/).optional(),
+  // Curadoria por nicho: niche_slugs[lang][i] força o site do nicho i (0-3)
+  // para aquele idioma. Ausente/vazio = automático (regex de categoria).
+  niche_slugs: z.record(
+    z.enum(["pt", "en"]),
+    z.array(z.string().regex(/^[a-z0-9-]{2,80}$/)).max(4),
+  ).optional(),
 }).strict().refine((v) => !v.video_enabled || Object.values(v.video_urls).some(Boolean), {
   message: "Adicione pelo menos um vídeo antes de ativar.", path: ["video_urls"],
 });

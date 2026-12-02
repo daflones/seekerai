@@ -40,7 +40,7 @@ describe("vitrine pública com curadoria", () => {
 
   it("resolve um site real por nicho a partir de leads.categoria", async () => {
     mocks.limit.mockResolvedValue({ data: [
-      { slug: "mercado-real", nome: "Mercado Real", leads: { categoria: "Supermercado" } },
+      { slug: "advocacia-real", nome: "Advocacia Real", leads: { categoria: "Advogado" } },
       { slug: "barbearia-real", nome: "Barbearia Real", leads: { categoria: "Barbearia" } },
       { slug: "sem-nicho", nome: "Sem Nicho", leads: null },
     ] });
@@ -48,7 +48,7 @@ describe("vitrine pública com curadoria", () => {
     expect(result.nicheSites).toEqual([
       { slug: "barbearia-real", name: "Barbearia Real" },
       null, null,
-      { slug: "mercado-real", name: "Mercado Real" },
+      { slug: "advocacia-real", name: "Advocacia Real" },
     ]);
   });
 });
