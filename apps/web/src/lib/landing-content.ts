@@ -35,12 +35,6 @@ export const landingContentSchema = z.object({
   // Site publicado exibido no mockup do topo da landing (hero). Vazio =
   // automático (mais recente do primeiro nicho / vitrine).
   hero_slug: z.string().regex(/^[a-z0-9-]{2,80}$/).optional(),
-  // Curadoria por nicho: niche_slugs[lang][i] força o site do nicho i (0-3)
-  // para aquele idioma. Ausente/vazio = automático (regex de categoria).
-  niche_slugs: z.record(
-    z.enum(["pt", "en"]),
-    z.array(z.string().regex(/^[a-z0-9-]{2,80}$/)).max(4),
-  ).optional(),
 }).strict().refine((v) => !v.video_enabled || Object.values(v.video_urls).some(Boolean), {
   message: "Adicione pelo menos um vídeo antes de ativar.", path: ["video_urls"],
 });
@@ -49,4 +43,19 @@ export type LandingContent = z.infer<typeof landingContentSchema>;
 export function parseLandingContent(value: unknown): LandingContent {
   const parsed = landingContentSchema.safeParse(value);
   return parsed.success ? parsed.data : { video_enabled: false, video_urls: {}, showcase_slugs: [], hero_slug: undefined };
+}
+
+// Curadoria de sites por nicho — mora em app_settings.landing_niches, chave
+// separada de landing_content: deploys antigos (schema strict) ignoram o
+// valor em vez de derrubar o parse inteiro da landing.
+// nicheSlugs[lang][i] força o site do nicho i (0-3) naquele idioma.
+const nicheSlugsSchema = z.object({
+  pt: z.array(z.string().regex(/^[a-z0-9-]{2,80}$/)).max(4).optional(),
+  en: z.array(z.string().regex(/^[a-z0-9-]{2,80}$/)).max(4).optional(),
+}).strict();
+export type NicheSlugs = z.infer<typeof nicheSlugsSchema>;
+
+export function parseNicheSlugs(value: unknown): NicheSlugs {
+  const parsed = nicheSlugsSchema.safeParse(value);
+  return parsed.success ? parsed.data : {};
 }

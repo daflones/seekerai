@@ -1,6 +1,6 @@
 import "server-only";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import { parseLandingContent } from "@/lib/landing-content";
+import { parseLandingContent, parseNicheSlugs } from "@/lib/landing-content";
 import { parseLandingOverrides } from "@/lib/landing-overrides";
 
 // Índices casam com a ordem de `sites.niches` nas mensagens da landing
@@ -26,9 +26,10 @@ export async function publicLandingContent(lang: "pt" | "en" | "es" | "fr" | "de
   // Visitante fora do BR vê só sites no idioma internacional (en); a base
   // BR mantém o comportamento atual (todos os publicados, maioria pt).
   const siteLang = lang === "pt" ? null : "en";
-  const [{ data }, { data: ovRow }, { data: nicheRows }] = await Promise.all([
+  const [{ data }, { data: ovRow }, { data: niRow }, { data: nicheRows }] = await Promise.all([
     admin.from("app_settings").select("value").eq("key", "landing_content").maybeSingle(),
     admin.from("app_settings").select("value").eq("key", "landing_overrides").maybeSingle(),
+    admin.from("app_settings").select("value").eq("key", "landing_niches").maybeSingle(),
     admin.from("sites").select("slug,nome,config,leads(categoria)")
       .eq("publicado", true).order("created_at", { ascending: false }).limit(120),
   ]);
@@ -51,7 +52,7 @@ export async function publicLandingContent(lang: "pt" | "en" | "es" | "fr" | "de
 
   // Curadoria manual por nicho (admin): niche_slugs[idioma][i] sobrescreve o
   // auto-pick daquele nicho — respeitando o filtro de idioma do visitante.
-  const picks = content.niche_slugs?.[siteLang ? "en" : "pt"];
+  const picks = parseNicheSlugs(niRow?.value)[siteLang ? "en" : "pt"];
   if (picks?.some(Boolean)) {
     const { data: pickRows } = await admin.from("sites").select("slug,nome,config")
       .eq("publicado", true).in("slug", picks.filter(Boolean));
