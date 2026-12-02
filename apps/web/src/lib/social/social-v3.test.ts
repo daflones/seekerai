@@ -112,12 +112,13 @@ describe("phash — hash perceptual", () => {
 });
 
 describe("brandkit-prompts — versionamento do strategist", () => {
-  it("normalizeBrandKitVersion mapeia v1 e default v2", async () => {
+  it("normalizeBrandKitVersion mapeia v1/v2 e default v3", async () => {
     const { normalizeBrandKitVersion } = await import("./brandkit-prompts");
     expect(normalizeBrandKitVersion("v1")).toBe("v1");
     expect(normalizeBrandKitVersion("v2")).toBe("v2");
-    expect(normalizeBrandKitVersion("")).toBe("v2");
-    expect(normalizeBrandKitVersion("xyz")).toBe("v2");
+    expect(normalizeBrandKitVersion("v3")).toBe("v3");
+    expect(normalizeBrandKitVersion("")).toBe("v3");
+    expect(normalizeBrandKitVersion("xyz")).toBe("v3");
   });
 
   it("v2 exige identidade identificada, combinações contextuais e direções", async () => {
@@ -146,5 +147,56 @@ describe("brandkit-prompts — versionamento do strategist", () => {
       expect(set.has(f), f).toBe(true);
     }
     expect(set.has("General Sans")).toBe(false); // Fontshare — fora do loader
+  });
+});
+
+describe("brandkit — validação determinística", () => {
+  const base = {
+    cores: {
+      primaria: "#005C60", secundaria: "#779C94", destaque: "#B96F51",
+      fundo_claro: "#F5F0E7", fundo_escuro: "#222C2A", texto: "#222C2A",
+    },
+    fontes: { titulo: "Cormorant Garamond", texto: "Manrope" },
+    direcao_arte: { fazer: ["tipografia hierarquizada"], evitar: ["selo sem função"], fotografia: "luz natural plausível" },
+    combinacoes: [
+      { contexto: "clara", fundo: "#F5F0E7", titulos: "#005C60", textos: "#222C2A", destaque: "#B96F51" },
+    ],
+  };
+
+  it("kit bem formado não gera issues", async () => {
+    const { validateBrandKit } = await import("./brandkit-prompts");
+    expect(validateBrandKit(base)).toEqual([]);
+  });
+
+  it("detecta hex inválido, cor fora da paleta, contraste baixo, fonte desconhecida", async () => {
+    const { validateBrandKit } = await import("./brandkit-prompts");
+    const bad = JSON.parse(JSON.stringify(base)) as Record<string, unknown>;
+    (bad.cores as Record<string, unknown>).primaria = "vermelho";
+    bad.combinacoes = [
+      { fundo: "#111111", titulos: "#121212", destaque: "#FF00FF" },
+    ];
+    bad.fontes = { titulo: "Comic Sans", texto: "Manrope" };
+    const issues = validateBrandKit(bad);
+    const campos = issues.map((i) => i.campo + i.problema).join("|");
+    expect(campos).toContain("cores.primaria");
+    expect(campos).toContain("contraste");
+    expect(campos).toContain("fora da paleta");
+    expect(campos).toContain("allowlist");
+  });
+
+  it("flaga laranja saturado demais e cena de publicação na identidade", async () => {
+    const { validateBrandKit } = await import("./brandkit-prompts");
+    const bad = JSON.parse(JSON.stringify(base)) as Record<string, unknown>;
+    (bad.cores as Record<string, unknown>).destaque = "#FF7F00"; // o "coral" laranja do V6
+    (bad.direcao_arte as Record<string, unknown>).fotografia = "prato centralizado com pôr do sol e violão ao fundo";
+    const issues = validateBrandKit(bad);
+    expect(issues.some((i) => i.problema.includes("saturad"))).toBe(true);
+    expect(issues.some((i) => i.problema.includes("publicação"))).toBe(true);
+  });
+
+  it("contrastRatio: preto×branco = 21, iguais = 1", async () => {
+    const { contrastRatio } = await import("./brandkit-prompts");
+    expect(contrastRatio("#000000", "#ffffff")).toBeCloseTo(21, 0);
+    expect(contrastRatio("#FFFFFF", "#FFFFFF")).toBeCloseTo(1, 5);
   });
 });

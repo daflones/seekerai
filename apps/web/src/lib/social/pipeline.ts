@@ -16,7 +16,7 @@ import { canvasSize, checkArt, fallbackSpec, sanitizeSpec, sniffImageMime, type 
 import { editArtImage, genArtImage, IMG_TIERS, layerizeArt, parseReview, parseReviewV3, reviewPrompt, reviewPromptV3, type ArtMode } from "./artgen";
 import { ANTI_UI_RULES, DESIGN_DOCTRINE, languagesMenu, PALETTE_DOCTRINE, PHOTO_DIRECTION, PHOTO_REALISM, REF_PRIORITY_DOCTRINE, TEXT_DENSITY_DOCTRINE, TYPO_DIRECTION, TYPO_PRO_DOCTRINE, VERACITY_RULES } from "./artstyles";
 import { adSystemV1, adSystemV3, normalizePromptVersion } from "./artprompts";
-import { BRANDKIT_SYSTEM_V1, BRANDKIT_SYSTEM_V2, normalizeBrandKitVersion } from "./brandkit-prompts";
+import { BRANDKIT_SYSTEM_V1, BRANDKIT_SYSTEM_V2, BRANDKIT_SYSTEM_V3, normalizeBrandKitVersion, validateBrandKit } from "./brandkit-prompts";
 import { slideElement } from "./render";
 import { loadArtFonts } from "./fonts";
 import { compositeLogoOnArt, discoverBrandLogo, extractPaletteLocal, getWorkspaceLogo } from "./logo";
@@ -515,12 +515,17 @@ export async function runBrandKitJob(jobId: string): Promise<void> {
     // Strategist versionado — v2 = diretor de branding sênior (sistema de
     // identidade); v1 preservado para rollback via app_settings.
     const bkV = normalizeBrandKitVersion(await getSetting("social_brandkit_v", "v2"));
-    const system = bkV === "v1" ? BRANDKIT_SYSTEM_V1 : BRANDKIT_SYSTEM_V2;
+    const system = bkV === "v1" ? BRANDKIT_SYSTEM_V1
+      : bkV === "v2" ? BRANDKIT_SYSTEM_V2 : BRANDKIT_SYSTEM_V3;
 
     const res = await chatText({ system, user, maxTokens: 2800, prefer: "groq" });
     const kit = parseJson(res?.content);
     if (!kit?.cores) throw new Error("A identidade não saiu no formato esperado — tente novamente.");
     kit.schema_v = bkV;
+    // Validação determinística da identidade (hex, contraste WCAG,
+    // combos ⊆ paleta, fontes, preenchimento, armadilhas de publicação).
+    const validacao = validateBrandKit(kit);
+    if (validacao.length) kit._validacao = validacao;
     // Registro do arquivo real da marca no kit — a UI mostra a seção
     // "Logotipo da marca" e o pipeline aplica esse arquivo nas artes.
     kit.logo = {

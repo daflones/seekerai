@@ -1303,7 +1303,7 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
                             </div>
                             <div className="so-logoapp so-logoapp-checker">
                               <img src={logoInfo.url} alt={ws.nome} className="so-logoimg" />
-                              <em>alpha</em>
+                              <em>{logoInfo.meta.tem_alpha === true ? "α" : "sem-α"}</em>
                             </div>
                           </div>
                           <p className="so-muted">
@@ -1407,16 +1407,34 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
                       </ul>
                     </section>
 
-                    {/* Moodboard */}
+                    {/* Moodboard — referências REAIS do negócio (as demos
+                        de cor/tipografia/composição vivem nas seções de
+                        paleta, combinações e tipografia acima) */}
                     {moodImgs.length > 0 && (
                       <section className="so-c so-mood">
-                        <h4><ImagePlus size={14} /> {t.moodLbl}<span className="so-tag">{t.moodSub}</span></h4>
+                        <h4><ImagePlus size={14} /> {t.moodLbl}<span className="so-tag">{t.moodReal ?? "referências reais do negócio"}</span></h4>
                         <div className="so-moodgrid">
                           {moodImgs.map((u, i) => (
                             // eslint-disable-next-line @next/next/no-img-element
                             <img key={i} src={u} alt="" loading="lazy" />
                           ))}
                         </div>
+                        {typeof (kit.kit.moodboard as Record<string, unknown> | undefined)?.direcao_visual === "string" && (
+                          <p className="so-muted">{String((kit.kit.moodboard as Record<string, unknown>).direcao_visual)}</p>
+                        )}
+                      </section>
+                    )}
+
+                    {/* Validação determinística do kit (hex, contraste,
+                        paleta, fontes, armadilhas) — sem IA */}
+                    {Array.isArray(kit.kit._validacao) && (kit.kit._validacao as { campo: string; problema: string }[]).length > 0 && (
+                      <section className="so-c so-mood">
+                        <h4><AlertTriangle size={14} /> {t.kValid ?? "Verificações do guia"}</h4>
+                        <ul className="so-xlist">
+                          {(kit.kit._validacao as { campo: string; problema: string }[]).slice(0, 8).map((v, i) => (
+                            <li key={i}><AlertTriangle size={12} /> <code>{v.campo}</code> — {v.problema}</li>
+                          ))}
+                        </ul>
                       </section>
                     )}
 
@@ -1425,17 +1443,30 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
                       <h4><Check size={14} /> {t.doDont}<span className="so-tag">{t.doDontSub}</span></h4>
                       <div className="so-two">
                         <div className="so-mini">
+                          <em className="ok">✓ {t.fazerLbl} · {t.designLbl ?? "design"}</em>
+                          <ul className="so-checklist">
+                            {(Array.isArray(kitDa?.fazer) ? (kitDa.fazer as unknown[]) : []).slice(0, 6).map((x, i) => (
+                              <li key={i}><Check size={12} /> {String(x)}</li>
+                            ))}
+                          </ul>
                           <em className="ok">✓ {t.fazerLbl} · {t.inToneLbl}</em>
                           <ul className="so-checklist">
-                            {(Array.isArray(kitTom?.exemplos) ? (kitTom.exemplos as unknown[]) : []).slice(0, 5).map((x, i) => (
+                            {(Array.isArray(kitTom?.fazer) ? (kitTom.fazer as unknown[])
+                              : Array.isArray(kitTom?.exemplos) ? (kitTom.exemplos as unknown[]) : []).slice(0, 4).map((x, i) => (
                               <li key={i}><Check size={12} /> {String(x)}</li>
                             ))}
                           </ul>
                         </div>
                         <div className="so-mini">
-                          <em className="warn">✕ {t.evitarLbl}</em>
+                          <em className="warn">✕ {t.evitarLbl} · {t.designLbl ?? "design"}</em>
                           <ul className="so-xlist">
-                            {(Array.isArray(kitTom?.evitar) ? (kitTom.evitar as unknown[]) : []).slice(0, 5).map((x, i) => (
+                            {(Array.isArray(kitDa?.evitar) ? (kitDa.evitar as unknown[]) : []).slice(0, 6).map((x, i) => (
+                              <li key={i}><X size={12} /> {String(x)}</li>
+                            ))}
+                          </ul>
+                          <em className="warn">✕ {t.evitarLbl} · {t.inToneLbl}</em>
+                          <ul className="so-xlist">
+                            {(Array.isArray(kitTom?.evitar) ? (kitTom.evitar as unknown[]) : []).slice(0, 4).map((x, i) => (
                               <li key={i}><X size={12} /> {String(x)}</li>
                             ))}
                           </ul>
