@@ -238,3 +238,54 @@ describe("repairKitCores — referências estáveis por papel", () => {
     expect(issues.filter((i) => i.sev === "critico")).toEqual([]);
   });
 });
+
+describe("buildPalette — builder OKLCH (intenção → HEX)", () => {
+  const hexc = (h: string) => h as `#${string}`;
+  it("âncora teal do Dumare → fundo escuro escuro DE FATO, sem Flat-UI", async () => {
+    const { buildPalette } = await import("./color-builder");
+    const { oklch } = await import("./color-kit");
+    const { cores, auxiliares } = buildPalette({
+      ancora: "#00b2a9", estrategia: "analoga", intensidade: "media",
+    });
+    // fundo_escuro é escuro de verdade e da família teal — nunca #4CAF50
+    const fe = oklch(cores.fundo_escuro);
+    expect(fe[0]).toBeLessThan(0.35);
+    expect(fe[2]).toBeGreaterThan(160); expect(fe[2]).toBeLessThan(230); // matiz teal
+    expect(cores.fundo_escuro).not.toBe("#4caf50");
+    // fundo_claro claro, texto escuro contrastante
+    expect(oklch(cores.fundo_claro)[0]).toBeGreaterThan(0.9);
+    expect(oklch(cores.texto)[0]).toBeLessThan(0.35);
+    // primária preserva o MATIZ da âncora (~195°), não o amadorismo
+    const ph = oklch(cores.primaria)[2];
+    expect(ph).toBeGreaterThan(180); expect(ph).toBeLessThan(210);
+    // nada de cores canônicas de biblioteca de UI
+    const all = [...Object.values(cores), ...auxiliares].map(hexc);
+    for (const flat of ["#4caf50", "#ff5722", "#ff6347", "#1abc9c", "#2196f3", "#ff8c00", "#6b8e23"]) {
+      expect(all).not.toContain(flat);
+    }
+  });
+  it("materializeProposal: modelo entrega intenção, cores nascem construídas", async () => {
+    const { materializeProposal } = await import("./color-builder");
+    const { perceptualIssues } = await import("./color-kit");
+    const { proposta, construida } = materializeProposal({
+      nome: "Sofisticação Introspectiva", conceito: "teal profundo × contraste quente",
+      ancora: "#27b9a7", acento: null, estrategia: "profunda", intensidade: "contida",
+      combinacoes: [{ fundo: "fundo_escuro", titulos: "fundo_claro", textos: "fundo_claro", destaque: null }],
+    });
+    expect(construida).toBe(true);
+    const pal = (proposta.cores ?? {}) as Record<string, string>;
+    expect(pal.primaria).toMatch(/^#[0-9a-f]{6}$/);
+    expect(pal.destaque).toBeUndefined(); // acento:null → sem acento
+    // paleta construída não dispara achados perceptuais
+    expect(perceptualIssues(pal)).toEqual([]);
+  });
+  it("sem âncora válida → não constrói (preserva proposta)", async () => {
+    const { materializeProposal } = await import("./color-builder");
+    const p = { nome: "x", cores: { primaria: "#112233" } };
+    const { proposta, construida } = materializeProposal({ ...p });
+    expect(construida).toBe(true); // ancora cai p/ cores.primaria
+    const bad = materializeProposal({ nome: "y" });
+    expect(bad.construida).toBe(false);
+    expect(bad.proposta).toEqual({ nome: "y" });
+  });
+});

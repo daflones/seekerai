@@ -21,6 +21,7 @@ import { BRANDKIT_SYSTEM_V1, BRANDKIT_SYSTEM_V2, BRANDKIT_SYSTEM_V3, BRANDKIT_SY
 import { copyElementos, type CopyElemento } from "./copy-elementos";
 import { typoDigestForAD } from "./typography-kit";
 import { colorDigestForAD, normalizeKitCores, repairKitCores } from "./color-kit";
+import { materializeProposal } from "./color-builder";
 import { renderTypoSpecimen } from "./typo-specimens";
 import { slideElement } from "./render";
 import { loadArtFonts } from "./fonts";
@@ -538,11 +539,19 @@ export async function runBrandKitJob(jobId: string): Promise<void> {
     kit.fontes = normalizeKitFonts(rec(kit.fontes) ? kit.fontes as Record<string, unknown> : {}, "geracao");
     // v4: mesma derivação para cores — campos legados vêm da proposta
     // cromática vigente (selecionada > recomendada).
+    // Builder OKLCH: o modelo entrega INTENÇÃO (âncora/estrategia/acento/
+    // intensidade/neutro) e os HEX são construídos — impossível emitir
+    // cor "de biblioteca de UI" tirada da memória.
+    const kc = rec(kit.cores) ? kit.cores as Record<string, unknown> : {};
+    if (Array.isArray(kc.propostas)) {
+      kc.propostas = (kc.propostas as Record<string, unknown>[])
+        .map((pp) => materializeProposal(pp).proposta);
+    }
     // Reparo determinístico seguro ANTES de derivar os campos legados —
     // a normalização lê a proposta já corrigida (HEX inválido, função
     // semântica, combo fora da paleta); correções registradas, nunca
     // silenciosas.
-    const reparo = repairKitCores(rec(kit.cores) ? kit.cores as Record<string, unknown> : {});
+    const reparo = repairKitCores(kc);
     kit.cores = normalizeKitCores(reparo.cores);
     if (reparo.fixes.length) kit._reparos = reparo.fixes; else delete kit._reparos;
     // Validação determinística da identidade (hex, contraste WCAG,
@@ -688,6 +697,10 @@ export async function runColorJob(jobId: string): Promise<void> {
     base.historico = coresAtual.historico;
     base.cores_identificadas = coresAtual.cores_identificadas;
     base.nomes = coresAtual.nomes;
+    if (Array.isArray(base.propostas)) {
+      base.propostas = (base.propostas as Record<string, unknown>[])
+        .map((pp) => materializeProposal(pp).proposta);
+    }
     const reparo = repairKitCores(base);
     kit.cores = normalizeKitCores(reparo.cores);
     if (reparo.fixes.length) kit._reparos = reparo.fixes; else delete kit._reparos;
