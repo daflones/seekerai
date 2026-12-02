@@ -84,8 +84,9 @@ describe("TypoStudio — renderização das propostas (fixture V9)", () => {
     expect(html).toContain("em uso");
     // previews usam as fontes reais via fontFamily
     expect(html).toContain('font-family:&quot;Cormorant Garamond&quot;');
-    // linha de chamada comercial presente nos specimens
-    expect(html).toContain("Saiba mais");
+    // linha de chamada comercial presente nos specimens (CTA do nicho:
+    // "Quiosque" casa o dicionário gastronômico → "Conheça a casa")
+    expect(html).toContain("Conheça a casa");
     // histórico exibido
     expect(html).toContain("geracao");
   });

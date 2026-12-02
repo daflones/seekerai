@@ -6,6 +6,7 @@ import "server-only";
 // carregadas (o Art Director escolhe entre elas).
 
 import { ART_FONTS } from "./fonts-list";
+import { fontSpec } from "./typography-catalog";
 
 export { ART_FONTS };
 export type { ArtFont } from "./fonts-list";
@@ -21,9 +22,13 @@ interface LoadedFont { name: string; data: ArrayBuffer; weight: 400 | 500 | 600 
 
 const cache = new Map<string, Promise<LoadedFont[]>>();
 
-/** Pede o CSS da família com UA antigo → Google devolve URLs .ttf. */
+/** Pede o CSS da família com UA antigo → Google devolve URLs .ttf.
+ *  Pesos por família conforme o catálogo curado (auditado no css2) —
+ *  pedir um peso inexistente derruba a URL inteira com HTTP 400. */
 async function fetchFamily(name: string): Promise<LoadedFont[]> {
-  const weights = [400, 700, 800];
+  const weights = fontSpec(name)?.pesos_editor.length
+    ? fontSpec(name)!.pesos_editor
+    : [400, 700];
   const q = `family=${encodeURIComponent(name)}:wght@${weights.join(";")}`;
   const css = await fetch(`https://fonts.googleapis.com/css2?${q}&display=swap`, {
     headers: { "User-Agent": "Mozilla/5.0 (Windows NT 6.1) AppleWebKit/537.36" },

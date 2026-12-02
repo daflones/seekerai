@@ -21,7 +21,7 @@ describe("typography-catalog — integridade do catálogo", () => {
       expect(f.licenca).toBe("OFL");
       // pesos do editor ⊆ pesos da família e ⊆ {400,700,800} (loader)
       for (const w of f.pesos_editor) {
-        expect([400, 700, 800], `${f.nome} peso ${w} não carregável`).toContain(w);
+        expect([400, 500, 600, 700, 800], `${f.nome} peso ${w} não carregável`).toContain(w);
         expect(f.pesos_familia, `${f.nome} não oferece ${w}`).toContain(w);
       }
     }
@@ -204,5 +204,62 @@ describe("validateBrandKit — regras tipográficas v4", () => {
     (bad.fontes as Record<string, unknown>).recomendada = 7;
     const issues = validateBrandKit(bad);
     expect(issues.some((i) => i.campo === "fontes.recomendada")).toBe(true);
+  });
+});
+
+describe("typography-kit — sistema por função (parse/format)", () => {
+  it("parseia spec real do V9 (fam/peso/estilo/entrelinha/tracking/caixa)", async () => {
+    const { parseSysSpec } = await import("./typography-kit");
+    const s = parseSysSpec("Cormorant Garamond/700/normal/1.2/0.05/caixa");
+    expect(s).toEqual({
+      familia: "Cormorant Garamond", peso: "700", estilo: "normal",
+      entrelinha: "1.2", tracking: "0.05", caixa: "caixa",
+    });
+  });
+
+  it("tolera 'italic' e campos faltando; round-trip via format", async () => {
+    const { parseSysSpec, formatSysSpec } = await import("./typography-kit");
+    const s = parseSysSpec("Manrope/400/italic/1.5");
+    expect(s?.estilo).toBe("itálico");
+    expect(s?.tracking).toBe("0");
+    expect(s?.caixa).toBe("normal");
+    expect(formatSysSpec(s!)).toBe("Manrope/400/itálico/1.5/0/normal");
+    expect(parseSysSpec("texto solto sem barras")).toBeNull();
+  });
+});
+
+describe("typography-kit — contraste dos previews (bestInk/bestAccent)", () => {
+  it("fundo claro → tinta escura; fundo escuro → tinta clara", async () => {
+    const { bestInk, contrastRatio } = await import("./typography-kit");
+    const inkC = bestInk("#f6f2ea", ["#212121"]);
+    const inkE = bestInk("#10312e", ["#212121"]);
+    expect(contrastRatio("#f6f2ea", inkC)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio("#10312e", inkE)).toBeGreaterThanOrEqual(4.5);
+    expect(inkE).not.toBe("#212121"); // paleta ilegível → neutro claro
+  });
+
+  it("prefere cor da paleta quando ela já é legível", async () => {
+    const { bestInk } = await import("./typography-kit");
+    expect(bestInk("#f6f2ea", ["#212121", "#06776a"])).toBe("#212121");
+  });
+
+  it("acento escolhe a cor da paleta mais legível sobre o fundo", async () => {
+    const { bestAccent, contrastRatio } = await import("./typography-kit");
+    const a = bestAccent("#10312e", ["#06776a", "#f2a65a"]);
+    expect(contrastRatio("#10312e", a)).toBeGreaterThanOrEqual(
+      contrastRatio("#10312e", "#06776a"));
+  });
+});
+
+describe("typography-kit — textos demonstrativos por nicho", () => {
+  it("gastronomia/praia → textos de mesa/mar", async () => {
+    const { demoTexts } = await import("./typography-kit");
+    const d = demoTexts("Quiosque Dumare restaurante frutos do mar praia");
+    expect(d.cta).not.toBe("Saiba mais");
+    expect(d.display.length).toBeGreaterThan(10);
+  });
+  it("nicho desconhecido → fallback neutro", async () => {
+    const { demoTexts } = await import("./typography-kit");
+    expect(demoTexts("xyz 123").cta).toBe("Saiba mais");
   });
 });

@@ -1272,6 +1272,9 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
                       <h4><Type size={14} /> {t.typoLbl}<span className="so-tag">{t.typoSub}</span></h4>
                       <TypoStudio
                         fontes={kitFontes} cores={kitCores} marca={ws.nome} busy={busy}
+                        contexto={[kit.kit.posicionamento, kit.kit.publico_alvo, kit.kit.conceito,
+                          ...(Array.isArray(kit.kit.keywords) ? kit.kit.keywords : [])]
+                          .filter((x): x is string => typeof x === "string").join(" ")}
                         t={t as unknown as Record<string, string>}
                         onSave={(fontes) => void patchKitBlock("fontes", fontes)}
                         onGenAlts={() => kit && void startJob("/api/social/brandkit", {

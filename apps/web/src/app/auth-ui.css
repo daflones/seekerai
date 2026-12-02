@@ -2097,6 +2097,25 @@ button.so-mini:disabled { opacity: .45; cursor: default; }
 .so-tspec-c { font-size: 10px; text-transform: uppercase; letter-spacing: .14em;
   border: 1px solid currentColor; border-radius: 999px; padding: 3px 11px;
   margin-top: 5px; opacity: .92; }
+
+/* sistema tipográfico editável */
+.so-tsys { margin-top: 6px; }
+.so-tsys-head, .so-tsys-row {
+  display: grid; gap: 6px; align-items: center;
+  grid-template-columns: minmax(88px, auto) minmax(120px, 1.4fr) 74px minmax(96px, 1fr) 74px 74px minmax(92px, 1fr);
+}
+.so-tsys-head { margin: 8px 0 4px; }
+.so-tsys-head em, .so-tsys-row > em {
+  font-style: normal; font-size: 9.5px; text-transform: uppercase;
+  letter-spacing: .08em; color: var(--fg2, #b9a8cf);
+}
+.so-tsys-row { margin-bottom: 4px; }
+.so-tsys-row > em { color: var(--white); text-transform: none; letter-spacing: 0; font-size: 11px; }
+.so-minisel.so-num { width: 100%; min-width: 0; }
+@media (max-width: 720px) {
+  .so-tsys-head { display: none; }
+  .so-tsys-row { grid-template-columns: 1fr 1fr; }
+}
 .so-tlab { display: flex; flex-direction: column; gap: 10px; }
 .so-tlab-ctl { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: end; }
 .so-lab {
