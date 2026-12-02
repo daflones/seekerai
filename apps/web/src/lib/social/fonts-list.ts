@@ -1,21 +1,10 @@
-// Famílias tipográficas disponíveis no Social Studio — mesma allowlist
-// usada pelo loader TTF do render (server) e pelo editor (client).
+// Famílias tipográficas disponíveis no Social Studio — a allowlist é
+// derivada do catálogo curado (typography-catalog.ts), mesma lista usada
+// pelo loader TTF do render (server) e pelo editor (client).
+// "General Sans" (Fontshare) segue fora — o loader só baixa Google Fonts.
 
-export const ART_FONTS = [
-  // editorial / sofisticado
-  "Cormorant Garamond", "Bodoni Moda", "DM Serif Display",
-  "Libre Caslon Display",
-  "Playfair Display", "Libre Baskerville", "Lora", "Merriweather",
-  // contemporâneo / tecnológico
-  "Manrope", "Space Grotesk", "Plus Jakarta Sans", "Sora", "Outfit",
-  "Inter", "DM Sans", "Urbanist", "Figtree",
-  // comercial / expressivo
-  "Archivo", "Barlow", "Oswald", "Anton", "Bebas Neue",
-  "Roboto Condensed", "Montserrat", "Poppins", "Nunito", "Raleway",
-  // institucional
-  "Work Sans", "IBM Plex Sans", "Source Sans 3",
-  // nota: "General Sans" (Fontshare) fica fora — fora do Google Fonts,
-  // o loader TTF só baixa do Google Fonts.
-] as const;
+import { CATALOG_FONT_NAMES } from "./typography-catalog";
 
-export type ArtFont = (typeof ART_FONTS)[number];
+export const ART_FONTS = CATALOG_FONT_NAMES;
+
+export type ArtFont = string;

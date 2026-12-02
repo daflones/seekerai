@@ -17,9 +17,9 @@ import {
 import type { Messages } from "@/lib/i18n/messages";
 import type { Lang, Locale } from "@/lib/i18n/shared";
 import type { ArtSpec } from "@/lib/social/layers";
-import { ART_FONTS } from "@/lib/social/fonts-list";
 import { SocialEditor } from "./social-editor";
 import { RefPicker, type PostRef, type RefSources } from "./social-ref-picker";
+import { TypoStudio } from "./social-typo";
 import { isCreditsError, OutOfCredits } from "./out-of-credits";
 import { UpgradeModal } from "./upgrade-modal";
 
@@ -507,6 +507,19 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
       cur = cur[k] as Record<string, unknown>;
     }
     cur[path[path.length - 1]] = value;
+    await fetch("/api/social/brandkit", {
+      method: "PATCH", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: kit.id, kit: next }),
+    });
+    if (wsId) void loadDetail(wsId);
+  }
+
+  /** Persiste um bloco inteiro do kit (ex.: `fontes` do TypoStudio)
+   * num único PATCH — sem regenerar o guia. */
+  async function patchKitBlock(key: string, value: unknown) {
+    if (!kit) return;
+    const next = JSON.parse(JSON.stringify(kit.kit)) as Record<string, unknown>;
+    next[key] = value;
     await fetch("/api/social/brandkit", {
       method: "PATCH", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id: kit.id, kit: next }),
@@ -1233,32 +1246,19 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
                       {typeof kitCores?.uso === "string" && <p className="so-muted">{kitCores.uso}</p>}
                     </section>
 
-                    {/* Tipografia */}
+                    {/* Tipografia — Typography Studio: propostas do
+                        strategist com previews nas fontes reais +
+                        laboratório interativo (zero API). */}
                     <section className="so-c">
                       <h4><Type size={14} /> {t.typoLbl}<span className="so-tag">{t.typoSub}</span></h4>
-                      <div className="so-fonts">
-                        <div className="so-font">
-                          <span className="so-aa" style={{ fontFamily: `"${String(kitFontes?.titulo ?? "Montserrat")}", sans-serif` }}>Aa</span>
-                          <div>
-                            <select className="so-minisel" value={String(kitFontes?.titulo ?? "Montserrat")}
-                              onChange={(e) => void patchKitField(["fontes", "titulo"], e.target.value)}>
-                              {ART_FONTS.map((f) => <option key={f} value={f}>{f}</option>)}
-                            </select>
-                            <em>{t.titlesLbl}</em>
-                          </div>
-                        </div>
-                        <div className="so-font">
-                          <span className="so-aa sm" style={{ fontFamily: `"${String(kitFontes?.texto ?? "Inter")}", sans-serif` }}>Aa</span>
-                          <div>
-                            <select className="so-minisel" value={String(kitFontes?.texto ?? "Inter")}
-                              onChange={(e) => void patchKitField(["fontes", "texto"], e.target.value)}>
-                              {ART_FONTS.map((f) => <option key={f} value={f}>{f}</option>)}
-                            </select>
-                            <em>{t.textsLbl}</em>
-                          </div>
-                        </div>
-                      </div>
-                      {typeof kitFontes?.hierarquia === "string" && <p className="so-muted">{kitFontes.hierarquia}</p>}
+                      <TypoStudio
+                        fontes={kitFontes} cores={kitCores} marca={ws.nome} busy={busy}
+                        t={t as unknown as Record<string, string>}
+                        onSave={(fontes) => void patchKitBlock("fontes", fontes)}
+                        onGenAlts={() => kit && void startJob("/api/social/brandkit", {
+                          workspaceId: ws.id, kitId: kit.id, acao: "typo",
+                        })}
+                      />
                     </section>
 
                     {/* Resumo da identidade */}

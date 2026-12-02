@@ -16,7 +16,7 @@ import { canvasSize, checkArt, fallbackSpec, sanitizeSpec, sniffImageMime, type 
 import { editArtImage, genArtImage, IMG_TIERS, layerizeArt, parseReview, parseReviewV3, reviewPrompt, reviewPromptV3, type ArtMode } from "./artgen";
 import { ANTI_UI_RULES, DESIGN_DOCTRINE, languagesMenu, PALETTE_DOCTRINE, PHOTO_DIRECTION, PHOTO_REALISM, REF_PRIORITY_DOCTRINE, TEXT_DENSITY_DOCTRINE, TYPO_DIRECTION, TYPO_PRO_DOCTRINE, VERACITY_RULES } from "./artstyles";
 import { adSystemV1, adSystemV3, normalizePromptVersion } from "./artprompts";
-import { BRANDKIT_SYSTEM_V1, BRANDKIT_SYSTEM_V2, BRANDKIT_SYSTEM_V3, normalizeBrandKitVersion, validateBrandKit } from "./brandkit-prompts";
+import { BRANDKIT_SYSTEM_V1, BRANDKIT_SYSTEM_V2, BRANDKIT_SYSTEM_V3, BRANDKIT_SYSTEM_V4, TYPO_ALTS_SYSTEM, normalizeBrandKitVersion, normalizeKitFonts, validateBrandKit } from "./brandkit-prompts";
 import { slideElement } from "./render";
 import { loadArtFonts } from "./fonts";
 import { compositeLogoOnArt, discoverBrandLogo, extractPaletteLocal, getWorkspaceLogo } from "./logo";
@@ -512,16 +512,20 @@ export async function runBrandKitJob(jobId: string): Promise<void> {
       "consistente (paleta_observada), refine-a em vez de substituir.",
     ].filter(Boolean).join("\n");
 
-    // Strategist versionado — v2 = diretor de branding sênior (sistema de
-    // identidade); v1 preservado para rollback via app_settings.
-    const bkV = normalizeBrandKitVersion(await getSetting("social_brandkit_v", "v2"));
+    // Strategist versionado — v4 = inteligência tipográfica curada (3
+    // propostas + sistema completo); v1-v3 preservados p/ rollback.
+    const bkV = normalizeBrandKitVersion(await getSetting("social_brandkit_v", "v4"));
     const system = bkV === "v1" ? BRANDKIT_SYSTEM_V1
-      : bkV === "v2" ? BRANDKIT_SYSTEM_V2 : BRANDKIT_SYSTEM_V3;
+      : bkV === "v2" ? BRANDKIT_SYSTEM_V2
+      : bkV === "v3" ? BRANDKIT_SYSTEM_V3 : BRANDKIT_SYSTEM_V4;
 
-    const res = await chatText({ system, user, maxTokens: 4600, prefer: "groq" });
+    const res = await chatText({ system, user, maxTokens: 6500, prefer: "groq" });
     const kit = parseJson(res?.content);
     if (!kit?.cores) throw new Error("A identidade não saiu no formato esperado — tente novamente.");
     kit.schema_v = bkV;
+    // v4: deriva os campos legados (titulo/texto/pesos...) da proposta
+    // vigente — mantém UI e diretor de arte compatíveis.
+    kit.fontes = normalizeKitFonts(rec(kit.fontes) ? kit.fontes as Record<string, unknown> : {}, "geracao");
     // Validação determinística da identidade (hex, contraste WCAG,
     // combos ⊆ paleta, fontes, preenchimento, armadilhas de publicação).
     const validacao = validateBrandKit(kit);
@@ -553,6 +557,64 @@ export async function runBrandKitJob(jobId: string): Promise<void> {
     await jobDone(admin, jobId, { brandKitId: row.id, versao: row.versao }, res!.modelo);
   } catch (e) {
     await jobError(admin, jobId, e instanceof Error ? e.message : "Falha ao gerar a identidade.");
+  }
+}
+
+// ── Etapa 2b — Alternativas tipográficas (ação sob demanda) ──
+// Só atualiza `fontes.propostas`/`recomendada`/`selecionada` de UM kit
+// — paleta, logo, tom e demais seções ficam intocadas.
+
+export async function runTypoJob(jobId: string): Promise<void> {
+  const admin = createSupabaseAdminClient();
+  const { data: job } = await admin.from("social_jobs").select("*").eq("id", jobId).maybeSingle();
+  if (!job || job.status !== "running") return;
+  try {
+    await report(admin, jobId, 20, "Carregando o guia atual");
+    const input = (job.input ?? {}) as Record<string, unknown>;
+    const kitId = s(input.kitId, 80);
+    const ctx = await loadContext(admin, String(job.workspace_id), String(job.user_id));
+    if (!ctx) throw new Error("Espaço de trabalho não encontrado.");
+    const { workspace: ws, diag, lead } = ctx;
+    const { data: row } = await admin.from("brand_kits").select("id,kit")
+      .eq("id", kitId).eq("workspace_id", ws.id).eq("user_id", job.user_id).maybeSingle();
+    if (!row?.kit) throw new Error("Guia não encontrado.");
+    const kit = row.kit as Record<string, unknown>;
+    const fontesAtual = rec(kit.fontes) ? kit.fontes as Record<string, unknown> : {};
+
+    await report(admin, jobId, 45, "Criando direções tipográficas");
+    const user = [
+      `ESTABELECIMENTO: ${s(ws.nome, 160)} — ${s(lead?.categoria ?? diag?.nicho, 120)}`,
+      diag ? `DIAGNÓSTICO:\n${JSON.stringify(diag).slice(0, 4000)}` : "",
+      `POSICIONAMENTO: ${s(kit.posicionamento, 240)}`,
+      Array.isArray(kit.personalidade) ? `PERSONALIDADE: ${(kit.personalidade as unknown[]).map(String).join(", ")}` : "",
+      `IDENTIDADE TIPOGRÁFICA VIGENTE: ${JSON.stringify(fontesAtual).slice(0, 1500)}`,
+      s(input.instrucoes, 600) ? `ORIENTAÇÃO DO USUÁRIO: ${s(input.instrucoes, 600)}` : "",
+      "Gere 3 NOVAS direções tipográficas distintas entre si e diferentes",
+      "das famílias vigentes quando fizer sentido — mas a melhor resposta",
+      "para a marca pode repetir uma família já aprovada.",
+    ].filter(Boolean).join("\n");
+
+    const res = await chatText({ system: TYPO_ALTS_SYSTEM, user, maxTokens: 3200, prefer: "groq" });
+    const parsed = parseJson(res?.content);
+    if (!parsed || !Array.isArray(parsed.propostas) || !(parsed.propostas as unknown[]).length) {
+      throw new Error("As alternativas não saíram no formato esperado — tente novamente.");
+    }
+
+    // Substitui o bloco de propostas, preservando histórico e o restante
+    // do kit; a seleção volta a apontar para a nova recomendada.
+    const base = { ...fontesAtual, ...parsed };
+    delete base.selecionada;
+    base.historico = fontesAtual.historico;
+    kit.fontes = normalizeKitFonts(base, "alternativas");
+    const validacao = validateBrandKit(kit);
+    if (validacao.length) kit._validacao = validacao; else delete kit._validacao;
+
+    await report(admin, jobId, 80, "Salvando as alternativas");
+    const { error } = await admin.from("brand_kits").update({ kit }).eq("id", row.id);
+    if (error) throw new Error("Falha ao salvar as alternativas.");
+    await jobDone(admin, jobId, { kitId: row.id }, res!.modelo);
+  } catch (e) {
+    await jobError(admin, jobId, e instanceof Error ? e.message : "Falha ao gerar alternativas.");
   }
 }
 

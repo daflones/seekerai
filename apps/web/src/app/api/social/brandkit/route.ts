@@ -5,14 +5,17 @@ import { allowedOrigin } from "@/lib/auth/validation";
 import { authRateLimit } from "@/lib/auth/rate-limit";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { BillingError, reserveCredits, startJob } from "@/lib/social/jobs";
-import { runBrandKitJob } from "@/lib/social/pipeline";
+import { runBrandKitJob, runTypoJob } from "@/lib/social/pipeline";
 
-// Brand Kit: POST gera uma nova versão via IA; PATCH edita campos,
-// aprova (vira referência das futuras criações) ou arquiva versões.
+// Brand Kit: POST gera uma nova versão via IA (ou, com acao:"typo",
+// só novas alternativas tipográficas de um kit existente);
+// PATCH edita campos, aprova (vira referência) ou arquiva versões.
 
 const postSchema = z.object({
   workspaceId: z.string().uuid(),
   instrucoes: z.string().max(800).optional(),
+  acao: z.enum(["typo"]).optional(),
+  kitId: z.string().uuid().optional(),
 });
 
 const patchSchema = z.object({
@@ -39,12 +42,17 @@ export async function POST(request: NextRequest) {
   const { data: ws } = await admin.from("social_workspaces").select("id")
     .eq("id", parsed.data.workspaceId).eq("user_id", session.user.id).maybeSingle();
   if (!ws) return NextResponse.json({ error: "Espaço não encontrado." }, { status: 404 });
+  if (parsed.data.acao === "typo" && !parsed.data.kitId) {
+    return NextResponse.json({ error: "Guia não informado." }, { status: 400 });
+  }
 
   const requestRef = crypto.randomUUID();
+  const action = parsed.data.acao === "typo" ? "social_typo" : "social_brandkit";
+  const businessRef = parsed.data.acao === "typo"
+    ? `${parsed.data.workspaceId}:${parsed.data.kitId}` : parsed.data.workspaceId;
   try {
     await reserveCredits(admin, {
-      userId: session.user.id, action: "social_brandkit",
-      businessRef: parsed.data.workspaceId, requestRef,
+      userId: session.user.id, action, businessRef, requestRef,
     });
   } catch (e) {
     if (e instanceof BillingError) return NextResponse.json({ error: e.message }, { status: e.status });
@@ -52,8 +60,9 @@ export async function POST(request: NextRequest) {
   }
   const started = await startJob({
     userId: session.user.id, workspaceId: parsed.data.workspaceId,
-    tipo: "brandkit", input: { instrucoes: parsed.data.instrucoes }, requestRef,
-    run: runBrandKitJob,
+    tipo: parsed.data.acao === "typo" ? "typo" : "brandkit",
+    input: { instrucoes: parsed.data.instrucoes, kitId: parsed.data.kitId }, requestRef,
+    run: parsed.data.acao === "typo" ? runTypoJob : runBrandKitJob,
   });
   if ("error" in started) {
     await admin.rpc("refund_credit_action", { p_user: session.user.id, p_request_ref: requestRef });

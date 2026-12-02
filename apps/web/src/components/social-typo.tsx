@@ -1,0 +1,313 @@
+"use client";
+
+// Typography Studio — avaliação profissional das propostas tipográficas
+// do Brand Kit. Renderiza previews com as FONTES REAIS (Google Fonts
+// via webfonts.ts — status explícito, sem fallback silencioso) e um
+// laboratório interativo (texto, família, peso, tracking, entrelinha,
+// itálico, alinhamento, fundo) sem consumir nenhuma API de IA.
+
+import { useEffect, useMemo, useState } from "react";
+import { Check, RefreshCw, Sparkles } from "lucide-react";
+import { ART_FONTS } from "@/lib/social/fonts-list";
+import { fontSpec, type FontSpec } from "@/lib/social/typography-catalog";
+import { normalizeKitFonts, proposalFamily } from "@/lib/social/typography-kit";
+import { ensureWebFont } from "@/lib/social/webfonts";
+
+type T = Record<string, string>;
+type Rec = Record<string, unknown>;
+
+interface Props {
+  fontes: Rec | null;
+  cores: Rec | null;
+  marca: string;
+  busy: boolean;
+  t: T;
+  onSave: (fontes: Rec) => void;
+  onGenAlts: () => void;
+}
+
+interface Lab {
+  demo: string;
+  wTitulo: number;
+  wTexto: number;
+  tracking: number;   // em
+  leading: number;    // fator
+  italic: boolean;
+  align: "left" | "center";
+  bg: "claro" | "escuro" | "ambos";
+}
+
+const DEFAULT_LAB: Lab = {
+  demo: "", wTitulo: 700, wTexto: 400, tracking: 0, leading: 1.45,
+  italic: false, align: "left", bg: "ambos",
+};
+
+const css = (v: unknown, fb: string) => (typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v) ? v : fb);
+
+/** Amostra composta — título/subtítulo/corpo/micro na hierarquia da marca. */
+function Specimen(p: {
+  bg: string; fg: string; accent: string;
+  famT: string; famX: string; lab: Lab;
+  titulo: string; sub: string; corpo: string; micro: string;
+}) {
+  const { bg, fg, accent, famT, famX, lab } = p;
+  const base: React.CSSProperties = {
+    background: bg, color: fg, textAlign: lab.align,
+    fontFamily: `"${famX}", sans-serif`, borderRadius: 8,
+  };
+  return (
+    <div className="so-tspec" style={base}>
+      <p className="so-tspec-t" style={{
+        fontFamily: `"${famT}", sans-serif`, fontWeight: lab.wTitulo,
+        fontStyle: lab.italic ? "italic" : "normal",
+        letterSpacing: `${lab.tracking}em`, lineHeight: 1.15, color: accent || fg,
+      }}>{p.titulo}</p>
+      <p className="so-tspec-s" style={{ letterSpacing: `${lab.tracking / 2}em` }}>{p.sub}</p>
+      <p className="so-tspec-b" style={{ fontWeight: lab.wTexto, lineHeight: lab.leading }}>{p.corpo}</p>
+      <p className="so-tspec-m" style={{ letterSpacing: "0.06em" }}>{p.micro}</p>
+    </div>
+  );
+}
+
+function famStatusChip(name: string, st: Record<string, string>, t: T) {
+  if (!name) return null;
+  if (st[name] === "loading") return <span className="so-tag">{t.typoFontLoading}</span>;
+  if (st[name] === "fail") return <span className="so-tag so-warn">{`${name}: ${t.typoFontFail}`}</span>;
+  return null;
+}
+
+export function TypoStudio({ fontes, cores, marca, busy, t, onSave, onGenAlts }: Props) {
+  const props = useMemo(() => (
+    Array.isArray(fontes?.propostas)
+      ? (fontes!.propostas as Rec[]).filter((p) => p && typeof p === "object") : []
+  ), [fontes]);
+  const sel = Math.min(Math.max(Number(fontes?.selecionada) || 0, 0), Math.max(props.length - 1, 0));
+  const rec = Number(fontes?.recomendada) || 0;
+  const selP = props[sel] ?? null;
+
+  const famT = selP ? proposalFamily(selP, "titulo") : String(fontes?.titulo ?? "Montserrat");
+  const famX = selP ? proposalFamily(selP, "texto") : String(fontes?.texto ?? "Inter");
+  const specT = fontSpec(famT), specX = fontSpec(famX);
+
+  const [lab, setLab] = useState<Lab>({ ...DEFAULT_LAB, demo: marca });
+  const [status, setStatus] = useState<Record<string, string>>({});
+  useEffect(() => setLab((l) => ({ ...l, demo: l.demo || marca })), [marca]);
+
+  // Carrega TODAS as famílias em exibição com os pesos reais do editor.
+  useEffect(() => {
+    const fams = new Set<string>([famT, famX]);
+    for (const p of props) {
+      const a = proposalFamily(p, "titulo"), b = proposalFamily(p, "texto");
+      if (a) fams.add(a); if (b) fams.add(b);
+    }
+    for (const nome of fams) {
+      if (!nome || status[nome] !== undefined) continue;
+      const spec = fontSpec(nome);
+      const ws = spec?.pesos_editor.length ? spec.pesos_editor : [400];
+      setStatus((s) => ({ ...s, [nome]: "loading" }));
+      void ensureWebFont(nome, ws, spec?.italico === true)
+        .then((ok) => setStatus((s) => ({ ...s, [nome]: ok ? "ok" : "fail" })));
+    }
+  }, [famT, famX, props, status]);
+
+  const bgClaro = css(cores?.fundo_claro, "#f5f5f5");
+  const bgEscuro = css(cores?.fundo_escuro, "#1c1c1c");
+  const textoCor = css(cores?.texto, "#212121");
+  const accent = css(cores?.primaria, textoCor);
+  const sub = t.typoDemoSub ?? "";
+  const corpo = t.typoDemoBody ?? "";
+  const micro = t.typoDemoMicro ?? "";
+  const title = lab.demo || marca;
+
+  const save = (next: Rec, origem: "selecao" | "edicao-manual") =>
+    onSave(normalizeKitFonts(next, origem));
+
+  const selectProposal = (i: number) =>
+    fontes && save({ ...fontes, selecionada: i }, "selecao");
+
+  /** Edita a família de um papel na proposta selecionada (ou no topo
+   *  quando o kit não tem propostas — kits legados). */
+  const editFamily = (papel: "titulo" | "texto", nome: string) => {
+    if (!fontes) return;
+    if (props.length && selP) {
+      const propostas = props.map((p, i) => i === sel ? { ...p, [papel]: nome } : p);
+      save({ ...fontes, propostas }, "edicao-manual");
+    } else {
+      save({ ...fontes, [papel]: nome }, "edicao-manual");
+    }
+  };
+
+  const weightOpts = (spec: FontSpec | null) =>
+    (spec?.pesos_editor.length ? spec.pesos_editor : [400]);
+
+  const hist = Array.isArray(fontes?.historico) ? (fontes!.historico as Rec[]).slice(-4).reverse() : [];
+
+  return (
+    <>
+      {/* ── Propostas tipográficas (schema v4) ─────────────── */}
+      {props.length > 0 && (
+        <div className="so-tprops">
+          {props.map((p, i) => {
+            const pt = proposalFamily(p, "titulo"), px = proposalFamily(p, "texto");
+            const unica = !p.texto || String(p.texto) === String(p.titulo);
+            return (
+              <div key={i} className={`so-tprop${i === sel ? " sel" : ""}`}>
+                <div className="so-tprop-h">
+                  <strong>{String(p.nome ?? `${t.typoProposal ?? "Proposta"} ${i + 1}`)}</strong>
+                  {i === rec && <span className="so-tag so-rec">{t.typoRecommended}</span>}
+                  {i === sel && <span className="so-tag"><Check size={11} /> {t.typoSelected}</span>}
+                </div>
+                <p className="so-muted">
+                  {pt}{unica ? ` (${t.typoSingle})` : ` + ${px}`}
+                  {typeof p.personalidade === "string" ? ` · ${p.personalidade}` : ""}
+                </p>
+                <div className="so-tprop-tiles">
+                  <Specimen bg={bgClaro} fg={textoCor} accent={accent} famT={pt} famX={px}
+                    lab={lab} titulo={title} sub={sub} corpo={corpo} micro={micro} />
+                  <Specimen bg={bgEscuro} fg={bgClaro} accent={accent} famT={pt} famX={px}
+                    lab={lab} titulo={title} sub={sub} corpo={corpo} micro={micro} />
+                </div>
+                {typeof p.justificativa === "string" && <p className="so-muted">{p.justificativa}</p>}
+                {Array.isArray(p.contextos) && (
+                  <div className="so-chips">
+                    {(p.contextos as unknown[]).slice(0, 4).map((c, j) => (
+                      <span key={j} className="so-chip">{String(c)}</span>
+                    ))}
+                  </div>
+                )}
+                <div className="so-row">
+                  {famStatusChip(pt, status, t)}{famStatusChip(px, status, t)}
+                  {i !== sel && (
+                    <button className="so-mini" disabled={busy} onClick={() => selectProposal(i)}>
+                      {t.typoUse}
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* ── Laboratório tipográfico ─────────────────────────── */}
+      <div className="so-tlab">
+        <div className="so-tlab-ctl">
+          <label className="so-lab">
+            {t.typoDemoText}
+            <input className="so-minisel so-wide" value={lab.demo} placeholder={marca}
+              onChange={(e) => setLab((l) => ({ ...l, demo: e.target.value.slice(0, 60) }))} />
+          </label>
+          <label className="so-lab">
+            {t.titlesLbl}
+            <select className="so-minisel" value={famT} onChange={(e) => editFamily("titulo", e.target.value)}>
+              {ART_FONTS.map((f) => <option key={f} value={f}>{f}</option>)}
+            </select>
+          </label>
+          <label className="so-lab">
+            {t.textsLbl}
+            <select className="so-minisel" value={famX} onChange={(e) => editFamily("texto", e.target.value)}>
+              {ART_FONTS.map((f) => <option key={f} value={f}>{f}</option>)}
+            </select>
+          </label>
+          <label className="so-lab">
+            {t.typoWeight}
+            <select className="so-minisel" value={lab.wTitulo}
+              onChange={(e) => setLab((l) => ({ ...l, wTitulo: Number(e.target.value) }))}>
+              {weightOpts(specT).map((w) => <option key={w} value={w}>{w}</option>)}
+            </select>
+          </label>
+          <label className="so-lab">
+            {t.typoTracking}
+            <input type="range" min={-0.05} max={0.15} step={0.005} value={lab.tracking}
+              onChange={(e) => setLab((l) => ({ ...l, tracking: Number(e.target.value) }))} />
+          </label>
+          <label className="so-lab">
+            {t.typoLeading}
+            <input type="range" min={1.05} max={1.9} step={0.05} value={lab.leading}
+              onChange={(e) => setLab((l) => ({ ...l, leading: Number(e.target.value) }))} />
+          </label>
+          <label className="so-lab so-check">
+            <input type="checkbox" checked={lab.italic}
+              disabled={!specT?.italico}
+              onChange={(e) => setLab((l) => ({ ...l, italic: e.target.checked }))} />
+            {t.typoItalic}{!specT?.italico && ` (${t.typoNoItalic})`}
+          </label>
+          <label className="so-lab">
+            {t.typoAlign}
+            <select className="so-minisel" value={lab.align}
+              onChange={(e) => setLab((l) => ({ ...l, align: e.target.value as Lab["align"] }))}>
+              <option value="left">←</option><option value="center">↔</option>
+            </select>
+          </label>
+          <label className="so-lab">
+            {t.typoBg}
+            <select className="so-minisel" value={lab.bg}
+              onChange={(e) => setLab((l) => ({ ...l, bg: e.target.value as Lab["bg"] }))}>
+              <option value="ambos">{t.typoBgBoth}</option>
+              <option value="claro">{t.fundoClaro}</option>
+              <option value="escuro">{t.fundoEscuro}</option>
+            </select>
+          </label>
+          <button className="so-mini" onClick={() => setLab((l) => ({ ...DEFAULT_LAB, demo: l.demo }))}>
+            <RefreshCw size={11} /> {t.typoRestore}
+          </button>
+        </div>
+        <div className="so-tlab-stage">
+          {(lab.bg === "claro" || lab.bg === "ambos") && (
+            <Specimen bg={bgClaro} fg={textoCor} accent={accent} famT={famT} famX={famX}
+              lab={lab} titulo={title} sub={sub} corpo={corpo} micro={micro} />
+          )}
+          {(lab.bg === "escuro" || lab.bg === "ambos") && (
+            <Specimen bg={bgEscuro} fg={bgClaro} accent={accent} famT={famT} famX={famX}
+              lab={lab} titulo={title} sub={sub} corpo={corpo} micro={micro} />
+          )}
+        </div>
+        <div className="so-row">
+          {famStatusChip(famT, status, t)}{famStatusChip(famX, status, t)}
+          <em className="so-muted">
+            {specT ? `${famT} · ${specT.classe} · ${t.typoWeights}: ${specT.pesos_editor.join("/")}${specT.italico ? " + itálico" : ""}` : ""}
+            {specX && famX !== famT ? `  |  ${famX} · ${specX.classe}` : ""}
+          </em>
+        </div>
+      </div>
+
+      {/* Sistema da proposta vigente (funções tipográficas) */}
+      {selP?.sistema && typeof selP.sistema === "object" && (
+        <div className="so-tsys">
+          <em className="so-muted">{t.typoSystem}</em>
+          <dl>
+            {Object.entries(selP.sistema as Rec).slice(0, 9).map(([k, v]) => (
+              <div key={k} className="so-frow"><em>{k}</em><p>{String(v)}</p></div>
+            ))}
+          </dl>
+        </div>
+      )}
+      {typeof selP?.aparencia_imagem === "string" && (
+        <p className="so-muted"><em>{t.typoAppearance}: </em>{selP.aparencia_imagem}</p>
+      )}
+
+      {/* Ações + histórico */}
+      <div className="so-row">
+        <button className="so-mini" disabled={busy} onClick={onGenAlts}>
+          <Sparkles size={12} /> {t.typoGenAlts}
+        </button>
+        <em className="so-muted">{t.typoGenAltsCost}</em>
+      </div>
+      {hist.length > 0 && (
+        <div className="so-chips">
+          {hist.map((h, i) => (
+            <span key={i} className="so-chip">
+              {String(h.origem ?? "")} · {String(h.quando ?? "").slice(0, 16).replace("T", " ")}
+            </span>
+          ))}
+        </div>
+      )}
+      {typeof fontes?.justificativa === "string" && props.length === 0 && (
+        <p className="so-muted">{fontes.justificativa}</p>
+      )}
+      {typeof fontes?.hierarquia === "string" && props.length === 0 && (
+        <p className="so-muted">{fontes.hierarquia}</p>
+      )}
+    </>
+  );
+}

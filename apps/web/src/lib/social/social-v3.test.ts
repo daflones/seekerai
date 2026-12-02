@@ -112,13 +112,14 @@ describe("phash — hash perceptual", () => {
 });
 
 describe("brandkit-prompts — versionamento do strategist", () => {
-  it("normalizeBrandKitVersion mapeia v1/v2 e default v3", async () => {
+  it("normalizeBrandKitVersion mapeia v1-v4 e default v4", async () => {
     const { normalizeBrandKitVersion } = await import("./brandkit-prompts");
     expect(normalizeBrandKitVersion("v1")).toBe("v1");
     expect(normalizeBrandKitVersion("v2")).toBe("v2");
     expect(normalizeBrandKitVersion("v3")).toBe("v3");
-    expect(normalizeBrandKitVersion("")).toBe("v3");
-    expect(normalizeBrandKitVersion("xyz")).toBe("v3");
+    expect(normalizeBrandKitVersion("v4")).toBe("v4");
+    expect(normalizeBrandKitVersion("")).toBe("v4");
+    expect(normalizeBrandKitVersion("xyz")).toBe("v4");
   });
 
   it("v2 exige identidade identificada, combinações contextuais e direções", async () => {

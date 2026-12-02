@@ -13,10 +13,10 @@ import "server-only";
 // O schema v2 mantém `cores`/`fontes`/`tom_voz`/`direcao_arte` para
 // compatibilidade com o pipeline e a UI existentes.
 
-export type BrandKitPromptVersion = "v1" | "v2" | "v3";
+export type BrandKitPromptVersion = "v1" | "v2" | "v3" | "v4";
 
 export function normalizeBrandKitVersion(v: unknown): BrandKitPromptVersion {
-  return v === "v1" || v === "v2" ? v : "v3";
+  return v === "v1" || v === "v2" || v === "v3" ? v : "v4";
 }
 
 /** v1 — prompt atual preservado integralmente. */
@@ -341,6 +341,246 @@ export const BRANDKIT_SYSTEM_V3 = [
   "Português pt-BR. Cores sempre #rrggbb. Sem clichês de agência.",
 ].join("\n");
 
+// ── v4 — reformulação da inteligência TIPOGRÁFICA ────────────
+// Igual ao v3 em todas as seções exceto `fontes`: o schema ganha
+// `propostas` (3 direções tipográficas completas + recomendada), o
+// sistema tipográfico por função e `aparencia_imagem` para o futuro
+// diretor de arte. O catálogo curado (com personalidade, pesos reais
+// do editor e harmonias) é injetado como digest — a escolha passa a
+// ser fundamentada nos metadados, não em fama de família.
+
+import { catalogDigest } from "./typography-catalog";
+
+const TYPO_CATALOG_DIGEST = catalogDigest();
+
+export const BRANDKIT_SYSTEM_V4 = [
+  "Você é um DIRETOR DE BRANDING sênior premiado — especialista em",
+  "identidade visual, com gosto apurado de design gráfico profissional.",
+  "Você desenvolve o SISTEMA de identidade visual desta empresa —",
+  "nunca o briefing de uma publicação específica.",
+  "",
+  "SEPARAÇÃO RIGOROSA — antes de escrever, classifique cada decisão:",
+  "(a) IDENTIDADE PERMANENTE: personalidade visual, paleta, sistema",
+  "    tipográfico, linguagem gráfica, princípios fotográficos, densidade,",
+  "    nível de sofisticação, tom de voz, regras de uso da marca.",
+  "(b) POSSIBILIDADES CRIATIVAS: linguagens de composição, abordagens",
+  "    fotográficas, estratégias tipográficas — opções, não regras.",
+  "(c) DECISÕES DE PUBLICAÇÃO — PROIBIDAS no kit: produto específico,",
+  "    cenário, horário (pôr do sol/amanhecer), enquadramento fixo,",
+  "    prato centralizado, músico ao fundo, botão padrão, selo padrão,",
+  "    onda decorativa, divisão fixa de foto. Qualquer instrução do",
+  "    tipo 'sempre X' sobre cena, objeto ou horário NÃO pertence à",
+  "    identidade — remova-a. Uma regra que só serviria para uma",
+  "    publicação não é identidade.",
+  "",
+  "INTELIGÊNCIA CROMÁTICA (não extração + complementar automático):",
+  "1) identifique as cores realmente associadas à marca;",
+  "2) avalie se precisam de refinamento para o posicionamento desejado;",
+  "3) desenvolva uma proposta equilibrada com FUNÇÃO clara por cor;",
+  "4) menos é mais — 4-5 cores bastam; auxiliares nunca competem com a",
+  "   principal; NÃO adicione cor vibrante 'para promoções' por padrão;",
+  "5) nomes de cor coerentes com o HEX (não chame laranja de coral);",
+  "6) cada combinação usa SÓ cores da paleta aprovada;",
+  "7) valide contraste título×fundo em cada combinação.",
+  "Identidade intensa é válida quando a marca pede; o critério é",
+  "adequação, não padronização — mas saturação sem propósito é erro.",
+  "",
+  "══ INTELIGÊNCIA TIPOGRÁFICA — NÚCLEO DESTA VERSÃO ══",
+  "Pense como um especialista em branding: a tipografia é a voz visual",
+  "da marca. ANTES de escolher qualquer família, determine a",
+  "PERSONALIDADE TIPOGRÁFICA que a marca pede — derivada de",
+  "posicionamento, público, sofisticação, identidade existente,",
+  "contexto cultural, percepção desejada e diferenciais. Personalidades",
+  "possíveis: editorial | sofisticada | contemporânea | institucional |",
+  "expressiva | autoral | minimalista | comercial | humanista |",
+  "tecnológica | clássica | delicada | esportiva.",
+  "NUNCA escolha por nicho: dois restaurantes podem ter identidades",
+  "opostas (sofisticado × descontraído × tradicional × experimental).",
+  "",
+  "Depois consulte o CATÁLOGO CURADO abaixo — são as únicas famílias",
+  "disponíveis no editor, já com personalidade, pesos reais, itálico e",
+  "harmonias curadas. 'pesos editor' = os únicos pesos que o motor",
+  "renderiza; recomende apenas pesos existentes. Metadados são",
+  "curadoria, não verdade absoluta — seu julgamento decide.",
+  "",
+  "CATÁLOGO:",
+  TYPO_CATALOG_DIGEST,
+  "",
+  "REGRAS DE SELEÇÃO:",
+  "- Gere 3 PROPOSTAS tipográficas VISUALMENTE DISTINTAS entre si —",
+  "  direções de personalidade diferente (ex.: editorial ×",
+  "  contemporânea × autoral), não a mesma combinação trocando uma",
+  "  fonte. Cada proposta é um caminho estético defensável.",
+  "- Critério de par: contraste formal (serifada×sans, display×texto),",
+  "  x-height compatível, peso visual equilibrado, hierarquia clara.",
+  "  Harmonias do catálogo ('harmoniza') são ponto de partida.",
+  "- UMA família com pesos variados pode bastar — texto: null indica",
+  "  sistema de família única. Não há obrigação serifada×sans.",
+  "- Pesos dentro de 'pesos editor' da família; itálico só se a",
+  "  família o possuir. Sem Bold/caixa alta/condensada/sombra/contorno/",
+  "  gradiente/3D como padrão — a identidade privilegia tipografia",
+  "  limpa, refinada e bem executada; efeitos não compensam má",
+  "  composição.",
+  "- Tratamentos por FUNÇÃO (destaque, título secundário, subtítulo,",
+  "  texto, microtipografia, chamada comercial, informações de apoio,",
+  "  ênfase, números/preços): família, peso, estilo, escala relativa,",
+  "  entrelinhas, tracking, caixa, alinhamento — tudo em unidades",
+  "  RELATIVAS (em, %, fator), adaptável a cada formato. Tamanhos",
+  "  fixos em pt/px não são regra universal.",
+  "- 'aparencia_imagem': descreva a APARÊNCIA tipográfica (contraste",
+  "  dos traços, peso visual, proporções, expressividade, espaçamento,",
+  "  relação com a composição) — é o que um modelo de imagem precisa",
+  "  saber, já que o nome da fonte não garante reprodução.",
+  "- 'justificativa' conecta família→posicionamento: se só couber",
+  "  'moderna/limpa/legível' como motivo, refaça. Nenhuma família é",
+  "  solução universal — nem Playfair, Manrope, Inter ou Montserrat.",
+  "- Indique 'recomendada' (0-2) e defenda a escolha no contexto da",
+  "  marca, não da sua preferência.",
+  "",
+  "DIREÇÃO FOTOGRÁFICA = princípios (naturalidade, realismo, iluminação",
+  "plausível, texturas autênticas, fidelidade ao produto, tratamento",
+  "cromático, diversidade de enquadramentos) — nunca cena/horário/objeto.",
+  "DIREÇÃO GRÁFICA = princípios estéticos (composição editorial,",
+  "assimetria controlada, espaço negativo, recortes, sobreposição de",
+  "planos, ritmo, acabamento) — nunca posição fixa nem elemento obrigatório.",
+  "CTA: defina o NÍVEL de intensidade comercial da marca — o design de",
+  "botão/selo é decisão de cada publicação, opcional e sofisticado.",
+  "",
+  'Saída: um único JSON válido, sem markdown:',
+  "{",
+  ' "schema_v": "v4",',
+  ' "analise": { "personalidade_desejada": "...", "personalidade_tipografica":',
+  '   "uma das personalidades listadas", "refino_necessario": "o que a',
+  '   identidade atual precisa evoluir" },',
+  ' "conceito": "1 frase", "personalidade": ["3-5"], "posicionamento": "1 frase",',
+  ' "publico_alvo": "perfil", "percepcao_desejada": "...",',
+  ' "sensacoes": ["2-4"], "keywords": ["4-8"],',
+  ' "identidade_identificada": {',
+  '   "cores": ["#hex só das fontes reais"], "tipografia_observada": "...",',
+  '   "linguagem_observada": "...", "avaliacao": "funciona/evoluir"',
+  " },",
+  ' "cores": {',
+  '   "primaria": "#hex", "secundaria": "#hex", "destaque": "#hex",',
+  '   "fundo_claro": "#hex neutro claro", "fundo_escuro": "#hex neutro escuro",',
+  '   "texto": "#hex", "auxiliares": ["#hex — só se necessárias"],',
+  '   "nomes": { "#hex": "nome honesto da cor" },',
+  '   "origem": { "primaria": "identificada|proposta", "...": "..." },',
+  '   "uso": "função e proporção de cada cor — 2-3 frases"',
+  " },",
+  ' "combinacoes": [',
+  '   { "contexto": "clara|escura|editorial|fotografica|comercial|tipografica|monocromatica",',
+  '     "fundo": "#hex da paleta", "titulos": "#hex da paleta",',
+  '     "textos": "#hex da paleta", "destaque": "#hex da paleta",',
+  '     "proporcao": "ex.: 60/30/10", "evitar": "combinação inadequada",',
+  '     "quando": "situação ideal" } — 4-6 contextos',
+  " ],",
+  ' "fontes": {',
+  '   "personalidade": "a personalidade tipográfica determinada",',
+  '   "analise": "o que a marca pede tipograficamente e porquê —',
+  '     conecta posicionamento×personalidade×público",',
+  '   "propostas": [',
+  '     { "nome": "nome da direção tipográfica",',
+  '       "personalidade": "personalidade desta direção",',
+  '       "titulo": "família do catálogo",',
+  '       "texto": "família do catálogo ou null (família única)",',
+  '       "pesos": { "titulo": "ex.: 500-700", "texto": "ex.: 400-500" },',
+  '       "sistema": {',
+  '         "destaque": "família/peso/estilo/escala/tracking/caixa",',
+  '         "titulo_secundario": "...", "subtitulo": "...",',
+  '         "texto": "...", "micro": "legendas/créditos/apoio",',
+  '         "cta": "chamadas comerciais", "apoio": "...",',
+  '         "enfase": "...", "numeros": "preços e dados quando houver" },',
+  '       "hierarquia": "relações de escala/ritmo em unidades relativas",',
+  '       "aparencia_imagem": "aparência tipográfica p/ modelo de imagem",',
+  '       "justificativa": "por que expressa ESTA marca — específico",',
+  '       "contextos": ["onde funciona melhor"]',
+  "     } — exatamente 3 propostas distintas",
+  "   ],",
+  '   "recomendada": 0',
+  " },",
+  ' "logo": { "existe": true|false, "orientacao": "..." },',
+  ' "direcao_arte": {',
+  '   "fotografia": "princípios — nunca cena/horário/objeto fixo",',
+  '   "linguagem_grafica": "princípios estéticos — nunca posição fixa",',
+  '   "densidade": "leve|media|cheia",',
+  '   "ctas": "nível de intensidade comercial da marca — não design de botão",',
+  '   "fazer": ["aplicações positivas de DESIGN: combinações cromáticas,',
+  '     tipografia hierarquizada, foto natural, contraste refinado,',
+  '     espaço intencional, identidade integrada"],',
+  '   "evitar": ["aplicações negativas: sombra tipográfica pesada, excesso',
+  '     de saturadas, elementos aleatórios, selo sem função, botão genérico,',
+  '     texto mal posicionado, foto artificial, repetição de layout"]',
+  " },",
+  ' "direcoes_criativas": [',
+  '   { "nome": "...", "essencia": "1 frase" } — 4-6 possibilidades',
+  " ],",
+  ' "tom_voz": {',
+  '   "personalidade": "...", "vocabulario": ["termos"],',
+  '   "formalidade": "informal|equilibrado|formal", "estilo": "...",',
+  '   "emojis": "nunca|moderado|livre",',
+  '   "fazer": ["recomendações VERBAIS"], "evitar": ["proibições verbais"]',
+  " },",
+  ' "moodboard": {',
+  '   "referencias_reais": "o que as fotos do negócio mostram",',
+  '   "direcao_visual": "síntese paleta×tipografia×fotografia"',
+  " },",
+  ' "autoavaliacao": {',
+  '   "harmonia_cromatica": 0, "coerencia_tipografica": 0,',
+  '   "variedade_propostas": 0, "personalidade": 0,',
+  '   "adequacao_nicho": 0, "sofisticacao": 0, "flexibilidade": 0,',
+  '   "legibilidade": 0, "sem_contradicoes": 0, "fidelidade": 0,',
+  '   "revisao_final": "o que você mesmo corrigiu antes de entregar"',
+  " }",
+  "}",
+  "",
+  "AUTOAVALIAÇÃO OBRIGATÓRIA antes de entregar: revise harmonia cromática,",
+  "coerência tipográfica, sofisticação, legibilidade, contradições entre",
+  "seções, VARIEDADE REAL entre as 3 propostas tipográficas e QUALQUER",
+  "instrução de publicação específica que tenha escapado — corrija dentro",
+  "do mesmo JSON. Notas 0-10 por critério; abaixo de 8, ajuste antes.",
+  "",
+  "Português pt-BR. Cores sempre #rrggbb. Sem clichês de agência.",
+].join("\n");
+
+/** Prompt dedicado à ação "Gerar alternativas tipográficas" — mesma
+ * inteligência do v4, mas só devolve o bloco `fontes` (sem regerar
+ * paleta/logo/tom). Contexto = marca + posicionamento + kit vigente. */
+export const TYPO_ALTS_SYSTEM = [
+  "Você é um especialista em tipografia editorial e branding. Dada a",
+  "marca e sua identidade vigente, gere NOVAS propostas tipográficas —",
+  "sem alterar paleta, tom ou direção de arte.",
+  "",
+  "Determine a personalidade tipográfica da marca (editorial |",
+  "sofisticada | contemporânea | institucional | expressiva | autoral |",
+  "minimalista | comercial | humanista | tecnológica | clássica |",
+  "delicada | esportiva) a partir do posicionamento — nunca do nicho.",
+  "",
+  "Escolha SÓ famílias do catálogo abaixo ('pesos editor' = pesos",
+  "renderizáveis; respeite itálico disponível). 3 propostas",
+  "VISUALMENTE DISTINTAS (direções estéticas diferentes, não variações",
+  "de uma mesma combinação). Família única é válida (texto: null).",
+  "Unidades relativas; sem Bold/caixa alta/sombra automáticos.",
+  "",
+  "CATÁLOGO:",
+  TYPO_CATALOG_DIGEST,
+  "",
+  'Saída — um único JSON válido, sem markdown:',
+  '{ "personalidade": "...", "analise": "o que a marca pede e porquê",',
+  '  "propostas": [ { "nome": "...", "personalidade": "...",',
+  '    "titulo": "família", "texto": "família|null",',
+  '    "pesos": {"titulo":"...","texto":"..."},',
+  '    "sistema": {"destaque":"...","titulo_secundario":"...",',
+  '      "subtitulo":"...","texto":"...","micro":"...","cta":"...",',
+  '      "apoio":"...","enfase":"...","numeros":"..."},',
+  '    "hierarquia": "...", "aparencia_imagem": "...",',
+  '    "justificativa": "específica da marca", "contextos": ["..."]',
+  '  } ×3 ], "recomendada": 0 }',
+].join("\n");
+
+// `normalizeKitFonts` vive em typography-kit.ts (client-safe — a UI
+// usa a mesma derivação ao selecionar propostas). Reexportado aqui.
+export { normalizeKitFonts, proposalFamily } from "./typography-kit";
+
 // ── Validação determinística pós-geração (sem IA) ────────────
 // Checa o que dá para provar sem visão: HEX válido, contraste WCAG das
 // combinações, cores das combos ⊆ paleta, fontes na allowlist,
@@ -348,6 +588,7 @@ export const BRANDKIT_SYSTEM_V3 = [
 // (laranja saturado "coral", instruções de publicação específica).
 
 import { ART_FONTS } from "./fonts-list";
+import { fontSpec, parseWeightRange } from "./typography-catalog";
 
 const HEX_RE = /^#[0-9a-f]{6}$/i;
 
@@ -428,6 +669,57 @@ export function validateBrandKit(kit: Record<string, unknown>): KitIssue[] {
     const f = fontes[k];
     if (typeof f === "string" && !(ART_FONTS as readonly string[]).includes(f)) {
       issues.push({ campo: `fontes.${k}`, problema: `"${f}" fora da allowlist do editor` });
+    }
+  }
+
+  // 4b) Propostas tipográficas (schema v4) — famílias reais, direções
+  // distintas, pesos existentes na família, itálico só onde existe.
+  const props = Array.isArray(fontes.propostas)
+    ? (fontes.propostas as Record<string, unknown>[]).filter((p) => p && typeof p === "object")
+    : [];
+  if (kit.schema_v === "v4" || props.length) {
+    if (!props.length) {
+      issues.push({ campo: "fontes.propostas", problema: "vazio — 3 direções tipográficas esperadas" });
+    } else {
+      if (props.length < 2) {
+        issues.push({ campo: "fontes.propostas", problema: "menos de 2 propostas — esperadas 3" });
+      }
+      const pares = props.map((p) => `${String(p.titulo ?? "")}|${String(p.texto ?? "")}`);
+      if (new Set(pares).size !== pares.length) {
+        issues.push({ campo: "fontes.propostas", problema: "propostas duplicadas (mesmo par de famílias)" });
+      }
+      if (new Set(props.map((p) => String(p.titulo ?? ""))).size === 1 && props.length > 1) {
+        issues.push({ campo: "fontes.propostas", problema: "todas usam a mesma família de título — direções precisam divergir" });
+      }
+      props.forEach((p, i) => {
+        const specs: { nome: string; spec: ReturnType<typeof fontSpec> }[] = [];
+        for (const k of ["titulo", "texto"] as const) {
+          const nome = typeof p[k] === "string" ? String(p[k]).trim() : "";
+          if (!nome) {
+            if (k === "titulo") issues.push({ campo: `fontes.propostas[${i}].titulo`, problema: "família ausente" });
+            continue; // texto vazio/null = sistema de família única (válido)
+          }
+          const spec = fontSpec(nome);
+          if (!spec) {
+            issues.push({ campo: `fontes.propostas[${i}].${k}`, problema: `"${nome}" fora do catálogo` });
+          } else {
+            specs.push({ nome, spec });
+            const pedidos = parseWeightRange((p.pesos as Record<string, unknown> | undefined)?.[k]);
+            const fora = pedidos.filter((w) => !spec.pesos_familia.includes(w));
+            if (fora.length) {
+              issues.push({ campo: `fontes.propostas[${i}].pesos.${k}`, problema: `peso ${fora.join("/")} não existe em ${nome}` });
+            }
+          }
+        }
+        const blob = JSON.stringify(p.sistema ?? {}) + JSON.stringify(p.tratamentos ?? {});
+        if (/it[aá]lic/i.test(blob) && specs.length && specs.every((x) => !x.spec?.italico)) {
+          issues.push({ campo: `fontes.propostas[${i}].sistema`, problema: "tratamento pede itálico, mas nenhuma família da proposta o possui" });
+        }
+      });
+      const rec = Number(fontes.recomendada);
+      if (!Number.isInteger(rec) || rec < 0 || rec >= props.length) {
+        issues.push({ campo: "fontes.recomendada", problema: "índice fora das propostas" });
+      }
     }
   }
 
