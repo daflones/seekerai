@@ -255,7 +255,12 @@ export function ColorStudio({ cores, coresIdentificadas, famT, famX, wTitulo = 6
                   {i === rec && !inv && <span className="so-tag so-rec">{t.typoRecommended}</span>}
                   {i === sel && <span className="so-tag"><Check size={11} /> {t.typoSelected}</span>}
                   {Number.isFinite(Number(aval?.nota)) && (
-                    <span className="so-tag" title={`${t.colorNotaEst ?? "autoavaliação do modelo"} — ${String(aval?.criterio ?? "")}`}>{Number(aval!.nota)}/10 · {t.colorNotaEst ?? "estimativa"}</span>
+                    <span className="so-tag" title={`${t.colorNotaEst ?? "autoavaliação do modelo"} — ${[
+                      "adequacao", "hierarquia", "harmonia", "personalidade",
+                      "versatilidade", "originalidade", "legibilidade",
+                    ].filter((k) => Number.isFinite(Number(aval?.[k])))
+                      .map((k) => `${k} ${Number(aval?.[k])}`).join(" · ")
+                      || String(aval?.criterio ?? "")}`}>{Number(aval!.nota)}/10 · {t.colorNotaEst ?? "estimativa"}</span>
                   )}
                 </div>
                 <p className="so-muted">

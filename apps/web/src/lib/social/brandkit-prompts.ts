@@ -212,23 +212,26 @@ export const BRANDKIT_SYSTEM_V3 = [
   "    identidade — remova-a. Uma regra que só serviria para uma",
   "    publicação não é identidade.",
   "",
-  "INTELIGÊNCIA CROMÁTICA (não extração + complementar automático):",
-  "1) identifique as cores realmente associadas à marca;",
-  "2) avalie se precisam de refinamento para o posicionamento desejado;",
-  "3) desenvolva uma proposta equilibrada com FUNÇÃO clara por cor;",
-  "4) menos é mais — 4-5 cores bastam; auxiliares nunca competem com a",
-  "   principal; NÃO adicione cor vibrante 'para promoções' por padrão;",
-  "5) nomes de cor coerentes com o HEX (não chame laranja de coral);",
-  "6) cada combinação usa SÓ cores da paleta aprovada;",
-  "7) valide contraste título×fundo em cada combinação;",
-  "8) FUNÇÃO SEMÂNTICA: 'fundo_escuro' precisa ser ESCURO de fato",
-  "   (luminância baixa — nunca um verde/laranja saturado); 'fundo_claro'",
-  "   claro; 'texto' legível sobre os fundos — #000 puro raramente é a",
-  "   melhor escolha; prefira um escuro que dialogue com a paleta;",
-  "9) auxiliares: HEX puro, sem anotações; se a cor tem função, a função",
-  "   vai em 'funcoes', não colada no código;",
-  "10) uma cor só entra por razão da marca — não use cores de bibliotecas",
-  "   de interface (azul/verde/laranja 'de sistema') como atalho genérico.",
+  "CURADORIA CROMÁTICA — construção progressiva, nunca preenchimento:",
+  "A) PERSONALIDADE: posicionamento × público × eixos → a intenção;",
+  "B) DIREÇÃO: temperatura, intensidade, luminosidade, saturação e a",
+  "   sensação desejada — a intenção vem ANTES dos HEX (vai em 'conceito');",
+  "C) ÂNCORA: a cor que sustenta a identidade — oficial preservada ou",
+  "   refinada; a mais saturada NÃO é a dominante por padrão;",
+  "D) RELAÇÕES: harmonia, contraste de temperatura e luminosidade,",
+  "   equilíbrio de saturação e peso visual contra a âncora;",
+  "E) NEUTROS: só os necessários, servindo à personalidade — #FFF/#000",
+  "   puros não são obrigatórios;",
+  "F) DESTAQUE: só com função real — nenhuma proposta precisa de acento",
+  "   saturado; monocromática pode bastar;",
+  "G) APLICAÇÃO: teste mentalmente tipografia, foto, campanha e",
+  "   institucional antes de entregar;",
+  "H) VALIDAÇÃO: estimativas por critério — falha técnica impede nota ≥8.",
+  "FORMA: 3-6 cores; uma cor PODE exercer várias funções e papel sem",
+  "necessidade fica null — nunca invente cor para preencher campo.",
+  "FUNÇÃO SEMÂNTICA: fundo_escuro é escuro de fato; fundo_claro claro;",
+  "texto lê sobre os fundos. NÃO use cores de bibliotecas de interface",
+  "(verde/laranja/azul 'de sistema') — parecem dashboard, não identidade.",
   "Identidade intensa é válida quando a marca pede; o critério é",
   "adequação, não padronização — mas saturação sem propósito é erro.",
   "",
@@ -406,7 +409,13 @@ export const BRANDKIT_SYSTEM_V4 = [
   "9) auxiliares: HEX puro, sem anotações; a função vai em 'funcoes',",
   "   não colada no código;",
   "10) uma cor só entra por razão da marca — não use cores de bibliotecas",
-  "   de interface (azul/verde/laranja 'de sistema') como atalho genérico.",
+  "   de interface (azul/verde/laranja 'de sistema') como atalho genérico;",
+  "11) NENHUM papel é obrigado a ter cor própria — HEX repete entre",
+  "   papéis e papel sem necessidade fica null: nunca invente cor para",
+  "   preencher campo. A paleta (3-6) é consequência da direção, não",
+  "   do schema.",
+  CHROMATIC_LIBRARY_PROMPT,
+  PERCEPTUAL_PROMPT,
   "SEPARAÇÃO RIGOROSA: 'cores_identificadas' = cores que EXISTEM nos",
   "materiais (logo/site/fotos) com origem e confiança — não são a",
   "proposta; a proposta interpreta, refina ou expande aquela base.",
@@ -552,21 +561,30 @@ export const BRANDKIT_SYSTEM_V4 = [
   '     "confianca": 0, "oficial": true|false } ] — só o que existe de',
   '     verdade; vazio se não houver evidência',
   '   "propostas": [',
-  '     { "nome": "direção cromática", "personalidade": "...",',
+  '     { "nome": "direção cromática", "conceito": "intenção estética —',
+  '       etapa B (temperatura×intensidade×sensação, sem citar HEX)",',
+  '       "personalidade": "...",',
   '       "harmonia": "monocromatica|analoga|complementar|triadica|neutra_acento|editorial|vibrante_controlada",',
+  '       "ancora": "#hex que sustenta a identidade",',
   '       "cores": { "primaria": "#hex", "secundaria": "#hex|null",',
-  '         "destaque": "#hex|null", "fundo_claro": "#hex neutro",',
-  '         "fundo_escuro": "#hex neutro", "texto": "#hex" },',
-  '       "auxiliares": ["#hex — só com função clara"],',
+  '         "destaque": "#hex|null", "fundo_claro": "#hex",',
+  '         "fundo_escuro": "#hex", "texto": "#hex" } — só papéis',
+  '         necessários; HEX pode repetir entre papéis; null se a',
+  '         direção não pede esse papel (nunca invente cor p/ preencher),',
+  '       "auxiliares": ["#hex puro — só com função clara"],',
   '       "funcoes": { "#hex": "reconhecimento|dominante|neutro|apoio|destaque|tipografica" },',
   '       "origem": { "primaria": "oficial|refinada|nova" },',
   '       "justificativa": "por que expressa ESTA marca — concreto",',
   '       "combinacoes": [ { "contexto": "editorial|institucional|clara|escura|',
   '         comercial|tipografica|fotografica|monocromatica",',
-  '         "fundo": "#hex da proposta", "titulos": "#hex", "textos": "#hex",',
-  '         "destaque": "#hex|null", "proporcao": "ex.: 60/30/10",',
+  '         "fundo": "#hex ou papel (primaria...)", "titulos": "...",',
+  '         "textos": "...", "destaque": "#hex|null",',
+  '         "proporcao": "ex.: 60/30/10",',
   '         "quando": "situação" } ×4-6 ],',
-  '       "avaliacao": { "nota": 0, "criterio": "concreto" },',
+  '       "avaliacao": { "adequacao":0, "hierarquia":0, "harmonia":0,',
+  '         "personalidade":0, "versatilidade":0, "originalidade":0,',
+  '         "legibilidade":0, "nota": 0, "criterio": "concreto" } —',
+  '         estimativas honestas: falha técnica impede nota ≥8,',
   '       "contextos": ["onde funciona melhor"], "restricoes": "..."',
   '     } — exatamente 3 direções distintas',
   '   ],',
@@ -708,26 +726,36 @@ export const COLOR_ALTS_SYSTEM = [
   "",
   "cores_identificadas ≠ proposta: respeite cores oficiais confirmadas",
   "(refine ou expanda, não substitua arbitrariamente). 3 propostas",
-  "VISUALMENTE DISTINTAS com FUNÇÃO por cor (3-6 cores); harmonias",
-  "diversas entre elas; combinações só com cores da própria proposta;",
-  "contraste real (texto≥4.5:1, título≥3:1); autoavaliação por proposta;",
-  "recomendada = maior nota. Vocabulário de direção de arte — nunca",
+  "VISUALMENTE DISTINTAS, cada uma com conceito próprio (âncora,",
+  "hierarquia, estratégia de contraste — não 3 variações da mesma).",
+  "3-6 cores por proposta; uma cor pode exercer várias funções e papel",
+  "sem necessidade fica null — nunca invente cor para preencher campo.",
+  "fundo_escuro é escuro de fato; fundo_claro claro; texto lê sobre os",
+  "fundos. Harmonias diversas entre elas; combinações só com cores da",
+  "própria proposta (HEX ou nome do papel); contraste real (texto≥4.5:1,",
+  "título≥3:1); sem cores 'de biblioteca de UI' como atalho — parecem",
+  "dashboard, não identidade. Vocabulário de direção de arte — nunca",
   "linguagem de UI (botão/badge/card/hero).",
+  "",
+  CHROMATIC_LIBRARY_PROMPT,
+  PERCEPTUAL_PROMPT,
   "",
   'Saída — um único JSON válido, sem markdown:',
   '{ "personalidade_cromatica": "...", "analise": "...",',
-  '  "propostas": [ { "nome": "...", "personalidade": "...",',
-  '    "harmonia": "...",',
+  '  "propostas": [ { "nome": "...", "conceito": "intenção estética",',
+  '    "personalidade": "...", "harmonia": "...", "ancora": "#hex",',
   '    "cores": { "primaria": "#hex", "secundaria": "#hex|null",',
   '      "destaque": "#hex|null", "fundo_claro": "#hex",',
   '      "fundo_escuro": "#hex", "texto": "#hex" },',
-  '    "auxiliares": ["#hex"], "funcoes": {"#hex": "função"},',
+  '    "auxiliares": ["#hex puro"], "funcoes": {"#hex": "função"},',
   '    "origem": {"primaria": "oficial|refinada|nova"},',
   '    "justificativa": "específica da marca",',
-  '    "combinacoes": [ { "contexto": "...", "fundo": "#hex",',
-  '      "titulos": "#hex", "textos": "#hex", "destaque": "#hex|null",',
+  '    "combinacoes": [ { "contexto": "...", "fundo": "#hex|papel",',
+  '      "titulos": "...", "textos": "...", "destaque": "#hex|null",',
   '      "proporcao": "...", "quando": "..." } ×4-6 ],',
-  '    "avaliacao": { "nota": 0, "criterio": "..." }',
+  '    "avaliacao": { "adequacao":0, "hierarquia":0, "harmonia":0,',
+  '      "personalidade":0, "versatilidade":0, "originalidade":0,',
+  '      "legibilidade":0, "nota": 0, "criterio": "concreto" }',
   '  } ×3 ], "avaliacao_final": "concreto", "recomendada": 0 }',
 ].join("\n");
 
@@ -745,7 +773,8 @@ export { normalizeKitCores, colorDigestForAD, colorDistance, proposalPalette, no
 import { ART_FONTS } from "./fonts-list";
 import { fontSpec, parseWeightRange } from "./typography-catalog";
 import { parseSysSpec } from "./typography-kit";
-import { colorDistance, normHex, proposalPalette } from "./color-kit";
+import { colorDistance, normHex, perceptualIssues, proposalPalette } from "./color-kit";
+import { CHROMATIC_LIBRARY_PROMPT, PERCEPTUAL_PROMPT } from "./color-languages";
 
 const HEX_RE = /^#[0-9a-f]{6}$/i;
 
@@ -904,7 +933,9 @@ export function validateBrandKit(kit: Record<string, unknown>): KitIssue[] {
       (Array.isArray(p.combinacoes) ? p.combinacoes : []).forEach((c, j) => {
         const co = c as Record<string, unknown>;
         for (const k of ["fundo", "titulos", "textos", "destaque"] as const) {
-          const h = normHex(co[k]);
+          // Referência estável: papel ("primaria") resolve p/ o HEX da paleta.
+          const papel = typeof co[k] === "string" ? String(co[k]).trim().toLowerCase().replace(/\s+/g, "_") : "";
+          const h = normHex(co[k]) || (papel in pal ? normHex(pal[papel]) : "");
           if (co[k] != null && co[k] !== null && !h) {
             issues.push({ campo: `cores.propostas[${i}].combinacoes[${j}].${k}`, problema: "hex inválido" });
           } else if (h && !hexes.has(h)) {
@@ -919,6 +950,11 @@ export function validateBrandKit(kit: Record<string, unknown>): KitIssue[] {
           }
         }
       });
+      // Inteligência perceptual (OKLCH): hierarquia, profundidade,
+      // competição cromática e neutros falsos — complemento da curadoria.
+      for (const ach of perceptualIssues(pal)) {
+        issues.push({ campo: `cores.propostas[${i}]`, problema: ach });
+      }
       const rec = Number(cores.recomendada);
       if (!Number.isInteger(rec) || rec < 0 || rec >= cprops.length) {
         issues.push({ campo: "cores.recomendada", problema: "índice fora das propostas" });

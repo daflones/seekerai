@@ -36,6 +36,63 @@ export function colorDistance(a: string, b: string): number {
   return Math.hypot(A[0] - B[0], A[1] - B[1], A[2] - B[2]);
 }
 
+/** OKLCH de um HEX: [L(0-1), C(~0-0.4), h(0-360)] — luminosidade
+ *  perceptual, croma e matiz para curadoria/validação. */
+export function oklch(hex: string): [number, number, number] {
+  const [L, a, b] = hexToOklab(hex);
+  let h = Math.atan2(b, a) * 180 / Math.PI;
+  if (h < 0) h += 360;
+  return [L, Math.hypot(a, b), h];
+}
+
+/** Achados perceptuais de uma paleta papel→HEX — hierarquia, profundidade,
+ *  competição cromática, neutros falsos. Complemento da curadoria, não
+ *  fórmula de beleza. */
+export function perceptualIssues(pal: Record<string, string>): string[] {
+  const out: string[] = [];
+  const entries = Object.entries(pal).filter(([, h]) => HEX.test(h));
+  const lab = entries.map(([k, h]) => ({ k, h, o: oklch(h) }));
+  // Profundidade: amplitude de luminosidade entre claro e escuro.
+  const ls = lab.map((x) => x.o[0]);
+  if (ls.length >= 3 && Math.max(...ls) - Math.min(...ls) < 0.4) {
+    out.push("pouca profundidade — cores na mesma faixa de luminosidade");
+  }
+  // Competição cromática: cores saturadas na MESMA faixa de luminosidade
+  // gritam com o mesmo peso — protagonismo dividido (a falha do V13:
+  // teal+laranja+verde todos em L≈0.65). Par com matiz próximo compete
+  // já a dois; matizes distintos competem a partir de três.
+  const loud = lab.filter((x) => x.o[1] > 0.1 && x.o[0] > 0.3 && x.o[0] < 0.8);
+  const band = loud.filter((x) =>
+    loud.filter((y) => Math.abs(y.o[0] - x.o[0]) < 0.15).length >= 3);
+  if (band.length >= 3) {
+    out.push(`${band.map((x) => x.h).join(" × ")} competem — ${band.length} cores saturadas na mesma faixa de luminosidade`);
+  } else {
+    for (let i = 0; i < loud.length; i++) {
+      for (let j = i + 1; j < loud.length; j++) {
+        const dl = Math.abs(loud[i].o[0] - loud[j].o[0]);
+        const dh = Math.min(Math.abs(loud[i].o[2] - loud[j].o[2]),
+          360 - Math.abs(loud[i].o[2] - loud[j].o[2]));
+        if (dl < 0.1 && dh < 60) {
+          out.push(`${loud[i].h} × ${loud[j].h} competem — saturadas, mesma luminosidade e matiz próximo`);
+        }
+      }
+    }
+  }
+  // Neutro falso: fundo ou papel de sustentação com croma alto.
+  for (const k of ["fundo_claro", "fundo_escuro"] as const) {
+    const f = lab.find((x) => x.k === k);
+    if (f && f.o[1] > 0.16) {
+      out.push(`${k} ${f.h} cromático demais p/ papel de sustentação (croma ${f.o[1].toFixed(2)})`);
+    }
+  }
+  // Texto cromático sem necessidade: texto precisa ler, não colorir.
+  const tx = lab.find((x) => x.k === "texto");
+  if (tx && tx.o[1] > 0.12) {
+    out.push(`texto ${tx.h} cromático — texto pede neutro profundo, não acento`);
+  }
+  return out;
+}
+
 const PAPEL_KEYS = ["primaria", "secundaria", "destaque", "fundo_claro",
   "fundo_escuro", "texto", "complementar"] as const;
 
@@ -239,7 +296,10 @@ export function repairKitCores(cores: Record<string, unknown>): {
       for (const k of ["fundo", "titulos", "textos", "destaque"] as const) {
         const v = co[k];
         if (v == null) continue;
-        const h = normHex(v);
+        // Identificador estável: a combo pode citar o PAPEL ("primaria",
+        // "fundo_escuro") em vez do HEX — resolve contra a paleta.
+        const papel = typeof v === "string" ? v.trim().toLowerCase().replace(/\s+/g, "_") : "";
+        const h = normHex(v) || (papel in pal ? normHex(pal[papel]) : "");
         if (!h) { fixes.push(`${tag}: combinação ${ci}.${k} hex inválido removido`); delete co[k]; continue; }
         if (!allowed.includes(h)) {
           const rep = nearest(h);

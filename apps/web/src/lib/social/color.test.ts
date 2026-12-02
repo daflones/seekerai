@@ -160,3 +160,81 @@ describe("validateBrandKit — regras cromáticas", () => {
     expect(campos).toContain("fora da paleta da proposta");
   });
 });
+
+describe("perceptualIssues — curadoria OKLCH", () => {
+  it("flaga cores saturadas competindo e neutro falso (o V13)", async () => {
+    const { perceptualIssues } = await import("./color-kit");
+    const v13 = perceptualIssues({
+      primaria: "#00b2a9", secundaria: "#06776a", destaque: "#ff5722",
+      fundo_claro: "#ffffff", fundo_escuro: "#4caf50", texto: "#000000",
+    });
+    expect(v13.some((i) => i.includes("competem"))).toBe(true);
+    expect(v13.some((i) => i.includes("cromático demais"))).toBe(true);
+  });
+  it("aprova paletas intencionais de perfis distintos", async () => {
+    const { perceptualIssues } = await import("./color-kit");
+    // luxo discreto: neutros ricos, saturação baixa, amplitude ampla
+    expect(perceptualIssues({
+      primaria: "#262927", secundaria: "#454d46", destaque: "#b5aa96",
+      fundo_claro: "#faf7f1", fundo_escuro: "#262927", texto: "#262927",
+    })).toEqual([]);
+    // monocromática teal: um matiz em luminosidades variadas
+    expect(perceptualIssues({
+      primaria: "#0e5a5a", fundo_claro: "#f0f4f2", fundo_escuro: "#0b2f2e",
+      texto: "#14201f",
+    })).toEqual([]);
+    // comercial expressiva: contraste de matiz deliberado não compete
+    expect(perceptualIssues({
+      primaria: "#23213d", destaque: "#e4ea59",
+      fundo_claro: "#f5f4ed", fundo_escuro: "#23213d", texto: "#23213d",
+    })).toEqual([]);
+  });
+  it("flaga texto cromático e falta de profundidade", async () => {
+    const { perceptualIssues } = await import("./color-kit");
+    expect(perceptualIssues({
+      primaria: "#112233", fundo_claro: "#f5f5f5", fundo_escuro: "#1c1c1c",
+      texto: "#ff5722",
+    }).some((i) => i.includes("texto"))).toBe(true);
+    expect(perceptualIssues({
+      primaria: "#666666", secundaria: "#777777", fundo_claro: "#888888",
+      fundo_escuro: "#555555", texto: "#777777",
+    }).some((i) => i.includes("profundidade"))).toBe(true);
+  });
+});
+
+describe("repairKitCores — referências estáveis por papel", () => {
+  it("combo citando PAPEL resolve p/ o HEX da paleta", async () => {
+    const { repairKitCores } = await import("./color-kit");
+    const { cores } = repairKitCores({
+      propostas: [{
+        cores: { primaria: "#0e5a5a", fundo_claro: "#f5efe4", fundo_escuro: "#1c2a28", texto: "#1c2a28" },
+        combinacoes: [{ fundo: "fundo_escuro", titulos: "fundo_claro", textos: "#f5efe4", destaque: "primaria" }],
+      }],
+    });
+    const co = ((cores.propostas as Record<string, unknown>[])[0]
+      .combinacoes as Record<string, unknown>[])[0];
+    expect(co.fundo).toBe("#1c2a28");
+    expect(co.destaque).toBe("#0e5a5a");
+  });
+  it("proposta esparsa (3 cores, papéis null) passa pela validação", async () => {
+    const { validateBrandKit } = await import("./brandkit-prompts");
+    const kit = {
+      schema_v: "v4",
+      cores: {
+        propostas: [
+          { cores: { primaria: "#0e5a5a", secundaria: null, destaque: null,
+              fundo_claro: "#f5efe4", fundo_escuro: "#0e3a38", texto: "#20302e" },
+            combinacoes: [{ fundo: "fundo_escuro", titulos: "fundo_claro", textos: "#f5efe4" }] },
+          { cores: { primaria: "#7a1f2b", fundo_claro: "#faf7f0", fundo_escuro: "#241b1e", texto: "#2e2225" } },
+        ],
+        recomendada: 0,
+      },
+      combinacoes: [{ contexto: "clara", fundo: "#f5efe4", titulos: "#0e5a5a", textos: "#20302e" }],
+      direcao_arte: { fazer: ["x"] },
+      fontes: { titulo: "Lora", texto: "Inter" },
+    };
+    const issues = validateBrandKit(JSON.parse(JSON.stringify(kit)))
+      .filter((i) => i.campo.startsWith("cores"));
+    expect(issues.filter((i) => i.sev === "critico")).toEqual([]);
+  });
+});
