@@ -17,6 +17,9 @@ import { editArtImage, genArtImage, IMG_TIERS, layerizeArt, parseReview, parseRe
 import { ANTI_UI_RULES, DESIGN_DOCTRINE, languagesMenu, PALETTE_DOCTRINE, PHOTO_DIRECTION, PHOTO_REALISM, REF_PRIORITY_DOCTRINE, TEXT_DENSITY_DOCTRINE, TYPO_DIRECTION, TYPO_PRO_DOCTRINE, VERACITY_RULES } from "./artstyles";
 import { adSystemV1, adSystemV3, normalizePromptVersion } from "./artprompts";
 import { BRANDKIT_SYSTEM_V1, BRANDKIT_SYSTEM_V2, BRANDKIT_SYSTEM_V3, BRANDKIT_SYSTEM_V4, TYPO_ALTS_SYSTEM, normalizeBrandKitVersion, normalizeKitFonts, validateBrandKit } from "./brandkit-prompts";
+import { copyElementos, type CopyElemento } from "./copy-elementos";
+import { typoDigestForAD } from "./typography-kit";
+import { renderTypoSpecimen } from "./typo-specimens";
 import { slideElement } from "./render";
 import { loadArtFonts } from "./fonts";
 import { compositeLogoOnArt, discoverBrandLogo, extractPaletteLocal, getWorkspaceLogo } from "./logo";
@@ -698,23 +701,33 @@ async function callArtDirector(params: {
   diag: Record<string, unknown> | null; kit: Record<string, unknown> | null;
   aspect: string; composite: boolean; protectedIdx: number[];
   copy: Record<string, unknown>;
-  slidesCopy: { title?: string; subtitle?: string; body?: string; cta?: string }[];
+  slidesCopy: { title?: string; subtitle?: string; body?: string; cta?: string; elementos?: CopyElemento[] }[];
   refDescs: string[];
   direcao?: string; // direção criativa obrigatória (lab/testes/override)
   hasLogo?: boolean; // logo real será aplicada como camada após a geração
   memoria?: string; // bloco da memória criativa antirrepetição (v3)
-}): Promise<{ ad: AdBriefing | null; modelo: string | null; promptV: string }> {
+}): Promise<{ ad: AdBriefing | null; modelo: string | null; promptV: string; typoDigest: string; fontesIdx: number | null }> {
   const { ws, lead, diag, kit, aspect, composite, protectedIdx,
     copy, slidesCopy, refDescs, direcao, hasLogo, memoria } = params;
   const slideCount = slidesCopy.length;
   const nicho = s(diag?.nicho ?? lead?.categoria, 120);
+  // Identidade tipográfica aprovada — digest estruturado da proposta
+  // VIGENTE (selecionada > recomendada > 0), não o JSON truncado.
+  const fontesObj = kit && rec(kit.fontes) ? kit.fontes as Record<string, unknown> : null;
+  const typoDigest = fontesObj ? typoDigestForAD(fontesObj) : "";
+  const selN = fontesObj ? Number(fontesObj.selecionada) : NaN;
+  const recN = fontesObj ? Number(fontesObj.recomendada) : NaN;
+  const fontesIdx = fontesObj
+    ? (Number.isInteger(selN) && selN >= 0 ? selN : Number.isInteger(recN) && recN >= 0 ? recN : 0)
+    : null;
   const promptV = normalizePromptVersion(await getSetting("social_prompt_v", "v3"));
   const adRes = promptV === "v1" ? await chatText({
     system: adSystemV1({ aspect, composite, protectedIdx }),
     user: [
       `MARCA: ${s(ws.nome, 160)}${lead?.categoria ? ` — ${s(lead.categoria, 80)}` : ""}`,
       diag ? `DIAGNÓSTICO: nicho=${s(diag.nicho, 120)} público=${s(diag.publico_alvo, 200)} posicionamento=${s(diag.posicionamento_recomendado ?? diag.posicionamento_atual, 200)}` : "",
-      kit ? `BRAND KIT: cores=${JSON.stringify(kit.cores ?? {}).slice(0, 400)} fontes=${JSON.stringify(kit.fontes ?? {}).slice(0, 200)} tom=${JSON.stringify(kit.tom_voz ?? {}).slice(0, 300)} direção=${JSON.stringify(kit.direcao_arte ?? {}).slice(0, 800)}` : "",
+      kit ? `BRAND KIT: cores=${JSON.stringify(kit.cores ?? {}).slice(0, 400)} tom=${JSON.stringify(kit.tom_voz ?? {}).slice(0, 300)} direção=${JSON.stringify(kit.direcao_arte ?? {}).slice(0, 800)}` : "",
+      typoDigest || "",
       `OBJETIVO DO POST: ${s(copy.objetivo, 300)}`,
       `COPY FINAL (textos EXATOS): ${copyPromptBlock(slidesCopy[0] ?? {})} badge=${s(copy.badge, 40) || "—"}`,
       slideCount > 1 ? `CARROSSEL ${slideCount} slides — textos por slide: ${JSON.stringify(slidesCopy)}` : "",
@@ -730,7 +743,8 @@ async function callArtDirector(params: {
     user: [
       `MARCA: ${s(ws.nome, 160)}${lead?.categoria ? ` — ${s(lead.categoria, 80)}` : ""}`,
       diag ? `DIAGNÓSTICO: nicho=${s(diag.nicho, 120)} público=${s(diag.publico_alvo, 200)} posicionamento=${s(diag.posicionamento_recomendado ?? diag.posicionamento_atual, 200)}` : "",
-      kit ? `BRAND KIT: cores=${JSON.stringify(kit.cores ?? {}).slice(0, 500)} cores_identificadas=${JSON.stringify(kit.cores_identificadas ?? []).slice(0, 200)} fontes=${JSON.stringify(kit.fontes ?? {}).slice(0, 200)} tom=${JSON.stringify(kit.tom_voz ?? {}).slice(0, 300)} direção=${JSON.stringify(kit.direcao_arte ?? {}).slice(0, 800)} combinacoes=${JSON.stringify(kit.combinacoes ?? []).slice(0, 400)}` : "",
+      kit ? `BRAND KIT: cores=${JSON.stringify(kit.cores ?? {}).slice(0, 500)} cores_identificadas=${JSON.stringify(kit.cores_identificadas ?? []).slice(0, 200)} tom=${JSON.stringify(kit.tom_voz ?? {}).slice(0, 300)} direção=${JSON.stringify(kit.direcao_arte ?? {}).slice(0, 800)} combinacoes=${JSON.stringify(kit.combinacoes ?? []).slice(0, 400)}` : "",
+      typoDigest || "",
       `OBJETIVO DO POST: ${s(copy.objetivo, 300)}`,
       `COPY FINAL (textos EXATOS): ${copyPromptBlock(slidesCopy[0] ?? {})} badge=${s(copy.badge, 40) || "—"}`,
       slideCount > 1 ? `CARROSSEL ${slideCount} slides — textos por slide: ${JSON.stringify(slidesCopy)}` : "",
@@ -814,7 +828,8 @@ async function callArtDirector(params: {
     user: [
       `MARCA: ${s(ws.nome, 160)}${lead?.categoria ? ` — ${s(lead.categoria, 80)}` : ""}`,
       diag ? `DIAGNÓSTICO: nicho=${s(diag.nicho, 120)} público=${s(diag.publico_alvo, 200)} posicionamento=${s(diag.posicionamento_recomendado ?? diag.posicionamento_atual, 200)}` : "",
-      kit ? `BRAND KIT: cores=${JSON.stringify(kit.cores ?? {}).slice(0, 400)} fontes=${JSON.stringify(kit.fontes ?? {}).slice(0, 200)} tom=${JSON.stringify(kit.tom_voz ?? {}).slice(0, 300)} direção=${JSON.stringify(kit.direcao_arte ?? {}).slice(0, 800)}` : "",
+      kit ? `BRAND KIT: cores=${JSON.stringify(kit.cores ?? {}).slice(0, 400)} tom=${JSON.stringify(kit.tom_voz ?? {}).slice(0, 300)} direção=${JSON.stringify(kit.direcao_arte ?? {}).slice(0, 800)}` : "",
+      typoDigest || "",
       `OBJETIVO DO POST: ${s(copy.objetivo, 300)}`,
       `COPY FINAL (textos EXATOS): ${copyPromptBlock(slidesCopy[0] ?? {})} badge=${s(copy.badge, 40) || "—"}`,
       slideCount > 1 ? `CARROSSEL ${slideCount} slides — textos por slide: ${JSON.stringify(slidesCopy)}` : "",
@@ -825,7 +840,7 @@ async function callArtDirector(params: {
     maxTokens: 3200, prefer: "groq",
     model: (await getSetting("social_modelo_ad", "")) || undefined,
   });
-  return { ad: parseJson<AdBriefing>(adRes?.content), modelo: adRes?.modelo ?? null, promptV };
+  return { ad: parseJson<AdBriefing>(adRes?.content), modelo: adRes?.modelo ?? null, promptV, typoDigest, fontesIdx };
 }
 
 /** Reference Intelligence — classifica as fotos reais do Instagram do
@@ -1017,7 +1032,34 @@ async function runGenArt(params: {
     refDescs.push(`IG${i + 1}: fotografia real do estabelecimento — referência de ambiente, produtos e identidade visual (inspire-se, não copie literalmente; NUNCA substitui uma referência manual)`);
   });
   const REF_CAP = 5;
-  const aiRefUrls = [...manualAiUrls, ...igAiUrls].slice(0, Math.max(REF_CAP, manualAiUrls.length));
+  // Espécime tipográfico (§9): amostra programática da identidade
+  // aprovada entra como referência visual ao modelo quando habilitado
+  // (app_settings.social_typo_specimens = "1"). Prioridade: depois das
+  // refs manuais obrigatórias, antes das do Instagram — nunca desloca manual.
+  let typoSpecUrl: string | null = null;
+  if (String(await getSetting("social_typo_specimens", "")) === "1" && rec(kit?.fontes)) {
+    const cores = rec(kit?.cores) ? kit!.cores as Record<string, unknown> : {};
+    const spec = await renderTypoSpecimen(kit!.fontes as Record<string, unknown>, {
+      bg: s(cores.fundo_escuro) || "#171226",
+      fg: s(cores.texto) || "#f6f1ff",
+      accent: s(cores.destaque ?? cores.primaria) || "#ffc36b",
+    }).catch(() => null);
+    if (spec) {
+      const durl = `data:image/png;base64,${spec.png.toString("base64")}`;
+      typoSpecUrl = await uploadDataUrl(admin, durl,
+        `social/${ws.user_id}/typo-spec/${ws.id}-${spec.params.titulo?.replaceAll(" ", "_")}-${spec.params.pesoTitulo}.png`);
+    }
+  }
+  const aiRefUrls = [...manualAiUrls, ...(typoSpecUrl ? [typoSpecUrl] : []), ...igAiUrls]
+    .slice(0, Math.max(REF_CAP, manualAiUrls.length));
+  const aiRefPapeis = [
+    ...manualAiUrls.map(() => "referencia_manual"),
+    ...(typoSpecUrl ? ["especime_tipografico"] : []),
+    ...igAiUrls.map(() => "referencia_instagram"),
+  ].slice(0, aiRefUrls.length);
+  if (typoSpecUrl) {
+    refDescs.push("TYPO-SPEC: espécime da identidade tipográfica aprovada — aparência das letras (contraste, peso, proporções). NÃO copie textos nem layout do espécime.");
+  }
   const composite = protectedIdx.length > 0;
 
   // Logo real aprovada do workspace — aplicada como camada independente
@@ -1029,7 +1071,7 @@ async function runGenArt(params: {
   const memoria = await creativeMemory(admin, ws.id).catch(() => null);
 
   // ── Direção de arte ──
-  const { ad, modelo: adModelo, promptV } = await callArtDirector({
+  const { ad, modelo: adModelo, promptV, typoDigest, fontesIdx } = await callArtDirector({
     ws, lead, diag, kit, aspect, composite, protectedIdx,
     copy, slidesCopy, refDescs, direcao, hasLogo: Boolean(logoUrl),
     memoria: memoria?.texto ?? "",
@@ -1046,6 +1088,11 @@ async function runGenArt(params: {
     ad_linguagem: s(ad.linguagem ?? ad.estilo, 120) || null,
     ad_densidade: s(ad.densidade, 20) || null,
     ad_tipografia: s(ad.tipografia, 400) || null,
+    // Rastreabilidade da identidade tipográfica (§13): qual proposta do
+    // kit vigente orientou a arte + o digest exato enviado ao AD.
+    ad_fontes: typoDigest
+      ? { proposta_idx: fontesIdx, digest: s(typoDigest, 2000) }
+      : null,
     ad_fotografia: s(ad.fotografia, 400) || null,
     ad_briefing: s(ad.briefing, 4000) || null,
     prompt_v: promptV,
@@ -1053,7 +1100,7 @@ async function runGenArt(params: {
     // Quais imagens foram EFETIVAMENTE encaminhadas ao modelo e seu papel:
     refs_enviadas: aiRefUrls.map((u, i) => ({
       url: u.slice(0, 200),
-      papel: i < manualAiUrls.length ? "referencia_manual" : "referencia_instagram",
+      papel: aiRefPapeis[i] ?? "referencia_instagram",
     })),
     memoria_usada: Boolean(memoria?.texto),
     config: {
@@ -1481,8 +1528,10 @@ export async function runArtLab(params: {
       "Você é copywriter sênior. Escreva a copy de UM post publicitário real",
       "para a marca — textos destinados ao cliente final, pt-BR, sem emojis",
       "na arte, sem inventar ofertas/preços/urgências e sem usar as palavras",
-      "'amostra', 'exemplo' ou 'teste'. JSON puro:",
-      '{"title":"até ~60 chars","subtitle":"até ~80 (opcional)","body":"até ~140 (opcional)","cta":"curto"}',
+      "'amostra', 'exemplo' ou 'teste'. Só inclua os elementos que a peça",
+      "merece (não force título+subtítulo+parágrafo+CTA). JSON puro:",
+      '{"title":"até ~60 chars","subtitle":"até ~80 (opcional)","body":"até ~140 (opcional)","cta":"curto",',
+      '"elementos":[{"id":"...","funcao":"gancho|apoio|contexto|chamada|preco|data|selo|micro","texto":"...","prioridade":1,"tratamento":"display|destaque|texto|micro"}]}',
     ].join("\n"),
     user: `MARCA: ${s(ws.nome, 160)}${lead?.categoria ? ` — ${s(lead.categoria, 80)}` : ""}` +
       (diag ? `\nNICHO: ${s(diag.nicho, 120)} PÚBLICO: ${s(diag.publico_alvo, 200)}` : "") +
@@ -1490,10 +1539,12 @@ export async function runArtLab(params: {
     maxTokens: 900, prefer: "groq",
   });
   const copy = parseJson<Record<string, unknown>>(copyRes?.content) ?? {};
+  const labEls = copyElementos({ ...copy, ...textos });
   const slidesCopy = [{
     title: s(textos?.title ?? copy.title, 90) || s(ws.nome, 60),
     subtitle: s(textos?.subtitle ?? copy.subtitle, 110),
     body: s(textos?.body ?? copy.body, 220), cta: s(textos?.cta ?? copy.cta, 60),
+    elementos: labEls.length ? labEls : undefined,
   }];
 
   const refDescs = (refImages ?? []).map((u, i) => `REF${i + 1}: fotografia da marca — usar como referência de produto/estilo`);
@@ -1613,6 +1664,17 @@ export async function runPostsJob(jobId: string): Promise<void> {
           ' "body": "até ~140 chars — quando a proposta pede contexto na arte",',
           ' "badge": "selo curto — só com função real, senão omita",',
           ' "cta": "chamada curta — quando o post pede ação (não obrigatório)",',
+          ' "elementos": [ { "id": "titulo|preco|data|...",',
+          '   "funcao": "gancho|apoio|contexto|chamada|preco|data|selo|',
+          '     assinatura|micro|destaque|servico|info",',
+          '   "texto": "texto exato", "prioridade": 1|2|3,',
+          '   "tratamento": "display|destaque|texto|micro",',
+          '   "obrigatorio": true|false } ]',
+          '   — a lista SEMÂNTICA dos textos que a arte merece: você decide',
+          '   QUAIS informações entram na peça e quais ficam só na legenda.',
+          '   Não é obrigatório preencher todos os papéis — uma arte pode',
+          '   viver de uma frase ou pedir preço+data+CTA sem título.',
+          '   Omita campos legados que não se aplicam; elementos prevalece.',
           ' "caption": "legenda completa pro Instagram — aqui SIM entram',
           '   informações comerciais, horários, endereço, condições",',
           ' "hashtags": "#tag #tag (6-10)",',
@@ -1626,7 +1688,10 @@ export async function runPostsJob(jobId: string): Promise<void> {
           "produtos. A densidade de texto da arte é decisão estratégica:",
           "campanha promocional pode pedir título + apoio + CTA; peça de",
           "branding pode viver de uma frase. Nem tudo, nem quase nada — o",
-          "necessário para comunicar com qualidade. Os textos da arte falam",
+          "necessário para comunicar com qualidade. NÃO produza por inércia",
+          "a estrutura título+subtítulo+parágrafo+CTA: decida quais elementos",
+          "o conceito precisa (em 'elementos') — os demais ficam na legenda.",
+          "Os textos da arte falam",
           "com o CLIENTE FINAL da marca —",
           "jamais use as palavras 'amostra', 'exemplo', 'teste' ou 'demo'.",
         ].join("\n"),
@@ -1647,8 +1712,12 @@ export async function runPostsJob(jobId: string): Promise<void> {
       if (copyRes) modeloTrail.push(copyRes.modelo);
       if (!copy?.title && !copy?.body) throw new Error("A copy não saiu — tente novamente.");
 
-      // Para carrossel: copy por slide.
-      const slidesCopy: { title?: string; subtitle?: string; body?: string; cta?: string }[] = [];
+      // Para carrossel: copy por slide. `elementos` (estrutura semântica
+      // flexível) acompanha cada slide quando a copy o trouxe; legados
+      // title/subtitle/body/cta seguem válidos para compat.
+      const slidesCopy: { title?: string; subtitle?: string; body?: string; cta?: string; elementos?: CopyElemento[] }[] = [];
+      const els = copyElementos(copy);
+      const slideEls = els.length ? els : undefined;
       if (isCarousel) {
         await report(admin, jobId, base + 8, `Post ${pi + 1}: narrativa do carrossel`);
         const carRes = await chatText({
@@ -1677,6 +1746,7 @@ export async function runPostsJob(jobId: string): Promise<void> {
         slidesCopy.push({
           title: s(copy.title, 90), subtitle: s(copy.subtitle, 110),
           body: s(copy.body, 220), cta: s(copy.cta, 60),
+          elementos: slideEls,
         });
       }
 
