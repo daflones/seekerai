@@ -510,6 +510,21 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
       cur = cur[k] as Record<string, unknown>;
     }
     cur[path[path.length - 1]] = value;
+    // Fonte única de verdade: papel de cor editado vai também para a
+    // proposta vigente — normalizeKitCores re-deriva os campos legados
+    // dela; editar só o legado seria sobrescrito na próxima leitura.
+    if (path[0] === "cores" && path.length === 2) {
+      const cores = next.cores as Record<string, unknown> | undefined;
+      const props = Array.isArray(cores?.propostas) ? cores!.propostas as Record<string, unknown>[] : [];
+      if (props.length) {
+        const idx = Math.min(Math.max(
+          Number(cores?.selecionada) || Number(cores?.recomendada) || 0, 0), props.length - 1);
+        const pc = props[idx]?.cores;
+        if (pc && typeof pc === "object" && !Array.isArray(pc)) {
+          (pc as Record<string, unknown>)[path[1]] = value;
+        }
+      }
+    }
     await fetch("/api/social/brandkit", {
       method: "PATCH", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id: kit.id, kit: next }),
@@ -739,8 +754,14 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
   function heroBadge() {
     if (section === "analise" && diag) return <span className="so-badge ok"><BadgeCheck size={12} /> {t.badgeDone}</span>;
     if (section === "identidade" && kit) {
-      return kit.status === "aprovado"
-        ? <span className="so-badge ok"><BadgeCheck size={12} /> {t.badgeKitOk}</span>
+      // "Pronto" exige zero erros técnicos — a autoavaliação do modelo
+      // não cobre contraste/paleta/função inválidos.
+      const crit = ((kit.kit._validacao as { problema: string }[] | undefined) ?? [])
+        .filter((v) => /contraste|fora da paleta|hex inv|ausente|fora do|não existe|itálico|fundo|inváli|luminância|ilegível|vazio/i.test(v.problema)).length;
+      if (kit.status === "aprovado")
+        return <span className="so-badge ok"><BadgeCheck size={12} /> {t.badgeKitOk}</span>;
+      return crit
+        ? <span className="so-badge warn"><AlertTriangle size={12} /> {t.badgeKitReview ?? "Guia com pontos a revisar"}</span>
         : <span className="so-badge info"><BadgeCheck size={12} /> {t.badgeKitReady}</span>;
     }
     if (section === "posts" && samplePosts.length) {

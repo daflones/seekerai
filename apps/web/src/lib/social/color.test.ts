@@ -70,6 +70,70 @@ describe("repairKitCores — reparo determinístico", () => {
     expect(cores.auxiliares).toEqual(["#aabbcc", "#dd4400"]);
     expect(fixes).toHaveLength(2);
   });
+  it("por proposta: extrai HEX de auxiliar anotado e remapeia combo fora da paleta", async () => {
+    const { repairKitCores } = await import("./color-kit");
+    const { cores, fixes } = repairKitCores({
+      propostas: [{
+        nome: "V13",
+        cores: { primaria: "#00b2a9", secundaria: "#06776a", destaque: "#ff5722",
+          fundo_claro: "#ffffff", fundo_escuro: "#4caf50", texto: "#000000" },
+        auxiliares: ["#ffa500 — destaque quente"],
+        combinacoes: [
+          { fundo: "#4caf50", titulos: "#ffffff", textos: "#000000", destaque: "#ff6347" },
+        ],
+      }, {
+        cores: { primaria: "#7a1f2b", fundo_claro: "#faf7f0", fundo_escuro: "#241b1e", texto: "#2e2225" },
+      }],
+      selecionada: 0,
+    });
+    const p = (cores.propostas as Record<string, unknown>[])[0];
+    expect(p.auxiliares).toEqual(["#ffa500"]);
+    // #ff6347 (auxiliar fantasma anotado) → remapeado p/ a cor mais próxima da paleta
+    const combo = (p.combinacoes as Record<string, unknown>[])[0];
+    expect(combo.destaque).toBe("#ff5722");
+    // #4caf50 não é fundo escuro → substituído pelo escuro disponível (#06776a…)
+    // ou, se nenhum escuro existir, a proposta é invalidada
+    const fe = (p.cores as Record<string, unknown>).fundo_escuro;
+    expect(fe === "#4caf50" ? p.invalida : true).toBeTruthy();
+    expect(fixes.join("|")).toContain("fora da paleta");
+  });
+  it("marca proposta inválida sem fundo escuro possível e nunca a deixa vigente", async () => {
+    const { repairKitCores, normalizeKitCores } = await import("./color-kit");
+    const { cores } = repairKitCores({
+      propostas: [{
+        cores: { primaria: "#00b2a9", destaque: "#ff5722",
+          fundo_claro: "#ffffff", fundo_escuro: "#ffee55", texto: "#000000" },
+      }, {
+        cores: { primaria: "#7a1f2b", fundo_claro: "#faf7f0", fundo_escuro: "#241b1e", texto: "#2e2225" },
+      }],
+      selecionada: 0,
+    });
+    const p0 = (cores.propostas as Record<string, unknown>[])[0];
+    expect(p0.invalida).toBeTruthy();
+    const norm = normalizeKitCores(cores);
+    expect(norm.selecionada).toBe(1); // vigente = primeira válida
+    expect(norm.primaria).toBe("#7a1f2b");
+  });
+  it("semântica: validador flaga fundo_escuro claro", async () => {
+    const { validateBrandKit } = await import("./brandkit-prompts");
+    const kit = {
+      schema_v: "v4",
+      cores: {
+        propostas: [
+          { cores: { primaria: "#112233", fundo_claro: "#f5f5f5", fundo_escuro: "#4caf50", texto: "#1c1c1c" } },
+          { cores: { primaria: "#7a1f2b", fundo_claro: "#faf7f0", fundo_escuro: "#241b1e", texto: "#2e2225" } },
+        ],
+        recomendada: 0,
+      },
+      combinacoes: [{ contexto: "clara", fundo: "#f5f5f5", titulos: "#112233", textos: "#1c1c1c" }],
+      direcao_arte: { fazer: ["x"] },
+      fontes: { titulo: "Lora", texto: "Inter" },
+    };
+    const issues = validateBrandKit(JSON.parse(JSON.stringify(kit)));
+    const blob = issues.map((i) => i.campo + i.problema).join("|");
+    expect(blob).toContain("fundo_escuro");
+    expect(issues.some((i) => i.sev === "critico")).toBe(true);
+  });
 });
 
 describe("validateBrandKit — regras cromáticas", () => {

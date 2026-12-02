@@ -538,11 +538,12 @@ export async function runBrandKitJob(jobId: string): Promise<void> {
     kit.fontes = normalizeKitFonts(rec(kit.fontes) ? kit.fontes as Record<string, unknown> : {}, "geracao");
     // v4: mesma derivação para cores — campos legados vêm da proposta
     // cromática vigente (selecionada > recomendada).
-    kit.cores = normalizeKitCores(rec(kit.cores) ? kit.cores as Record<string, unknown> : {});
-    // Reparo determinístico seguro (HEX inválido/redundância auxiliar) —
-    // correções registradas no kit, nunca silenciosas.
-    const reparo = repairKitCores(kit.cores as Record<string, unknown>);
-    kit.cores = reparo.cores;
+    // Reparo determinístico seguro ANTES de derivar os campos legados —
+    // a normalização lê a proposta já corrigida (HEX inválido, função
+    // semântica, combo fora da paleta); correções registradas, nunca
+    // silenciosas.
+    const reparo = repairKitCores(rec(kit.cores) ? kit.cores as Record<string, unknown> : {});
+    kit.cores = normalizeKitCores(reparo.cores);
     if (reparo.fixes.length) kit._reparos = reparo.fixes; else delete kit._reparos;
     // Validação determinística da identidade (hex, contraste WCAG,
     // combos ⊆ paleta, fontes, preenchimento, armadilhas de publicação).
@@ -687,9 +688,8 @@ export async function runColorJob(jobId: string): Promise<void> {
     base.historico = coresAtual.historico;
     base.cores_identificadas = coresAtual.cores_identificadas;
     base.nomes = coresAtual.nomes;
-    kit.cores = normalizeKitCores(base);
-    const reparo = repairKitCores(kit.cores as Record<string, unknown>);
-    kit.cores = reparo.cores;
+    const reparo = repairKitCores(base);
+    kit.cores = normalizeKitCores(reparo.cores);
     if (reparo.fixes.length) kit._reparos = reparo.fixes; else delete kit._reparos;
     const validacao = validateBrandKit(kit);
     if (validacao.length) kit._validacao = validacao; else delete kit._validacao;

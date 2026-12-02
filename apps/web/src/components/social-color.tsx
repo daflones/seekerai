@@ -6,7 +6,7 @@
 // Zero API de IA: seleção, edição de HEX e laboratório são locais.
 
 import { useEffect, useMemo, useState } from "react";
-import { Check, RefreshCw, Sparkles } from "lucide-react";
+import { AlertTriangle, Check, RefreshCw, Sparkles } from "lucide-react";
 import {
   colorDistance, normHex, normalizeKitCores, proposalPalette,
 } from "@/lib/social/color-kit";
@@ -206,7 +206,7 @@ export function ColorStudio({ cores, coresIdentificadas, famT, famX, wTitulo = 6
   const demo = {
     display: marca || "Identidade",
     apoio: t.colorDemoApoio ?? "Uma presença que se reconhece de longe.",
-    micro: t.colorDemoMicro ?? "desde 2014 · estúdio autoral",
+    micro: t.colorDemoMicro ?? "texto de apoio · exemplo",
   };
   // Redundância perceptual na paleta vigente (aviso visual, não bloqueio).
   const redundant = useMemo(() => {
@@ -246,14 +246,16 @@ export function ColorStudio({ cores, coresIdentificadas, famT, famX, wTitulo = 6
           {props.map((p, i) => {
             const pal = proposalPalette(p as never);
             const aval = p.avaliacao && typeof p.avaliacao === "object" ? p.avaliacao as Rec : null;
+            const inv = typeof p.invalida === "string" && p.invalida ? String(p.invalida) : "";
             return (
-              <div key={i} className={`so-tprop${i === sel ? " sel" : ""}`}>
+              <div key={i} className={`so-tprop${i === sel ? " sel" : ""}${inv ? " so-invalid" : ""}`}>
                 <div className="so-tprop-h">
                   <strong>{String(p.nome ?? `${t.typoProposal ?? "Proposta"} ${i + 1}`)}</strong>
-                  {i === rec && <span className="so-tag so-rec">{t.typoRecommended}</span>}
+                  {inv && <span className="so-tag so-warn"><AlertTriangle size={11} /> {inv}</span>}
+                  {i === rec && !inv && <span className="so-tag so-rec">{t.typoRecommended}</span>}
                   {i === sel && <span className="so-tag"><Check size={11} /> {t.typoSelected}</span>}
                   {Number.isFinite(Number(aval?.nota)) && (
-                    <span className="so-tag" title={String(aval?.criterio ?? "")}>{Number(aval!.nota)}/10</span>
+                    <span className="so-tag" title={`${t.colorNotaEst ?? "autoavaliação do modelo"} — ${String(aval?.criterio ?? "")}`}>{Number(aval!.nota)}/10 · {t.colorNotaEst ?? "estimativa"}</span>
                   )}
                 </div>
                 <p className="so-muted">
@@ -285,7 +287,7 @@ export function ColorStudio({ cores, coresIdentificadas, famT, famX, wTitulo = 6
                 {typeof p.restricoes === "string" && <p className="so-muted">{t.colorRestrict ?? "Restrições"}: {p.restricoes}</p>}
                 <div className="so-row">
                   {i !== sel && (
-                    <button className="so-mini" disabled={busy} onClick={() => selectProposal(i)}>
+                    <button className="so-mini" disabled={busy || !!inv} onClick={() => selectProposal(i)}>
                       {t.typoUse}
                     </button>
                   )}

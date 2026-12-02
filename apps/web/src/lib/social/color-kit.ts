@@ -81,8 +81,12 @@ export function normalizeKitCores(
     : [];
   if (!props.length) return out;
   const sel = Number(out.selecionada), rec = Number(out.recomendada);
-  const idx = Number.isInteger(sel) && sel >= 0 && sel < props.length ? sel
-    : Number.isInteger(rec) && rec >= 0 && rec < props.length ? rec : 0;
+  // Propostas marcadas `invalida` pelo reparo nunca vigem — a vigente
+  // é a selecionada válida > recomendada válida > primeira válida.
+  const ok = (i: number) => Number.isInteger(i) && i >= 0 && i < props.length
+    && !(props[i] as Record<string, unknown>).invalida;
+  const firstOk = props.findIndex((p) => !(p as Record<string, unknown>).invalida);
+  const idx = ok(sel) ? sel : ok(rec) ? rec : Math.max(firstOk, 0);
   out.selecionada = idx;
   out.recomendada = Number.isInteger(rec) && rec >= 0 && rec < props.length ? rec : 0;
   const p = props[idx];
@@ -148,18 +152,122 @@ export function colorDigestForAD(kit: Record<string, unknown> | null | undefined
   ].filter(Boolean).join("\n");
 }
 
+/** Luminância WCAG relativa — "fundo escuro" precisa ser escuro. */
+function relLum(hex: string): number {
+  const c = [1, 3, 5].map((i) => {
+    const v = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+  });
+  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+}
+const wcr = (a: string, b: string) =>
+  (Math.max(relLum(a), relLum(b)) + 0.05) / (Math.min(relLum(a), relLum(b)) + 0.05);
+
 /** Reparo determinístico (§13): normaliza HEX, remove redundantes
  *  perceptuais (<0.05 OKLab) e referências fora da paleta nas combos.
+ *  Por proposta: extrai HEX de auxiliares anotados ("#hex — rótulo"),
+ *  remapeia combos p/ a cor mais próxima da paleta e corrige papéis
+ *  semanticamente inválidos (fundo_escuro claro, texto ilegível).
+ *  Proposta sem correção segura vira `invalida` — nunca vige.
  *  Retorna {cores, fixes} — fixes registrados, nunca silenciosos. */
 export function repairKitCores(cores: Record<string, unknown>): {
   cores: Record<string, unknown>; fixes: string[];
 } {
   const out = { ...cores };
   const fixes: string[] = [];
+  const props = Array.isArray(out.propostas) ? out.propostas : [];
+  for (const [pi, raw] of props.entries()) {
+    const p = raw as CoresProposta & Record<string, unknown>;
+    if (!p || typeof p !== "object") continue;
+    const tag = `proposta ${pi}`;
+    const pal = proposalPalette(p);
+    const aux: string[] = [];
+    for (const v of (Array.isArray(p.auxiliares) ? p.auxiliares : [])) {
+      const s = typeof v === "string" ? v : "";
+      const m = s.match(/#[0-9a-f]{6}/i);
+      const h = m ? normHex(m[0]) : normHex(s);
+      if (!h) {
+        if (s.trim()) fixes.push(`${tag}: auxiliar inválido removido "${s.slice(0, 28)}"`);
+        continue;
+      }
+      if (s.trim() && s.trim() !== m![0]) fixes.push(`${tag}: anotação removida de auxiliar → ${h}`);
+      const dup = [...Object.values(pal), ...aux].some((o) => colorDistance(h, o) < 0.05);
+      if (dup) continue;
+      aux.push(h);
+    }
+    p.auxiliares = aux;
+    let allowed = [...new Set([...Object.values(pal), ...aux])];
+    // Papéis semânticos antes das combos — a paleta corrigida é a base.
+    const setPapel = (k: string, h: string) => {
+      const cs = recObj(p.cores);
+      if (cs && typeof cs === "object" && !Array.isArray(p.cores)) cs[k] = h;
+      pal[k] = h;
+    };
+    if (pal.fundo_escuro && relLum(pal.fundo_escuro) > 0.2) {
+      const cand = allowed.filter((h) => h !== pal.fundo_escuro && h !== pal.texto
+          && relLum(h) < 0.18)
+        .sort((a, b) => relLum(a) - relLum(b))[0];
+      if (cand) {
+        fixes.push(`${tag}: fundo_escuro ${pal.fundo_escuro} não é escuro → ${cand}`);
+        setPapel("fundo_escuro", cand);
+      } else {
+        p.invalida = "sem fundo escuro válido";
+        fixes.push(`${tag}: inválida — fundo_escuro ${pal.fundo_escuro} claro e sem substituto`);
+      }
+    }
+    if (pal.fundo_claro && relLum(pal.fundo_claro) < 0.6) {
+      const rep = allowed.filter((h) => relLum(h) > 0.8)
+        .sort((a, b) => relLum(b) - relLum(a))[0] ?? "#ffffff";
+      fixes.push(`${tag}: fundo_claro ${pal.fundo_claro} não é claro → ${rep}`);
+      setPapel("fundo_claro", rep);
+    }
+    if (pal.texto) {
+      const mx = Math.max(pal.fundo_claro ? wcr(pal.texto, pal.fundo_claro) : 0,
+        pal.fundo_escuro ? wcr(pal.texto, pal.fundo_escuro) : 0);
+      if (mx < 3) {
+        const rep = wcr("#1a1a1a", pal.fundo_claro ?? "#ffffff")
+          >= wcr("#f5f5f5", pal.fundo_escuro ?? "#1a1a1a") ? "#1a1a1a" : "#f5f5f5";
+        fixes.push(`${tag}: texto ${pal.texto} ilegível sobre os fundos → ${rep}`);
+        setPapel("texto", rep);
+      }
+    }
+    allowed = [...new Set([...Object.values(pal), ...aux])];
+    const nearest = (h: string) => allowed
+      .map((o) => [colorDistance(h, o), o] as const).sort((a, b) => a[0] - b[0])[0]?.[1];
+    p.combinacoes = (Array.isArray(p.combinacoes) ? p.combinacoes : []).map((c, ci) => {
+      const co = { ...recObj(c) };
+      for (const k of ["fundo", "titulos", "textos", "destaque"] as const) {
+        const v = co[k];
+        if (v == null) continue;
+        const h = normHex(v);
+        if (!h) { fixes.push(`${tag}: combinação ${ci}.${k} hex inválido removido`); delete co[k]; continue; }
+        if (!allowed.includes(h)) {
+          const rep = nearest(h);
+          fixes.push(`${tag}: combinação ${ci}.${k} ${h} fora da paleta → ${rep ?? "removido"}`);
+          if (rep) co[k] = rep; else delete co[k];
+        } else co[k] = h;
+      }
+      const bg = normHex(co.fundo);
+      for (const k of ["titulos", "textos"] as const) {
+        const h = normHex(co[k]);
+        if (!bg || !h || wcr(h, bg) >= 3) continue;
+        let best = h, br = wcr(h, bg);
+        for (const c of [...allowed, "#1a1a1a", "#f5f5f5"]) {
+          const r = wcr(c, bg);
+          if (r > br) { br = r; best = c; }
+        }
+        fixes.push(`${tag}: combinação ${ci}.${k} ${h} → ${best} (contraste ${wcr(h, bg).toFixed(1)}:1)`);
+        co[k] = best;
+      }
+      return co;
+    });
+  }
   const seen = new Map<string, string>();
   const aux: string[] = [];
   for (const v of (Array.isArray(out.auxiliares) ? out.auxiliares : []) as unknown[]) {
-    const h = normHex(v);
+    const s = typeof v === "string" ? v : "";
+    const m = s.match(/#[0-9a-f]{6}/i);
+    const h = m ? normHex(m[0]) : normHex(v);
     if (!h) { fixes.push(`auxiliar inválido removido: ${String(v).slice(0, 20)}`); continue; }
     if ([...seen.values()].some((o) => colorDistance(h, o) < 0.05)) {
       fixes.push(`auxiliar redundante removido: ${h}`);

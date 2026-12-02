@@ -1894,6 +1894,7 @@ a.lead-action { text-decoration: none; }
 .so-badge.ok { background: #69e8cc1f; color: #7df0d5; border: 1px solid #69e8cc40; }
 .so-badge.info { background: #9fc6e81f; color: #a8d0f0; border: 1px solid #9fc6e840; }
 .so-badge.violet { background: #9667ff22; color: #c4a7ff; border: 1px solid #9667ff44; }
+.so-badge.warn { background: #f0b06a1f; color: #f0c08a; border: 1px solid #f0b06a40; }
 .so-switch, .so-status {
   min-height: 30px; padding: 3px 9px; font-size: 12px; font-family: inherit;
   border: 1px solid #b387d133; background: var(--ink); color: var(--white); border-radius: 8px;
@@ -2098,6 +2099,7 @@ button.so-mini:disabled { opacity: .45; cursor: default; }
   border: 1px solid var(--border); background: #ffffff05;
 }
 .so-tprop.sel { border-color: #9667ff66; background: #9667ff0d; }
+.so-tprop.so-invalid { opacity: .72; border-style: dashed; }
 .so-tprop-h { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .so-tprop-h strong { font-size: 13px; color: var(--white); }
 .so-tag.so-rec { background: #69e8cc1c; border-color: #69e8cc55; color: #7df0d5; }

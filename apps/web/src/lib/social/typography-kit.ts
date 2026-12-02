@@ -111,6 +111,9 @@ export interface SysSpec {
   entrelinha: string; // fator (ex.: "1.5")
   tracking: string;   // em (ex.: "0.05")
   caixa: string;      // "normal" | "caixa" (caixa alta)
+  /** Campos que vieram vazios e receberam o padrão — default, não
+   *  decisão tipográfica (o 1.4/0 uniforme do V13 era isso). */
+  faltando?: string[];
 }
 
 /** Interpreta o spec serializado — tolera variações (italic/itálico,
@@ -123,6 +126,10 @@ export function parseSysSpec(v: unknown): SysSpec | null {
     s && /^-?\d+(\.\d+)?$/.test(s) ? s : fb;
   const estilo = /it[aá]lico?/i.test(parts[2] ?? "") ? "itálico" : "normal";
   const caixa = /caixa|alta|upper/i.test(parts[5] ?? parts[parts.length - 1] ?? "") ? "caixa" : "normal";
+  const faltando: string[] = [];
+  if (!/^\d{3}$/.test(parts[1] ?? "")) faltando.push("peso");
+  if (!(parts[3] && /^-?\d+(\.\d+)?$/.test(parts[3]))) faltando.push("entrelinha");
+  if (!(parts[4] && /^-?\d+(\.\d+)?$/.test(parts[4]))) faltando.push("tracking");
   return {
     familia: parts[0],
     peso: /^\d{3}$/.test(parts[1] ?? "") ? parts[1] : "400",
@@ -130,6 +137,7 @@ export function parseSysSpec(v: unknown): SysSpec | null {
     entrelinha: num(parts[3], "1.4"),
     tracking: num(parts[4], "0"),
     caixa,
+    faltando: faltando.length ? faltando : undefined,
   };
 }
 

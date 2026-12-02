@@ -145,8 +145,9 @@ export const BRANDKIT_SYSTEM_V2 = [
   ' "direcoes_criativas": [',
   '   { "nome": "ex.: editorial gastronômico | campanha comercial |',
   '      tipográfico | documental", "essencia": "1 frase" } — 4-6',
-  '   possibilidades de linguagem compatíveis com a MESMA identidade,',
-  '   para variar publicações',
+  '   LINGUAGENS DE DESIGN GRÁFICO (como a arte se parece), nunca temas',
+  '   ou pautas de conteúdo (bastidores, influenciadores, eventos) —',
+  '   compatíveis com a MESMA identidade, para variar publicações',
   " ],",
   ' "tom_voz": {',
   '   "personalidade": "como a marca fala", "vocabulario": ["termos"],',
@@ -159,6 +160,9 @@ export const BRANDKIT_SYSTEM_V2 = [
   ' "moodboard": {',
   '   "referencias_reais": "o que as fotos do negócio mostram (produtos,',
   '     pessoas, ambientes) — separado da direção visual",',
+  '   "referencias_arte": "referências de DIREÇÃO ARTÍSTICA que a marca',
+  '     pede (composição, tratamento gráfico, estilo fotográfico) —',
+  '     desejadas, não as fotos do negócio",',
   '   "direcao_visual": "síntese: paleta×tipografia×fotografia×elementos"',
   " }",
   "}",
@@ -216,7 +220,15 @@ export const BRANDKIT_SYSTEM_V3 = [
   "   principal; NÃO adicione cor vibrante 'para promoções' por padrão;",
   "5) nomes de cor coerentes com o HEX (não chame laranja de coral);",
   "6) cada combinação usa SÓ cores da paleta aprovada;",
-  "7) valide contraste título×fundo em cada combinação.",
+  "7) valide contraste título×fundo em cada combinação;",
+  "8) FUNÇÃO SEMÂNTICA: 'fundo_escuro' precisa ser ESCURO de fato",
+  "   (luminância baixa — nunca um verde/laranja saturado); 'fundo_claro'",
+  "   claro; 'texto' legível sobre os fundos — #000 puro raramente é a",
+  "   melhor escolha; prefira um escuro que dialogue com a paleta;",
+  "9) auxiliares: HEX puro, sem anotações; se a cor tem função, a função",
+  "   vai em 'funcoes', não colada no código;",
+  "10) uma cor só entra por razão da marca — não use cores de bibliotecas",
+  "   de interface (azul/verde/laranja 'de sistema') como atalho genérico.",
   "Identidade intensa é válida quando a marca pede; o critério é",
   "adequação, não padronização — mas saturação sem propósito é erro.",
   "",
@@ -237,7 +249,10 @@ export const BRANDKIT_SYSTEM_V3 = [
   "PROIBIDO: Playfair Display como fallback universal, Bold/caixa alta",
   "automáticos, tamanhos fixos em pt como regra universal. Defina",
   "relações de escala e hierarquia ADAPTÁVEIS; tracking/entrelinhas em",
-  "unidades relativas (em, %, fator).",
+  "unidades relativas (em, %, fator). Itálico SÓ com família que o",
+  "possua (Manrope, Bebas, Anton NÃO têm itálico). Cada função do sistema",
+  "precisa de peso/escala/entrelinha/tracking coerentes com o papel —",
+  "o mesmo valor em todas as funções é descuido, não sistema.",
   "",
   "Allowlist (só estas famílias): Cormorant Garamond, Bodoni Moda,",
   "DM Serif Display, Libre Caslon Display, Playfair Display,",
@@ -312,7 +327,8 @@ export const BRANDKIT_SYSTEM_V3 = [
   '     texto mal posicionado, foto artificial, repetição de layout"]',
   " },",
   ' "direcoes_criativas": [',
-  '   { "nome": "...", "essencia": "1 frase" } — 4-6 possibilidades',
+  '   { "nome": "...", "essencia": "1 frase" } — 4-6 LINGUAGENS DE DESIGN',
+  '   GRÁFICO, nunca temas/pautas de conteúdo (bastidores, eventos)',
   " ],",
   ' "tom_voz": {',
   '   "personalidade": "...", "vocabulario": ["termos"],',
@@ -322,6 +338,7 @@ export const BRANDKIT_SYSTEM_V3 = [
   " },",
   ' "moodboard": {',
   '   "referencias_reais": "o que as fotos do negócio mostram",',
+  '   "referencias_arte": "referências de direção artística desejadas"',
   '   "direcao_visual": "síntese paleta×tipografia×fotografia"',
   " },",
   ' "autoavaliacao": {',
@@ -381,10 +398,21 @@ export const BRANDKIT_SYSTEM_V4 = [
   "   principal; NÃO adicione cor vibrante 'para promoções' por padrão;",
   "5) nomes de cor coerentes com o HEX (não chame laranja de coral);",
   "6) cada combinação usa SÓ cores da paleta aprovada;",
-  "7) valide contraste título×fundo em cada combinação.",
+  "7) valide contraste título×fundo em cada combinação;",
+  "8) FUNÇÃO SEMÂNTICA: 'fundo_escuro' precisa ser ESCURO de fato",
+  "   (luminância baixa — nunca um verde/laranja saturado); 'fundo_claro'",
+  "   claro; 'texto' legível sobre os fundos — #000 puro raramente é a",
+  "   melhor escolha; prefira um escuro que dialogue com a paleta;",
+  "9) auxiliares: HEX puro, sem anotações; a função vai em 'funcoes',",
+  "   não colada no código;",
+  "10) uma cor só entra por razão da marca — não use cores de bibliotecas",
+  "   de interface (azul/verde/laranja 'de sistema') como atalho genérico.",
   "SEPARAÇÃO RIGOROSA: 'cores_identificadas' = cores que EXISTEM nos",
   "materiais (logo/site/fotos) com origem e confiança — não são a",
   "proposta; a proposta interpreta, refina ou expande aquela base.",
+  "NUNCA liste uma cor inventada por você como 'identificada'; confianca",
+  "baixa quando a evidência for fraca; dedupe tons quase idênticos —",
+  "cinco turquesas da mesma logo são UMA evidência, não cinco.",
   "Cores oficiais confirmadas não são substituídas sem justificativa.",
   "",
   "ANTES de escolher HEX, posicione a marca nos EIXOS cromáticos",
@@ -588,7 +616,8 @@ export const BRANDKIT_SYSTEM_V4 = [
   '     texto mal posicionado, foto artificial, repetição de layout"]',
   " },",
   ' "direcoes_criativas": [',
-  '   { "nome": "...", "essencia": "1 frase" } — 4-6 possibilidades',
+  '   { "nome": "...", "essencia": "1 frase" } — 4-6 LINGUAGENS DE DESIGN',
+  '   GRÁFICO, nunca temas/pautas de conteúdo (bastidores, eventos)',
   " ],",
   ' "tom_voz": {',
   '   "personalidade": "...", "vocabulario": ["termos"],',
@@ -598,6 +627,7 @@ export const BRANDKIT_SYSTEM_V4 = [
   " },",
   ' "moodboard": {',
   '   "referencias_reais": "o que as fotos do negócio mostram",',
+  '   "referencias_arte": "referências de direção artística desejadas"',
   '   "direcao_visual": "síntese paleta×tipografia×fotografia"',
   " },",
   ' "autoavaliacao": {',
@@ -714,6 +744,7 @@ export { normalizeKitCores, colorDigestForAD, colorDistance, proposalPalette, no
 
 import { ART_FONTS } from "./fonts-list";
 import { fontSpec, parseWeightRange } from "./typography-catalog";
+import { parseSysSpec } from "./typography-kit";
 import { colorDistance, normHex, proposalPalette } from "./color-kit";
 
 const HEX_RE = /^#[0-9a-f]{6}$/i;
@@ -745,7 +776,11 @@ const GENERIC_JUST = /^(uma\s+)?(combina[cç][aã]o|fam[ií]lia|fonte|tipografia
  * proibida em contextos/direções cromáticas e de arte (§15). */
 const UI_WORDS = /bot[aã]o|badge|card|hero|banner de|call[- ]?to[- ]?action|interface|app\b/i;
 
-export interface KitIssue { campo: string; problema: string }
+export interface KitIssue { campo: string; problema: string; sev?: "critico" | "aviso" }
+
+/** Erros técnicos bloqueantes × avisos estéticos — uma nota do LLM não
+ *  apaga uma falha objetiva; o guia "pronto" exige zero críticos. */
+const CRIT_PROBLEMA = /contraste|fora da paleta|hex inv[aá]lido|ausente|fora do cat[aá]logo|n[aã]o existe|it[aá]lico|fundo|inv[aá]lid|vazio/i;
 
 export function validateBrandKit(kit: Record<string, unknown>): KitIssue[] {
   const issues: KitIssue[] = [];
@@ -854,6 +889,18 @@ export function validateBrandKit(kit: Record<string, unknown>): KitIssue[] {
           }
         }
       }
+      // Papéis semânticos: "fundo escuro" precisa ser escuro de fato,
+      // "fundo claro" claro de fato, texto legível sobre ao menos um.
+      if (pal.fundo_escuro && luminance(pal.fundo_escuro) > 0.2) {
+        issues.push({ campo: `cores.propostas[${i}].cores.fundo_escuro`, problema: `${pal.fundo_escuro} claro demais p/ fundo escuro` });
+      }
+      if (pal.fundo_claro && luminance(pal.fundo_claro) < 0.55) {
+        issues.push({ campo: `cores.propostas[${i}].cores.fundo_claro`, problema: `${pal.fundo_claro} escuro demais p/ fundo claro` });
+      }
+      if (pal.texto && pal.fundo_claro && pal.fundo_escuro
+        && Math.max(contrastRatio(pal.texto, pal.fundo_claro), contrastRatio(pal.texto, pal.fundo_escuro)) < 3) {
+        issues.push({ campo: `cores.propostas[${i}].cores.texto`, problema: `${pal.texto} ilegível sobre ambos os fundos` });
+      }
       (Array.isArray(p.combinacoes) ? p.combinacoes : []).forEach((c, j) => {
         const co = c as Record<string, unknown>;
         for (const k of ["fundo", "titulos", "textos", "destaque"] as const) {
@@ -930,6 +977,22 @@ export function validateBrandKit(kit: Record<string, unknown>): KitIssue[] {
         if (/it[aá]lic/i.test(blob) && specs.length && specs.every((x) => !x.spec?.italico)) {
           issues.push({ campo: `fontes.propostas[${i}].sistema`, problema: "tratamento pede itálico, mas nenhuma família da proposta o possui" });
         }
+        // Por função: família sem itálico usada em itálico (ex.: Manrope
+        // no subtítulo) e campos ausentes cobertos por padrão — o 1.4/0
+        // uniforme do V13 era default, não decisão.
+        for (const [rk, rv] of Object.entries((p.sistema ?? {}) as Record<string, unknown>)) {
+          const s = parseSysSpec(rv);
+          if (!s) continue;
+          if (s.estilo === "itálico") {
+            const sp = fontSpec(s.familia);
+            if (sp && !sp.italico) {
+              issues.push({ campo: `fontes.propostas[${i}].sistema.${rk}`, problema: `${s.familia} não possui itálico` });
+            }
+          }
+          if (s.faltando?.length) {
+            issues.push({ campo: `fontes.propostas[${i}].sistema.${rk}`, problema: `${s.faltando.join("/")} ausentes — padrão aplicado (não decisão)` });
+          }
+        }
         // Justificativa vazia ou só com adjetivos genéricos — a regra do
         // prompt ("conecta família→posicionamento") virada em cheque.
         const just = typeof p.justificativa === "string" ? p.justificativa.trim() : "";
@@ -970,5 +1033,6 @@ export function validateBrandKit(kit: Record<string, unknown>): KitIssue[] {
       }
     }
   }
+  for (const i of issues) i.sev = CRIT_PROBLEMA.test(i.problema) ? "critico" : "aviso";
   return issues;
 }
