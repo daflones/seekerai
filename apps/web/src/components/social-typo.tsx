@@ -30,6 +30,7 @@ interface Lab {
   demo: string;
   wTitulo: number;
   wTexto: number;
+  size: number;       // escala de demonstração (fator)
   tracking: number;   // em
   leading: number;    // fator
   italic: boolean;
@@ -38,17 +39,18 @@ interface Lab {
 }
 
 const DEFAULT_LAB: Lab = {
-  demo: "", wTitulo: 700, wTexto: 400, tracking: 0, leading: 1.45,
+  demo: "", wTitulo: 700, wTexto: 400, size: 1, tracking: 0, leading: 1.45,
   italic: false, align: "left", bg: "ambos",
 };
 
 const css = (v: unknown, fb: string) => (typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v) ? v : fb);
 
-/** Amostra composta — título/subtítulo/corpo/micro na hierarquia da marca. */
+/** Amostra composta — display/título/subtítulo/corpo/micro/CTA na
+ *  hierarquia da marca, com escala e contraste de pesos reais. */
 function Specimen(p: {
   bg: string; fg: string; accent: string;
   famT: string; famX: string; lab: Lab;
-  titulo: string; sub: string; corpo: string; micro: string;
+  display: string; titulo: string; sub: string; corpo: string; micro: string; cta: string;
 }) {
   const { bg, fg, accent, famT, famX, lab } = p;
   const base: React.CSSProperties = {
@@ -57,14 +59,26 @@ function Specimen(p: {
   };
   return (
     <div className="so-tspec" style={base}>
+      <p className="so-tspec-d" style={{
+        fontFamily: `"${famT}", sans-serif`, fontWeight: lab.wTitulo,
+        fontStyle: lab.italic ? "italic" : "normal",
+        letterSpacing: `${lab.tracking}em`, lineHeight: 1.05, color: accent || fg,
+        fontSize: `${30 * lab.size}px`,
+      }}>{p.display}</p>
       <p className="so-tspec-t" style={{
         fontFamily: `"${famT}", sans-serif`, fontWeight: lab.wTitulo,
         fontStyle: lab.italic ? "italic" : "normal",
-        letterSpacing: `${lab.tracking}em`, lineHeight: 1.15, color: accent || fg,
+        letterSpacing: `${lab.tracking}em`, lineHeight: 1.15,
+        fontSize: `${20 * lab.size}px`,
       }}>{p.titulo}</p>
       <p className="so-tspec-s" style={{ letterSpacing: `${lab.tracking / 2}em` }}>{p.sub}</p>
       <p className="so-tspec-b" style={{ fontWeight: lab.wTexto, lineHeight: lab.leading }}>{p.corpo}</p>
       <p className="so-tspec-m" style={{ letterSpacing: "0.06em" }}>{p.micro}</p>
+      <p className="so-tspec-c" style={{
+        fontFamily: `"${famT}", sans-serif`, fontWeight: lab.wTitulo,
+        borderColor: accent || fg, color: accent || fg,
+        alignSelf: lab.align === "center" ? "center" : "flex-start",
+      }}>{p.cta}</p>
     </div>
   );
 }
@@ -117,6 +131,8 @@ export function TypoStudio({ fontes, cores, marca, busy, t, onSave, onGenAlts }:
   const sub = t.typoDemoSub ?? "";
   const corpo = t.typoDemoBody ?? "";
   const micro = t.typoDemoMicro ?? "";
+  const display = t.typoDemoDisplay ?? "";
+  const cta = t.typoDemoCta ?? "";
   const title = lab.demo || marca;
 
   const save = (next: Rec, origem: "selecao" | "edicao-manual") =>
@@ -134,6 +150,22 @@ export function TypoStudio({ fontes, cores, marca, busy, t, onSave, onGenAlts }:
       save({ ...fontes, propostas }, "edicao-manual");
     } else {
       save({ ...fontes, [papel]: nome }, "edicao-manual");
+    }
+  };
+
+  /** Persiste o peso de um papel na proposta vigente (ou no topo em
+   *  kits legados) e reflete no preview. */
+  const saveWeight = (papel: "titulo" | "texto", w: number) => {
+    setLab((l) => ({ ...l, [papel === "titulo" ? "wTitulo" : "wTexto"]: w }));
+    if (!fontes) return;
+    if (props.length && selP) {
+      const propostas = props.map((p, i) => i === sel
+        ? { ...p, pesos: { ...(p.pesos && typeof p.pesos === "object" ? p.pesos as Rec : {}), [papel]: String(w) } }
+        : p);
+      save({ ...fontes, propostas }, "edicao-manual");
+    } else {
+      const pesos = fontes.pesos && typeof fontes.pesos === "object" ? fontes.pesos as Rec : {};
+      save({ ...fontes, pesos: { ...pesos, [papel]: String(w) } }, "edicao-manual");
     }
   };
 
@@ -163,9 +195,9 @@ export function TypoStudio({ fontes, cores, marca, busy, t, onSave, onGenAlts }:
                 </p>
                 <div className="so-tprop-tiles">
                   <Specimen bg={bgClaro} fg={textoCor} accent={accent} famT={pt} famX={px}
-                    lab={lab} titulo={title} sub={sub} corpo={corpo} micro={micro} />
+                    lab={lab} display={display} titulo={title} sub={sub} corpo={corpo} micro={micro} cta={cta} />
                   <Specimen bg={bgEscuro} fg={bgClaro} accent={accent} famT={pt} famX={px}
-                    lab={lab} titulo={title} sub={sub} corpo={corpo} micro={micro} />
+                    lab={lab} display={display} titulo={title} sub={sub} corpo={corpo} micro={micro} cta={cta} />
                 </div>
                 {typeof p.justificativa === "string" && <p className="so-muted">{p.justificativa}</p>}
                 {Array.isArray(p.contextos) && (
@@ -212,9 +244,21 @@ export function TypoStudio({ fontes, cores, marca, busy, t, onSave, onGenAlts }:
           <label className="so-lab">
             {t.typoWeight}
             <select className="so-minisel" value={lab.wTitulo}
-              onChange={(e) => setLab((l) => ({ ...l, wTitulo: Number(e.target.value) }))}>
+              onChange={(e) => saveWeight("titulo", Number(e.target.value))}>
               {weightOpts(specT).map((w) => <option key={w} value={w}>{w}</option>)}
             </select>
+          </label>
+          <label className="so-lab">
+            {t.typoWeightText}
+            <select className="so-minisel" value={lab.wTexto}
+              onChange={(e) => saveWeight("texto", Number(e.target.value))}>
+              {weightOpts(specX).map((w) => <option key={w} value={w}>{w}</option>)}
+            </select>
+          </label>
+          <label className="so-lab">
+            {t.typoSize}
+            <input type="range" min={0.75} max={1.5} step={0.05} value={lab.size}
+              onChange={(e) => setLab((l) => ({ ...l, size: Number(e.target.value) }))} />
           </label>
           <label className="so-lab">
             {t.typoTracking}
@@ -255,11 +299,11 @@ export function TypoStudio({ fontes, cores, marca, busy, t, onSave, onGenAlts }:
         <div className="so-tlab-stage">
           {(lab.bg === "claro" || lab.bg === "ambos") && (
             <Specimen bg={bgClaro} fg={textoCor} accent={accent} famT={famT} famX={famX}
-              lab={lab} titulo={title} sub={sub} corpo={corpo} micro={micro} />
+              lab={lab} display={display} titulo={title} sub={sub} corpo={corpo} micro={micro} cta={cta} />
           )}
           {(lab.bg === "escuro" || lab.bg === "ambos") && (
             <Specimen bg={bgEscuro} fg={bgClaro} accent={accent} famT={famT} famX={famX}
-              lab={lab} titulo={title} sub={sub} corpo={corpo} micro={micro} />
+              lab={lab} display={display} titulo={title} sub={sub} corpo={corpo} micro={micro} cta={cta} />
           )}
         </div>
         <div className="so-row">

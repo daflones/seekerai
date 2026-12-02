@@ -198,3 +198,50 @@ Cada proposta carrega `aparencia_imagem` (contraste de traços, peso
 visual, proporções, expressividade, espaçamento) — separada do nome da
 família: o nome serve ao editor/render; a descrição servirá ao diretor
 de arte no futuro prompt de imagem. Nada do motor de imagem foi alterado.
+
+---
+
+# Adendo — investigação do Brand Kit V9 (2026-12-02)
+
+## O que o banco prova
+
+- Kit V9 `d0f434c6` — `schema_v: "v4"`, `modelo: "openai/gpt-4o-mini"`
+  (OpenRouter agora configurado), criado 11:53 UTC — ~2 min após o push
+  do commit `510ac11` (11:51 UTC).
+- **`fontes.propostas` contém 3 direções distintas gravadas**:
+  Cormorant Garamond+Lora · Playfair Display+Manrope ·
+  DM Serif Display+Source Sans 3 — com `sistema` completo (9 funções),
+  `hierarquia`, `aparencia_imagem`, `justificativa`, `contextos` e
+  `historico`. `recomendada: 1` → `selecionada: 1` → os campos legados
+  `titulo/texto` derivados = Playfair+Manrope (o que apareceu no topo).
+- `app_settings.social_brandkit_v = "v4"` ✓ · `credit_action_rules.
+  social_typo` cost 2 enabled ✓ (migration aplicada em produção).
+
+## Por que a interface não mostrou as novidades
+
+O job roda **inline no mesmo servidor** (`void opts.run` em
+`jobs.ts`) — se o V9 saiu como `schema_v:"v4"`, o deploy já estava com
+o código novo, incluindo o `TypoStudio` (integrado em
+`social-studio.tsx` ~L1254, incondicional para kits com `fontes`).
+Portanto a página exibida era o **bundle JS anterior** — aba aberta
+antes do deploy ou cache do navegador. Solução: Ctrl+F5 / reabrir o app.
+O kit V9 já tem tudo gravado — **não precisa regerar**: ao abrir com a
+UI nova, as 3 propostas aparecem e dá para trocar de direção sem custo.
+
+## Reforços aplicados nesta revisão
+
+- Prompt v4: regra de recomendação — `recomendada` deve ser a direção
+  mais forte/específica para a marca, **nunca a mais conservadora por
+  segurança** (Playfair+Manrope só se nenhuma expressiva servir melhor).
+- Specimen: linhas de **display** (escala maior) e **chamada comercial**
+  (CTA em pill), além de título/subtítulo/corpo/micro — cobre "escalas
+  diferentes" e "contraste de pesos" do §5.
+- Lab: novo select **peso do texto** e slider **escala de demonstração**
+  (0.75–1.5×); pesos alterados **persistem** na proposta (`pesos`) ou
+  nos campos legados — edição manual com save independente.
+- `vitest.config.ts`: include `.test.tsx` + `oxc.jsx.runtime=automatic`.
+- `typography.studio.test.tsx` (novo): smoke test SSR com fixture V9 —
+  3 cards, badges recomendada/em uso, `font-family` real nos previews,
+  CTA, histórico, kit legado sem `propostas` (lab íntegro, sem cards),
+  kit vazio sem crash. **4/4 passam; suite 153 (pg_cron pré-existente).**
+- `social_brandkit_v` permanece `"v4"`; para rollback, setar `"v3"`.
