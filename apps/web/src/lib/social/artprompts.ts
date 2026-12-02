@@ -138,8 +138,8 @@ export function adSystemV3(params: {
     '"briefing_fundo":"(só se composite) prompt para arte SEM nenhum texto/letra e SEM as fotos protegidas, deixando a zona reservada limpa e harmonizada",',
     '"zonas":[{"ref":0,"x":55,"y":18,"w":34,"h":62,"radius":24,"rotation":0,',
     '  "fit":"cover","border":"#hex","borderWidth":0,"shadow":true}],',
-    '"textos":[{"role":"title","x":7,"y":8,"w":55,"align":"left","size":72,"weight":800,"color":"#hex","uppercase":true},',
-    '           {"role":"cta","x":7,"y":84,"w":30,"size":26,"weight":700,"color":"#hex","pill":true}],',
+    '"textos":[{"role":"title|subtitle|body|cta|badge|preco|data|apoio|assinatura|micro|destaque",',
+    '  "x":%,"y":%,"w":%,"align":"left","size":pt,"weight":400-800,"color":"#hex","uppercase":false,"pill":false}],',
     '"ponto_focal":"...","negativos":"o que NÃO pode aparecer"',
     hasLogo
       ? '"logo_zona":{"x":%,"y":%,"w":%} — escolha a zona adequada da composição para a LOGO REAL (será aplicada depois como arquivo, como camada independente). Reserve área limpa/calma nessa zona; NÃO é sempre o mesmo canto: escolha pelo equilíbrio da peça. w = largura da logo em % (8-16). O briefing NÃO deve pedir ao modelo para desenhar/incluir logotipo.'
@@ -168,5 +168,19 @@ export function adSystemV3(params: {
       : "deixe o modelo de imagem tomar as decisões de composição.",
     "Em 'textos' inclua SOMENTE os blocos que a copy realmente tem — se a",
     "copy não tem body/cta, não invente elementos para preencher.",
+    "Quando a copy trouxer 'elementos', cada elemento vira um bloco em",
+    "'textos' com o role equivalente (gancho→title, apoio→subtitle,",
+    "contexto→body, chamada→cta, preco/data/selo→badge/apoio/micro) —",
+    "respeite a prioridade declarada e omita o que a copy não tem.",
+    "Caixa alta NÃO é padrão: use só quando a identidade aprovada ou o",
+    "conceito criativo pedir. CTA é decisão criativa — tipográfico,",
+    "assinatura editorial, faixa discreta ou ausente; nunca botão/selo",
+    "automático e nunca texto curvado sem função compositiva.",
+    "Proibido sombra/contorno/glow/3D/relevo no texto como padrão —",
+    "efeito não compensa composição fraca. Quebras de linha intencionais:",
+    "nunca corte uma expressão no meio. Escala honesta: título grande",
+    "não é título gigante — hierarquia nasce da relação entre tamanhos.",
+    "Pesos/famílias seguem a IDENTIDADE TIPOGRÁFICA APROVADA enviada no",
+    "contexto — os roles mapeiam para o 'sistema por função' dela.",
   ].filter((l) => l !== undefined).join("\n");
 }

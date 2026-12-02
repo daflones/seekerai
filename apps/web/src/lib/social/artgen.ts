@@ -291,6 +291,11 @@ const CRITICAL_RULES_V3 = CRITICAL_RULES + "; " + [
   "selo/insígnia sem finalidade ou promoção inventada",
   "combinação de cores sem harmonia (várias saturadas competindo)",
   "título gigante em caixa alta dominando a arte sem necessidade",
+  "texto curvado/arqueado sem função compositiva",
+  "quebra de linha cortando expressão no meio (ex.: 'MARÉ DE\\nLUZ' sem intenção)",
+  "estrutura repetitiva título+subtítulo+parágrafo+CTA empilhados sem conceito",
+  "botão/CTA genérico desconectado do conceito visual",
+  "tipografia destoando da identidade aprovada (família/peso indevidos)",
 ].join("; ");
 
 /** Avaliador multimodal v3 — mais exigente em tipografia, diagramação,
