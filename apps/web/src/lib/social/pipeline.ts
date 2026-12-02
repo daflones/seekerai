@@ -518,7 +518,7 @@ export async function runBrandKitJob(jobId: string): Promise<void> {
     const system = bkV === "v1" ? BRANDKIT_SYSTEM_V1
       : bkV === "v2" ? BRANDKIT_SYSTEM_V2 : BRANDKIT_SYSTEM_V3;
 
-    const res = await chatText({ system, user, maxTokens: 2800, prefer: "groq" });
+    const res = await chatText({ system, user, maxTokens: 4600, prefer: "groq" });
     const kit = parseJson(res?.content);
     if (!kit?.cores) throw new Error("A identidade não saiu no formato esperado — tente novamente.");
     kit.schema_v = bkV;
