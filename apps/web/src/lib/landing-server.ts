@@ -4,14 +4,14 @@ import { parseLandingContent, parseNicheSlugs } from "@/lib/landing-content";
 import { parseLandingOverrides } from "@/lib/landing-overrides";
 
 // Índices casam com a ordem de `sites.niches` nas mensagens da landing
-// (0 barbearias · 1 clínicas · 2 restaurantes · 3 mercados). O nicho real
+// (0 barbearias · 1 clínicas · 2 restaurantes · 3 tatuagem). O nicho real
 // mora em leads.categoria (categoria vinda da busca) — sites.tipo é só o
 // tema visual (barbearia|beleza), por isso o join é necessário.
 const NICHE_MATCH: [number, RegExp][] = [
   [0, /barbearia|barber/i],
   [1, /cl[ií]nica|clinic|est[ée]tica|sal[aã]o|beleza|spa|dent|fisio/i],
   [2, /restaurante|restaurant|pizzaria|lanchonete|cafeteria|padaria|hamburgueria|churrascaria|sushi|food/i],
-  [3, /advog|advoc|jur[íi]d|oab|escrit[óo]rio de advocacia|law|attorney|legal/i],
+  [3, /tatuagem|tattoo|piercing/i],
 ];
 
 export type NicheSite = { slug: string; name: string } | null;

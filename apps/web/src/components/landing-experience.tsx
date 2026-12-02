@@ -3,14 +3,14 @@
 import { useId, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { ArrowRight, ArrowUpRight, Bot, Check, CheckCheck, CircleCheck, Clock, Globe, Instagram, Link2, MapPin, MessageCircle, Monitor, MousePointer2, Scale, Scissors, Search, Sparkles, Sprout, Star, Store, Timer, UtensilsCrossed } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Bot, Brush, Check, CheckCheck, CircleCheck, Clock, Globe, Instagram, Link2, MapPin, MessageCircle, Monitor, MousePointer2, Scissors, Search, Sparkles, Sprout, Star, Store, Timer, UtensilsCrossed } from "lucide-react";
 import type { LandingMessages } from "@/lib/i18n/landing-messages";
 import type { NicheSite } from "@/lib/landing-server";
 import { ovProps, ovText, type LandingOverrides } from "@/lib/landing-overrides";
 import type { Lang } from "@/lib/i18n/shared";
 
 type Niche = LandingMessages["sites"]["niches"][number];
-const nicheIcons = [Scissors, Sprout, UtensilsCrossed, Scale];
+const nicheIcons = [Scissors, Sprout, UtensilsCrossed, Brush];
 const sourceIcons = [MapPin, Star, Instagram, Clock];
 const stepIcons = [Search, Monitor, MessageCircle, Bot];
 
