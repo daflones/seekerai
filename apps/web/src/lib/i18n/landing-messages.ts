@@ -14,7 +14,7 @@ const pt = {
   exampleLabel: "Exemplo ilustrativo",
   siteReady: "Prévia de site criada",
   linkReady: "Um link para apresentar sua ideia",
-  personalized: "Abordagem com contexto",
+  personalized: "Abordagem com contexto", heroMessage: "Olá! Preparei uma prévia de site para o {name} — uma ideia para apresentar os serviços e facilitar o contato com os clientes. Posso te mostrar?",
   navSites: "Sites com IA",
   navMessages: "Abordagens",
   flow: {
@@ -106,7 +106,7 @@ const en: LandingMessages = {
   heroDescription: "Find the right business, create an AI website preview and introduce it with a message written for that client. One connected workflow.",
   primaryCta: "Create my first opportunity", previewCta: "See how it works", heroNote: "You review, personalize and decide when to send.",
   heroSpeed: "From search to a proposal ready to present: minutes, not weeks.",
-  exampleLabel: "Illustrative example", siteReady: "Website preview created", linkReady: "A link to present your idea", personalized: "Outreach with context",
+  exampleLabel: "Illustrative example", siteReady: "Website preview created", linkReady: "A link to present your idea", personalized: "Outreach with context", heroMessage: "Hi! I prepared a website preview for {name} — a way to showcase the services and make it easy for clients to get in touch. Want to see it?",
   navSites: "AI websites", navMessages: "Outreach",
   flow: {
     kicker: "FEWER OPEN TOOLS. MORE PROGRESS.", title: "One opportunity. Four steps to take it further.",
@@ -187,7 +187,7 @@ const es: LandingMessages = {
   heroDescription: "Encuentra el negocio adecuado, crea una vista previa con IA y preséntala con un mensaje pensado para ese cliente. Todo en un mismo flujo.",
   primaryCta: "Crear mi primera oportunidad", previewCta: "Ver cómo funciona", heroNote: "Tú revisas, personalizas y decides cuándo enviar.",
   heroSpeed: "De la búsqueda a la propuesta lista para presentar: minutos, no semanas.",
-  exampleLabel: "Ejemplo ilustrativo", siteReady: "Vista previa creada", linkReady: "Un enlace para presentar tu idea", personalized: "Contacto con contexto",
+  exampleLabel: "Ejemplo ilustrativo", siteReady: "Vista previa creada", linkReady: "Un enlace para presentar tu idea", personalized: "Contacto con contexto", heroMessage: "¡Hola! Preparé una vista previa de sitio para {name} — una idea para presentar los servicios y facilitar el contacto. ¿Puedo mostrártela?",
   navSites: "Sitios con IA", navMessages: "Mensajes",
   flow: {
     kicker: "MENOS HERRAMIENTAS ABIERTAS. MÁS ACCIÓN.", title: "Una oportunidad. Cuatro pasos para ir más allá.",
@@ -268,7 +268,7 @@ const fr: LandingMessages = {
   heroDescription: "Trouvez la bonne entreprise, créez un aperçu de site avec l’IA et présentez-le avec un message adapté à ce client. Un seul parcours.",
   primaryCta: "Créer ma première opportunité", previewCta: "Voir comment ça marche", heroNote: "Vous vérifiez, personnalisez et décidez quand envoyer.",
   heroSpeed: "De la recherche à la proposition prête à présenter : des minutes, pas des semaines.",
-  exampleLabel: "Exemple illustratif", siteReady: "Aperçu du site créé", linkReady: "Un lien pour présenter votre idée", personalized: "Une approche contextualisée",
+  exampleLabel: "Exemple illustratif", siteReady: "Aperçu du site créé", linkReady: "Un lien pour présenter votre idée", personalized: "Une approche contextualisée", heroMessage: "Bonjour ! J'ai préparé un aperçu de site pour {name} — pour présenter vos services et faciliter le contact. Je peux vous le montrer ?",
   navSites: "Sites avec l’IA", navMessages: "Messages",
   flow: {
     kicker: "MOINS D’OUTILS OUVERTS. PLUS D’ACTION.", title: "Une opportunité. Quatre étapes pour aller plus loin.",
@@ -349,7 +349,7 @@ const de: LandingMessages = {
   heroDescription: "Finde das passende Unternehmen, erstelle eine Website-Vorschau mit KI und präsentiere sie mit einer Nachricht für genau diesen Kunden. Ein durchgehender Ablauf.",
   primaryCta: "Meine erste Chance entdecken", previewCta: "So funktioniert es", heroNote: "Du prüfst, passt an und entscheidest, wann du sendest.",
   heroSpeed: "Von der Suche zum präsentierfähigen Angebot: Minuten, nicht Wochen.",
-  exampleLabel: "Anschauliches Beispiel", siteReady: "Website-Vorschau erstellt", linkReady: "Ein Link, um deine Idee zu zeigen", personalized: "Ansprache mit Kontext",
+  exampleLabel: "Anschauliches Beispiel", siteReady: "Website-Vorschau erstellt", linkReady: "Ein Link, um deine Idee zu zeigen", personalized: "Ansprache mit Kontext", heroMessage: "Hallo! Ich habe eine Website-Vorschau für {name} vorbereitet — um die Leistungen zu zeigen und den Kontakt zu erleichtern. Soll ich sie Ihnen zeigen?",
   navSites: "KI-Websites", navMessages: "Ansprache",
   flow: {
     kicker: "WENIGER OFFENE TOOLS. MEHR FORTSCHRITT.", title: "Eine Chance. Vier Schritte zum nächsten Level.",
@@ -430,7 +430,7 @@ const it: LandingMessages = {
   heroDescription: "Trova l’attività giusta, crea un’anteprima del sito con l’IA e presentala con un messaggio pensato per quel cliente. Tutto nello stesso flusso.",
   primaryCta: "Creare la mia prima opportunità", previewCta: "Scopri come funziona", heroNote: "Rivedi, personalizzi e decidi tu quando inviare.",
   heroSpeed: "Dalla ricerca alla proposta pronta da presentare: minuti, non settimane.",
-  exampleLabel: "Esempio illustrativo", siteReady: "Anteprima del sito creata", linkReady: "Un link per presentare la tua idea", personalized: "Un approccio con contesto",
+  exampleLabel: "Esempio illustrativo", siteReady: "Anteprima del sito creata", linkReady: "Un link per presentare la tua idea", personalized: "Un approccio con contesto", heroMessage: "Ciao! Ho preparato un'anteprima di sito per {name} — per presentare i servizi e facilitare il contatto. Posso fartela vedere?",
   navSites: "Siti con IA", navMessages: "Messaggi",
   flow: {
     kicker: "MENO STRUMENTI APERTI. PIÙ AZIONE.", title: "Un’opportunità. Quattro passi per andare oltre.",

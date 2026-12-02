@@ -47,7 +47,7 @@ export function LandingHeroVisual({ t, site = null, ov, lang, builder }: { t: La
     </div>
     {site ? <a className="lp-ready" href={`/site/${site.slug}`} target="_blank" rel="noopener noreferrer"><span><CircleCheck size={19} /></span><div><strong>{t.siteReady}</strong><small>{site.name}</small></div><ArrowUpRight size={16} /></a>
       : <div className="lp-ready"><span><CircleCheck size={19} /></span><div><strong>{t.siteReady}</strong><small>{t.linkReady}</small></div><Link2 size={16} /></div>}
-    <div className="lp-hero-message"><span className="lp-message-icon"><MessageCircle size={19} /></span><div><small>{t.personalized}</small><p>{t.sites.niches[0].message}</p><span><CheckCheck size={15} /> SeekerAi</span></div></div>
+    <div className="lp-hero-message"><span className="lp-message-icon"><MessageCircle size={19} /></span><div><small>{t.personalized}</small><p>{site ? t.heroMessage.replace("{name}", site.name) : t.sites.niches[0].message}</p><span><CheckCheck size={15} /> SeekerAi</span></div></div>
   </div>;
 }
 
