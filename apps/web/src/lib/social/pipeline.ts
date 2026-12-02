@@ -19,7 +19,7 @@ import { adSystemV1, adSystemV3, normalizePromptVersion } from "./artprompts";
 import { BRANDKIT_SYSTEM_V1, BRANDKIT_SYSTEM_V2, BRANDKIT_SYSTEM_V3, BRANDKIT_SYSTEM_V4, COLOR_ALTS_SYSTEM, TYPO_ALTS_SYSTEM, normalizeBrandKitVersion, normalizeKitFonts, validateBrandKit } from "./brandkit-prompts";
 import { copyElementos, type CopyElemento } from "./copy-elementos";
 import { typoDigestForAD } from "./typography-kit";
-import { colorDigestForAD, normalizeKitCores } from "./color-kit";
+import { colorDigestForAD, normalizeKitCores, repairKitCores } from "./color-kit";
 import { renderTypoSpecimen } from "./typo-specimens";
 import { slideElement } from "./render";
 import { loadArtFonts } from "./fonts";
@@ -533,6 +533,11 @@ export async function runBrandKitJob(jobId: string): Promise<void> {
     // v4: mesma derivação para cores — campos legados vêm da proposta
     // cromática vigente (selecionada > recomendada).
     kit.cores = normalizeKitCores(rec(kit.cores) ? kit.cores as Record<string, unknown> : {});
+    // Reparo determinístico seguro (HEX inválido/redundância auxiliar) —
+    // correções registradas no kit, nunca silenciosas.
+    const reparo = repairKitCores(kit.cores as Record<string, unknown>);
+    kit.cores = reparo.cores;
+    if (reparo.fixes.length) kit._reparos = reparo.fixes; else delete kit._reparos;
     // Validação determinística da identidade (hex, contraste WCAG,
     // combos ⊆ paleta, fontes, preenchimento, armadilhas de publicação).
     const validacao = validateBrandKit(kit);
@@ -677,6 +682,9 @@ export async function runColorJob(jobId: string): Promise<void> {
     base.cores_identificadas = coresAtual.cores_identificadas;
     base.nomes = coresAtual.nomes;
     kit.cores = normalizeKitCores(base);
+    const reparo = repairKitCores(kit.cores as Record<string, unknown>);
+    kit.cores = reparo.cores;
+    if (reparo.fixes.length) kit._reparos = reparo.fixes; else delete kit._reparos;
     const validacao = validateBrandKit(kit);
     if (validacao.length) kit._validacao = validacao; else delete kit._validacao;
 
