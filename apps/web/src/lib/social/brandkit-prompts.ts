@@ -397,6 +397,13 @@ export const BRANDKIT_SYSTEM_V4 = [
   "NUNCA escolha por nicho: dois restaurantes podem ter identidades",
   "opostas (sofisticado × descontraído × tradicional × experimental).",
   "",
+  "Posicione a marca nos EIXOS tipográficos antes de escolher famílias",
+  "(0-10 cada, em analise.perfil_eixos): classica↔contemporanea,",
+  "delicada↔robusta, formal↔descontraida, expressiva↔discreta,",
+  "geometrica↔organica, editorial↔comercial, autoral↔institucional,",
+  "tradicional↔inovadora, sensorial↔objetiva. A curadoria das famílias",
+  "é CONSEQUÊNCIA desse perfil — nunca o contrário.",
+  "",
   "Depois consulte o CATÁLOGO CURADO abaixo — são as únicas famílias",
   "disponíveis no editor, já com personalidade, pesos reais, itálico e",
   "harmonias curadas. 'pesos editor' = os únicos pesos que o motor",
@@ -440,6 +447,10 @@ export const BRANDKIT_SYSTEM_V4 = [
   "- 'justificativa' conecta família→posicionamento: se só couber",
   "  'moderna/limpa/legível' como motivo, refaça. Nenhuma família é",
   "  solução universal — nem Playfair, Manrope, Inter ou Montserrat.",
+  "- AUTOAVALIAÇÃO obrigatória: dê nota 0-10 e um critério concreto a",
+  "  CADA proposta ('avaliacao'). Critérios: aderência ao perfil de",
+  "  eixos, distinção formal entre famílias, hierarquia, versatilidade",
+  "  publicitária, diferenciação. 'recomendada' = a de MAIOR nota.",
   "- Indique 'recomendada' (0-2): a proposta com a direção estética",
   "  MAIS FORTE e específica para ESTA marca — nunca a mais",
   "  conservadora ou familiar. Pares 'seguros' (Playfair+Manrope,",
@@ -462,7 +473,12 @@ export const BRANDKIT_SYSTEM_V4 = [
   ' "schema_v": "v4",',
   ' "analise": { "personalidade_desejada": "...", "personalidade_tipografica":',
   '   "uma das personalidades listadas", "refino_necessario": "o que a',
-  '   identidade atual precisa evoluir" },',
+  '   identidade atual precisa evoluir",',
+  '   "perfil_eixos": { "classica_contemporanea": 0, "delicada_robusta": 0,',
+  '     "formal_descontraida": 0, "expressiva_discreta": 0,',
+  '     "geometrica_organica": 0, "editorial_comercial": 0,',
+  '     "autoral_institucional": 0, "tradicional_inovadora": 0,',
+  '     "sensorial_objetiva": 0 } },',
   ' "conceito": "1 frase", "personalidade": ["3-5"], "posicionamento": "1 frase",',
   ' "publico_alvo": "perfil", "percepcao_desejada": "...",',
   ' "sensacoes": ["2-4"], "keywords": ["4-8"],',
@@ -504,9 +520,13 @@ export const BRANDKIT_SYSTEM_V4 = [
   '       "hierarquia": "relações de escala/ritmo em unidades relativas",',
   '       "aparencia_imagem": "aparência tipográfica p/ modelo de imagem",',
   '       "justificativa": "por que expressa ESTA marca — específico",',
+  '       "avaliacao": { "nota": 0, "criterio": "o que torna esta direção',
+  '         certa ou fraca para ESTA marca — concreto" },',
   '       "contextos": ["onde funciona melhor"]',
   "     } — exatamente 3 propostas distintas",
   "   ],",
+  '   "avaliacao_final": "por que a recomendada vence as outras duas —',
+  '     características tipográficas concretas, nunca \'moderna e limpa\'",',
   '   "recomendada": 0',
   " },",
   ' "logo": { "existe": true|false, "orientacao": "..." },',
@@ -565,6 +585,10 @@ export const TYPO_ALTS_SYSTEM = [
   "sofisticada | contemporânea | institucional | expressiva | autoral |",
   "minimalista | comercial | humanista | tecnológica | clássica |",
   "delicada | esportiva) a partir do posicionamento — nunca do nicho.",
+  "Posicione-a nos eixos (0-10): classica↔contemporanea, delicada↔",
+  "robusta, formal↔descontraida, expressiva↔discreta, geometrica↔",
+  "organica, editorial↔comercial, autoral↔institucional, tradicional↔",
+  "inovadora, sensorial↔objetiva — a curadoria decorre desse perfil.",
   "",
   "Escolha SÓ famílias do catálogo abaixo ('pesos editor' = pesos",
   "renderizáveis; respeite itálico disponível). 3 propostas",
@@ -587,8 +611,10 @@ export const TYPO_ALTS_SYSTEM = [
   '      "subtitulo":"...","texto":"...","micro":"...","cta":"...",',
   '      "apoio":"...","enfase":"...","numeros":"..."},',
   '    "hierarquia": "...", "aparencia_imagem": "...",',
-  '    "justificativa": "específica da marca", "contextos": ["..."]',
-  '  } ×3 ], "recomendada": 0 }',
+  '    "justificativa": "específica da marca", "contextos": ["..."],',
+  '    "avaliacao": { "nota": 0, "criterio": "concreto" }',
+  '  } ×3 ], "avaliacao_final": "por que a recomendada vence — concreto",',
+  '  "recomendada": 0 } — recomendada = maior nota',
 ].join("\n");
 
 // `normalizeKitFonts` vive em typography-kit.ts (client-safe — a UI
@@ -622,6 +648,12 @@ export function contrastRatio(a: string, b: string): number {
 /** Palavras que indicam decisão de PUBLICAÇÃO escondida na identidade —
  * o kit não pode fixar cena, horário, objeto ou componente padrão. */
 const SCENE_TRAP = /p[oô]r do sol|amanhecer|entardecer|golden hour|fim de tarde|viol[aã]o|m[uú]sico|ceviche|prato central|metade.*metade|onda|oceano|selo promocional|bot[aã]o (retangular|arredondado|laranja|turquesa)/i;
+
+/** Frases-feitas que indicam justificativa sem análise — casa quando a
+ * string é SÓ adjetivos vagos (ex.: "sofisticada e moderna", "elegante,
+ * limpa e legível"). Se houver qualquer traço concreto no texto, não
+ * acusa — o filtro é conservador de propósito. */
+const GENERIC_JUST = /^(uma\s+)?(combina[cç][aã]o|fam[ií]lia|fonte|tipografia)?\s*(muito\s+|bem\s+|super\s+)?(sofisticada|moderna|elegante|limp[oa]|leg[ií]vel|cl[aá]ssica|contempor[aâ]nea|profissional|vers[aá]til|refinada|bonita|harmoniosa|diferenciada|impactante|atemporal)(\s*,?\s*(e|&|com|para|que)?\s*(muito\s+|bem\s+)?(sofisticada|moderna|elegante|limp[oa]|leg[ií]vel|cl[aá]ssica|contempor[aâ]nea|profissional|vers[aá]til|refinada|bonita|harmoniosa|diferenciada|impactante|atemporal|leitura|comunica[cç][aã]o))*\s*[.!]?\s*$/i;
 
 export interface KitIssue { campo: string; problema: string }
 
@@ -728,6 +760,12 @@ export function validateBrandKit(kit: Record<string, unknown>): KitIssue[] {
         const blob = JSON.stringify(p.sistema ?? {}) + JSON.stringify(p.tratamentos ?? {});
         if (/it[aá]lic/i.test(blob) && specs.length && specs.every((x) => !x.spec?.italico)) {
           issues.push({ campo: `fontes.propostas[${i}].sistema`, problema: "tratamento pede itálico, mas nenhuma família da proposta o possui" });
+        }
+        // Justificativa vazia ou só com adjetivos genéricos — a regra do
+        // prompt ("conecta família→posicionamento") virada em cheque.
+        const just = typeof p.justificativa === "string" ? p.justificativa.trim() : "";
+        if (just && (just.length < 40 || GENERIC_JUST.test(just))) {
+          issues.push({ campo: `fontes.propostas[${i}].justificativa`, problema: "genérica — deve citar características tipográficas concretas" });
         }
       });
       const rec = Number(fontes.recomendada);

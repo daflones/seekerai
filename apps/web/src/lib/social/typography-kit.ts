@@ -2,6 +2,57 @@
 // server-only) porque a UI deriva os mesmos campos ao trocar de
 // proposta/editar famílias. Reexportado por brandkit-prompts.ts.
 
+import { FONT_CATALOG } from "./typography-catalog";
+
+const CAT_BY_NAME = new Map(FONT_CATALOG.map((f) => [f.nome.toLowerCase(), f]));
+
+/** Descrição VISUAL de uma família do catálogo — o que um modelo de
+ * imagem precisa saber além do nome (contraste, x-altura, classe,
+ * personalidade, cuidado de uso). Fallback: o próprio nome. */
+export function familyVisualDesc(nome: string): string {
+  const f = CAT_BY_NAME.get(nome.trim().toLowerCase());
+  if (!f) return nome;
+  return `${f.nome} (${f.classe}; ${f.personalidade.slice(0, 3).join("/")}; ` +
+    `contraste ${f.contraste_tracos}, x-altura ${f.x_altura}, ` +
+    `expressividade ${f.expressividade}/5; ${f.cuidado})`;
+}
+
+/** Digest compacto (~1k chars) da identidade tipográfica APROVADA para
+ * o diretor de arte — substitui o JSON cru truncado. Carrega famílias,
+ * pesos reais, sistema por função, personalidade e aparência — a parte
+ * da identidade que o nome da fonte não transmite. */
+export function typoDigestForAD(fontes: Record<string, unknown>): string {
+  if (!fontes || typeof fontes !== "object") return "";
+  const props = Array.isArray(fontes.propostas)
+    ? fontes.propostas.filter((p): p is Record<string, unknown> => !!p && typeof p === "object")
+    : [];
+  const sel = Number(fontes.selecionada);
+  const rec = Number(fontes.recomendada);
+  const idx = Number.isInteger(sel) && sel >= 0 && sel < props.length ? sel
+    : Number.isInteger(rec) && rec >= 0 && rec < props.length ? rec : 0;
+  const p = props[idx] ?? {};
+  const titulo = String(p.titulo ?? fontes.titulo ?? "").trim();
+  if (!titulo) return "";
+  const texto = String(p.texto ?? fontes.texto ?? titulo).trim() || titulo;
+  const pesos = (p.pesos ?? fontes.pesos ?? {}) as Record<string, unknown>;
+  const sistema = (p.sistema ?? fontes.sistema ?? {}) as Record<string, unknown>;
+  const sysTxt = Object.entries(sistema)
+    .filter(([, v]) => typeof v === "string" && v.trim())
+    .map(([k, v]) => `${k}=${String(v).slice(0, 80)}`).join("; ");
+  const aparencia = p.aparencia_imagem ?? fontes.aparencia_imagem;
+  return [
+    "IDENTIDADE TIPOGRÁFICA APROVADA (obrigatória — não substituir):",
+    `títulos: ${familyVisualDesc(titulo)} — peso ${String(pesos.titulo ?? "400")}`,
+    texto !== titulo ? `textos: ${familyVisualDesc(texto)} — peso ${String(pesos.texto ?? "400")}` : "família única em todos os papéis",
+    sysTxt ? `sistema por função: ${sysTxt}` : "",
+    typeof fontes.personalidade === "string" ? `personalidade: ${String(fontes.personalidade).slice(0, 120)}` : "",
+    typeof aparencia === "string" ? `aparência tipográfica: ${String(aparencia).slice(0, 400)}` : "",
+    "REGRAS: use EXATAMENTE estas famílias e pesos — proibido trocar por",
+    "substitutas ou inventar famílias; caixa alta e peso só conforme o",
+    "sistema acima; sem sombra/contorno/gradiente/3D como padrão.",
+  ].filter(Boolean).join("\n");
+}
+
 /**
  * Garante `selecionada`, deriva os campos legados (titulo/texto/pesos/
  * hierarquia/justificativa/sistema/aparencia_imagem) da proposta
@@ -33,6 +84,7 @@ export function normalizeKitFonts(
     if (p.sistema && typeof p.sistema === "object") out.sistema = p.sistema;
     if (typeof p.personalidade === "string") out.personalidade = p.personalidade;
     if (typeof p.aparencia_imagem === "string") out.aparencia_imagem = p.aparencia_imagem;
+    if (p.avaliacao && typeof p.avaliacao === "object") out.avaliacao = p.avaliacao;
   }
   const hist = Array.isArray(out.historico) ? out.historico as unknown[] : [];
   out.historico = [...hist, { quando: new Date().toISOString(), origem }].slice(-20);

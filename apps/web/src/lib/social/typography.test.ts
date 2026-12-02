@@ -263,3 +263,76 @@ describe("typography-kit — textos demonstrativos por nicho", () => {
     expect(demoTexts("xyz 123").cta).toBe("Saiba mais");
   });
 });
+
+describe("typoDigestForAD — identidade tipográfica para o diretor de arte", () => {
+  const fontes = {
+    propostas: [
+      { titulo: "Cormorant Garamond", texto: "Plus Jakarta Sans",
+        pesos: { titulo: "500", texto: "400" },
+        sistema: { destaque: "Cormorant Garamond/500/normal/0.9em", cta: "Plus Jakarta Sans/500/caixa normal" },
+        aparencia_imagem: "serifa de contraste alto sobre sans humanista",
+        justificativa: "razão específica da marca" },
+      { titulo: "Outfit", texto: null },
+    ],
+    recomendada: 0, selecionada: 0,
+    personalidade: "editorial sensorial",
+  };
+
+  it("carrega famílias, pesos, sistema e aparência — não só nomes", async () => {
+    const { typoDigestForAD } = await import("./typography-kit");
+    const d = typoDigestForAD(fontes);
+    expect(d).toContain("Cormorant Garamond");
+    expect(d).toContain("Plus Jakarta Sans");
+    expect(d).toContain("500");
+    expect(d).toContain("cta=");
+    expect(d).toContain("serifa de contraste alto");
+    expect(d).toContain("editorial sensorial");
+    expect(d).toContain("não substituir");
+  });
+
+  it("família única e fallback de campos legados", async () => {
+    const { typoDigestForAD } = await import("./typography-kit");
+    const unico = typoDigestForAD({ propostas: [{ titulo: "Fraunces", texto: null }], selecionada: 0 });
+    expect(unico).toContain("família única");
+    const legado = typoDigestForAD({ titulo: "Lora", texto: "Inter" });
+    expect(legado).toContain("Lora");
+    expect(legado).toContain("Inter");
+    expect(typoDigestForAD({})).toBe("");
+    expect(typoDigestForAD(null as never)).toBe("");
+  });
+
+  it("familyVisualDesc descreve família do catálogo e cai pro nome fora dele", async () => {
+    const { familyVisualDesc } = await import("./typography-kit");
+    const d = familyVisualDesc("Cormorant Garamond");
+    expect(d).toContain("contraste");
+    expect(d).toContain("x-altura");
+    expect(familyVisualDesc("Fonte Inexistente")).toBe("Fonte Inexistente");
+  });
+});
+
+describe("validateBrandKit — justificativa tipográfica", () => {
+  const kitBase = () => JSON.parse(JSON.stringify({
+    schema_v: "v4",
+    combinacoes: [{ contexto: "clara", fundo: "#ffffff", titulos: "#111111", textos: "#333333", destaque: "#06776a" }],
+    direcao_arte: { fazer: ["x"] },
+    fontes: {
+      titulo: "Cormorant Garamond", texto: "Manrope",
+      propostas: [
+        { titulo: "Cormorant Garamond", texto: "Manrope",
+          justificativa: "contraste alto da serifa sustenta o sensorial do cardápio de praia",
+          pesos: { titulo: "500", texto: "400" } },
+        { titulo: "Outfit", texto: "DM Sans",
+          justificativa: "genérica", pesos: {} },
+        { titulo: "Fraunces", texto: null, justificativa: "x".repeat(60) },
+      ],
+      recomendada: 0,
+    },
+  }));
+
+  it("flaga justificativa genérica e aprova a específica", async () => {
+    const { validateBrandKit } = await import("./brandkit-prompts");
+    const issues = validateBrandKit(kitBase());
+    const just = issues.filter((i) => i.campo.includes("justificativa"));
+    expect(just.map((i) => i.campo)).toEqual(["fontes.propostas[1].justificativa"]);
+  });
+});
