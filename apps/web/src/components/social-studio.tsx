@@ -172,6 +172,7 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
   const [assetAi, setAssetAi] = useState(false);
   const [selKitId, setSelKitId] = useState("");
   const [delTarget, setDelTarget] = useState<{ kind: "kit" | "post"; id: string; versao?: number } | null>(null);
+  const [kitJsonErr, setKitJsonErr] = useState("");
   const [logoInfo, setLogoInfo] = useState<{
     id: string; url: string; url_original: string | null; status: string;
     protegida: boolean; meta: Record<string, unknown>;
@@ -511,6 +512,28 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
       body: JSON.stringify({ id: kit.id, kit: next }),
     });
     if (wsId) void loadDetail(wsId);
+  }
+
+  /** Editor avançado: qualquer seção do kit editável via JSON validado
+   * — cobre paleta, combinações, tipografia, direções, tom e restrições
+   * sem regenerar por IA. */
+  async function saveKitJson(raw: string) {
+    if (!kit) return;
+    setKitJsonErr("");
+    try {
+      const parsed = JSON.parse(raw) as Record<string, unknown>;
+      if (!parsed || typeof parsed !== "object" || !parsed.cores) {
+        setKitJsonErr("JSON inválido — o kit precisa ter ao menos a chave \"cores\".");
+        return;
+      }
+      await fetch("/api/social/brandkit", {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: kit.id, kit: parsed }),
+      });
+      if (wsId) void loadDetail(wsId);
+    } catch {
+      setKitJsonErr("JSON mal formado — verifique vírgulas e aspas.");
+    }
   }
 
   // ── logotipo da marca ─────────────────────────────────────
@@ -1420,6 +1443,72 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
                       </div>
                     </section>
                   </div>
+
+                  {/* Combinações cromáticas — preview renderizado (v2) */}
+                  {Array.isArray(kit?.kit.combinacoes) && (kit.kit.combinacoes as Record<string, unknown>[]).length > 0 && (
+                    <section className="so-c so-mood">
+                      <h4><Palette size={14} /> {t.kCombos ?? "Combinações"}<span className="so-tag">{t.kCombosSub ?? "contextos de uso"}</span></h4>
+                      <div className="so-combos">
+                        {(kit.kit.combinacoes as Record<string, unknown>[]).slice(0, 6).map((c, i) => (
+                          <div key={i} className="so-combo" title={String(c.quando ?? "")}>
+                            <div className="so-combo-prev"
+                              style={{ background: String(c.fundo ?? (c.cores as string[] | undefined)?.[0] ?? "#222") }}>
+                              <strong style={{ color: String(c.titulos ?? "#fff") }}>Aa</strong>
+                              <em style={{ color: String(c.textos ?? "#ddd") }}>Aa</em>
+                              <i style={{ background: String(c.destaque ?? "#f80") }} />
+                            </div>
+                            <em>{String(c.contexto ?? `combo ${i + 1}`)}</em>
+                            {typeof c.proporcao === "string" && <code>{String(c.proporcao)}</code>}
+                          </div>
+                        ))}
+                      </div>
+                    </section>
+                  )}
+
+                  {/* Direções criativas alternativas (v2) */}
+                  {Array.isArray(kit?.kit.direcoes_criativas) && (kit.kit.direcoes_criativas as Record<string, unknown>[]).length > 0 && (
+                    <section className="so-c so-mood">
+                      <h4><Sparkles size={14} /> {t.kDirecoes ?? "Direções criativas"}</h4>
+                      <div className="so-chips">
+                        {(kit.kit.direcoes_criativas as Record<string, unknown>[]).slice(0, 6).map((dc, i) => (
+                          <span key={i} className="so-chip" title={String(dc.essencia ?? "")}>{String(dc.nome ?? "")}</span>
+                        ))}
+                      </div>
+                    </section>
+                  )}
+
+                  {/* Identidade identificada × proposta (v2) */}
+                  {kit?.kit.identidade_identificada && typeof kit.kit.identidade_identificada === "object" && (
+                    <section className="so-c so-mood">
+                      <h4><Store size={14} /> {t.kIdentTitle ?? "Identidade identificada"}</h4>
+                      <div className="so-chips">
+                        {(Array.isArray((kit.kit.identidade_identificada as Record<string, unknown>).cores)
+                          ? ((kit.kit.identidade_identificada as Record<string, unknown>).cores as unknown[]) : []
+                        ).slice(0, 6).map((c, i) => (
+                          <span key={i} className="so-pal"><span className="so-pal-swatch" style={{ background: String(c), width: 26, height: 26 }} /><code>{String(c)}</code></span>
+                        ))}
+                      </div>
+                      {typeof (kit.kit.identidade_identificada as Record<string, unknown>).avaliacao === "string" && (
+                        <p className="so-muted">{String((kit.kit.identidade_identificada as Record<string, unknown>).avaliacao)}</p>
+                      )}
+                    </section>
+                  )}
+
+                  {/* Editor avançado — todas as seções sem regenerar por IA */}
+                  <details className="so-c so-mood so-kitjson">
+                    <summary><Pencil size={14} /> {t.kEditAll ?? "Editar guia completo"}</summary>
+                    <p className="so-muted">{t.kEditAllSub ?? "Paleta, combinações, tipografia, direções, tom de voz e restrições — edição direta, sem nova geração."}</p>
+                    <textarea className="so-jsoneditor" rows={14} spellCheck={false}
+                      defaultValue={JSON.stringify(kit.kit, null, 2)} id="kit-json-editor" />
+                    {kitJsonErr && <em className="so-err">{kitJsonErr}</em>}
+                    <button className="so-mini" type="button" disabled={busy}
+                      onClick={() => {
+                        const el = document.getElementById("kit-json-editor") as HTMLTextAreaElement | null;
+                        if (el) void saveKitJson(el.value);
+                      }}>
+                      {t.kSaveJson ?? "Salvar alterações"}
+                    </button>
+                  </details>
 
                   {/* Rodapé do kit: versões */}
                   <div className="so-kitfoot">

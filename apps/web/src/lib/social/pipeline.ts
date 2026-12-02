@@ -16,6 +16,7 @@ import { canvasSize, checkArt, fallbackSpec, sanitizeSpec, sniffImageMime, type 
 import { editArtImage, genArtImage, IMG_TIERS, layerizeArt, parseReview, parseReviewV3, reviewPrompt, reviewPromptV3, type ArtMode } from "./artgen";
 import { ANTI_UI_RULES, DESIGN_DOCTRINE, languagesMenu, PALETTE_DOCTRINE, PHOTO_DIRECTION, PHOTO_REALISM, REF_PRIORITY_DOCTRINE, TEXT_DENSITY_DOCTRINE, TYPO_DIRECTION, TYPO_PRO_DOCTRINE, VERACITY_RULES } from "./artstyles";
 import { adSystemV1, adSystemV3, normalizePromptVersion } from "./artprompts";
+import { BRANDKIT_SYSTEM_V1, BRANDKIT_SYSTEM_V2, normalizeBrandKitVersion } from "./brandkit-prompts";
 import { slideElement } from "./render";
 import { loadArtFonts } from "./fonts";
 import { compositeLogoOnArt, discoverBrandLogo, extractPaletteLocal, getWorkspaceLogo } from "./logo";
@@ -511,61 +512,15 @@ export async function runBrandKitJob(jobId: string): Promise<void> {
       "consistente (paleta_observada), refine-a em vez de substituir.",
     ].filter(Boolean).join("\n");
 
-    const system = [
-      "Você é um estrategista de marca e diretor de arte premiado (Brand Strategist).",
-      "Monte um Brand Kit completo e ESPECÍFICO para este negócio local. Saída:",
-      "um único JSON válido, sem markdown:",
-      "{",
-      ' "conceito": "conceito criativo em 1 frase",',
-      ' "personalidade": ["3-5 traços"], "posicionamento": "1 frase",',
-      ' "publico_alvo": "perfil", "percepcao_desejada": "o que deve transmitir",',
-      ' "sensacoes": ["2-4"], "keywords": ["4-8 palavras-chave da identidade"],',
-      ' "cores_identificadas": ["#hex — cores presentes na logo/fotos reais da marca"],',
-      ' "cores": {',
-      '   "primaria": "#hex", "secundaria": "#hex", "complementar": "#hex",',
-      '   "destaque": "#hex", "fundo_claro": "#hex", "fundo_escuro": "#hex",',
-      '   "texto": "#hex", "neutras": ["#hex","#hex"],',
-      '   "identificada": true|false por papel (a cor veio da marca ou é proposta?),',
-      '   "uso": "quando usar cada cor — 1-2 frases"',
-      " },",
-      ' "combinacoes": [',
-      '   { "cores": ["#hex","#hex","#hex"], "proporcao": "ex.: 60/30/10",',
-      '     "quando": "situação ideal desta combinação" } — 2-3 combinações',
-      " ],",
-      ' "fontes": {',
-      '   "titulo": "UMA destas: Montserrat, Poppins, Inter, Oswald, Anton,',
-      '     Bebas Neue, Playfair Display, Lora, Merriweather, DM Sans, Sora,',
-      '     Outfit, Nunito, Raleway, Roboto Condensed, Archivo",',
-      '   "texto": "outra da mesma lista", "hierarquia": "orientação curta"',
-      " },",
-      ' "logo": { "existe": true|false, "orientacao": "uso em fundos claros/escuros" },',
-      ' "direcao_arte": {',
-      '   "fotografia": "estilo fotográfico recomendado",',
-      '   "composicoes": ["2-4 estilos de composição que combinam com a marca"],',
-      '   "elementos": "formas, texturas, gradientes, molduras recomendados",',
-      '   "densidade": "leve|media|cheia", "ctas": "estilo dos botões/selos",',
-      '   "tipografia": "como combinar título×texto — contraste de famílias,',
-      '     tracking, pesos; PROIBIDO impor uma única família para tudo",',
-      '   "evitar": ["recursos visuais que NÃO combinam com esta marca"]',
-      " },",
-      ' "tom_voz": {',
-      '   "personalidade": "como a marca fala", "formalidade": "informal|equilibrado|formal",',
-      '   "emojis": "nunca|moderado|livre", "exemplos": ["2 frases no tom da marca"],',
-      '   "evitar": ["termos/estilos proibidos"]',
-      " }",
-      "}",
-      "Português pt-BR. Cores sempre #rrggbb. Sem clichês de agência.",
-      "A paleta nasce da análise REAL: logo, fotos e materiais existentes —",
-      "não de associação genérica de nicho. Estrutura: principal,",
-      "secundária, neutra clara, neutra escura e destaque; 'identificada'",
-      "marca o que veio da marca vs. o que você propôs. A paleta orienta",
-      "combinações e proporções — NÃO exige usar todas as cores por arte",
-      "nem cores vibrantes em todos os textos.",
-    ].join("\n");
+    // Strategist versionado — v2 = diretor de branding sênior (sistema de
+    // identidade); v1 preservado para rollback via app_settings.
+    const bkV = normalizeBrandKitVersion(await getSetting("social_brandkit_v", "v2"));
+    const system = bkV === "v1" ? BRANDKIT_SYSTEM_V1 : BRANDKIT_SYSTEM_V2;
 
     const res = await chatText({ system, user, maxTokens: 2800, prefer: "groq" });
     const kit = parseJson(res?.content);
     if (!kit?.cores) throw new Error("A identidade não saiu no formato esperado — tente novamente.");
+    kit.schema_v = bkV;
     // Registro do arquivo real da marca no kit — a UI mostra a seção
     // "Logotipo da marca" e o pipeline aplica esse arquivo nas artes.
     kit.logo = {

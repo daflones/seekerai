@@ -110,3 +110,41 @@ describe("phash — hash perceptual", () => {
     expect(hammingHex(h1!, h2!)).toBe(0); // mesma arte → distância zero
   });
 });
+
+describe("brandkit-prompts — versionamento do strategist", () => {
+  it("normalizeBrandKitVersion mapeia v1 e default v2", async () => {
+    const { normalizeBrandKitVersion } = await import("./brandkit-prompts");
+    expect(normalizeBrandKitVersion("v1")).toBe("v1");
+    expect(normalizeBrandKitVersion("v2")).toBe("v2");
+    expect(normalizeBrandKitVersion("")).toBe("v2");
+    expect(normalizeBrandKitVersion("xyz")).toBe("v2");
+  });
+
+  it("v2 exige identidade identificada, combinações contextuais e direções", async () => {
+    const { BRANDKIT_SYSTEM_V2 } = await import("./brandkit-prompts");
+    expect(BRANDKIT_SYSTEM_V2).toContain("identidade_identificada");
+    expect(BRANDKIT_SYSTEM_V2).toContain("combinacoes");
+    expect(BRANDKIT_SYSTEM_V2).toContain("direcoes_criativas");
+    expect(BRANDKIT_SYSTEM_V2).toContain("PRINCÍPIOS de qualidade");
+    expect(BRANDKIT_SYSTEM_V2).toContain("OPCIONAL");
+    expect(BRANDKIT_SYSTEM_V2).not.toContain('"exemplos": ["2 frases'); // sem exemplos que induzem repetição
+  });
+
+  it("v1 preservado verbatim (rollback)", async () => {
+    const { BRANDKIT_SYSTEM_V1 } = await import("./brandkit-prompts");
+    expect(BRANDKIT_SYSTEM_V1).toContain("Brand Strategist");
+    expect(BRANDKIT_SYSTEM_V1).not.toContain("identidade_identificada\": {");
+    expect(BRANDKIT_SYSTEM_V1).not.toContain("direcoes_criativas");
+  });
+
+  it("allowlist de fontes do v2 existe no ART_FONTS", async () => {
+    const { ART_FONTS } = await import("./fonts-list");
+    const set = new Set<string>(ART_FONTS);
+    for (const f of ["Cormorant Garamond", "Bodoni Moda", "Manrope",
+      "Space Grotesk", "Plus Jakarta Sans", "Figtree", "Urbanist",
+      "IBM Plex Sans", "Source Sans 3", "Barlow", "Work Sans"]) {
+      expect(set.has(f), f).toBe(true);
+    }
+    expect(set.has("General Sans")).toBe(false); // Fontshare — fora do loader
+  });
+});
