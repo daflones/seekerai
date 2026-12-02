@@ -279,7 +279,7 @@ const RUBRIC_V3 = [
   "direcao_arte (15%) — sofisticação e coerência artística da PEÇA (foto bonita ≠ boa direção de arte)",
   "fotografia (10%) — realismo, iluminação plausível, enquadramento, atmosfera; pessoas naturais e anatomicamente corretas quando presentes",
   "originalidade (10%) — conceito autoral; template ou anúncio genérico penaliza forte",
-  "fidelidade_refs (10%) — respeito às referências MANUAIS e suas permissões (produto enviado deve protagonizar)",
+  "fidelidade_refs (10%) — respeito às referências MANUAIS e suas permissões (produto enviado deve protagonizar); transformação autorizada deve EVOLUIR a foto — reprodução amadora sem evolução penaliza",
   "identidade_marca (10%) — fidelidade ao Brand Kit e à realidade do estabelecimento",
   "densidade_texto (10%) — blocos necessários e bem escolhidos; excesso ou carência injustificada penaliza",
   "qualidade_publicitaria (5%) — campanha profissional, não interface/mockup/arte amadora",

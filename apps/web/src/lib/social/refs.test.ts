@@ -76,17 +76,37 @@ describe("planReferences — capacidade e ordem", () => {
   it("sem refs → plano vazio", () => {
     const p = planReferences({ manual: [], cap: 5 });
     expect(p.aiUrls).toEqual([]);
-    expect(refRolesPrompt(p.papeis)).toBe("");
+    expect(refRolesPrompt(p.manifest)).toBe("");
   });
 });
 
 describe("refRolesPrompt + humanizacaoInstr", () => {
   it("numera imagens e marca manual como protagonista", () => {
-    const txt = refRolesPrompt(["assunto_principal", "referencia_instagram"]);
+    const txt = refRolesPrompt([
+      { papel: "assunto_principal", fonte: "manual", permite_ia: false },
+      { papel: "referencia_instagram", fonte: "instagram" },
+    ]);
     expect(txt).toContain("IMAGEM 1");
     expect(txt).toContain("IMAGEM 2");
     expect(txt).toContain("MANUAL");
     expect(txt).toContain("Instagram");
+  });
+
+  it("permite_ia=true gera instrução de transformação com preservação", () => {
+    const txt = refRolesPrompt([
+      { papel: "produto", fonte: "manual", permite_ia: true },
+    ]);
+    expect(txt).toContain("TRANSFORMAÇÃO AUTORIZADA");
+    expect(txt).toContain("Preserve: identidade, formato");
+    expect(txt).toContain("EVOLUÇÃO");
+  });
+
+  it("permite_ia=false pede preservação sem transformação", () => {
+    const txt = refRolesPrompt([
+      { papel: "pessoa", fonte: "manual", permite_ia: false },
+    ]);
+    expect(txt).not.toContain("TRANSFORMAÇÃO AUTORIZADA");
+    expect(txt).toContain("identidade facial");
   });
 
   it("humanizacao priorizar/nunca geram instrução; auto não", () => {

@@ -161,17 +161,39 @@ export function planReferences(input: {
   return { aiUrls, papeis, protectedIdx, manifest, descartadas };
 }
 
+/** O que DEVE ser preservado por classe de assunto (§3) — a transformação
+ *  profissionaliza a referência, nunca a substitui. */
+const PRESERVA_POR_PAPEL: Record<string, string> = {
+  produto: "identidade, formato, proporções, cores reais, materiais, embalagem, rótulos e detalhes distintivos",
+  pessoa: "identidade facial, tom de pele, cabelo e características reconhecíveis — não a transforme em outra pessoa",
+  estabelecimento: "arquitetura, fachada, mobiliário e elementos distintivos reais do espaço",
+  logo: "o arquivo exato — nunca redesenhe nem estilize",
+  assunto_principal: "identidade e características essenciais que tornam o assunto reconhecível",
+  assunto: "identidade e características essenciais que tornam o assunto reconhecível",
+};
+
 /** Bloco textual para o prompt FINAL do modelo de imagem — identifica
- *  a função de cada imagem de entrada na ordem em que foi enviada
- *  (§11/§26: o modelo precisa saber o que preservar vs. inspirar-se). */
-export function refRolesPrompt(papeis: string[]): string {
-  if (!papeis.length) return "";
-  const linhas = papeis.map((p, i) => {
-    const role = p === "especime_tipografico"
+ *  a função de cada imagem de entrada na ordem em que foi enviada,
+ *  incluindo a permissão de transformação (§9): refs com modificação
+ *  autorizada devem ser PROFISSIONALIZADAS (iluminação, enquadramento,
+ *  ambientação, lifestyle), preservando a identidade do assunto. */
+export function refRolesPrompt(
+  entries: { papel: string; fonte?: string; permite_ia?: boolean | null }[],
+): string {
+  if (!entries.length) return "";
+  const linhas = entries.map((e, i) => {
+    const role = e.fonte === "especime_tipografico" || e.papel === "especime_tipografico"
       ? "espécime da tipografia da marca — aparência das letras; NÃO copie textos nem layout dele"
-      : p === "referencia_instagram"
+      : e.fonte === "instagram" || e.papel === "referencia_instagram"
         ? "foto real do estabelecimento (Instagram) — referência de ambiente/produtos/identidade; inspire-se, não copie literalmente, NUNCA substitui referência manual"
-        : `referência MANUAL do usuário (${p}) — trate como protagonista do assunto; preserve suas características essenciais`;
+        : e.permite_ia
+          ? `referência MANUAL do usuário (${e.papel}) com TRANSFORMAÇÃO AUTORIZADA — ` +
+            `aja como fotógrafo publicitário: reconstrua iluminação, melhore enquadramento ` +
+            `e qualidade, crie ambientação de estúdio ou cena de lifestyle/humanizada se ` +
+            `servir ao conceito. Preserve: ${PRESERVA_POR_PAPEL[e.papel] ?? PRESERVA_POR_PAPEL.assunto}. ` +
+            `O resultado é uma EVOLUÇÃO da referência, não sua substituição`
+          : `referência MANUAL do usuário (${e.papel}) — trate como protagonista do assunto; ` +
+            `preserve: ${PRESERVA_POR_PAPEL[e.papel] ?? PRESERVA_POR_PAPEL.assunto}`;
     return `IMAGEM ${i + 1}: ${role}`;
   });
   return [

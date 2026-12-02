@@ -204,7 +204,12 @@ async function prepareRefs(
     }
     if (r.permiteIA === true) {
       const edited = await editImage(main, r.instrucao?.trim()
-        || "isolate the main subject, clean edges, ready to composite into a social media design");
+        || "professional advertising photo transformation: rebuild the lighting, " +
+        "improve photographic quality and framing, create a studio/advertising " +
+        "ambiance or a natural lifestyle scene if it serves the subject — preserve " +
+        "the subject's identity, real colors, proportions, packaging and " +
+        "distinctive features; do NOT replace the subject or invent attributes; " +
+        "ready to integrate into a social media ad design");
       if (edited?.url) {
         let u = edited.url;
         if (u.startsWith("data:")) {
@@ -219,7 +224,7 @@ async function prepareRefs(
     if (r.instrucao?.trim()) bits.push(`instrução do usuário: "${r.instrucao.trim().slice(0, 280)}"`);
     if (obrigatoria) bits.push("OBRIGATÓRIA — precisa aparecer na arte final");
     bits.push(r.permiteIA === true
-      ? "modificação por IA AUTORIZADA — se houver versão adaptada (primeira URL), prefira-a"
+      ? "transformação criativa AUTORIZADA — profissionalize: iluminação, enquadramento, ambientação publicitária, cena humanizada; preserve identidade e características essenciais do assunto. Se houver versão adaptada (primeira URL), prefira-a"
       : "modificação por IA NÃO autorizada — use a foto exatamente como está, sem recriar nem alterar o conteúdo dela");
     out.push({ urls: [...new Set(urls)], uso: bits.join(" — "), permite_ia: r.permiteIA === true, obrigatoria });
   }
@@ -1243,6 +1248,8 @@ async function runGenArt(params: {
     refsManifest.filter((e) => e.fonte === "manual" && e.destino === "modelo").length
       ? `Referências manuais enviadas ao modelo (protagonismo/fidelidade obrigatórios): ${refsManifest.filter((e) => e.fonte === "manual" && e.destino === "modelo").length} imagem(ns).` : "",
     humanizacao === "nunca" ? "A arte NÃO pode conter pessoas novas criadas pela IA (mãos e silhuetas também contam) — reprove se houver." : "",
+    refsManifest.some((e) => e.fonte === "manual" && e.permite_ia)
+      ? "Transformação AUTORIZADA nas refs manuais: a arte DEVERIA profissionalizar a fotografia enviada (iluminação, enquadramento, ambientação, qualidade). Reproduzir a foto amadora sem evolução merece nota baixa em direção de arte; DESCARACTERIZAR o assunto (outro produto, outra pessoa, ambiente inventado como real) é falha crítica." : "",
     memoria?.texto ? `Diversidade: esta arte NÃO pode repetir composição/cenário/tema recente — ${s(memoria.temas[0] ?? "", 100)} e similares já foram usados.` : "",
     ad.negativos ? `Não pode conter: ${ad.negativos}` : "",
     globalNeg ? `Proibido em qualquer arte: ${globalNeg}.` : "",
@@ -1342,7 +1349,8 @@ async function runGenArt(params: {
           ad.briefing_fundo || ad.briefing,
           `CANVAS: ${aspect}.`,
           "NÃO inclua nenhum texto, letra, tipografia, número ou logotipo.",
-          refRolesPrompt(aiRefPapeis),
+          refRolesPrompt(refsManifest.filter((e) => e.destino === "modelo")
+            .sort((a, b) => (a.provider_idx ?? 0) - (b.provider_idx ?? 0))),
           `Zona limpa obrigatória para a foto: ${JSON.stringify(ad.zonas ?? [{ x: 55, y: 18, w: 34, h: 62 }])} —`,
           "mantenha essa área visualmente calma (fundo suave, sem elementos).",
           ad.negativos ? `Não pode conter: ${ad.negativos}.` : "",
@@ -1382,7 +1390,8 @@ async function runGenArt(params: {
             ? `NÃO inclua logotipo, símbolo ou marca d'água — a logo oficial é aplicada depois como arquivo real na zona {x:${logoZona.x},y:${logoZona.y},w:${logoZona.w}}%; mantenha essa área visualmente calma e livre de texto.`
             : comLogo ? ""
               : "NÃO inclua logotipo, símbolo ou marca d'água nenhum.",
-          refRolesPrompt(aiRefPapeis),
+          refRolesPrompt(refsManifest.filter((e) => e.destino === "modelo")
+            .sort((a, b) => (a.provider_idx ?? 0) - (b.provider_idx ?? 0))),
           humanizacao === "nunca" ? "Sem pessoas, mãos ou silhuetas na cena." : "",
           ad.negativos ? `Não pode conter: ${ad.negativos}.` : "",
           globalNeg ? `Proibido: ${globalNeg}.` : "",
