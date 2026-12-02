@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowUpRight, Building2, CheckCircle2, ChevronLeft, ChevronRight,
-  Globe, Heart, Image as ImageIcon, Instagram, Loader2, MapPin,
+  Globe, Heart, Instagram, Loader2, MapPin,
   MessageSquareText, Phone, Sparkles, Star, Target, Users, FileCode2,
 } from "lucide-react";
 import { callAction, fmtCompact, igHandle, igUrl, LEAD_STATUS, placeImageSrc, type LeadRow } from "@/lib/app-client";
@@ -17,20 +17,18 @@ import { formatMoney, type Currency, type Lang } from "@/lib/i18n/shared";
 
 const PAGE_SIZE = 9;
 
-type ActionKind = "sales_reply" | "deep_strategy" | "generate_site" | "generate_image";
+type ActionKind = "sales_reply" | "deep_strategy" | "generate_site";
 
-const QUICK: { kind: ActionKind; icon: typeof Sparkles; needsImageAction?: boolean }[] = [
+const QUICK: { kind: ActionKind; icon: typeof Sparkles }[] = [
   { kind: "sales_reply", icon: MessageSquareText },
   { kind: "deep_strategy", icon: Target },
   { kind: "generate_site", icon: FileCode2 },
-  { kind: "generate_image", icon: ImageIcon, needsImageAction: true },
 ];
 
 const KIND_LABEL: Record<ActionKind, keyof Messages["leadsPage"]> = {
   sales_reply: "actMessage",
   deep_strategy: "actStrategy",
   generate_site: "actSite",
-  generate_image: "actImage",
 };
 
 export function LeadsBoard({ initialLeads, serviceNames, serviceActions, costs, doneByLead = {}, lang = "pt", currency = "brl", trial = false, dailyActive = true, t = getMessages("pt").leadsPage }: {
@@ -219,6 +217,28 @@ export function LeadsBoard({ initialLeads, serviceNames, serviceActions, costs, 
     };
   }
 
+  // Social media não gera nada — resolve (ou cria, idempotente e grátis)
+  // o espaço do lead e abre o Social Studio direto nele.
+  async function openSocial(lead: LeadRow) {
+    const key = `${lead.id}:social`;
+    if (busy) return;
+    setBusy(key);
+    setError("");
+    notice(lead.id, "");
+    const res = await fetch("/api/social/workspaces", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ leadId: lead.id }),
+    }).catch(() => null);
+    const data = res ? (await res.json().catch(() => null)) as { workspaceId?: string; error?: string } | null : null;
+    setBusy(null);
+    if (!res?.ok || !data?.workspaceId) {
+      setError(data?.error ?? t.saveErr);
+      return;
+    }
+    window.location.href = `/app/criar?tab=social&space=${data.workspaceId}`;
+  }
+
   async function generate(lead: LeadRow, kind: ActionKind) {
     const key = `${lead.id}:${kind}`;
     if (busy) return;
@@ -361,6 +381,13 @@ export function LeadsBoard({ initialLeads, serviceNames, serviceActions, costs, 
                   {label}
                 </button>;
               })}
+              <button type="button" className="lead-action"
+                disabled={busy !== null}
+                title={t.actSocial}
+                onClick={() => void openSocial(lead)}>
+                {busy === `${lead.id}:social` ? <Loader2 size={13} className="spin" /> : <Instagram size={13} />}
+                {t.actSocial}
+              </button>
               <Link className="lead-open" href={`/app/leads/${lead.id}`}>{t.open} <ArrowUpRight size={13} /></Link>
             </div>
             {siteJobs[lead.id] && <GenActivity events={siteJobs[lead.id].eventos} running lang={lang} />}
