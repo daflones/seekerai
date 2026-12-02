@@ -55,6 +55,40 @@ const css = (v: unknown, fb: string) => (typeof v === "string" && /^#[0-9a-f]{6}
 // Fundos neutros fixos — avaliação tipográfica independente da paleta.
 const NEUTRO_CLARO = "#f2f1ec", NEUTRO_ESCURO = "#16161a";
 
+const isDark = (bg: string) => contrastRatio(bg, "#ffffff") >= 4.5;
+
+/** Fundo do preview: usa a paleta quando a leitura é segura; cai para
+ * neutro (claro↔escuro equivalente) quando o contraste < 3:1 — o
+ * preview nunca avalia tipografia em fundo ilegível. */
+function safeBg(bg: string, inks: string[]): { bg: string; neutro: boolean } {
+  if (contrastRatio(bg, bestInk(bg, inks)) >= 3) return { bg, neutro: false };
+  return { bg: isDark(bg) ? NEUTRO_ESCURO : NEUTRO_CLARO, neutro: true };
+}
+
+/** Lab de demonstração POR PROPOSTA — deriva pesos/tracking/entrelinha/
+ * itálico/CTA do sistema tipográfico da proposta (não dos controles do
+ * laboratório). É o que diferencia as três amostras: cada direção se
+ * apresenta como foi desenhada, não no mesmo template. */
+function labForProposal(p: Rec, base: Lab): Lab {
+  const sys = (p.sistema && typeof p.sistema === "object" ? p.sistema : {}) as Rec;
+  const pesos = (p.pesos && typeof p.pesos === "object" ? p.pesos : {}) as Rec;
+  const lo = (v: unknown) => parseInt(String(v ?? "").split(/[-–\s]/)[0], 10);
+  const wT = lo(pesos.titulo) || base.wTitulo;
+  const wX = lo(pesos.texto) || base.wTexto;
+  const dest = parseSysSpec(sys.destaque ?? sys.titulo_secundario);
+  const txt = parseSysSpec(sys.texto);
+  const ctaS = parseSysSpec(sys.cta);
+  return {
+    ...base,
+    wTitulo: dest ? (Number(dest.peso) || wT) : wT,
+    wTexto: txt ? (Number(txt.peso) || wX) : wX,
+    tracking: dest ? (Number(dest.tracking) || base.tracking) : base.tracking,
+    leading: txt ? (Number(txt.entrelinha) || base.leading) : base.leading,
+    italic: dest?.estilo === "itálico",
+    ctaStyle: sys.cta ? (ctaS?.caixa === "caixa" ? "pill" : "texto") : "oculto",
+  };
+}
+
 /** Amostra composta — display/título/subtítulo/corpo/micro/CTA na
  *  hierarquia da marca. Tinta e acento escolhidos por contraste WCAG:
  *  prefere a paleta, cai em neutro legível quando ela falha. */
@@ -214,23 +248,37 @@ export function TypoStudio({ fontes, cores, marca, contexto, busy, t, onSave, on
           {props.map((p, i) => {
             const pt = proposalFamily(p, "titulo"), px = proposalFamily(p, "texto");
             const unica = !p.texto || String(p.texto) === String(p.titulo);
+            // Cada proposta se apresenta com SEU sistema (pesos, tracking,
+            // entrelinha, caixa, CTA) — não com o template compartilhado.
+            const plab = labForProposal(p, lab);
+            const aval = p.avaliacao && typeof p.avaliacao === "object"
+              ? p.avaliacao as Rec : null;
+            const bgC = safeBg(bgClaro, inks), bgE = safeBg(bgEscuro, inks);
             return (
               <div key={i} className={`so-tprop${i === sel ? " sel" : ""}`}>
                 <div className="so-tprop-h">
                   <strong>{String(p.nome ?? `${t.typoProposal ?? "Proposta"} ${i + 1}`)}</strong>
                   {i === rec && <span className="so-tag so-rec">{t.typoRecommended}</span>}
                   {i === sel && <span className="so-tag"><Check size={11} /> {t.typoSelected}</span>}
+                  {Number.isFinite(Number(aval?.nota)) && (
+                    <span className="so-tag" title={String(aval?.criterio ?? "")}>
+                      {Number(aval!.nota)}/10
+                    </span>
+                  )}
                 </div>
                 <p className="so-muted">
                   {pt}{unica ? ` (${t.typoSingle})` : ` + ${px}`}
                   {typeof p.personalidade === "string" ? ` · ${p.personalidade}` : ""}
                 </p>
                 <div className="so-tprop-tiles">
-                  <Specimen bg={bgClaro} inks={inks} accents={accents} famT={pt} famX={px}
-                    lab={lab} display={display} titulo={title} sub={sub} corpo={corpo} micro={micro} cta={cta} />
-                  <Specimen bg={bgEscuro} inks={inks} accents={accents} famT={pt} famX={px}
-                    lab={lab} display={display} titulo={title} sub={sub} corpo={corpo} micro={micro} cta={cta} />
+                  <Specimen bg={bgC.bg} inks={inks} accents={accents} famT={pt} famX={px}
+                    lab={plab} display={display} titulo={title} sub={sub} corpo={corpo} micro={micro} cta={cta} />
+                  <Specimen bg={bgE.bg} inks={inks} accents={accents} famT={pt} famX={px}
+                    lab={plab} display={display} titulo={title} sub={sub} corpo={corpo} micro={micro} cta={cta} />
                 </div>
+                {(bgC.neutro || bgE.neutro) && (
+                  <p className="so-muted">{t.typoBgNeutro}</p>
+                )}
                 {typeof p.justificativa === "string" && <p className="so-muted">{p.justificativa}</p>}
                 {Array.isArray(p.contextos) && (
                   <div className="so-chips">
