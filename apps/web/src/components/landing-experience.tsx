@@ -113,12 +113,15 @@ export function LandingNiches({ t, real = [], ov, lang, builder }: { t: LandingM
           })}
         </div>
         <div className="lp-niche-layout">
-          <div className="lp-niche-browser"><BrowserBar label={liveSite ? `${t.gallery.live} · ${liveSite.name}` : T("journey.example", t.exampleLabel)} /><div key={selected} className="lp-niche-transition">
-            {liveSite ? <div className="lp-niche-live">
-              <iframe src={`/site/${liveSite.slug}`} title={liveSite.name} loading="lazy" referrerPolicy="no-referrer" sandbox="allow-scripts" tabIndex={-1} />
-              <a className="lp-frame-open" href={`/site/${liveSite.slug}`} target="_blank" rel="noopener noreferrer" aria-label={`${t.gallery.open}: ${liveSite.name}`}><span><MousePointer2 size={15} />{t.gallery.open}</span></a>
-            </div> : <SiteComposition niche={niche} index={selected} ov={ov} lang={lang} builder={builder} />}
-          </div></div>
+          <div className="lp-niche-device" key={selected}>
+            {liveSite ? <>
+              <div className="lp-niche-live lp-niche-transition">
+                <iframe src={`/site/${liveSite.slug}`} title={liveSite.name} loading="lazy" referrerPolicy="no-referrer" sandbox="allow-scripts" tabIndex={-1} />
+                <a className="lp-frame-open" href={`/site/${liveSite.slug}`} target="_blank" rel="noopener noreferrer" aria-label={`${t.gallery.open}: ${liveSite.name}`}><span><MousePointer2 size={15} />{t.gallery.open}</span></a>
+              </div>
+              <div className="lp-niche-device-caption"><Globe size={13} /><span>{t.gallery.live} · {liveSite.name}</span><a href={`/site/${liveSite.slug}`} target="_blank" rel="noopener noreferrer" aria-label={`${t.gallery.open}: ${liveSite.name}`}><ArrowUpRight size={14} /></a></div>
+            </> : <div className="lp-niche-browser lp-niche-transition"><BrowserBar label={T("journey.example", t.exampleLabel)} /><SiteComposition niche={niche} index={selected} ov={ov} lang={lang} builder={builder} /></div>}
+          </div>
           <div className="lp-niche-details"><span className="lp-big-icon"><Sparkles size={25} /></span><h3 {...P("niches.featuresTitle")}>{T("niches.featuresTitle", t.sites.features)}</h3><ul>{niche.features.map((feature, i) => <li key={feature}><CircleCheck size={17} /><span {...P(`niches.f${i}`)}>{T(`niches.f${i}`, feature)}</span></li>)}</ul><p {...P("niches.note")}>{T("niches.note", t.sites.note)}</p><Link href="/cadastro" className="button button-primary"><span {...P("niches.cta")}>{T("niches.cta", t.primaryCta)}</span><ArrowUpRight size={16} /></Link></div>
         </div>
       </div>
