@@ -277,7 +277,7 @@ const RUBRIC_V3 = [
   "tipografia (15%) — contraste de famílias, hierarquia, escala, tracking, sem efeitos gratuitos (sombra/contorno/glow/3D penaliza)",
   "diagramacao (15%) — grid, margens, alinhamentos intencionais, espaço negativo, integração texto↔foto",
   "direcao_arte (15%) — sofisticação e coerência artística da PEÇA (foto bonita ≠ boa direção de arte)",
-  "fotografia (10%) — realismo, iluminação plausível, enquadramento, atmosfera",
+  "fotografia (10%) — realismo, iluminação plausível, enquadramento, atmosfera; pessoas naturais e anatomicamente corretas quando presentes",
   "originalidade (10%) — conceito autoral; template ou anúncio genérico penaliza forte",
   "fidelidade_refs (10%) — respeito às referências MANUAIS e suas permissões (produto enviado deve protagonizar)",
   "identidade_marca (10%) — fidelidade ao Brand Kit e à realidade do estabelecimento",
@@ -296,6 +296,11 @@ const CRITICAL_RULES_V3 = CRITICAL_RULES + "; " + [
   "estrutura repetitiva título+subtítulo+parágrafo+CTA empilhados sem conceito",
   "botão/CTA genérico desconectado do conceito visual",
   "tipografia destoando da identidade aprovada (família/peso indevidos)",
+  "produto/embalagem/pessoa real alterados além do permitido (formato, cor ou identidade trocados)",
+  "pessoa gerada apresentada como profissional/cliente real do estabelecimento",
+  "anatomia incorreta — mãos deformadas, dedos extras/faltantes, rosto distorcido",
+  "pessoas com pele plástica, sorriso artificial de catálogo ou olhar vazio",
+  "ambiente inventado apresentado como o estabelecimento real",
 ].join("; ");
 
 /** Avaliador multimodal v3 — mais exigente em tipografia, diagramação,

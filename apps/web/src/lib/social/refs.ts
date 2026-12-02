@@ -1,0 +1,202 @@
+// Reference Intelligence — planejamento DETERMINÍSTICO das referências
+// de imagem: decide o destino de cada imagem (modelo multimodal, camada
+// composite protegida ou descarte) e produz o manifesto que acompanha o
+// job (rastreabilidade §12/§29). Puro — sem IO, sem chamadas pagas.
+//
+// Hierarquia absoluta (§5):
+//   1) instrução explícita do usuário (direcao/instrucao da ref)
+//   2) referências MANUAIS — produto principal é protagonista
+//   3) identidade aprovada (logo real / espécime tipográfico)
+//   4) referências do Instagram — complemento, nunca substituem manual
+//   5) recursos gerados por IA
+
+export interface ManualRefInput {
+  urls: string[];          // urls[0] = melhor versão (editada se permitida)
+  uso: string;             // descrição para o diretor de arte
+  finalidade: string;      // chave de REF_FINALIDADES ("decidir" = IA decide)
+  permite_ia: boolean;
+  obrigatoria: boolean;
+}
+
+export interface IgRefInput {
+  url: string;
+  cats: string[];
+  score: number;
+}
+
+export interface ManifestEntry {
+  idx: number;             // REF# (manual) ou IG# (instagram) — ordem de entrada
+  fonte: "manual" | "instagram" | "especime_tipografico";
+  papel: string;           // finalidade declarada/inferida
+  obrigatoria: boolean;
+  permite_ia: boolean | null;
+  destino: "modelo" | "composite" | "descartada";
+  motivo: string;          // por que este destino
+  provider_idx: number | null; // posição no array enviado ao modelo
+  score?: number;          // relevância calculada (IG)
+  cats?: string[];         // categorias classificadas (IG)
+}
+
+export interface RefPlan {
+  /** URLs na ordem enviada ao modelo de imagem. */
+  aiUrls: string[];
+  /** Papel de cada URL em aiUrls (mesmo índice). */
+  papeis: string[];
+  /** Índices (em `manual`) cujas imagens entram por composite. */
+  protectedIdx: number[];
+  manifest: ManifestEntry[];
+  /** Entradas destrinçadas para refDescs do AD (mesma ordem de entrada). */
+  descartadas: ManifestEntry[];
+}
+
+const PROTEGIDAS = new Set(["produto", "pessoa", "estabelecimento", "logo", "obrigatoria"]);
+
+/** Função inferida da referência quando o usuário deixou "decidir":
+ *  obrigatória → assunto principal; modificável → referência de
+ *  assunto/estilo; protegida sem finalidade → assunto preservado. */
+function papelRef(r: ManualRefInput): string {
+  if (r.finalidade && r.finalidade !== "decidir") return r.finalidade;
+  if (r.obrigatoria) return "assunto_principal";
+  return "assunto";
+}
+
+/** Planeja o envio das referências ao modelo + composite.
+ *  `cap` = capacidade de imagens do provedor para ESTA chamada.
+ *  Regras:
+ *   - manual protegida (sem permite_ia + finalidade protegida/obrigatória)
+ *     → composite (imagem intocada por cima da arte gerada);
+ *   - TODA outra manual → modelo (corrige o limbo das "decidir": o
+ *     usuário enviou, a imagem precisa chegar ao modelo);
+ *   - espécime tipográfico → modelo, depois das manuais;
+ *   - IG → modelo só na capacidade restante, por score; o que não couber
+ *     é descartado COM motivo (nunca desloca manual — cap é elevado se
+ *     necessário para caber TODAS as manuais). */
+export function planReferences(input: {
+  manual: ManualRefInput[];
+  ig?: IgRefInput[];
+  typoSpecUrl?: string | null;
+  cap: number;
+}): RefPlan {
+  const { manual, ig = [], typoSpecUrl = null } = input;
+  const cap = Math.max(1, input.cap);
+  const manifest: ManifestEntry[] = [];
+  const protectedIdx: number[] = [];
+  const modelManual: { url: string; papel: string }[] = [];
+
+  manual.forEach((r, i) => {
+    const papel = papelRef(r);
+    const protegida = !r.permite_ia && (r.obrigatoria || PROTEGIDAS.has(r.finalidade));
+    if (protegida) {
+      protectedIdx.push(i);
+      manifest.push({
+        idx: i + 1, fonte: "manual", papel, obrigatoria: r.obrigatoria,
+        permite_ia: false, destino: "composite", provider_idx: null,
+        motivo: r.obrigatoria
+          ? "obrigatória e sem modificação autorizada — entra como camada intacta"
+          : `finalidade "${r.finalidade}" protegida — entra como camada intacta`,
+      });
+    } else {
+      modelManual.push({ url: r.urls[0], papel });
+      manifest.push({
+        idx: i + 1, fonte: "manual", papel, obrigatoria: r.obrigatoria,
+        permite_ia: r.permite_ia, destino: "modelo", provider_idx: null,
+        motivo: r.permite_ia
+          ? "modificação autorizada — referência visual direta ao modelo"
+          : r.finalidade === "decidir"
+            ? "função delegada à IA — entra ao modelo como referência de assunto/estilo"
+            : `finalidade "${r.finalidade}" é estética/inspiracional — referência ao modelo`,
+      });
+    }
+  });
+
+  // Espécime tipográfico — referência de identidade aprovada.
+  const spec = typoSpecUrl
+    ? { url: typoSpecUrl, papel: "especime_tipografico" } : null;
+
+  // IG — complemento; nunca desloca manual.
+  const capacidadeIg = Math.max(0, cap - modelManual.length - (spec ? 1 : 0));
+  const igSel = ig.filter((g) => g.url).slice(0, capacidadeIg);
+  const igOut = ig.filter((g) => g.url).slice(capacidadeIg);
+
+  const aiUrls = [
+    ...modelManual.map((m) => m.url),
+    ...(spec ? [spec.url] : []),
+    ...igSel.map((g) => g.url),
+  ];
+  const papeis = [
+    ...modelManual.map((m) => m.papel),
+    ...(spec ? [spec.papel] : []),
+    ...igSel.map(() => "referencia_instagram"),
+  ];
+
+  // provider_idx nas entradas do manifesto.
+  let mi = 0;
+  for (const e of manifest) {
+    if (e.destino === "modelo") e.provider_idx = mi++;
+  }
+  if (spec) {
+    manifest.push({
+      idx: 0, fonte: "especime_tipografico", papel: "especime_tipografico",
+      obrigatoria: false, permite_ia: null, destino: "modelo",
+      provider_idx: mi++, motivo: "amostra da identidade tipográfica aprovada",
+    });
+  }
+  igSel.forEach((g, i) => {
+    manifest.push({
+      idx: i + 1, fonte: "instagram", papel: "referencia_instagram",
+      obrigatoria: false, permite_ia: null, destino: "modelo",
+      provider_idx: mi++, motivo: `relevante para o objetivo (score ${g.score.toFixed(1)})`,
+      score: g.score, cats: g.cats,
+    });
+  });
+  const descartadas = igOut.map((g, i) => ({
+    idx: igSel.length + i + 1, fonte: "instagram" as const,
+    papel: "referencia_instagram", obrigatoria: false, permite_ia: null,
+    destino: "descartada" as const, provider_idx: null,
+    motivo: "capacidade do modelo esgotada por referências de maior prioridade",
+    score: g.score, cats: g.cats,
+  }));
+  manifest.push(...descartadas);
+
+  return { aiUrls, papeis, protectedIdx, manifest, descartadas };
+}
+
+/** Bloco textual para o prompt FINAL do modelo de imagem — identifica
+ *  a função de cada imagem de entrada na ordem em que foi enviada
+ *  (§11/§26: o modelo precisa saber o que preservar vs. inspirar-se). */
+export function refRolesPrompt(papeis: string[]): string {
+  if (!papeis.length) return "";
+  const linhas = papeis.map((p, i) => {
+    const role = p === "especime_tipografico"
+      ? "espécime da tipografia da marca — aparência das letras; NÃO copie textos nem layout dele"
+      : p === "referencia_instagram"
+        ? "foto real do estabelecimento (Instagram) — referência de ambiente/produtos/identidade; inspire-se, não copie literalmente, NUNCA substitui referência manual"
+        : `referência MANUAL do usuário (${p}) — trate como protagonista do assunto; preserve suas características essenciais`;
+    return `IMAGEM ${i + 1}: ${role}`;
+  });
+  return [
+    "REFERÊNCIAS DE IMAGEM anexadas (na ordem enviada):",
+    ...linhas,
+    "A referência manual determina o assunto — não a substitua por outra",
+    "imagem; as demais servem de apoio a ambiente, atmosfera e identidade.",
+  ].join("\n");
+}
+
+/** Diretriz de humanização (§18-22): "auto" deixa o AD decidir,
+ *  "priorizar" pede cena humanizada, "nunca" proíbe NOVAS pessoas
+ *  (pessoas já presentes em refs protegidas permanecem). */
+export type Humanizacao = "auto" | "priorizar" | "nunca";
+
+export function humanizacaoInstr(h: Humanizacao | undefined): string {
+  if (h === "priorizar") {
+    return "HUMANIZAÇÃO: o usuário pediu cena HUMANIZADA — use pessoas reais em " +
+      "interação natural com o produto/serviço/ambiente (mãos, gestos, uso, " +
+      "consumo, atendimento). Fotografia espontânea, não pose de catálogo.";
+  }
+  if (h === "nunca") {
+    return "HUMANIZAÇÃO: NÃO adicione pessoas novas à cena (mãos, silhuetas e " +
+      "figuras também contam). Pessoas já presentes em fotos protegidas " +
+      "permanecem — a restrição é só sobre gente CRIADA pela IA.";
+  }
+  return "";
+}

@@ -1,7 +1,7 @@
 import "server-only";
 
 import {
-  ANTI_UI_RULES, DESIGN_DOCTRINE, languagesMenu, nicheStyleHint,
+  ANTI_UI_RULES, DESIGN_DOCTRINE, HUMAN_DOCTRINE, languagesMenu, nicheStyleHint,
   PALETTE_DOCTRINE, PHOTO_DIRECTION, PHOTO_REALISM, REF_PRIORITY_DOCTRINE,
   TEXT_DENSITY_DOCTRINE, TYPO_DIRECTION, TYPO_PRO_DOCTRINE, VERACITY_RULES,
 } from "./artstyles";
@@ -125,6 +125,8 @@ export function adSystemV3(params: {
     PHOTO_DIRECTION,
     "",
     PHOTO_REALISM,
+    "",
+    HUMAN_DOCTRINE,
     "",
     VERACITY_RULES,
     "",

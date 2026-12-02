@@ -219,6 +219,24 @@ export const REF_PRIORITY_DOCTRINE = [
   "Instagram só porque existe. Respeite a permissão de cada imagem.",
 ].join("\n");
 
+/** Direção humanizada — pessoas reais, gestos e interações naturais. */
+export const HUMAN_DOCTRINE = [
+  "PRESENÇA HUMANA (quando o conceito pedir): pessoas transmitem experiência,",
+  "desejo e confiança — demonstre o produto/serviço EM USO: mãos servindo",
+  "um prato, cliente experimentando uma peça, profissional atendendo,",
+  "equipamento em operação. Humanização não exige corpo inteiro: mãos,",
+  "gestos, silhuetas, primeira pessoa e bastidores também humanizam.",
+  "NATURALIDADE OBRIGATÓRIA: anatomia correta, mãos com 5 dedos plausíveis,",
+  "pele com textura real, expressões espontâneas, posturas críveis, roupa",
+  "com caimento físico, luz da cena coerente nas pessoas. PROIBIDO: pele",
+  "plástica, sorriso de catálogo, manequim, mãos deformadas, olhar vazio,",
+  "cena de banco de imagens. Pessoas fictícias são REPRESENTAÇÃO",
+  "PUBLICITÁRIA — nunca as apresente como funcionários/clientes reais,",
+  "não fabrique depoimentos nem resultados de tratamento.",
+  "Nem toda arte pede gente: produto protagonista, institucional gráfico",
+  "e tipográfico continuam válidos — humanizar é decisão do conceito.",
+].join("\n");
+
 /** Estilos criativos por nicho — possibilidades, não templates. */
 export const NICHE_STYLES: Record<string, string> = {
   gastronomia: "fotografia gastronômica editorial, composição sensorial, branding contemporâneo, tipografia sofisticada",

@@ -14,7 +14,8 @@ import { chatText, editImage, generateImage, getAppSetting, getSecret, parseJson
 import { igHandle, igMedia, igProfile } from "./instagram";
 import { canvasSize, checkArt, fallbackSpec, sanitizeSpec, sniffImageMime, type ArtLayer, type ArtSpec } from "./layers";
 import { editArtImage, genArtImage, IMG_TIERS, layerizeArt, parseReview, parseReviewV3, reviewPrompt, reviewPromptV3, type ArtMode } from "./artgen";
-import { ANTI_UI_RULES, DESIGN_DOCTRINE, languagesMenu, PALETTE_DOCTRINE, PHOTO_DIRECTION, PHOTO_REALISM, REF_PRIORITY_DOCTRINE, TEXT_DENSITY_DOCTRINE, TYPO_DIRECTION, TYPO_PRO_DOCTRINE, VERACITY_RULES } from "./artstyles";
+import { ANTI_UI_RULES, DESIGN_DOCTRINE, HUMAN_DOCTRINE, languagesMenu, PALETTE_DOCTRINE, PHOTO_DIRECTION, PHOTO_REALISM, REF_PRIORITY_DOCTRINE, TEXT_DENSITY_DOCTRINE, TYPO_DIRECTION, VERACITY_RULES } from "./artstyles";
+import { humanizacaoInstr, planReferences, refRolesPrompt, type Humanizacao } from "./refs";
 import { adSystemV1, adSystemV3, normalizePromptVersion } from "./artprompts";
 import { BRANDKIT_SYSTEM_V1, BRANDKIT_SYSTEM_V2, BRANDKIT_SYSTEM_V3, BRANDKIT_SYSTEM_V4, COLOR_ALTS_SYSTEM, TYPO_ALTS_SYSTEM, normalizeBrandKitVersion, normalizeKitFonts, validateBrandKit } from "./brandkit-prompts";
 import { copyElementos, type CopyElemento } from "./copy-elementos";
@@ -726,6 +727,7 @@ interface PostJobInput {
   incluir_textos?: boolean; // default true — false = arte sem texto
   usar_logo?: "kit" | "sim" | "nao"; // override sobre preferencias.usar_logo
   ig_refs?: boolean;        // usar referências do Instagram (default true)
+  humanizacao?: Humanizacao; // auto (padrão) | priorizar | nunca
 }
 
 function copyPromptBlock(item: {
@@ -749,8 +751,7 @@ const ASPECT_RATIO: Record<string, string> = {
   feed: "1:1", portrait: "4:5", story: "9:16", reels_cover: "9:16", carousel: "1:1",
 };
 
-const FINALIDADES_PROTEGIDAS = new Set(["produto", "pessoa", "estabelecimento", "logo", "obrigatoria"]);
-const FINALIDADES_ESTETICAS = new Set(["estetica", "composicao", "iluminacao", "identidade"]);
+// (roteamento manual/composite das referências vive em refs.ts — planReferences)
 
 interface GenArtResult {
   spec: ArtSpec; images: string[]; quality: number;
@@ -782,9 +783,10 @@ async function callArtDirector(params: {
   direcao?: string; // direção criativa obrigatória (lab/testes/override)
   hasLogo?: boolean; // logo real será aplicada como camada após a geração
   memoria?: string; // bloco da memória criativa antirrepetição (v3)
+  humanizacao?: Humanizacao; // auto|priorizar|nunca (default auto)
 }): Promise<{ ad: AdBriefing | null; modelo: string | null; promptV: string; typoDigest: string; fontesIdx: number | null; colorDigest: string }> {
   const { ws, lead, diag, kit, aspect, composite, protectedIdx,
-    copy, slidesCopy, refDescs, direcao, hasLogo, memoria } = params;
+    copy, slidesCopy, refDescs, direcao, hasLogo, memoria, humanizacao } = params;
   const slideCount = slidesCopy.length;
   const nicho = s(diag?.nicho ?? lead?.categoria, 120);
   // Identidade tipográfica aprovada — digest estruturado da proposta
@@ -810,6 +812,7 @@ async function callArtDirector(params: {
       `COPY FINAL (textos EXATOS): ${copyPromptBlock(slidesCopy[0] ?? {})} badge=${s(copy.badge, 40) || "—"}`,
       slideCount > 1 ? `CARROSSEL ${slideCount} slides — textos por slide: ${JSON.stringify(slidesCopy)}` : "",
       refDescs.length ? `REFERÊNCIAS:\n${refDescs.join("\n")}` : "Sem referências do usuário.",
+      humanizacaoInstr(humanizacao),
       direcao ? `DIREÇÃO CRIATIVA OBRIGATÓRIA: ${s(direcao, 500)}` : "",
       hasLogo ? "LOGO: a logo oficial será aplicada DEPOIS como arquivo real — o briefing NÃO deve pedir ao modelo para desenhar logotipo." : "",
       (await getSetting("social_ad_prompt_extra", "")) || "",
@@ -828,6 +831,7 @@ async function callArtDirector(params: {
       `COPY FINAL (textos EXATOS): ${copyPromptBlock(slidesCopy[0] ?? {})} badge=${s(copy.badge, 40) || "—"}`,
       slideCount > 1 ? `CARROSSEL ${slideCount} slides — textos por slide: ${JSON.stringify(slidesCopy)}` : "",
       refDescs.length ? `REFERÊNCIAS (prioridade absoluta: REF# manual > IG# automático):\n${refDescs.join("\n")}` : "Sem referências do usuário.",
+      humanizacaoInstr(humanizacao),
       memoria || "",
       direcao ? `DIREÇÃO CRIATIVA OBRIGATÓRIA (ignora a escolha livre da ETAPA 2 — os 3 conceitos ainda devem ser descritos, mas o briefing segue esta direção): ${s(direcao, 500)}` : "",
       (await getSetting("social_ad_prompt_extra", "")) || "",
@@ -857,9 +861,17 @@ async function callArtDirector(params: {
       "",
       TYPO_DIRECTION,
       "",
+      DESIGN_DOCTRINE,
+      "",
+      PALETTE_DOCTRINE,
+      "",
+      REF_PRIORITY_DOCTRINE,
+      "",
       PHOTO_DIRECTION,
       "",
       PHOTO_REALISM,
+      "",
+      HUMAN_DOCTRINE,
       "",
       VERACITY_RULES,
       "",
@@ -914,6 +926,7 @@ async function callArtDirector(params: {
       `COPY FINAL (textos EXATOS): ${copyPromptBlock(slidesCopy[0] ?? {})} badge=${s(copy.badge, 40) || "—"}`,
       slideCount > 1 ? `CARROSSEL ${slideCount} slides — textos por slide: ${JSON.stringify(slidesCopy)}` : "",
       refDescs.length ? `REFERÊNCIAS:\n${refDescs.join("\n")}` : "Sem referências do usuário.",
+      humanizacaoInstr(humanizacao),
       direcao ? `DIREÇÃO CRIATIVA OBRIGATÓRIA (ignora a escolha livre da ETAPA 2 — os 3 conceitos ainda devem ser descritos, mas o briefing segue esta direção): ${s(direcao, 500)}` : "",
       (await getSetting("social_ad_prompt_extra", "")) || "",
     ].filter(Boolean).join("\n"),
@@ -932,8 +945,9 @@ async function callArtDirector(params: {
 async function selectIgReferences(
   admin: Admin, handle: string,
   media: { images?: string[] } | null, objetivo: unknown,
-): Promise<string[]> {
-  const urls = (media?.images ?? []).slice(0, 8);
+  workspaceId?: string,
+): Promise<{ url: string; cats: string[]; score: number }[]> {
+  const urls = (media?.images ?? []).slice(0, 12);
   if (!handle || !urls.length) return [];
   type V = { cats: string[]; q: number };
   let cache: Record<string, V> = {};
@@ -976,7 +990,25 @@ async function selectIgReferences(
       u, score: (cache[u].cats ?? []).reduce((a, c) => a + (want[c] ?? 1), 0) + cache[u].q * 2,
     }))
     .sort((a, b) => b.score - a.score);
-  return scored.slice(0, 3).map((x) => x.u);
+
+  // Antirrepetição (§24): penaliza imagens já enviadas ao modelo nas
+  // artes recentes deste workspace — varia o acervo sem proibir reúso.
+  const recent = new Set<string>();
+  if (workspaceId) {
+    const { data: posts } = await admin.from("social_posts")
+      .select("meta").eq("workspace_id", workspaceId)
+      .order("created_at", { ascending: false }).limit(8);
+    for (const p of posts ?? []) {
+      const m = rec(p.meta) ? p.meta : {};
+      for (const u of Array.isArray(m.refs_ig) ? m.refs_ig as unknown[] : []) {
+        if (typeof u === "string") recent.add(u);
+      }
+    }
+  }
+  for (const x of scored) if (recent.has(x.u)) x.score -= 2;
+
+  return scored.sort((a, b) => b.score - a.score).slice(0, 4)
+    .map((x) => ({ url: x.u, cats: cache[x.u].cats ?? [], score: x.score }));
 }
 
 // ── Memória criativa (antirrepetição por workspace) ──────────
@@ -1065,14 +1097,15 @@ async function runGenArt(params: {
   /** Preferências da criação (PostJobInput/persistidas). */
   incluirTextos?: boolean;      // default true — false = arte sem texto
   usarLogo?: boolean;           // resolvido (kit + override) — false = sem logo
-  igRefUrls?: string[];         // Reference Intelligence (IG, já espelhado)
+  igRefs?: { url: string; cats: string[]; score: number }[]; // Reference Intelligence (IG, espelhado + classificado)
+  humanizacao?: Humanizacao;    // auto|priorizar|nunca
   skipLayerize?: boolean;       // modo teste — economia
   skipReview?: boolean;         // modo teste — arte sai "pendente de avaliação"
 }): Promise<GenArtResult> {
   const { admin, ws, kit, diag, lead, formato, W, H, slideCount,
     slidesCopy, copy, palette, fontTitle, fontBody,
     refEntries, refs, tier, target, maxAttempts, userId, renderRef, modeloTrail,
-    direcao, incluirTextos, usarLogo, igRefUrls, skipLayerize, skipReview } = params;
+    direcao, incluirTextos, usarLogo, igRefs, humanizacao, skipLayerize, skipReview } = params;
   const comTextos = incluirTextos !== false;
   const comLogo = usarLogo !== false;
 
@@ -1089,33 +1122,21 @@ async function runGenArt(params: {
     ? tierOverride.split(",").map((m) => m.trim()).filter(Boolean)
     : undefined;
 
-  // Separa referências: protegidas (aparecem sem alteração → composite)
-  // vs. liberadas/estéticas (entram como entrada do modelo de imagem).
-  const protectedIdx: number[] = [];
-  const manualAiUrls: string[] = []; // refs MANUAIS que entram no modelo
-  const igAiUrls: string[] = [];     // refs coletadas do Instagram
-  const refDescs: string[] = [];
-  refEntries.forEach((e, i) => {
-    const r = refs[i] ?? {};
-    const fin = String(r.finalidade ?? "decidir");
-    const protected_ = r.permiteIA !== true && (e.obrigatoria || FINALIDADES_PROTEGIDAS.has(fin));
-    if (protected_) protectedIdx.push(i);
-    else if (r.permiteIA === true || FINALIDADES_ESTETICAS.has(fin)) manualAiUrls.push(e.urls[0]);
-    refDescs.push(`REF${i + 1}: ${e.uso}`);
-  });
-  // Reference Intelligence — fotos reais do Instagram espelhadas no
-  // bucket entram como referência multimodal de estilo (inspiração,
-  // nunca cópia literal). PRIORIDADE: refs manuais primeiro — as do IG
-  // só ocupam a capacidade que sobrar (nunca deslocam uma manual).
-  (igRefUrls ?? []).forEach((u, i) => {
-    igAiUrls.push(u);
-    refDescs.push(`IG${i + 1}: fotografia real do estabelecimento — referência de ambiente, produtos e identidade visual (inspire-se, não copie literalmente; NUNCA substitui uma referência manual)`);
-  });
+  // Reference Intelligence — planner determinístico (refs.ts): manual
+  // protegida → composite intacta; TODA outra manual → modelo (a ref
+  // "decidir" não pode cair no limbo — o usuário a enviou, ela entra);
+  // IG entra na capacidade restante, por relevância. O manifesto segue
+  // no meta do job (§12) — nada é descartado silenciosamente.
   const REF_CAP = 5;
+  const refDescs: string[] = [];
+  refEntries.forEach((e, i) => refDescs.push(`REF${i + 1}: ${e.uso}`));
+  (igRefs ?? []).forEach((g, i) => {
+    refDescs.push(`IG${i + 1}: foto real do estabelecimento [${g.cats.join(", ") || "outro"}] — referência de ambiente, produtos e identidade (inspire-se, não copie; NUNCA substitui referência manual)`);
+  });
   // Espécime tipográfico (§9): amostra programática da identidade
   // aprovada entra como referência visual ao modelo quando habilitado
   // (app_settings.social_typo_specimens = "1"). Prioridade: depois das
-  // refs manuais obrigatórias, antes das do Instagram — nunca desloca manual.
+  // refs manuais, antes das do Instagram — nunca desloca manual.
   let typoSpecUrl: string | null = null;
   if (String(await getSetting("social_typo_specimens", "")) === "1" && rec(kit?.fontes)) {
     const cores = rec(kit?.cores) ? kit!.cores as Record<string, unknown> : {};
@@ -1130,13 +1151,17 @@ async function runGenArt(params: {
         `social/${ws.user_id}/typo-spec/${ws.id}-${spec.params.titulo?.replaceAll(" ", "_")}-${spec.params.pesoTitulo}.png`);
     }
   }
-  const aiRefUrls = [...manualAiUrls, ...(typoSpecUrl ? [typoSpecUrl] : []), ...igAiUrls]
-    .slice(0, Math.max(REF_CAP, manualAiUrls.length));
-  const aiRefPapeis = [
-    ...manualAiUrls.map(() => "referencia_manual"),
-    ...(typoSpecUrl ? ["especime_tipografico"] : []),
-    ...igAiUrls.map(() => "referencia_instagram"),
-  ].slice(0, aiRefUrls.length);
+  const plan = planReferences({
+    manual: refEntries.map((e, i) => ({
+      urls: e.urls, uso: e.uso,
+      finalidade: String(refs[i]?.finalidade ?? "decidir"),
+      permite_ia: e.permite_ia, obrigatoria: e.obrigatoria,
+    })),
+    ig: igRefs ?? [],
+    typoSpecUrl,
+    cap: Math.max(REF_CAP, refEntries.length),
+  });
+  const { aiUrls: aiRefUrls, papeis: aiRefPapeis, protectedIdx, manifest: refsManifest, descartadas: refsDescartadas } = plan;
   if (typoSpecUrl) {
     refDescs.push("TYPO-SPEC: espécime da identidade tipográfica aprovada — aparência das letras (contraste, peso, proporções). NÃO copie textos nem layout do espécime.");
   }
@@ -1154,7 +1179,7 @@ async function runGenArt(params: {
   const { ad, modelo: adModelo, promptV, typoDigest, fontesIdx, colorDigest } = await callArtDirector({
     ws, lead, diag, kit, aspect, composite, protectedIdx,
     copy, slidesCopy, refDescs, direcao, hasLogo: Boolean(logoUrl),
-    memoria: memoria?.texto ?? "",
+    memoria: memoria?.texto ?? "", humanizacao,
   });
   if (adModelo) modeloTrail.push(adModelo);
   if (!ad?.briefing) throw new Error("A direção de arte não saiu — tente novamente.");
@@ -1180,16 +1205,21 @@ async function runGenArt(params: {
     ad_fotografia: s(ad.fotografia, 400) || null,
     ad_briefing: s(ad.briefing, 4000) || null,
     prompt_v: promptV,
-    refs_ig: (igRefUrls ?? []).length ? (igRefUrls ?? []).slice(0, 6) : null,
+    refs_ig: (igRefs ?? []).length ? (igRefs ?? []).map((g) => g.url).slice(0, 6) : null,
     // Quais imagens foram EFETIVAMENTE encaminhadas ao modelo e seu papel:
     refs_enviadas: aiRefUrls.map((u, i) => ({
       url: u.slice(0, 200),
       papel: aiRefPapeis[i] ?? "referencia_instagram",
     })),
+    // Manifesto completo das referências (§12): destino, motivo e índice
+    // no payload do provedor — distingue "não enviada" de "mal usada".
+    refs_manifest: refsManifest,
+    refs_descartadas: refsDescartadas.length ? refsDescartadas : null,
     memoria_usada: Boolean(memoria?.texto),
     config: {
       incluir_textos: comTextos, usar_logo: comLogo,
-      ig_refs: Boolean(igRefUrls?.length), modo_teste: Boolean(skipReview || skipLayerize),
+      ig_refs: Boolean(igRefs?.length), modo_teste: Boolean(skipReview || skipLayerize),
+      humanizacao: humanizacao ?? "auto",
     },
   };
 
@@ -1210,7 +1240,9 @@ async function runGenArt(params: {
       ? "A LOGO oficial já está aplicada na arte como arquivo real: reprove se ela estiver sobre texto, sobre rosto/produto, cortada ou ilegível."
       : comLogo ? "" : "A arte NÃO deve conter logotipo nem marca d'água — reprove se houver.",
     `Referências obrigatórias (devem aparecer): ${refEntries.map((e, i) => e.obrigatoria ? `REF${i + 1}` : null).filter(Boolean).join(",") || "nenhuma"}.`,
-    manualAiUrls.length ? `Referências manuais enviadas ao modelo (protagonismo/fidelidade obrigatórios): ${manualAiUrls.length} imagem(ns).` : "",
+    refsManifest.filter((e) => e.fonte === "manual" && e.destino === "modelo").length
+      ? `Referências manuais enviadas ao modelo (protagonismo/fidelidade obrigatórios): ${refsManifest.filter((e) => e.fonte === "manual" && e.destino === "modelo").length} imagem(ns).` : "",
+    humanizacao === "nunca" ? "A arte NÃO pode conter pessoas novas criadas pela IA (mãos e silhuetas também contam) — reprove se houver." : "",
     memoria?.texto ? `Diversidade: esta arte NÃO pode repetir composição/cenário/tema recente — ${s(memoria.temas[0] ?? "", 100)} e similares já foram usados.` : "",
     ad.negativos ? `Não pode conter: ${ad.negativos}` : "",
     globalNeg ? `Proibido em qualquer arte: ${globalNeg}.` : "",
@@ -1310,6 +1342,7 @@ async function runGenArt(params: {
           ad.briefing_fundo || ad.briefing,
           `CANVAS: ${aspect}.`,
           "NÃO inclua nenhum texto, letra, tipografia, número ou logotipo.",
+          refRolesPrompt(aiRefPapeis),
           `Zona limpa obrigatória para a foto: ${JSON.stringify(ad.zonas ?? [{ x: 55, y: 18, w: 34, h: 62 }])} —`,
           "mantenha essa área visualmente calma (fundo suave, sem elementos).",
           ad.negativos ? `Não pode conter: ${ad.negativos}.` : "",
@@ -1349,6 +1382,8 @@ async function runGenArt(params: {
             ? `NÃO inclua logotipo, símbolo ou marca d'água — a logo oficial é aplicada depois como arquivo real na zona {x:${logoZona.x},y:${logoZona.y},w:${logoZona.w}}%; mantenha essa área visualmente calma e livre de texto.`
             : comLogo ? ""
               : "NÃO inclua logotipo, símbolo ou marca d'água nenhum.",
+          refRolesPrompt(aiRefPapeis),
+          humanizacao === "nunca" ? "Sem pessoas, mãos ou silhuetas na cena." : "",
           ad.negativos ? `Não pode conter: ${ad.negativos}.` : "",
           globalNeg ? `Proibido: ${globalNeg}.` : "",
           genFresh && attempt > 1
@@ -1871,12 +1906,17 @@ export async function runPostsJob(jobId: string): Promise<void> {
           : prefs.usar_logo !== false;
       const incluirTextos = input.incluir_textos !== false;
       const igRefsOn = input.ig_refs ?? prefs.ig_refs !== false;
+      // Humanização da criação: input > preferência persistida > auto.
+      const humanizacao = (["auto", "priorizar", "nunca"].includes(String(input.humanizacao))
+        ? input.humanizacao
+        : ["priorizar", "nunca"].includes(String(prefs.humanizacao))
+          ? prefs.humanizacao : "auto") as Humanizacao;
 
       // Reference Intelligence — fotos reais do IG como referência de
       // estilo para o modelo de imagem (espelhadas no bucket, zero
       // coleta nova; classificação cacheada em ig_cache.refs).
-      const igRefUrls = igRefsOn
-        ? await selectIgReferences(admin, handle, igMediaData, copy.objetivo ?? input.prompt)
+      const igRefsSel = igRefsOn
+        ? await selectIgReferences(admin, handle, igMediaData, copy.objetivo ?? input.prompt, ws.id)
         : [];
 
       // Motor de geração: modelos de imagem (essencial/premium/avancado)
@@ -1893,7 +1933,7 @@ export async function runPostsJob(jobId: string): Promise<void> {
           tier: modo, target, maxAttempts,
           userId: ws.user_id, renderRef, modeloTrail,
           direcao: s(input.direcao, 500) || undefined,
-          incluirTextos, usarLogo, igRefUrls,
+          incluirTextos, usarLogo, igRefs: igRefsSel, humanizacao,
           skipLayerize: modoTeste, skipReview: modoTeste,
         });
         spec = gen.spec; images = gen.images; quality = gen.quality;
