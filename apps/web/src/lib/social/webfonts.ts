@@ -35,6 +35,24 @@ async function waitFor(name: string, weights: number[], italic: boolean): Promis
   }
 }
 
+/** Injeta o css2 e aguarda a stylesheet ser parseada — sem isso,
+ *  document.fonts.load() resolve vazio (os @font-face ainda não
+ *  existem) e a família era marcada como indisponível por engano. */
+function injectCss(url: string): Promise<boolean> {
+  if (injected.has(url)) return Promise.resolve(true);
+  injected.add(url);
+  if (typeof document === "undefined") return Promise.resolve(false);
+  return new Promise<boolean>((resolve) => {
+    const link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.href = url;
+    link.onload = () => resolve(true);
+    link.onerror = () => resolve(false);
+    setTimeout(() => resolve(false), 12_000);
+    document.head.appendChild(link);
+  });
+}
+
 /** Garante a família carregada; resolve true/false (nunca rejeita). */
 export function ensureWebFont(name: string, weights: number[] = [400, 700], italic = true): Promise<boolean> {
   if (!name.trim()) return Promise.resolve(false);
@@ -44,13 +62,7 @@ export function ensureWebFont(name: string, weights: number[] = [400, 700], ital
   if (hit) return hit;
   const p = (async () => {
     const url = familyUrl(name, weights, italic);
-    if (!injected.has(url)) {
-      injected.add(url);
-      const link = document.createElement("link");
-      link.rel = "stylesheet";
-      link.href = url;
-      document.head.appendChild(link);
-    }
+    if (!(await injectCss(url))) return false;
     return waitFor(name, weights, italic);
   })();
   tasks.set(key, p);

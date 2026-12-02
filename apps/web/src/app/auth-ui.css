@@ -2063,6 +2063,7 @@ button.so-mini:disabled { opacity: .45; cursor: default; }
   gap: 14px; align-items: start;
 }
 .so-mood { grid-column: 1 / -1; }
+.so-c.so-wide { grid-column: 1 / -1; }
 .so-palette { display: flex; gap: 12px; flex-wrap: wrap; }
 .so-pal { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 58px; }
 .so-pal-swatch {
@@ -2075,7 +2076,7 @@ button.so-mini:disabled { opacity: .45; cursor: default; }
 .so-font { display: flex; align-items: center; gap: 12px; }
 
 /* ── Typography Studio ───────────────────────────────────── */
-.so-tprops { display: flex; flex-direction: column; gap: 14px; margin-bottom: 14px; }
+.so-tprops { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 14px; margin-bottom: 14px; align-items: start; }
 .so-tprop {
   padding: 12px; border-radius: 12px;
   border: 1px solid var(--border); background: #ffffff05;
@@ -2085,7 +2086,7 @@ button.so-mini:disabled { opacity: .45; cursor: default; }
 .so-tprop-h strong { font-size: 13px; color: var(--white); }
 .so-tag.so-rec { background: #69e8cc1c; border-color: #69e8cc55; color: #7df0d5; }
 .so-tag.so-warn { background: #f0b06a1c; border-color: #f0b06a55; color: #f0c08a; }
-.so-tprop-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0; }
+.so-tprop-tiles { display: grid; grid-template-columns: 1fr; gap: 8px; margin: 8px 0; }
 .so-tprop .so-row { margin-top: 6px; }
 .so-tspec { padding: 12px 14px; min-height: 96px; display: flex; flex-direction: column; gap: 5px; }
 .so-tspec p { margin: 0; }

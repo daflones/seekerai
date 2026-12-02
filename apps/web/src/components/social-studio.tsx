@@ -1246,21 +1246,6 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
                       {typeof kitCores?.uso === "string" && <p className="so-muted">{kitCores.uso}</p>}
                     </section>
 
-                    {/* Tipografia — Typography Studio: propostas do
-                        strategist com previews nas fontes reais +
-                        laboratório interativo (zero API). */}
-                    <section className="so-c">
-                      <h4><Type size={14} /> {t.typoLbl}<span className="so-tag">{t.typoSub}</span></h4>
-                      <TypoStudio
-                        fontes={kitFontes} cores={kitCores} marca={ws.nome} busy={busy}
-                        t={t as unknown as Record<string, string>}
-                        onSave={(fontes) => void patchKitBlock("fontes", fontes)}
-                        onGenAlts={() => kit && void startJob("/api/social/brandkit", {
-                          workspaceId: ws.id, kitId: kit.id, acao: "typo",
-                        })}
-                      />
-                    </section>
-
                     {/* Resumo da identidade */}
                     <section className="so-c">
                       <h4><Sparkles size={14} /> {t.identResume}</h4>
@@ -1279,6 +1264,20 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
                           </div>
                         </div>
                       )}
+                    </section>
+
+                    {/* Tipografia — Typography Studio em largura total:
+                        propostas lado a lado + laboratório (zero API). */}
+                    <section className="so-c so-wide">
+                      <h4><Type size={14} /> {t.typoLbl}<span className="so-tag">{t.typoSub}</span></h4>
+                      <TypoStudio
+                        fontes={kitFontes} cores={kitCores} marca={ws.nome} busy={busy}
+                        t={t as unknown as Record<string, string>}
+                        onSave={(fontes) => void patchKitBlock("fontes", fontes)}
+                        onGenAlts={() => kit && void startJob("/api/social/brandkit", {
+                          workspaceId: ws.id, kitId: kit.id, acao: "typo",
+                        })}
+                      />
                     </section>
 
                     {/* Logotipo da marca — arquivo real extraído */}
