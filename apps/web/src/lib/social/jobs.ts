@@ -43,7 +43,7 @@ export async function reserveCredits(
 export async function startJob(opts: {
   userId: string;
   workspaceId: string;
-  tipo: "analyze" | "brandkit" | "posts" | "plan" | "arte" | "typo";
+  tipo: "analyze" | "brandkit" | "posts" | "plan" | "arte" | "typo" | "color";
   input: Record<string, unknown>;
   requestRef: string;
   run: (jobId: string) => Promise<void>;

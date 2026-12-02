@@ -5,16 +5,16 @@ import { allowedOrigin } from "@/lib/auth/validation";
 import { authRateLimit } from "@/lib/auth/rate-limit";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { BillingError, reserveCredits, startJob } from "@/lib/social/jobs";
-import { runBrandKitJob, runTypoJob } from "@/lib/social/pipeline";
+import { runBrandKitJob, runColorJob, runTypoJob } from "@/lib/social/pipeline";
 
-// Brand Kit: POST gera uma nova versão via IA (ou, com acao:"typo",
-// só novas alternativas tipográficas de um kit existente);
-// PATCH edita campos, aprova (vira referência) ou arquiva versões.
+// Brand Kit: POST gera uma nova versão via IA (ou, com acao:"typo"/
+// "color", só novas alternativas tipográficas/cromáticas de um kit
+// existente); PATCH edita campos, aprova (vira referência) ou arquiva.
 
 const postSchema = z.object({
   workspaceId: z.string().uuid(),
   instrucoes: z.string().max(800).optional(),
-  acao: z.enum(["typo"]).optional(),
+  acao: z.enum(["typo", "color"]).optional(),
   kitId: z.string().uuid().optional(),
 });
 
@@ -42,13 +42,14 @@ export async function POST(request: NextRequest) {
   const { data: ws } = await admin.from("social_workspaces").select("id")
     .eq("id", parsed.data.workspaceId).eq("user_id", session.user.id).maybeSingle();
   if (!ws) return NextResponse.json({ error: "Espaço não encontrado." }, { status: 404 });
-  if (parsed.data.acao === "typo" && !parsed.data.kitId) {
+  const acao = parsed.data.acao;
+  if ((acao === "typo" || acao === "color") && !parsed.data.kitId) {
     return NextResponse.json({ error: "Guia não informado." }, { status: 400 });
   }
 
   const requestRef = crypto.randomUUID();
-  const action = parsed.data.acao === "typo" ? "social_typo" : "social_brandkit";
-  const businessRef = parsed.data.acao === "typo"
+  const action = acao === "typo" ? "social_typo" : acao === "color" ? "social_color" : "social_brandkit";
+  const businessRef = acao
     ? `${parsed.data.workspaceId}:${parsed.data.kitId}` : parsed.data.workspaceId;
   try {
     await reserveCredits(admin, {
@@ -60,9 +61,9 @@ export async function POST(request: NextRequest) {
   }
   const started = await startJob({
     userId: session.user.id, workspaceId: parsed.data.workspaceId,
-    tipo: parsed.data.acao === "typo" ? "typo" : "brandkit",
+    tipo: acao === "typo" ? "typo" : acao === "color" ? "color" : "brandkit",
     input: { instrucoes: parsed.data.instrucoes, kitId: parsed.data.kitId }, requestRef,
-    run: parsed.data.acao === "typo" ? runTypoJob : runBrandKitJob,
+    run: acao === "typo" ? runTypoJob : acao === "color" ? runColorJob : runBrandKitJob,
   });
   if ("error" in started) {
     await admin.rpc("refund_credit_action", { p_user: session.user.id, p_request_ref: requestRef });

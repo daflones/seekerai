@@ -16,9 +16,10 @@ import { canvasSize, checkArt, fallbackSpec, sanitizeSpec, sniffImageMime, type 
 import { editArtImage, genArtImage, IMG_TIERS, layerizeArt, parseReview, parseReviewV3, reviewPrompt, reviewPromptV3, type ArtMode } from "./artgen";
 import { ANTI_UI_RULES, DESIGN_DOCTRINE, languagesMenu, PALETTE_DOCTRINE, PHOTO_DIRECTION, PHOTO_REALISM, REF_PRIORITY_DOCTRINE, TEXT_DENSITY_DOCTRINE, TYPO_DIRECTION, TYPO_PRO_DOCTRINE, VERACITY_RULES } from "./artstyles";
 import { adSystemV1, adSystemV3, normalizePromptVersion } from "./artprompts";
-import { BRANDKIT_SYSTEM_V1, BRANDKIT_SYSTEM_V2, BRANDKIT_SYSTEM_V3, BRANDKIT_SYSTEM_V4, TYPO_ALTS_SYSTEM, normalizeBrandKitVersion, normalizeKitFonts, validateBrandKit } from "./brandkit-prompts";
+import { BRANDKIT_SYSTEM_V1, BRANDKIT_SYSTEM_V2, BRANDKIT_SYSTEM_V3, BRANDKIT_SYSTEM_V4, COLOR_ALTS_SYSTEM, TYPO_ALTS_SYSTEM, normalizeBrandKitVersion, normalizeKitFonts, validateBrandKit } from "./brandkit-prompts";
 import { copyElementos, type CopyElemento } from "./copy-elementos";
 import { typoDigestForAD } from "./typography-kit";
+import { colorDigestForAD, normalizeKitCores } from "./color-kit";
 import { renderTypoSpecimen } from "./typo-specimens";
 import { slideElement } from "./render";
 import { loadArtFonts } from "./fonts";
@@ -529,6 +530,9 @@ export async function runBrandKitJob(jobId: string): Promise<void> {
     // v4: deriva os campos legados (titulo/texto/pesos...) da proposta
     // vigente — mantém UI e diretor de arte compatíveis.
     kit.fontes = normalizeKitFonts(rec(kit.fontes) ? kit.fontes as Record<string, unknown> : {}, "geracao");
+    // v4: mesma derivação para cores — campos legados vêm da proposta
+    // cromática vigente (selecionada > recomendada).
+    kit.cores = normalizeKitCores(rec(kit.cores) ? kit.cores as Record<string, unknown> : {});
     // Validação determinística da identidade (hex, contraste WCAG,
     // combos ⊆ paleta, fontes, preenchimento, armadilhas de publicação).
     const validacao = validateBrandKit(kit);
@@ -621,6 +625,70 @@ export async function runTypoJob(jobId: string): Promise<void> {
   }
 }
 
+// ── Etapa 2c — Alternativas cromáticas (ação sob demanda) ────
+// Só atualiza `cores.propostas`/`recomendada`/`selecionada` de UM kit —
+// tipografia, logo, tom e demais seções ficam intocadas.
+
+export async function runColorJob(jobId: string): Promise<void> {
+  const admin = createSupabaseAdminClient();
+  const { data: job } = await admin.from("social_jobs").select("*").eq("id", jobId).maybeSingle();
+  if (!job || job.status !== "running") return;
+  try {
+    await report(admin, jobId, 20, "Carregando o guia atual");
+    const input = (job.input ?? {}) as Record<string, unknown>;
+    const kitId = s(input.kitId, 80);
+    const ctx = await loadContext(admin, String(job.workspace_id), String(job.user_id));
+    if (!ctx) throw new Error("Espaço de trabalho não encontrado.");
+    const { workspace: ws, diag, lead } = ctx;
+    const { data: row } = await admin.from("brand_kits").select("id,kit")
+      .eq("id", kitId).eq("workspace_id", ws.id).eq("user_id", job.user_id).maybeSingle();
+    if (!row?.kit) throw new Error("Guia não encontrado.");
+    const kit = row.kit as Record<string, unknown>;
+    const coresAtual = rec(kit.cores) ? kit.cores as Record<string, unknown> : {};
+    const identificadas = Array.isArray(coresAtual.cores_identificadas)
+      ? coresAtual.cores_identificadas : [];
+
+    await report(admin, jobId, 45, "Criando direções cromáticas");
+    const user = [
+      `ESTABELECIMENTO: ${s(ws.nome, 160)} — ${s(lead?.categoria ?? diag?.nicho, 120)}`,
+      diag ? `DIAGNÓSTICO:\n${JSON.stringify(diag).slice(0, 4000)}` : "",
+      `POSICIONAMENTO: ${s(kit.posicionamento, 240)}`,
+      Array.isArray(kit.personalidade) ? `PERSONALIDADE: ${(kit.personalidade as unknown[]).map(String).join(", ")}` : "",
+      `IDENTIDADE CROMÁTICA VIGENTE: ${JSON.stringify(coresAtual).slice(0, 1500)}`,
+      identificadas.length ? `CORES IDENTIFICADAS (oficiais — respeitar): ${JSON.stringify(identificadas).slice(0, 600)}` : "",
+      `TIPOGRAFIA VIGENTE (harmonizar): ${s(JSON.stringify(rec(kit.fontes) ? kit.fontes : {}), 600)}`,
+      s(input.instrucoes, 600) ? `ORIENTAÇÃO DO USUÁRIO: ${s(input.instrucoes, 600)}` : "",
+      "Gere 3 NOVAS direções cromáticas distintas entre si — cores",
+      "oficiais confirmadas são preservadas ou refinadas, nunca trocadas",
+      "arbitrariamente.",
+    ].filter(Boolean).join("\n");
+
+    const res = await chatText({ system: COLOR_ALTS_SYSTEM, user, maxTokens: 3200, prefer: "groq" });
+    const parsed = parseJson(res?.content);
+    if (!parsed || !Array.isArray(parsed.propostas) || !(parsed.propostas as unknown[]).length) {
+      throw new Error("As alternativas cromáticas não saíram no formato esperado — tente novamente.");
+    }
+
+    // Substitui o bloco de propostas, preservando histórico, nomes e
+    // cores_identificadas; a seleção volta a apontar p/ a recomendada.
+    const base = { ...coresAtual, ...parsed };
+    delete base.selecionada;
+    base.historico = coresAtual.historico;
+    base.cores_identificadas = coresAtual.cores_identificadas;
+    base.nomes = coresAtual.nomes;
+    kit.cores = normalizeKitCores(base);
+    const validacao = validateBrandKit(kit);
+    if (validacao.length) kit._validacao = validacao; else delete kit._validacao;
+
+    await report(admin, jobId, 80, "Salvando as alternativas");
+    const { error } = await admin.from("brand_kits").update({ kit }).eq("id", row.id);
+    if (error) throw new Error("Falha ao salvar as alternativas.");
+    await jobDone(admin, jobId, { kitId: row.id }, res!.modelo);
+  } catch (e) {
+    await jobError(admin, jobId, e instanceof Error ? e.message : "Falha ao gerar alternativas cromáticas.");
+  }
+}
+
 // ── Etapas 3-8 — criação de posts ────────────────────────────
 
 const COMPOSITION_MENU = [
@@ -706,7 +774,7 @@ async function callArtDirector(params: {
   direcao?: string; // direção criativa obrigatória (lab/testes/override)
   hasLogo?: boolean; // logo real será aplicada como camada após a geração
   memoria?: string; // bloco da memória criativa antirrepetição (v3)
-}): Promise<{ ad: AdBriefing | null; modelo: string | null; promptV: string; typoDigest: string; fontesIdx: number | null }> {
+}): Promise<{ ad: AdBriefing | null; modelo: string | null; promptV: string; typoDigest: string; fontesIdx: number | null; colorDigest: string }> {
   const { ws, lead, diag, kit, aspect, composite, protectedIdx,
     copy, slidesCopy, refDescs, direcao, hasLogo, memoria } = params;
   const slideCount = slidesCopy.length;
@@ -715,6 +783,7 @@ async function callArtDirector(params: {
   // VIGENTE (selecionada > recomendada > 0), não o JSON truncado.
   const fontesObj = kit && rec(kit.fontes) ? kit.fontes as Record<string, unknown> : null;
   const typoDigest = fontesObj ? typoDigestForAD(fontesObj) : "";
+  const colorDigest = kit ? colorDigestForAD(kit) : "";
   const selN = fontesObj ? Number(fontesObj.selecionada) : NaN;
   const recN = fontesObj ? Number(fontesObj.recomendada) : NaN;
   const fontesIdx = fontesObj
@@ -726,7 +795,8 @@ async function callArtDirector(params: {
     user: [
       `MARCA: ${s(ws.nome, 160)}${lead?.categoria ? ` — ${s(lead.categoria, 80)}` : ""}`,
       diag ? `DIAGNÓSTICO: nicho=${s(diag.nicho, 120)} público=${s(diag.publico_alvo, 200)} posicionamento=${s(diag.posicionamento_recomendado ?? diag.posicionamento_atual, 200)}` : "",
-      kit ? `BRAND KIT: cores=${JSON.stringify(kit.cores ?? {}).slice(0, 400)} tom=${JSON.stringify(kit.tom_voz ?? {}).slice(0, 300)} direção=${JSON.stringify(kit.direcao_arte ?? {}).slice(0, 800)}` : "",
+      kit ? `BRAND KIT: tom=${JSON.stringify(kit.tom_voz ?? {}).slice(0, 300)} direção=${JSON.stringify(kit.direcao_arte ?? {}).slice(0, 800)}` : "",
+      colorDigest || "",
       typoDigest || "",
       `OBJETIVO DO POST: ${s(copy.objetivo, 300)}`,
       `COPY FINAL (textos EXATOS): ${copyPromptBlock(slidesCopy[0] ?? {})} badge=${s(copy.badge, 40) || "—"}`,
@@ -743,7 +813,8 @@ async function callArtDirector(params: {
     user: [
       `MARCA: ${s(ws.nome, 160)}${lead?.categoria ? ` — ${s(lead.categoria, 80)}` : ""}`,
       diag ? `DIAGNÓSTICO: nicho=${s(diag.nicho, 120)} público=${s(diag.publico_alvo, 200)} posicionamento=${s(diag.posicionamento_recomendado ?? diag.posicionamento_atual, 200)}` : "",
-      kit ? `BRAND KIT: cores=${JSON.stringify(kit.cores ?? {}).slice(0, 500)} cores_identificadas=${JSON.stringify(kit.cores_identificadas ?? []).slice(0, 200)} tom=${JSON.stringify(kit.tom_voz ?? {}).slice(0, 300)} direção=${JSON.stringify(kit.direcao_arte ?? {}).slice(0, 800)} combinacoes=${JSON.stringify(kit.combinacoes ?? []).slice(0, 400)}` : "",
+      kit ? `BRAND KIT: tom=${JSON.stringify(kit.tom_voz ?? {}).slice(0, 300)} direção=${JSON.stringify(kit.direcao_arte ?? {}).slice(0, 800)}` : "",
+      colorDigest || "",
       typoDigest || "",
       `OBJETIVO DO POST: ${s(copy.objetivo, 300)}`,
       `COPY FINAL (textos EXATOS): ${copyPromptBlock(slidesCopy[0] ?? {})} badge=${s(copy.badge, 40) || "—"}`,
@@ -828,7 +899,8 @@ async function callArtDirector(params: {
     user: [
       `MARCA: ${s(ws.nome, 160)}${lead?.categoria ? ` — ${s(lead.categoria, 80)}` : ""}`,
       diag ? `DIAGNÓSTICO: nicho=${s(diag.nicho, 120)} público=${s(diag.publico_alvo, 200)} posicionamento=${s(diag.posicionamento_recomendado ?? diag.posicionamento_atual, 200)}` : "",
-      kit ? `BRAND KIT: cores=${JSON.stringify(kit.cores ?? {}).slice(0, 400)} tom=${JSON.stringify(kit.tom_voz ?? {}).slice(0, 300)} direção=${JSON.stringify(kit.direcao_arte ?? {}).slice(0, 800)}` : "",
+      kit ? `BRAND KIT: tom=${JSON.stringify(kit.tom_voz ?? {}).slice(0, 300)} direção=${JSON.stringify(kit.direcao_arte ?? {}).slice(0, 800)}` : "",
+      colorDigest || "",
       typoDigest || "",
       `OBJETIVO DO POST: ${s(copy.objetivo, 300)}`,
       `COPY FINAL (textos EXATOS): ${copyPromptBlock(slidesCopy[0] ?? {})} badge=${s(copy.badge, 40) || "—"}`,
@@ -840,7 +912,7 @@ async function callArtDirector(params: {
     maxTokens: 3200, prefer: "groq",
     model: (await getSetting("social_modelo_ad", "")) || undefined,
   });
-  return { ad: parseJson<AdBriefing>(adRes?.content), modelo: adRes?.modelo ?? null, promptV, typoDigest, fontesIdx };
+  return { ad: parseJson<AdBriefing>(adRes?.content), modelo: adRes?.modelo ?? null, promptV, typoDigest, fontesIdx, colorDigest };
 }
 
 /** Reference Intelligence — classifica as fotos reais do Instagram do
@@ -1071,7 +1143,7 @@ async function runGenArt(params: {
   const memoria = await creativeMemory(admin, ws.id).catch(() => null);
 
   // ── Direção de arte ──
-  const { ad, modelo: adModelo, promptV, typoDigest, fontesIdx } = await callArtDirector({
+  const { ad, modelo: adModelo, promptV, typoDigest, fontesIdx, colorDigest } = await callArtDirector({
     ws, lead, diag, kit, aspect, composite, protectedIdx,
     copy, slidesCopy, refDescs, direcao, hasLogo: Boolean(logoUrl),
     memoria: memoria?.texto ?? "",
@@ -1092,6 +1164,10 @@ async function runGenArt(params: {
     // kit vigente orientou a arte + o digest exato enviado ao AD.
     ad_fontes: typoDigest
       ? { proposta_idx: fontesIdx, digest: s(typoDigest, 2000) }
+      : null,
+    // Idem cromático: qual paleta vigente orientou a arte + digest exato.
+    ad_cores: colorDigest
+      ? { proposta_idx: rec(kit?.cores) ? Number((kit!.cores as Record<string, unknown>).selecionada ?? (kit!.cores as Record<string, unknown>).recomendada) || 0 : null, digest: s(colorDigest, 2000) }
       : null,
     ad_fotografia: s(ad.fotografia, 400) || null,
     ad_briefing: s(ad.briefing, 4000) || null,
