@@ -382,8 +382,35 @@ export const BRANDKIT_SYSTEM_V4 = [
   "5) nomes de cor coerentes com o HEX (não chame laranja de coral);",
   "6) cada combinação usa SÓ cores da paleta aprovada;",
   "7) valide contraste título×fundo em cada combinação.",
-  "Identidade intensa é válida quando a marca pede; o critério é",
-  "adequação, não padronização — mas saturação sem propósito é erro.",
+  "SEPARAÇÃO RIGOROSA: 'cores_identificadas' = cores que EXISTEM nos",
+  "materiais (logo/site/fotos) com origem e confiança — não são a",
+  "proposta; a proposta interpreta, refina ou expande aquela base.",
+  "Cores oficiais confirmadas não são substituídas sem justificativa.",
+  "",
+  "ANTES de escolher HEX, posicione a marca nos EIXOS cromáticos",
+  "(0-10, em analise.eixos_cromaticos): classica↔contemporanea,",
+  "vibrante↔discreta, quente↔fria, delicada↔robusta, institucional↔",
+  "expressiva, natural↔tecnologica, comercial↔editorial, tradicional↔",
+  "experimental, acolhedora↔energetica, sensorial↔objetiva. A paleta",
+  "é CONSEQUÊNCIA desse perfil — nunca cor primeiro, justificativa depois.",
+  "",
+  "Gere 3 PROPOSTAS cromáticas VISUALMENTE DISTINTAS (ex.: fiel à",
+  "identidade | evolução contemporânea | expressiva/autoral — guias,",
+  "não categorias). Não três paletas iguais trocando uma tonalidade.",
+  "Sofisticação ≠ bege/pastel: identidade intensa é válida quando a",
+  "marca pede — o problema é saturação sem intenção, não a cor viva.",
+  "",
+  "Regras: 3-6 cores com FUNÇÃO clara (reconhecimento, dominante,",
+  "neutro claro/escuro, apoio, destaque, tipográfica); uma cor pode",
+  "acumular funções; redundantes sem razão estética são erro;",
+  "auxiliares só com justificativa; nomes coerentes com o HEX;",
+  "combinações usam SÓ cores da própria proposta; contraste real",
+  "(textos ≥4.5:1, títulos ≥3:1); autoavalie cada proposta (nota+",
+  "critério) — recomendada = maior nota, nunca a mais segura.",
+  "VOCABULÁRIO: hierarquia cromática, ênfase editorial, planos",
+  "gráficos, ritmo visual, intensidade comercial — NUNCA 'cor para",
+  "botão/badge/card/hero/selo de compra': linguagem de interface web",
+  "induz o modelo a gerar UI, não publicidade.",
   "",
   "══ INTELIGÊNCIA TIPOGRÁFICA — NÚCLEO DESTA VERSÃO ══",
   "Pense como um especialista em branding: a tipografia é a voz visual",
@@ -478,6 +505,11 @@ export const BRANDKIT_SYSTEM_V4 = [
   '     "formal_descontraida": 0, "expressiva_discreta": 0,',
   '     "geometrica_organica": 0, "editorial_comercial": 0,',
   '     "autoral_institucional": 0, "tradicional_inovadora": 0,',
+  '     "sensorial_objetiva": 0 },',
+  '   "eixos_cromaticos": { "classica_contemporanea": 0, "vibrante_discreta": 0,',
+  '     "quente_fria": 0, "delicada_robusta": 0, "institucional_expressiva": 0,',
+  '     "natural_tecnologica": 0, "comercial_editorial": 0,',
+  '     "tradicional_experimental": 0, "acolhedora_energetica": 0,',
   '     "sensorial_objetiva": 0 } },',
   ' "conceito": "1 frase", "personalidade": ["3-5"], "posicionamento": "1 frase",',
   ' "publico_alvo": "perfil", "percepcao_desejada": "...",',
@@ -487,20 +519,33 @@ export const BRANDKIT_SYSTEM_V4 = [
   '   "linguagem_observada": "...", "avaliacao": "funciona/evoluir"',
   " },",
   ' "cores": {',
-  '   "primaria": "#hex", "secundaria": "#hex", "destaque": "#hex",',
-  '   "fundo_claro": "#hex neutro claro", "fundo_escuro": "#hex neutro escuro",',
-  '   "texto": "#hex", "auxiliares": ["#hex — só se necessárias"],',
+  '   "personalidade_cromatica": "a personalidade dos eixos",',
+  '   "cores_identificadas": [ { "cor": "#hex", "origem": "logo|site|foto|material",',
+  '     "confianca": 0, "oficial": true|false } ] — só o que existe de',
+  '     verdade; vazio se não houver evidência',
+  '   "propostas": [',
+  '     { "nome": "direção cromática", "personalidade": "...",',
+  '       "harmonia": "monocromatica|analoga|complementar|triadica|neutra_acento|editorial|vibrante_controlada",',
+  '       "cores": { "primaria": "#hex", "secundaria": "#hex|null",',
+  '         "destaque": "#hex|null", "fundo_claro": "#hex neutro",',
+  '         "fundo_escuro": "#hex neutro", "texto": "#hex" },',
+  '       "auxiliares": ["#hex — só com função clara"],',
+  '       "funcoes": { "#hex": "reconhecimento|dominante|neutro|apoio|destaque|tipografica" },',
+  '       "origem": { "primaria": "oficial|refinada|nova" },',
+  '       "justificativa": "por que expressa ESTA marca — concreto",',
+  '       "combinacoes": [ { "contexto": "editorial|institucional|clara|escura|',
+  '         comercial|tipografica|fotografica|monocromatica",',
+  '         "fundo": "#hex da proposta", "titulos": "#hex", "textos": "#hex",',
+  '         "destaque": "#hex|null", "proporcao": "ex.: 60/30/10",',
+  '         "quando": "situação" } ×4-6 ],',
+  '       "avaliacao": { "nota": 0, "criterio": "concreto" },',
+  '       "contextos": ["onde funciona melhor"], "restricoes": "..."',
+  '     } — exatamente 3 direções distintas',
+  '   ],',
   '   "nomes": { "#hex": "nome honesto da cor" },',
-  '   "origem": { "primaria": "identificada|proposta", "...": "..." },',
-  '   "uso": "função e proporção de cada cor — 2-3 frases"',
+  '   "avaliacao_final": "por que a recomendada vence — concreto",',
+  '   "recomendada": 0',
   " },",
-  ' "combinacoes": [',
-  '   { "contexto": "clara|escura|editorial|fotografica|comercial|tipografica|monocromatica",',
-  '     "fundo": "#hex da paleta", "titulos": "#hex da paleta",',
-  '     "textos": "#hex da paleta", "destaque": "#hex da paleta",',
-  '     "proporcao": "ex.: 60/30/10", "evitar": "combinação inadequada",',
-  '     "quando": "situação ideal" } — 4-6 contextos',
-  " ],",
   ' "fontes": {',
   '   "personalidade": "a personalidade tipográfica determinada",',
   '   "analise": "o que a marca pede tipograficamente e porquê —',
@@ -617,9 +662,49 @@ export const TYPO_ALTS_SYSTEM = [
   '  "recomendada": 0 } — recomendada = maior nota',
 ].join("\n");
 
+/** Prompt dedicado à ação "Gerar alternativas de paleta" — só devolve
+ * o bloco `cores` (propostas cromáticas) sem regerar tipografia, logo,
+ * tom ou direção de arte. Mesma inteligência do v4. */
+export const COLOR_ALTS_SYSTEM = [
+  "Você é um especialista em identidade cromática e branding. Dada a",
+  "marca e sua identidade vigente, gere NOVAS propostas cromáticas —",
+  "sem alterar tipografia, tom ou direção de arte.",
+  "",
+  "Determine a personalidade cromática pelos eixos (classica↔",
+  "contemporanea, vibrante↔discreta, quente↔fria, delicada↔robusta,",
+  "institucional↔expressiva, natural↔tecnologica, comercial↔editorial,",
+  "tradicional↔experimental, acolhedora↔energetica, sensorial↔objetiva)",
+  "a partir do posicionamento — nunca do nicho. A paleta é consequência.",
+  "",
+  "cores_identificadas ≠ proposta: respeite cores oficiais confirmadas",
+  "(refine ou expanda, não substitua arbitrariamente). 3 propostas",
+  "VISUALMENTE DISTINTAS com FUNÇÃO por cor (3-6 cores); harmonias",
+  "diversas entre elas; combinações só com cores da própria proposta;",
+  "contraste real (texto≥4.5:1, título≥3:1); autoavaliação por proposta;",
+  "recomendada = maior nota. Vocabulário de direção de arte — nunca",
+  "linguagem de UI (botão/badge/card/hero).",
+  "",
+  'Saída — um único JSON válido, sem markdown:',
+  '{ "personalidade_cromatica": "...", "analise": "...",',
+  '  "propostas": [ { "nome": "...", "personalidade": "...",',
+  '    "harmonia": "...",',
+  '    "cores": { "primaria": "#hex", "secundaria": "#hex|null",',
+  '      "destaque": "#hex|null", "fundo_claro": "#hex",',
+  '      "fundo_escuro": "#hex", "texto": "#hex" },',
+  '    "auxiliares": ["#hex"], "funcoes": {"#hex": "função"},',
+  '    "origem": {"primaria": "oficial|refinada|nova"},',
+  '    "justificativa": "específica da marca",',
+  '    "combinacoes": [ { "contexto": "...", "fundo": "#hex",',
+  '      "titulos": "#hex", "textos": "#hex", "destaque": "#hex|null",',
+  '      "proporcao": "...", "quando": "..." } ×4-6 ],',
+  '    "avaliacao": { "nota": 0, "criterio": "..." }',
+  '  } ×3 ], "avaliacao_final": "concreto", "recomendada": 0 }',
+].join("\n");
+
 // `normalizeKitFonts` vive em typography-kit.ts (client-safe — a UI
 // usa a mesma derivação ao selecionar propostas). Reexportado aqui.
 export { normalizeKitFonts, proposalFamily } from "./typography-kit";
+export { normalizeKitCores, colorDigestForAD, colorDistance, proposalPalette, normHex } from "./color-kit";
 
 // ── Validação determinística pós-geração (sem IA) ────────────
 // Checa o que dá para provar sem visão: HEX válido, contraste WCAG das
@@ -629,6 +714,7 @@ export { normalizeKitFonts, proposalFamily } from "./typography-kit";
 
 import { ART_FONTS } from "./fonts-list";
 import { fontSpec, parseWeightRange } from "./typography-catalog";
+import { colorDistance, normHex, proposalPalette } from "./color-kit";
 
 const HEX_RE = /^#[0-9a-f]{6}$/i;
 
@@ -654,6 +740,10 @@ const SCENE_TRAP = /p[oô]r do sol|amanhecer|entardecer|golden hour|fim de tarde
  * limpa e legível"). Se houver qualquer traço concreto no texto, não
  * acusa — o filtro é conservador de propósito. */
 const GENERIC_JUST = /^(uma\s+)?(combina[cç][aã]o|fam[ií]lia|fonte|tipografia)?\s*(muito\s+|bem\s+|super\s+)?(sofisticada|moderna|elegante|limp[oa]|leg[ií]vel|cl[aá]ssica|contempor[aâ]nea|profissional|vers[aá]til|refinada|bonita|harmoniosa|diferenciada|impactante|atemporal)(\s*,?\s*(e|&|com|para|que)?\s*(muito\s+|bem\s+)?(sofisticada|moderna|elegante|limp[oa]|leg[ií]vel|cl[aá]ssica|contempor[aâ]nea|profissional|vers[aá]til|refinada|bonita|harmoniosa|diferenciada|impactante|atemporal|leitura|comunica[cç][aã]o))*\s*[.!]?\s*$/i;
+
+/** Linguagem de interface web que induz o modelo a gerar UI —
+ * proibida em contextos/direções cromáticas e de arte (§15). */
+const UI_WORDS = /bot[aã]o|badge|card|hero|banner de|call[- ]?to[- ]?action|interface|app\b/i;
 
 export interface KitIssue { campo: string; problema: string }
 
@@ -709,6 +799,85 @@ export function validateBrandKit(kit: Record<string, unknown>): KitIssue[] {
       }
     }
   });
+
+  // 3b) Redundância perceptual (OKLab < 0.05) entre cores da paleta —
+  // cores praticamente idênticas sem razão estética são ruído.
+  const palAll = [
+    ...["primaria", "secundaria", "destaque", "fundo_claro", "fundo_escuro", "texto"]
+      .map((k) => cores[k]).filter((v): v is string => typeof v === "string" && HEX_RE.test(v)),
+    ...(Array.isArray(cores.auxiliares) ? cores.auxiliares : [])
+      .filter((v): v is string => typeof v === "string" && HEX_RE.test(v)),
+  ];
+  for (let i = 0; i < palAll.length; i++) {
+    for (let j = i + 1; j < palAll.length; j++) {
+      // distância >0 (HEX diferentes renderizando como a mesma cor =
+      // redundância); HEX idêntico em 2 papéis = multifunção legítima.
+      const d = colorDistance(palAll[i], palAll[j]);
+      if (d > 0 && d < 0.05) {
+        issues.push({ campo: "cores", problema: `${palAll[i]} ≈ ${palAll[j]} — cores redundantes (<0.05 OKLab)` });
+      }
+    }
+  }
+  // Linguagem de interface web nos contextos (induz UI na geração).
+  combinacoes.forEach((c, i) => {
+    const blob = `${c.contexto ?? ""} ${c.quando ?? ""}`;
+    const m = blob.match(UI_WORDS);
+    if (m) issues.push({ campo: `combinacoes[${i}].contexto`, problema: `linguagem de UI: "${m[0]}"` });
+  });
+
+  // 3c) Propostas cromáticas (schema v4) — mesma disciplina das fontes:
+  // HEX válido, combos ⊆ paleta da própria proposta, contraste,
+  // direções distintas, redundância interna.
+  const cprops = Array.isArray(cores.propostas)
+    ? (cores.propostas as Record<string, unknown>[]).filter((p) => p && typeof p === "object")
+    : [];
+  if (cprops.length) {
+    if (new Set(cprops.map((p) => JSON.stringify(proposalPalette(p)))).size !== cprops.length) {
+      issues.push({ campo: "cores.propostas", problema: "propostas duplicadas (mesma paleta)" });
+    }
+    if (new Set(cprops.map((p) => proposalPalette(p).primaria)).size === 1 && cprops.length > 1) {
+      issues.push({ campo: "cores.propostas", problema: "todas com a mesma primária — direções precisam divergir" });
+    }
+    cprops.forEach((p, i) => {
+      const pal = proposalPalette(p);
+      if (!pal.primaria || !pal.fundo_claro || !pal.fundo_escuro || !pal.texto) {
+        issues.push({ campo: `cores.propostas[${i}].cores`, problema: "papeis essenciais ausentes (primaria/fundos/texto)" });
+      }
+      const hexes = new Set(Object.values(pal));
+      (Array.isArray(p.auxiliares) ? p.auxiliares : []).forEach((v) => hexes.add(normHex(v)));
+      const palList = [...hexes].filter(Boolean);
+      for (let a = 0; a < palList.length; a++) {
+        for (let b = a + 1; b < palList.length; b++) {
+          const d = colorDistance(palList[a], palList[b]);
+          if (d > 0 && d < 0.05) {
+            issues.push({ campo: `cores.propostas[${i}]`, problema: `cores redundantes ${palList[a]} ≈ ${palList[b]}` });
+          }
+        }
+      }
+      (Array.isArray(p.combinacoes) ? p.combinacoes : []).forEach((c, j) => {
+        const co = c as Record<string, unknown>;
+        for (const k of ["fundo", "titulos", "textos", "destaque"] as const) {
+          const h = normHex(co[k]);
+          if (co[k] != null && co[k] !== null && !h) {
+            issues.push({ campo: `cores.propostas[${i}].combinacoes[${j}].${k}`, problema: "hex inválido" });
+          } else if (h && !hexes.has(h)) {
+            issues.push({ campo: `cores.propostas[${i}].combinacoes[${j}].${k}`, problema: `${h} fora da paleta da proposta` });
+          }
+        }
+        const bg = normHex(co.fundo);
+        for (const k of ["titulos", "textos"] as const) {
+          const h = normHex(co[k]);
+          if (bg && h && contrastRatio(h, bg) < 3) {
+            issues.push({ campo: `cores.propostas[${i}].combinacoes[${j}].${k}`, problema: `contraste ${contrastRatio(h, bg).toFixed(1)}:1 < 3:1` });
+          }
+        }
+      });
+      const rec = Number(cores.recomendada);
+      if (!Number.isInteger(rec) || rec < 0 || rec >= cprops.length) {
+        issues.push({ campo: "cores.recomendada", problema: "índice fora das propostas" });
+      }
+    });
+  }
 
   // 4) Fontes na allowlist do editor
   for (const k of ["titulo", "texto"] as const) {
