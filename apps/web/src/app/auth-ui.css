@@ -2015,6 +2015,22 @@ button.so-mini:disabled { opacity: .45; cursor: default; }
 .so-ig-thumbs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
 .so-ig-thumbs img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; display: block; }
 
+/* Biblioteca visual do Instagram (Reference Intelligence §9) */
+.so-iglib { display: flex; flex-direction: column; gap: 12px; }
+.so-iglib-cat { display: flex; flex-direction: column; gap: 6px; }
+.so-iglib-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; }
+.so-iglib-item { margin: 0; }
+.so-iglib-item img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; display: block; }
+.so-iglib-item figcaption { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 4px; }
+.so-iglib-item .so-chip { font-size: 9px; padding: 1px 6px; }
+
+/* Refs efetivamente usadas na arte (manifesto do job) */
+.so-refsstrip { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; margin: 6px 0; }
+.so-refsstrip em { font-style: normal; font-size: 10px; text-transform: uppercase;
+  letter-spacing: .06em; color: var(--fg2, #a08dbd); }
+.so-refsstrip img { width: 30px; height: 30px; object-fit: cover; border-radius: 6px;
+  border: 1px solid var(--border, #3a3350); display: block; }
+
 /* barra de consistência + gauge */
 .so-bar {
   position: relative; height: 8px; border-radius: 99px;

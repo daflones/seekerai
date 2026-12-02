@@ -57,6 +57,8 @@ interface IgData {
     foto: string | null; bio: string | null; verificado: boolean; categoria?: string | null;
   } | null;
   media: { images?: string[]; captions?: string[]; posts?: { likes: number | null; comments: number | null }[] } | null;
+  /** Reference Intelligence — classificação cacheada por URL (pipeline). */
+  refs?: Record<string, { cats?: string[]; q?: number }> | null;
 }
 interface Detail {
   workspace: WsRow; diagnostic: DiagRow | null; kits: KitRow[];
@@ -1628,6 +1630,19 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
                             {artCta && <Field label={t.ctaLbl} v={artCta} />}
                             <Field label={t.hashLbl} v={p.hashtags} />
                           </dl>
+                          {/* Referências efetivamente enviadas ao modelo
+                              (manifesto do job) — rastreabilidade visual. */}
+                          {Array.isArray(p.meta?.refs_enviadas) && (p.meta.refs_enviadas as { url?: string; papel?: string }[]).length > 0 && (
+                            <div className="so-refsstrip">
+                              <em>{t.refsUsed ?? "Refs usadas"}</em>
+                              {(p.meta.refs_enviadas as { url?: string; papel?: string }[]).map((r, i) => (
+                                r.url?.startsWith("http")
+                                  // eslint-disable-next-line @next/next/no-img-element
+                                  ? <img key={i} src={r.url} alt="" loading="lazy" title={r.papel ?? ""} />
+                                  : null
+                              ))}
+                            </div>
+                          )}
                           <div className="so-pfoot">
                             <button className="button button-glass sm" onClick={() => void openEditor(p)}>{t.edit}</button>
                             <button className="button button-glass sm" disabled={busy}
@@ -2122,6 +2137,46 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
                         // eslint-disable-next-line @next/next/no-img-element
                         <img key={`${p.id}-${i}`} src={u} alt="" loading="lazy" onClick={() => setViewPost(p)} />
                       ))}
+                    </div>
+                  </section>
+                )}
+                {/* Biblioteca visual do Instagram — imagens reais do
+                    estabelecimento agrupadas pela classificação cacheada
+                    (Reference Intelligence §9; categorias vêm da análise). */}
+                {igImgs.length > 0 && (
+                  <section className="so-c" style={{ marginBottom: 12 }}>
+                    <h4><Instagram size={14} /> {t.igLibTitle ?? "Biblioteca do Instagram"}</h4>
+                    <div className="so-iglib">
+                      {(() => {
+                        const refMap = d?.ig?.refs ?? {};
+                        const groups = new Map<string, string[]>();
+                        for (const u of igImgs) {
+                          const cats = refMap[u]?.cats ?? [];
+                          const g = cats[0] ?? "__";
+                          groups.set(g, [...(groups.get(g) ?? []), u]);
+                        }
+                        return [...groups.entries()].map(([g, urls]) => (
+                          <div key={g} className="so-iglib-cat">
+                            <em className="so-tag">{g === "__" ? (t.igLibUnclass ?? "sem classificação") : g}</em>
+                            <div className="so-iglib-grid">
+                              {urls.map((u) => {
+                                const cats = refMap[u]?.cats ?? [];
+                                const q = refMap[u]?.q;
+                                return (
+                                  <figure key={u} className="so-iglib-item" title={cats.join(", ") || undefined}>
+                                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                                    <img src={u} alt="" loading="lazy" />
+                                    <figcaption>
+                                      {cats.slice(1).map((c) => <span key={c} className="so-chip">{c}</span>)}
+                                      {typeof q === "number" && <span className="so-chip">{Math.round(q * 10)}/10</span>}
+                                    </figcaption>
+                                  </figure>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        ));
+                      })()}
                     </div>
                   </section>
                 )}

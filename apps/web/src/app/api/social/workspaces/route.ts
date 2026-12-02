@@ -46,7 +46,7 @@ export async function GET(request: NextRequest) {
       admin.from("social_plan_items").select("id,plan_id,data,tema,pilar,objetivo,formato,status,post_id,ordem,caption,hashtags,conceito,copy")
         .eq("workspace_id", id).order("data", { ascending: true }).limit(120),
       handle
-        ? admin.from("ig_cache").select("perfil,media").eq("handle", handle).maybeSingle()
+        ? admin.from("ig_cache").select("perfil,media,refs").eq("handle", handle).maybeSingle()
         : Promise.resolve({ data: null }),
     ]);
     return NextResponse.json({
