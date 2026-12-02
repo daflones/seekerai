@@ -20,6 +20,7 @@ import type { ArtSpec } from "@/lib/social/layers";
 import { SocialEditor } from "./social-editor";
 import { RefPicker, type PostRef, type RefSources } from "./social-ref-picker";
 import { TypoStudio } from "./social-typo";
+import { ColorStudio } from "./social-color";
 import { isCreditsError, OutOfCredits } from "./out-of-credits";
 import { UpgradeModal } from "./upgrade-modal";
 
@@ -1244,6 +1245,24 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
                         </div>
                       )}
                       {typeof kitCores?.uso === "string" && <p className="so-muted">{kitCores.uso}</p>}
+                    </section>
+
+                    {/* Color Intelligence Studio — propostas cromáticas +
+                        previews com as fontes reais aprovadas (zero API). */}
+                    <section className="so-c so-wide">
+                      <h4><Palette size={14} /> {t.colorLbl}<span className="so-tag">{t.colorSub}</span></h4>
+                      <ColorStudio
+                        cores={kitCores}
+                        coresIdentificadas={Array.isArray(kit.kit.cores_identificadas) ? kit.kit.cores_identificadas as unknown[] : []}
+                        famT={typeof kitFontes?.titulo === "string" ? kitFontes.titulo : ""}
+                        famX={typeof kitFontes?.texto === "string" ? kitFontes.texto : ""}
+                        marca={ws.nome} busy={busy}
+                        t={t as unknown as Record<string, string>}
+                        onSave={(cores) => void patchKitBlock("cores", cores)}
+                        onGenAlts={() => kit && void startJob("/api/social/brandkit", {
+                          workspaceId: ws.id, kitId: kit.id, acao: "color",
+                        })}
+                      />
                     </section>
 
                     {/* Resumo da identidade */}
