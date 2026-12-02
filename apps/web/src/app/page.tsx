@@ -167,7 +167,12 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ b
         <div className="container lp-hero-grid">
           <div className="lp-hero-copy">
             <span className="lp-kicker" {...P("hero.kicker")}><span className="status-dot" />{T("hero.kicker", l.heroKicker)}</span>
-            <h1><span {...P("hero.title")}>{T("hero.title", l.heroTitle)}</span><br /><span {...P("hero.accent")}><HeroAccentMorph phrases={[T("hero.accent", l.heroAccent), ...l.heroAccents]} /></span></h1>
+            <h1><span {...P("hero.title")}>{T("hero.title", l.heroTitle)}</span><br /><span {...P("hero.accent")}>{(() => {
+              // Override do editor vira texto estático; o padrão morfa a
+              // cauda variável (toroph é nowrap — trecho curto por design).
+              const custom = T("hero.accent", "");
+              return custom || <>{l.heroAccentPre} <HeroAccentMorph phrases={l.heroAccents} /></>;
+            })()}</span></h1>
             <p {...P("hero.desc")}>{T("hero.desc", l.heroDescription)}</p>
             <div className="lp-hero-actions">
               <Link href="/cadastro" className="button button-primary"><span {...P("hero.ctaPrimary")}>{T("hero.ctaPrimary", l.primaryCta)}</span><ArrowUpRight size={17} /></Link>
