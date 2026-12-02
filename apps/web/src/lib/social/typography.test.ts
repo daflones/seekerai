@@ -336,3 +336,53 @@ describe("validateBrandKit — justificativa tipográfica", () => {
     expect(just.map((i) => i.campo)).toEqual(["fontes.propostas[1].justificativa"]);
   });
 });
+
+describe("copyElementos — estrutura semântica flexível de copy", () => {
+  it("elementos explícitos prevalecem e são normalizados", async () => {
+    const { copyElementos } = await import("./copy-elementos");
+    const els = copyElementos({
+      elementos: [
+        { id: "preco", funcao: "preco", texto: "R$ 29", prioridade: 2 },
+        { id: "hook", funcao: "gancho", texto: "Sabor de casa", prioridade: 1, tratamento: "display" },
+        { funcao: "invalida", texto: "x" },
+        { funcao: "apoio", texto: "   " },
+      ],
+      title: "ignorado",
+    });
+    // função inválida → normalizada p/ "apoio"; texto vazio → descartado
+    expect(els.map((e) => e.id)).toEqual(["hook", "preco", "apoio_2"]);
+    expect(els[0].tratamento).toBe("display");
+    expect(els[1].prioridade).toBe(2);
+    expect(els[2].funcao).toBe("apoio");
+  });
+
+  it("deriva de campos legados quando elementos ausentes — sem inventar", async () => {
+    const { copyElementos } = await import("./copy-elementos");
+    const els = copyElementos({ title: "Frase única", body: "", cta: null });
+    expect(els).toHaveLength(1);
+    expect(els[0]).toMatchObject({ id: "titulo", funcao: "gancho", prioridade: 1 });
+    expect(copyElementos({})).toEqual([]);
+    expect(copyElementos(null)).toEqual([]);
+  });
+});
+
+describe("rastreabilidade — proposta selecionada muda o digest do AD", () => {
+  const kit = (selecionada: number) => ({
+    propostas: [
+      { titulo: "Cormorant Garamond", texto: "Plus Jakarta Sans", pesos: { titulo: "500" } },
+      { titulo: "Outfit", texto: "DM Sans", pesos: { titulo: "600" } },
+    ],
+    selecionada, recomendada: 0,
+  });
+
+  it("trocar selecionada altera as famílias no payload do diretor de arte", async () => {
+    const { typoDigestForAD } = await import("./typography-kit");
+    const d0 = typoDigestForAD(kit(0));
+    const d1 = typoDigestForAD(kit(1));
+    expect(d0).toContain("Cormorant Garamond");
+    expect(d0).not.toContain("títulos: Outfit");
+    expect(d1).toContain("títulos: Outfit");
+    expect(d1).not.toContain("Cormorant");
+    expect(d1).toContain("600");
+  });
+});
