@@ -72,6 +72,10 @@ export function PlanCheckout({ plans, allPlans, hasSubscription, currentPlanSlug
 
   // Polling da confirmação: o webhook do provedor marca o pagamento como
   // 'paid' e o modal vira tela de sucesso com plano/benefícios/saldo na hora.
+  // Funil Meta: a página de planos é o "produto visto" — alimenta
+  // retargeting de quem chegou até aqui e não iniciou checkout.
+  useEffect(() => { trackMeta("ViewContent", { content_name: "planos" }); }, []);
+
   useEffect(() => {
     const ref = pix?.reference;
     if (!ref || paid) return;
@@ -88,7 +92,10 @@ export function PlanCheckout({ plans, allPlans, hasSubscription, currentPlanSlug
           if (data.status === "paid") {
             setPaid(data);
             router.refresh();
-            trackMeta("Purchase", { content_name: pix!.pack ? `credit-pack-${pix!.pack.id}` : `plan-${pix!.plan}` });
+            // Purchase NÃO dispara aqui: o webhook (CAPI) já envia com
+            // event_id=payment.id — disparar no cliente sem o mesmo id
+            // contava a conversão em dobro no Meta (e cartão nunca
+            // passava por aqui de qualquer forma).
             return;
           }
           if (data.status === "failed" || data.status === "expired") {

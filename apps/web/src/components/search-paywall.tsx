@@ -95,7 +95,8 @@ export function SearchPaywall({ loc, t, initialOpen = null, onPaid, beforeChecko
           const data = (await res.json()) as BillingStatus;
           if (data.status === "paid") {
             setPaid(data);
-            trackMeta("Purchase", { content_name: pix!.kind === "pack" ? `credit-pack-${pix!.id}` : `plan-${pix!.id}` });
+            // Purchase vem do webhook (CAPI, event_id=payment.id) —
+            // disparar no cliente contava em dobro no Meta.
             return;
           }
           if (data.status === "failed" || data.status === "expired") {
