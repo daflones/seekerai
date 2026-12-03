@@ -6,7 +6,8 @@ loadEnvConfig(path.join(process.cwd(), "../.."), process.env.NODE_ENV === "devel
 
 const config: NextConfig = {
   distDir: process.env.NODE_ENV === "development"
-    ? process.env.SEEKERAI_DEV_DIST_DIR === ".next-auth-test" ? ".next-auth-test" : ".next-dev"
+    ? process.env.SEEKERAI_DEV_DIST_DIR === ".next-auth-test" ? ".next-auth-test"
+      : process.env.SEEKERAI_DEV_DIST_DIR === ".next-experiment" ? ".next-experiment" : ".next-dev"
     : ".next",
   output: "standalone",
   outputFileTracingRoot: path.join(process.cwd(), "../.."),

@@ -26,9 +26,10 @@ interface Props {
   loc: Locale;
   trial?: boolean;
   dailyActive?: boolean;
+  artExperiment?: boolean;
 }
 
-export function StudioHub({ t, leadT, creationsT, lang, loc, trial, dailyActive }: Props) {
+export function StudioHub({ t, leadT, creationsT, lang, loc, trial, dailyActive, artExperiment }: Props) {
   // Começa sempre em "apps" (igual ao SSR — hydration) e só então
   // honra o ?tab= da URL; setar no initializer causaria mismatch.
   const [tab, setTab] = useState<Tab>("apps");
@@ -73,7 +74,7 @@ export function StudioHub({ t, leadT, creationsT, lang, loc, trial, dailyActive 
       </div>
       {tab === "apps" && <StudioStudio t={t} lang={lang} loc={loc} trial={trial} dailyActive={dailyActive} />}
       {tab === "posts" && <PostStudio t={t} lt={leadT} lang={lang} loc={loc} trial={trial} dailyActive={dailyActive} />}
-      {tab === "social" && <SocialStudio t={t.social} lang={lang} loc={loc} trial={trial} dailyActive={dailyActive} />}
+      {tab === "social" && <SocialStudio t={t.social} lang={lang} loc={loc} trial={trial} dailyActive={dailyActive} artExperiment={artExperiment} />}
       {tab === "editor" && <StudioEditor t={t} onEditPost={openPostEditor} />}
       {tab === "creations" && <UserCreations t={creationsT} lang={lang} />}
     </>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { NativeArtLab } from "./native-art-lab";
 import {
   Check, Download, FlaskConical, Loader2, Play, Save,
   Star, TestTube, ZoomIn,
@@ -171,6 +172,7 @@ export function AdminSocialIa() {
       </div>
 
       <Lab workspaces={workspaces} modelos={modelos} runs={runs} onDone={() => void load()} />
+      <NativeArtLab workspaces={workspaces} />
 
       {/* ── Histórico de runs ── */}
       {runs.length > 0 && (
