@@ -59,6 +59,28 @@ export function LeadWorkspace({ lead: initialLead, outputs: initialOutputs, serv
   const [postPreset, setPostPreset] = useState<PostPreset>("promo_semana");
   const [postPrompt, setPostPrompt] = useState("");
   const [open, setOpen] = useState<Record<string, boolean>>({});
+  // Espaço social do lead — botão cria o espaço e abre no Social Studio.
+  const [socialWs, setSocialWs] = useState<{ id: string; status?: string } | null>(null);
+  const [socialBusy, setSocialBusy] = useState<string | null>(null);
+
+  const loadSocial = async () => {
+    const j = await fetch("/api/social/workspaces").then((r) => r.json()).catch(() => null);
+    const ws = (j?.workspaces ?? []).find(
+      (w: { lead_id?: string }) => w.lead_id === lead.id) ?? null;
+    setSocialWs(ws);
+  };
+  useEffect(() => { void loadSocial(); }, [lead.id]);
+
+  const socialAction = async (kind: "create") => {
+    setSocialBusy(kind);
+    try {
+      await fetch("/api/social/workspaces", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ leadId: lead.id }),
+      });
+      await loadSocial();
+    } finally { setSocialBusy(null); }
+  };
   // Uma flag por ação — site pode gerar em background enquanto a pessoa
   // gera imagem, estratégia ou mensagem ao mesmo tempo.
   const [busy, setBusy] = useState<Set<string>>(new Set());
@@ -794,34 +816,21 @@ export function LeadWorkspace({ lead: initialLead, outputs: initialOutputs, serv
         {canImage && <li className="lead-step is-active">
           <div className="lead-step-head">
             <span className="lead-step-num"><Instagram size={13} /></span>
-            <div><strong>{t.postT}</strong><small>{t.postHint}</small></div>
+            <div><strong>{t.socialT}</strong><small>{t.socialHint}</small></div>
           </div>
           <div className="lead-step-body">
-            <div className="lead-post-fmts">
-              {(["feed", "portrait", "carousel"] as const).map((f) => (
-                <button key={f} type="button" className={postFormat === f ? "is-on" : ""}
-                  onClick={() => setPostFormat(f)}>
-                  {f === "feed" ? t.postFmtFeed : f === "portrait" ? t.postFmtPortrait : t.postFmtCarousel}
-                </button>
-              ))}
-            </div>
-            <div className="lead-post-presets">
-              {POST_PRESETS.map((k) => (
-                <button key={k} type="button" className={postPreset === k ? "is-on" : ""}
-                  onClick={() => setPostPreset(k)}>
-                  {t.postPresets[k]}
-                </button>
-              ))}
-            </div>
-            <textarea className="lead-post-prompt" rows={2} maxLength={2000}
-              value={postPrompt} placeholder={t.postPh}
-              onChange={(e) => setPostPrompt(e.target.value)} />
-            <button type="button" className="button button-primary button-small"
-              disabled={isBusy("generate_post")}
-              onClick={() => void generatePost()}>
-              {isBusy("generate_post") ? <Loader2 size={14} className="spin" /> : <Instagram size={14} />}
-              {isBusy("generate_post") ? t.postGenBusy : t.postGen}
-            </button>
+            {!socialWs ? (
+              <button type="button" className="button button-primary button-small"
+                disabled={socialBusy === "create"}
+                onClick={() => void socialAction("create")}>
+                {socialBusy === "create" ? <Loader2 size={14} className="spin" /> : <Instagram size={14} />}
+                {t.socialCreate}
+              </button>
+            ) : (
+              <a className="button button-primary button-small" href={`/app/criar?tab=social&ws=${socialWs.id}`}>
+                <ExternalLink size={14} /> {t.socialOpen}
+              </a>
+            )}
           </div>
         </li>}
       </ol>

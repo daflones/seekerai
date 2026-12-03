@@ -27,7 +27,6 @@ export function WorkspaceShell({ name, email, admin, credits, t, locale, theme, 
     { title: w.prospecting, items: [{ href: "/app/buscar", label: t.seek, icon: Compass }, { href: "/app/leads", label: t.leads, icon: Users }] },
     { title: w.creation, items: [{ href: "/app/criar", label: t.studio, icon: Sparkles, children: [
       { href: "/app/criar", label: w.sitesApps, tab: "apps" },
-      { href: "/app/criar?tab=posts", label: w.posts, tab: "posts" },
       { href: "/app/criar?tab=social", label: w.social, tab: "social" },
       { href: "/app/criar?tab=editor", label: w.editor, tab: "editor" },
       { href: "/app/criar?tab=creations", label: t.creations, tab: "creations" },
