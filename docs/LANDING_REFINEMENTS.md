@@ -8,8 +8,10 @@
 - Plan introductions, benefit lists and actions share responsive grid rows on
   desktop. No fixed card height or feature truncation is used.
 - A locally adapted, MIT-licensed Magic UI Bento Grid presents four existing
-  capabilities with small decorative UI illustrations. The section renders on
-  the server and introduces no new runtime dependency.
+  capabilities with readable, fictional business examples and three generated
+  social-media campaigns. The section renders on the server; only the image
+  enlargement is a client component. No new runtime dependency is needed.
+  See `docs/LANDING_ARTWORK.md` for assets, prompts and illustration labels.
 - Larger labels, body copy and actions; consistent spacing; a quieter FAQ.
 - The landing search initially displays three results, with an accessible
   expand/collapse action. The full exploration page retains its full list.
