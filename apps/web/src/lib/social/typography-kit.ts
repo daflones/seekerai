@@ -122,8 +122,23 @@ export function parseSysSpec(v: unknown): SysSpec | null {
   if (typeof v !== "string") return null;
   const parts = v.split("/").map((s) => s.trim());
   if (parts.length < 4 || !parts[0]) return null;
-  const num = (s: string | undefined, fb: string) =>
-    s && /^-?\d+(\.\d+)?$/.test(s) ? s : fb;
+  // Entrelinha é FATOR (1.4), não porcentagem nem px: o modelo emite
+  // "150" (150%) ou "18" (px) às vezes — sem a guarda vira line-height
+  // de ~200px no specimen (o bug do preview gigante do Brand Kit).
+  const leading = (s: string | undefined): string => {
+    let n = parseFloat(s ?? "");
+    if (!Number.isFinite(n)) return "1.4";
+    if (n >= 50) n /= 100;                 // "150" = 150%
+    else if (n > 2.5) n /= 16;             // "30"/"18" = px em corpo ~16px
+    return String(Math.min(Math.max(n, 0.9), 2.5).toFixed(2)).replace(/0+$/, "").replace(/\.$/, "");
+  };
+  // Tracking é em: |v|>1 é px/arbitrário → escala p/ em e clampa.
+  const track = (s: string | undefined): string => {
+    let n = parseFloat(s ?? "");
+    if (!Number.isFinite(n)) return "0";
+    if (Math.abs(n) > 1) n /= 100;
+    return String(Math.min(Math.max(n, -0.1), 0.3).toFixed(3)).replace(/0+$/, "").replace(/\.$/, "");
+  };
   const estilo = /it[aá]lico?/i.test(parts[2] ?? "") ? "itálico" : "normal";
   const caixa = /caixa|alta|upper/i.test(parts[5] ?? parts[parts.length - 1] ?? "") ? "caixa" : "normal";
   const faltando: string[] = [];
@@ -134,8 +149,8 @@ export function parseSysSpec(v: unknown): SysSpec | null {
     familia: parts[0],
     peso: /^\d{3}$/.test(parts[1] ?? "") ? parts[1] : "400",
     estilo,
-    entrelinha: num(parts[3], "1.4"),
-    tracking: num(parts[4], "0"),
+    entrelinha: leading(parts[3] && /^-?\d+(\.\d+)?$/.test(parts[3]) ? parts[3] : undefined),
+    tracking: track(parts[4] && /^-?\d+(\.\d+)?$/.test(parts[4]) ? parts[4] : undefined),
     caixa,
     faltando: faltando.length ? faltando : undefined,
   };

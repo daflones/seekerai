@@ -226,6 +226,18 @@ describe("typography-kit — sistema por função (parse/format)", () => {
     expect(formatSysSpec(s!)).toBe("Manrope/400/itálico/1.5/0/normal");
     expect(parseSysSpec("texto solto sem barras")).toBeNull();
   });
+
+  it("normaliza entrelinha em px/% p/ fator (o '30' que esticava o specimen)", async () => {
+    const { parseSysSpec } = await import("./typography-kit");
+    // caso real do kit: modelo gravou "30" (px) no lugar de fator —
+    // virava line-height ~350px e o preview esticava gigante.
+    expect(parseFloat(parseSysSpec("Lora/400/normal/30/0")!.entrelinha)).toBeCloseTo(1.88, 1);
+    expect(parseFloat(parseSysSpec("Lora/400/normal/150/0")!.entrelinha)).toBe(1.5);
+    expect(parseFloat(parseSysSpec("Lora/400/normal/1.45/0")!.entrelinha)).toBe(1.45);
+    // tracking |v|>1 = px/arbitrário → em, clampado
+    const t = parseFloat(parseSysSpec("Lora/400/normal/1.4/5")!.tracking);
+    expect(t).toBeGreaterThan(0); expect(t).toBeLessThanOrEqual(0.3);
+  });
 });
 
 describe("typography-kit — contraste dos previews (bestInk/bestAccent)", () => {
