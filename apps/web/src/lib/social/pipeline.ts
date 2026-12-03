@@ -543,15 +543,30 @@ export async function runBrandKitJob(jobId: string): Promise<void> {
     // intensidade/neutro) e os HEX são construídos — impossível emitir
     // cor "de biblioteca de UI" tirada da memória.
     const kc = rec(kit.cores) ? kit.cores as Record<string, unknown> : {};
+    let recomFix = "";
     if (Array.isArray(kc.propostas)) {
+      const ids = (Array.isArray(kc.cores_identificadas) ? kc.cores_identificadas : []) as Record<string, unknown>[];
+      let oficiais = ids.filter((c) => c?.oficial === true).map((c) => String(c?.cor ?? ""));
+      if (!oficiais.length) oficiais = ids.map((c) => String(c?.cor ?? ""));
       kc.propostas = (kc.propostas as Record<string, unknown>[])
-        .map((pp) => materializeProposal(pp).proposta);
+        .map((pp) => materializeProposal(pp, oficiais).proposta);
+      // Recomendada nunca aponta p/ proposta desalinhada da identidade.
+      const props2 = kc.propostas as Record<string, unknown>[];
+      const recI = Number(kc.recomendada);
+      if (oficiais.length && (!Number.isInteger(recI) || recI < 0 || recI >= props2.length || props2[recI]?.desalinhada)) {
+        const first = props2.findIndex((x) => !x.desalinhada);
+        if (first >= 0 && first !== recI) {
+          recomFix = `recomendada ${recI} desalinhada da identidade → ${first}`;
+          kc.recomendada = first;
+        }
+      }
     }
     // Reparo determinístico seguro ANTES de derivar os campos legados —
     // a normalização lê a proposta já corrigida (HEX inválido, função
     // semântica, combo fora da paleta); correções registradas, nunca
     // silenciosas.
     const reparo = repairKitCores(kc);
+    if (recomFix) reparo.fixes.push(recomFix);
     kit.cores = normalizeKitCores(reparo.cores);
     if (reparo.fixes.length) kit._reparos = reparo.fixes; else delete kit._reparos;
     // Validação determinística da identidade (hex, contraste WCAG,
@@ -697,11 +712,25 @@ export async function runColorJob(jobId: string): Promise<void> {
     base.historico = coresAtual.historico;
     base.cores_identificadas = coresAtual.cores_identificadas;
     base.nomes = coresAtual.nomes;
+    let recomFixAlt = "";
     if (Array.isArray(base.propostas)) {
+      const ids = (Array.isArray(base.cores_identificadas) ? base.cores_identificadas : []) as Record<string, unknown>[];
+      let oficiais = ids.filter((c) => c?.oficial === true).map((c) => String(c?.cor ?? ""));
+      if (!oficiais.length) oficiais = ids.map((c) => String(c?.cor ?? ""));
       base.propostas = (base.propostas as Record<string, unknown>[])
-        .map((pp) => materializeProposal(pp).proposta);
+        .map((pp) => materializeProposal(pp, oficiais).proposta);
+      const props2 = base.propostas as Record<string, unknown>[];
+      const recI = Number(base.recomendada);
+      if (oficiais.length && (!Number.isInteger(recI) || recI < 0 || recI >= props2.length || props2[recI]?.desalinhada)) {
+        const first = props2.findIndex((x) => !x.desalinhada);
+        if (first >= 0 && first !== recI) {
+          recomFixAlt = `recomendada ${recI} desalinhada da identidade → ${first}`;
+          base.recomendada = first;
+        }
+      }
     }
     const reparo = repairKitCores(base);
+    if (recomFixAlt) reparo.fixes.push(recomFixAlt);
     kit.cores = normalizeKitCores(reparo.cores);
     if (reparo.fixes.length) kit._reparos = reparo.fixes; else delete kit._reparos;
     const validacao = validateBrandKit(kit);

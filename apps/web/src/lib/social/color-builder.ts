@@ -73,51 +73,51 @@ export function buildPalette(spec: PaletteSpec): {
   const pC = inten === "contida" ? Math.min(aC, C) : Math.max(Math.min(aC * 1.15, C), Math.min(aC, C));
   const primaria = cromHex(pL, pC, aH);
   const cores: Record<string, string> = { primaria };
-  const funcoes: Record<string, string> = { [primaria]: "dominante" };
-  const neutroH = spec.neutro === "acromatico" ? aH : aH;
+  const hueDist = (x: number, y: number) => Math.min(Math.abs(x - y), 360 - Math.abs(x - y));
 
   // Secundária: relação com a âncora por estratégia.
   if (est === "analoga") {
-    const h2 = wrap(aH + 32);
-    const sec = cromHex(pL - 0.08, Math.max(pC * 0.75, 0.03), h2);
-    if (normHex(sec) !== primaria) { cores.secundaria = sec; funcoes[sec] = "apoio"; }
+    const sec = cromHex(pL - 0.08, Math.max(pC * 0.75, 0.03), wrap(aH + 32));
+    if (normHex(sec) !== primaria) cores.secundaria = sec;
   } else if (est === "complementar") {
-    const sec = cromHex(pL - 0.04, Math.max(pC * 0.55, 0.03), wrap(aH + 165));
-    cores.secundaria = sec; funcoes[sec] = "apoio";
+    // Complemento SUAVE: croma baixo p/ não disputar com o destaque.
+    cores.secundaria = cromHex(0.55, Math.max(pC * 0.35, 0.025), wrap(aH + 165));
   } else if (est === "monocromatica") {
-    const sec = cromHex(pL - 0.18, pC * 0.9, aH);
-    cores.secundaria = sec; funcoes[sec] = "apoio";
+    cores.secundaria = cromHex(pL - 0.18, pC * 0.9, aH);
   } else if (est === "profunda") {
-    const sec = cromHex(0.42, Math.max(pC * 0.8, 0.04), aH);
-    cores.secundaria = sec; funcoes[sec] = "apoio";
+    cores.secundaria = cromHex(0.42, Math.max(pC * 0.8, 0.04), aH);
   } else if (est === "clara") {
-    const sec = cromHex(0.78, Math.max(pC * 0.5, 0.02), aH);
-    cores.secundaria = sec; funcoes[sec] = "apoio";
+    cores.secundaria = cromHex(0.78, Math.max(pC * 0.5, 0.02), aH);
   }
 
   // Fundos: escuro cromático da família da âncora; claro quase-neutro
   // levemente tonalizado na direção da âncora.
-  const escuro = cromHex(0.28, Math.min(Math.max(pC * 0.55, 0.03), 0.08), aH);
-  cores.fundo_escuro = escuro; funcoes[escuro] = (funcoes[escuro] ? funcoes[escuro] + "|" : "") + "fundo_escuro";
+  cores.fundo_escuro = cromHex(0.28, Math.min(Math.max(pC * 0.55, 0.03), 0.08), aH);
   const claroC = spec.neutro === "acromatico" ? 0.008 : Math.min(Math.max(pC * 0.25, 0.015), 0.035);
-  const claroH = spec.neutro === "quente" ? wrap(aH + 30) : spec.neutro === "frio" ? wrap(aH - 30) : neutroH;
-  const claro = cromHex(0.95, claroC, claroH);
-  cores.fundo_claro = claro; funcoes[claro] = (funcoes[claro] ? funcoes[claro] + "|" : "") + "fundo_claro";
+  const claroH = spec.neutro === "quente" ? wrap(aH + 30) : spec.neutro === "frio" ? wrap(aH - 30) : aH;
+  cores.fundo_claro = cromHex(0.95, claroC, claroH);
 
   // Texto: escuro profundo quase-neutro na direção da âncora.
-  const texto = cromHex(0.24, Math.min(Math.max(pC * 0.3, 0.015), 0.05), aH);
-  cores.texto = texto; funcoes[texto] = (funcoes[texto] ? funcoes[texto] + "|" : "") + "tipografica";
+  cores.texto = cromHex(0.24, Math.min(Math.max(pC * 0.3, 0.015), 0.05), aH);
 
   // Destaque: só se pedido — direção do acento ou complemento da âncora.
   const acHex = spec.acento ? normHex(spec.acento) : "";
   if (acHex) {
-    const [, , acH] = oklch(acHex);
-    const dest = cromHex(inten === "vibrante" ? 0.62 : 0.58, CHROMA.vibrante, acH);
-    if (normHex(dest) !== primaria) { cores.destaque = dest; funcoes[dest] = "destaque"; }
+    const dest = cromHex(inten === "vibrante" ? 0.62 : 0.58, CHROMA.vibrante, oklch(acHex)[2]);
+    if (normHex(dest) !== primaria) cores.destaque = dest;
   } else if (spec.acento !== null && est !== "monocromatica") {
-    // acento omitido (undefined) → o builder decide: complemento suave.
     const dest = cromHex(0.6, Math.max(CHROMA[inten] + 0.04, 0.1), wrap(aH + 150));
-    if (normHex(dest) !== primaria) { cores.destaque = dest; funcoes[dest] = "destaque"; }
+    if (normHex(dest) !== primaria) cores.destaque = dest;
+  }
+
+  // Dedup de eixos: acento e secundária no mesmo eixo de matiz viram
+  // competição — a secundária desce p/ suporte neutro da família da
+  // âncora (a falha "teal + malva + laranja" do V13-b).
+  if (cores.secundaria && cores.destaque) {
+    const sH = oklch(cores.secundaria)[2], dH = oklch(cores.destaque)[2];
+    if (hueDist(sH, dH) < 50) {
+      cores.secundaria = cromHex(0.55, Math.min(Math.max(pC * 0.3, 0.02), 0.05), aH);
+    }
   }
 
   // Auxiliares: variações de suporte da família (meio-tom + tinta clara).
@@ -125,13 +125,24 @@ export function buildPalette(spec: PaletteSpec): {
     cromHex(0.5, Math.max(pC * 0.6, 0.03), aH),
     cromHex(0.85, Math.max(pC * 0.35, 0.02), aH),
   ];
-  auxiliares.forEach((h) => { funcoes[h] = "apoio"; });
+
+  // Funcoes derivadas do mapa FINAL (HEX pode dividir papéis).
+  const PAPEL_F: Record<string, string> = {
+    primaria: "dominante", secundaria: "apoio", destaque: "destaque",
+    fundo_claro: "fundo_claro", fundo_escuro: "fundo_escuro", texto: "tipografica",
+  };
+  const funcoes: Record<string, string> = {};
+  for (const [k, f] of Object.entries(PAPEL_F)) {
+    const h = cores[k];
+    if (h) funcoes[h] = funcoes[h] ? `${funcoes[h]}|${f}` : f;
+  }
+  auxiliares.forEach((h) => { funcoes[h] = funcoes[h] ? `${funcoes[h]}|apoio` : "apoio"; });
   return { cores, auxiliares, funcoes };
 }
 
 /** Converte a proposta do modelo (intenção) no formato final:
  *  substitui/sintetiza `cores`+`auxiliares`+`funcoes` pelo builder. */
-export function materializeProposal(p: Record<string, unknown>): {
+export function materializeProposal(p: Record<string, unknown>, oficiais?: string[]): {
   proposta: Record<string, unknown>; construida: boolean;
 } {
   const spec: PaletteSpec = {
@@ -145,11 +156,21 @@ export function materializeProposal(p: Record<string, unknown>): {
   };
   if (!normHex(spec.ancora)) return { proposta: p, construida: false };
   const { cores, auxiliares, funcoes } = buildPalette(spec);
-  return {
-    proposta: { ...p, cores, auxiliares, funcoes,
-      _builder: { ancora: spec.ancora, estrategia: estOr(spec.estrategia), intensidade: intOr(spec.intensidade) } },
-    construida: true,
-  };
+  const out: Record<string, unknown> = { ...p, cores, auxiliares, funcoes,
+    _builder: { ancora: spec.ancora, estrategia: estOr(spec.estrategia), intensidade: intOr(spec.intensidade) } };
+  // Guarda de identidade: com cores oficiais identificadas, âncora que
+  // desvia >75° de matiz de TODAS elas = direção fora da marca — a
+  // proposta não pode ser recomendada automaticamente.
+  const ofs = (oficiais ?? []).map(normHex).filter(Boolean);
+  if (ofs.length) {
+    const aH = oklch(normHex(spec.ancora))[2];
+    const minDist = Math.min(...ofs.map((o) => {
+      const oH = oklch(o)[2];
+      return Math.min(Math.abs(oH - aH), 360 - Math.abs(oH - aH));
+    }));
+    if (minDist > 75) out.desalinhada = `âncora fora da identidade (${Math.round(minDist)}° do matiz oficial)`;
+  }
+  return { proposta: out, construida: true };
 }
 const estOr = (e: PaletteSpec["estrategia"]) => e ?? "analoga";
 const intOr = (i: PaletteSpec["intensidade"]) => i ?? "media";

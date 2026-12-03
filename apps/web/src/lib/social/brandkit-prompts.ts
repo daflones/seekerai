@@ -957,6 +957,9 @@ export function validateBrandKit(kit: Record<string, unknown>): KitIssue[] {
       });
       // Inteligência perceptual (OKLCH): hierarquia, profundidade,
       // competição cromática e neutros falsos — complemento da curadoria.
+      if (typeof p.desalinhada === "string" && p.desalinhada) {
+        issues.push({ campo: `cores.propostas[${i}]`, problema: String(p.desalinhada) });
+      }
       for (const ach of perceptualIssues(pal)) {
         issues.push({ campo: `cores.propostas[${i}]`, problema: ach });
       }

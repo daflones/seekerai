@@ -247,11 +247,13 @@ export function ColorStudio({ cores, coresIdentificadas, famT, famX, wTitulo = 6
             const pal = proposalPalette(p as never);
             const aval = p.avaliacao && typeof p.avaliacao === "object" ? p.avaliacao as Rec : null;
             const inv = typeof p.invalida === "string" && p.invalida ? String(p.invalida) : "";
+            const desa = typeof p.desalinhada === "string" && p.desalinhada ? String(p.desalinhada) : "";
             return (
               <div key={i} className={`so-tprop${i === sel ? " sel" : ""}${inv ? " so-invalid" : ""}`}>
                 <div className="so-tprop-h">
                   <strong>{String(p.nome ?? `${t.typoProposal ?? "Proposta"} ${i + 1}`)}</strong>
                   {inv && <span className="so-tag so-warn"><AlertTriangle size={11} /> {inv}</span>}
+                  {desa && !inv && <span className="so-tag so-warn"><AlertTriangle size={11} /> {desa}</span>}
                   {i === rec && !inv && <span className="so-tag so-rec">{t.typoRecommended}</span>}
                   {i === sel && <span className="so-tag"><Check size={11} /> {t.typoSelected}</span>}
                   {Number.isFinite(Number(aval?.nota)) && (

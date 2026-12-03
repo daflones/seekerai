@@ -289,3 +289,29 @@ describe("buildPalette — builder OKLCH (intenção → HEX)", () => {
     expect(bad.proposta).toEqual({ nome: "y" });
   });
 });
+
+describe("buildPalette — identidade e dedup de eixos", () => {
+  it("âncora >75° de todas as oficiais → proposta desalinhada", async () => {
+    const { materializeProposal } = await import("./color-builder");
+    const oficiais = ["#00b2a9", "#06776a", "#169887"]; // teals do Dumare
+    const ok = materializeProposal({ nome: "fiel", ancora: "#00b2a9" }, oficiais);
+    expect(ok.proposta.desalinhada).toBeUndefined();
+    const ocra = materializeProposal({ nome: "terrosa", ancora: "#c4b049" }, oficiais);
+    expect(ocra.proposta.desalinhada).toBeTruthy();
+    // sem oficiais → liberdade total
+    const livre = materializeProposal({ nome: "x", ancora: "#c4b049" }, []);
+    expect(livre.proposta.desalinhada).toBeUndefined();
+  });
+  it("acento e secundária no mesmo eixo → secundária desce p/ neutro", async () => {
+    const { buildPalette } = await import("./color-builder");
+    const { oklch } = await import("./color-kit");
+    // complementar de teal(185°) ≈ 350°; acento laranja(40°)... 350×40 = 50 limite.
+    // Use acento vermelho (350°) que colide com o complemento.
+    const { cores } = buildPalette({ ancora: "#00b2a9", estrategia: "complementar", acento: "#d04040" });
+    if (cores.secundaria && cores.destaque) {
+      const d = Math.abs(oklch(cores.secundaria)[2] - oklch(cores.destaque)[2]);
+      const dh = Math.min(d, 360 - d);
+      expect(dh).toBeGreaterThanOrEqual(50); // sem eixos sobrepostos
+    }
+  });
+});
