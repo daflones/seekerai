@@ -2,7 +2,6 @@ node_modules/
 .next/
 .next-dev/
 .next-auth-test/
-.next-experiment/
 out/
 dist/
 coverage/

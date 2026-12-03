@@ -19,7 +19,6 @@ import type { Lang, Locale } from "@/lib/i18n/shared";
 import type { ArtSpec } from "@/lib/social/layers";
 import { SocialEditor } from "./social-editor";
 import { RefPicker, type PostRef, type RefSources } from "./social-ref-picker";
-import { StudioArtExperiment } from "./studio-art-experiment";
 import { TypoStudio } from "./social-typo";
 import { ColorStudio } from "./social-color";
 import { isCreditsError, OutOfCredits } from "./out-of-credits";
@@ -119,8 +118,8 @@ const dayLabel = (iso: string) => {
   return `${WD_SHORT[(dt.getDay() + 6) % 7]}, ${dt.getDate()} ${MONTHS_SHORT[dt.getMonth()]}`;
 };
 
-export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true, artExperiment = false }: {
-  t: T; lang: Lang; loc: Locale; trial?: boolean; dailyActive?: boolean; artExperiment?: boolean;
+export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }: {
+  t: T; lang: Lang; loc: Locale; trial?: boolean; dailyActive?: boolean;
 }) {
   const [list, setList] = useState<WsRow[]>([]);
   const [listLoading, setListLoading] = useState(true);
@@ -1840,14 +1839,6 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true, 
                       })}>
                       {busy ? <Loader2 size={14} className="spin" /> : <Sparkles size={14} />} {t.genArt}
                     </button>
-                    {artExperiment && <StudioArtExperiment key={ws.id} workspace={ws.id} brief={artPrompt} format={fmt}
-                      refs={refs} instagram={artOpts.igrefs ? refSources.instagram : []}
-                      logo={artOpts.logo === "sim" || (artOpts.logo === "kit" && ws.preferencias?.usar_logo !== false) ? logoInfo?.url : undefined}
-                      text={artOpts.textos} human={artOpts.human} disabled={busy} />}
-                    {!artExperiment && process.env.NODE_ENV === "development" && <span className="so-cost">
-                      <button type="button" className="st-btn" disabled>Experimento</button>{" "}
-                      Entre com uma conta administradora para testar.
-                    </span>}
                     <span className="so-cost">{t.genCost}</span>
                     <button className="so-link" disabled={busy || !kit}
                       onClick={() => void startJob("/api/social/posts", { workspaceId: ws.id, tipoPost: "amostra", count: 2, formato: "feed", ...(refs.length ? { refs } : {}) })}>

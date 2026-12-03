@@ -1724,8 +1724,6 @@ async function runGenArt(params: {
 // ── Laboratório de comparação (admin) ────────────────────────
 
 export interface LabResult {
-  finalPrompt?: string;
-  models?: (string | null)[];
   modelo: string; provedor: string;
   tempoMs: number; costUsd: number | null;
   url: string | null;
@@ -1741,7 +1739,6 @@ export async function runArtLab(params: {
   diag: Record<string, unknown> | null; lead: Record<string, unknown> | null;
   formato: string; modelos: string[]; prompt?: string; direcao?: string;
   refImages?: string[]; textos?: { title?: string; subtitle?: string; body?: string; cta?: string };
-  experiment?: { context: string; roles: string[] };
 }): Promise<{ copy: Record<string, unknown>; briefing: AdBriefing | null; resultados: LabResult[] }> {
   const { admin, ws, kit, diag, lead, formato, modelos, prompt, direcao, refImages, textos } = params;
   const aspect = ASPECT_TXT[formato] ?? ASPECT_TXT.feed;
@@ -1762,7 +1759,7 @@ export async function runArtLab(params: {
     ].join("\n"),
     user: `MARCA: ${s(ws.nome, 160)}${lead?.categoria ? ` — ${s(lead.categoria, 80)}` : ""}` +
       (diag ? `\nNICHO: ${s(diag.nicho, 120)} PÚBLICO: ${s(diag.publico_alvo, 200)}` : "") +
-      (prompt ? `\nBRIEFING: ${s(prompt, 600)}` : "") + (params.experiment?.context ?? ""),
+      (prompt ? `\nBRIEFING: ${s(prompt, 600)}` : ""),
     maxTokens: 900, prefer: "groq",
   });
   const copy = parseJson<Record<string, unknown>>(copyRes?.content) ?? {};
@@ -1774,8 +1771,8 @@ export async function runArtLab(params: {
     elementos: labEls.length ? labEls : undefined,
   }];
 
-  const refDescs = (refImages ?? []).map((_, i) => `REF${i + 1}: ${params.experiment?.roles[i] ?? "fotografia da marca — usar como referência de produto/estilo"}`);
-  const { ad, modelo: adModel } = await callArtDirector({
+  const refDescs = (refImages ?? []).map((u, i) => `REF${i + 1}: fotografia da marca — usar como referência de produto/estilo`);
+  const { ad } = await callArtDirector({
     ws, lead, diag, kit, aspect, composite: false, protectedIdx: [],
     copy, slidesCopy, refDescs, direcao,
   });
@@ -1785,26 +1782,23 @@ export async function runArtLab(params: {
     const t0 = Date.now();
     const provedor = modelo.split("/")[0] ?? modelo;
     try {
-      const finalPrompt = [
+      const gen = await genArtImage([
         ad?.briefing ?? prompt ?? `Peça publicitária premium para ${s(ws.nome, 80)}.`,
         `CANVAS: ${aspect}.`,
         `Textos (exatos): ${JSON.stringify(slidesCopy[0])}`,
         "Peça publicitária final — nunca mockup, UI ou template. Ortografia perfeita em pt-BR.",
-        params.experiment?.context,
-      ].filter(Boolean).join("\n");
-      const gen = await genArtImage(finalPrompt, (refImages ?? []).slice(0, 6), "premium",
+      ].join("\n"), (refImages ?? []).slice(0, 6), "premium",
         { aspect: ratio, quality: "high", candidates: [modelo] });
       const tempoMs = Date.now() - t0;
-      if (!gen) { resultados.push({ modelo, provedor, tempoMs, costUsd: null, url: null, review: null, erro: "sem imagem", finalPrompt }); continue; }
+      if (!gen) { resultados.push({ modelo, provedor, tempoMs, costUsd: null, url: null, review: null, erro: "sem imagem" }); continue; }
       let url = gen.url;
-      if (!params.experiment && url.startsWith("data:")) {
+      if (url.startsWith("data:")) {
         url = (await uploadDataUrl(admin, url, `social/lab/${ws.id}/${Date.now()}-${modelo.replaceAll("/", "_")}.png`)) ?? url;
       }
       const rev = await visionDescribe(reviewPrompt(`Textos que DEVEM constar: ${JSON.stringify(slidesCopy)}.`), [url], 700);
       const parsed = parseReview(rev?.content ?? null);
       resultados.push({
         modelo, provedor, tempoMs, costUsd: gen.costUsd, url,
-        ...(params.experiment ? { finalPrompt, models: [copyRes?.modelo ?? null, adModel, gen.modelo, rev?.modelo ?? null] } : {}),
         review: parsed ? { total: parsed.total, scores: parsed.scores, critical: parsed.critical } : null,
       });
     } catch (e) {
