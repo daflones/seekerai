@@ -20,7 +20,7 @@ import { adSystemV1, adSystemV3, normalizePromptVersion } from "./artprompts";
 import { BRANDKIT_SYSTEM_V1, BRANDKIT_SYSTEM_V2, BRANDKIT_SYSTEM_V3, BRANDKIT_SYSTEM_V4, COLOR_ALTS_SYSTEM, TYPO_ALTS_SYSTEM, normalizeBrandKitVersion, normalizeKitFonts, validateBrandKit } from "./brandkit-prompts";
 import { copyElementos, type CopyElemento } from "./copy-elementos";
 import { typoDigestForAD } from "./typography-kit";
-import { colorDigestForAD, normalizeKitCores, repairKitCores } from "./color-kit";
+import { colorDigestForAD, normalizeKitCores, proposalScore, repairKitCores } from "./color-kit";
 import { materializeProposal } from "./color-builder";
 import { renderTypoSpecimen } from "./typo-specimens";
 import { slideElement } from "./render";
@@ -554,15 +554,20 @@ export async function runBrandKitJob(jobId: string): Promise<void> {
         .map((pp, i) => pp?.realinhada ? `proposta ${i}: ${String(pp.realinhada)}` : "")
         .filter(Boolean).join("; ");
       if (reanc) recomFix = (recomFix ? recomFix + "; " : "") + reanc;
-      // Recomendada nunca aponta p/ proposta desalinhada da identidade.
+      // Recomendada = argmax do score determinístico (fidelidade, eixo
+      // de acento, profundidade, hierarquia) entre propostas válidas —
+      // a nota do modelo não recomenda mais por si só (era 8,5 p/ a
+      // paleta all-green da V21). Empate → preserva a escolha do modelo.
       const props2 = kc.propostas as Record<string, unknown>[];
+      const scores = props2.map((pp) => (pp?.desalinhada || pp?.invalida) ? -99 : proposalScore(pp));
+      const best = scores.indexOf(Math.max(...scores));
       const recI = Number(kc.recomendada);
-      if (oficiais.length && (!Number.isInteger(recI) || recI < 0 || recI >= props2.length || props2[recI]?.desalinhada)) {
-        const first = props2.findIndex((x) => !x.desalinhada);
-        if (first >= 0 && first !== recI) {
-          recomFix = (recomFix ? recomFix + "; " : "") + `recomendada ${recI} desalinhada da identidade → ${first}`;
-          kc.recomendada = first;
-        }
+      if (best >= 0 && scores[best] > -99 && best !== recI) {
+        recomFix = (recomFix ? recomFix + "; " : "") + `recomendada ${recI}→${best} por score (${scores[best]} vs ${scores[recI] ?? "-"})`;
+        kc.recomendada = best;
+      }
+      if (!Number.isInteger(Number(kc.recomendada)) || Number(kc.recomendada) < 0 || Number(kc.recomendada) >= props2.length) {
+        kc.recomendada = Math.max(0, props2.findIndex((x) => !x.desalinhada && !x.invalida));
       }
     }
     // Reparo determinístico seguro ANTES de derivar os campos legados —
@@ -728,13 +733,15 @@ export async function runColorJob(jobId: string): Promise<void> {
         .filter(Boolean).join("; ");
       if (reanc) recomFixAlt = (recomFixAlt ? recomFixAlt + "; " : "") + reanc;
       const props2 = base.propostas as Record<string, unknown>[];
+      const scores = props2.map((pp) => (pp?.desalinhada || pp?.invalida) ? -99 : proposalScore(pp));
+      const best = scores.indexOf(Math.max(...scores));
       const recI = Number(base.recomendada);
-      if (oficiais.length && (!Number.isInteger(recI) || recI < 0 || recI >= props2.length || props2[recI]?.desalinhada)) {
-        const first = props2.findIndex((x) => !x.desalinhada);
-        if (first >= 0 && first !== recI) {
-          recomFixAlt = `recomendada ${recI} desalinhada da identidade → ${first}`;
-          base.recomendada = first;
-        }
+      if (best >= 0 && scores[best] > -99 && best !== recI) {
+        recomFixAlt = `recomendada ${recI}→${best} por score (${scores[best]} vs ${scores[recI] ?? "-"})`;
+        base.recomendada = best;
+      }
+      if (!Number.isInteger(Number(base.recomendada)) || Number(base.recomendada) < 0 || Number(base.recomendada) >= props2.length) {
+        base.recomendada = Math.max(0, props2.findIndex((x) => !x.desalinhada && !x.invalida));
       }
     }
     const reparo = repairKitCores(base);

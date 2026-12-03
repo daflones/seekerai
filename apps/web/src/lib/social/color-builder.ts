@@ -48,6 +48,9 @@ export interface PaletteSpec {
   intensidade?: "contida" | "media" | "vibrante";
   /** inclinação dos neutros. */
   neutro?: "quente" | "frio" | "cromatico" | "acromatico";
+  /** relação com a identidade existente: preservacao = âncora oficial
+   *  exata, evolucao = família refinada (padrão), rebranding = livre. */
+  modo?: "preservacao" | "evolucao" | "rebranding";
 }
 
 const wrap = (h: number) => ((h % 360) + 360) % 360;
@@ -74,6 +77,11 @@ const normEst = (v: unknown) => norm3(v, {
   profunda: "profunda", profundo: "profunda", profundidade: "profunda",
   clara: "clara", claro: "clara",
 } as const, "analoga");
+const normModo = (v: unknown) => norm3(v, {
+  preservacao: "preservacao", preservar: "preservacao", preservada: "preservacao",
+  evolucao: "evolucao", evoluir: "evolucao", evolutiva: "evolucao",
+  rebranding: "rebranding", rebrand: "rebranding", nova: "rebranding",
+} as const, "evolucao");
 const normNeu = (v: unknown): PaletteSpec["neutro"] | undefined => {
   const k = stripAcc(String(v ?? ""));
   if (k.includes("quent")) return "quente";
@@ -94,12 +102,17 @@ export function buildPalette(spec: PaletteSpec): {
   const inten = normInten(spec.intensidade);
   const est = normEst(spec.estrategia);
   const neutro = normNeu(spec.neutro);
+  const modo = normModo(spec.modo);
   const C = CHROMA[inten];
   // Âncora refinada: croma alinhado à intensidade, luminosidade na
   // faixa de protagonismo — preserva o MATIZ da marca, não o amadorismo.
-  const pL = Math.min(Math.max(aL, SAT_L[inten][0]), SAT_L[inten][1]);
+  // A estratégia afunda/clareia a primária (variação de profundidade,
+  // nunca de matiz) — é o que diferencia "evolução" de "editorial".
+  const estL = est === "profunda" ? -0.12 : est === "clara" ? 0.06 : 0;
+  const pL = Math.min(Math.max(aL + estL, SAT_L[inten][0]), SAT_L[inten][1]);
   const pC = inten === "contida" ? Math.min(aC, C) : Math.max(Math.min(aC * 1.15, C), Math.min(aC, C));
-  const primaria = cromHex(pL, pC, aH);
+  // Preservação = a cor oficial exata é a primária — sem refinamento.
+  const primaria = modo === "preservacao" ? anc : cromHex(pL, pC, aH);
   const cores: Record<string, string> = { primaria };
   const hueDist = (x: number, y: number) => Math.min(Math.abs(x - y), 360 - Math.abs(x - y));
 
@@ -140,7 +153,12 @@ export function buildPalette(spec: PaletteSpec): {
   // Acentos na zona amarela pedem L alta e matiz na janela 70–92° —
   // acima de ~95° (chartreuse/oliva) e abaixo de 0.8 de L viram sujo;
   // a referência usa "dourado solar" #EBC36E (L=0.84, h=85).
-  const acentoH = acHex ? oklch(acHex)[2] : wrap(aH + 195);
+  let acentoH = acHex ? oklch(acHex)[2] : wrap(aH + 195);
+  // Destaque precisa de EIXO DE CONTRASTE: acento a <90° do matiz da
+  // âncora é variação da família, não destaque (o #4D9B49 verde da V21).
+  // A intenção era "ter acento" — a direção estava errada → complemento.
+  const axDist = Math.min(Math.abs(acentoH - aH), 360 - Math.abs(acentoH - aH));
+  if (spec.acento !== null && est !== "monocromatica" && axDist < 90) acentoH = wrap(aH + 195);
   const dourado = acentoH > 50 && acentoH < 120;
   const destL = dourado ? (inten === "contida" ? 0.76 : 0.82)
     : inten === "vibrante" ? 0.62 : 0.65;
@@ -204,22 +222,28 @@ export function materializeProposal(p: Record<string, unknown>, oficiais?: strin
       ?? (p.harmonia as PaletteSpec["estrategia"] | undefined),
     intensidade: p.intensidade as PaletteSpec["intensidade"],
     neutro: p.neutro as PaletteSpec["neutro"],
+    modo: p.modo as PaletteSpec["modo"],
   };
   if (!normHex(spec.ancora)) return { proposta: p, construida: false };
+  const modo = normModo(spec.modo);
+  spec.modo = modo;
   let out_realinhada = "";
   // Guarda de identidade: âncora longe de TODAS as oficiais cromáticas
   // (C>0.03 — branco/preto não são matiz) é reancorada na oficial mais
-  // próxima: a direção criativa fica, a cor volta p/ família da marca.
+  // próxima; dentro da família, o matiz é preso ao oficial exato (mata
+  // o drift teal→verde). Rebranding é livre por decisão declarada.
   const ofs = (oficiais ?? []).map(normHex).filter(Boolean)
     .filter((o) => oklch(o)[1] > 0.03);
-  if (ofs.length) {
+  if (ofs.length && modo !== "rebranding") {
     const aH = oklch(normHex(spec.ancora))[2];
     const dists = ofs.map((o) => Math.min(Math.abs(oklch(o)[2] - aH), 360 - Math.abs(oklch(o)[2] - aH)));
     const minDist = Math.min(...dists);
+    const nearest = ofs[dists.indexOf(minDist)];
     if (minDist > 75) {
-      const nova = ofs[dists.indexOf(minDist)];
-      out_realinhada = `âncora ${spec.ancora} fora da identidade → ${nova}`;
-      spec.ancora = nova;
+      out_realinhada = `âncora ${spec.ancora} fora da identidade → ${nearest}`;
+      spec.ancora = nearest;
+    } else if (normHex(spec.ancora) !== nearest) {
+      spec.ancora = nearest;
     }
   }
   const { cores, auxiliares, funcoes } = buildPalette(spec);

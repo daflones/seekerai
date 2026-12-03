@@ -129,6 +129,38 @@ export function proposalPalette(p: CoresProposta): Record<string, string> {
 /** Garante `selecionada` em cores.propostas e deriva os campos legados
  *  (primaria…texto, auxiliares, combinacoes) da proposta vigente.
  *  Idempotente; kits sem propostas passam intactos. */
+/** Score determinístico para a recomendação automática — fidelidade,
+ *  hierarquia e profundidade medidas na PALETA CONSTRUÍDA. Não conta
+ *  quantidade de cores, não usa a autoavaliação do modelo nem
+ *  proximidade cega de matiz. */
+export function proposalScore(p: Record<string, unknown>): number {
+  const pal = proposalPalette(p as never);
+  const hDist = (a: string, b: string) => {
+    const d = Math.abs(oklch(a)[2] - oklch(b)[2]);
+    return Math.min(d, 360 - d);
+  };
+  const chromatic = [pal.primaria, pal.secundaria, pal.destaque]
+    .filter((h): h is string => !!h && oklch(h)[1] > 0.03);
+  const spread = chromatic.length > 1
+    ? Math.max(...chromatic.map((x, i) => Math.max(...chromatic.slice(i + 1).map((y) => hDist(x, y)))))
+    : 0;
+  let s = 0;
+  // Destaque com eixo próprio (função real) — não variação da família.
+  if (pal.destaque && pal.primaria && hDist(pal.destaque, pal.primaria) >= 60) s += 2;
+  // Profundidade: fundo escuro escuro de fato e claro claro de fato.
+  if (pal.fundo_escuro && relLum(pal.fundo_escuro) < 0.1
+    && pal.fundo_claro && relLum(pal.fundo_claro) > 0.6) s += 1;
+  // Hierarquia de luminosidade entre os dois protagonistas.
+  if (pal.secundaria && pal.primaria
+    && Math.abs(relLum(pal.secundaria) - relLum(pal.primaria)) > 0.15) s += 1;
+  // Monocromia declarada é decisão artística; monocromia acidental
+  // (3+ cromáticas num bando de <90°) é falta de direção.
+  const mono = String(p.estrategia ?? "").includes("mono");
+  if (mono) s += 1;
+  else if (chromatic.length >= 3 && spread < 90) s -= 2;
+  return s;
+}
+
 export function normalizeKitCores(
   cores: Record<string, unknown>,
 ): Record<string, unknown> {

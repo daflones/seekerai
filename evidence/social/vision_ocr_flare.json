@@ -1,0 +1,51 @@
+{
+  "model": "google/gemini-2.5-flash",
+  "cost": 0.0009181,
+  "blocks": [
+    {
+      "text": "SABOR DO MAR",
+      "box_2d": [
+        141,
+        86,
+        237,
+        915
+      ],
+      "role": "title",
+      "color": "#1c3757",
+      "weight": 900,
+      "align": "center",
+      "size_px": 80,
+      "confidence": 0.98
+    },
+    {
+      "text": "Camarões frescos todos os dias",
+      "box_2d": [
+        273,
+        203,
+        319,
+        796
+      ],
+      "role": "subtitle",
+      "color": "#fbf2d3",
+      "weight": 300,
+      "align": "center",
+      "size_px": 39,
+      "confidence": 0.98
+    },
+    {
+      "text": "Quiosque Maré Alta — Praia do Forte",
+      "box_2d": [
+        912,
+        185,
+        960,
+        814
+      ],
+      "role": "foot",
+      "color": "#fbf2d3",
+      "weight": 300,
+      "align": "center",
+      "size_px": 38,
+      "confidence": 0.97
+    }
+  ]
+}

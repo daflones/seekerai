@@ -1,0 +1,18 @@
+fastapi>=0.115
+uvicorn[standard]>=0.30
+python-multipart>=0.0.9
+Pillow>=10
+numpy>=1.26
+opencv-python-headless>=4.9
+
+# OCR — PaddleOCR nativo (preferido) ou RapidOCR ONNX (fallback leve, CPU)
+paddlepaddle>=3.0; platform_machine != "arm64"
+paddleocr>=3.0; platform_machine != "arm64"
+rapidocr-onnxruntime>=1.3
+
+# Inpainting — LaMa via simple-lama-inpainting (CPU ok, GPU melhor)
+torch>=2.2
+simple-lama-inpainting>=0.2.1
+
+# Modo completo — Qwen-Image-Layered (GPU, CUDA >= 20GB VRAM bf16)
+# Instalados sob demanda: diffusers>=0.35 transformers>=4.51.3 accelerate safetensors

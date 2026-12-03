@@ -353,4 +353,61 @@ describe("buildPalette — identidade e dedup de eixos", () => {
     // auxiliar areia presente nos neutros quentes
     expect(auxiliares.length).toBeGreaterThanOrEqual(3);
   });
+  it("acento na mesma família da âncora vira eixo de contraste (o #4D9B49 da V21)", async () => {
+    const { buildPalette } = await import("./color-builder");
+    const { oklch } = await import("./color-kit");
+    const { cores } = buildPalette({
+      ancora: "#1abc9c", acento: "#32CD32", // verde-limão a ~70° do teal
+      estrategia: "profunda", intensidade: "vibrante", neutro: "cromatico",
+    });
+    const aH = oklch(cores.primaria)[2];
+    const d = Math.abs(oklch(cores.destaque)[2] - aH);
+    expect(Math.min(d, 360 - d)).toBeGreaterThanOrEqual(90);
+  });
+  it("modo preservacao mantém a cor oficial exata como primária", async () => {
+    const { buildPalette } = await import("./color-builder");
+    const { cores } = buildPalette({
+      ancora: "#009f9d", estrategia: "analoga", intensidade: "vibrante",
+      modo: "preservacao",
+    });
+    expect(cores.primaria).toBe("#009f9d");
+  });
+  it("modo rebranding libera âncora fora da identidade (sem realinhada)", async () => {
+    const { materializeProposal } = await import("./color-builder");
+    const { oklch } = await import("./color-kit");
+    const { proposta } = materializeProposal(
+      { ancora: "#c0392b", estrategia: "analoga", modo: "rebranding" },
+      ["#00b2a9"],
+    );
+    expect(proposta.realinhada).toBeUndefined();
+    const pH = oklch((proposta.cores as Record<string, string>).primaria)[2];
+    // primária no matiz do vermelho pedido (~30°), longe do teal oficial (~190°)
+    const dTeal = Math.abs(pH - oklch("#00b2a9")[2]);
+    expect(Math.min(dTeal, 360 - dTeal)).toBeGreaterThan(75);
+    expect(pH).toBeLessThan(80);
+  });
+  it("materializeProposal prende âncora próxima ao matiz oficial exato", async () => {
+    const { materializeProposal } = await import("./color-builder");
+    const { oklch } = await import("./color-kit");
+    // âncora teal-esverdeada dentro da janela → snap p/ oficial exato
+    const { proposta } = materializeProposal(
+      { ancora: "#00ac88", estrategia: "analoga" }, ["#00b2a9"],
+    );
+    const pH = oklch((proposta.cores as Record<string, string>).primaria)[2];
+    const oH = oklch("#00b2a9")[2];
+    const d = Math.abs(pH - oH);
+    expect(Math.min(d, 360 - d)).toBeLessThan(20);
+  });
+  it("proposalScore penaliza paleta all-green (V21) e premia eixo de acento", async () => {
+    const { proposalScore } = await import("./color-kit");
+    const allGreen = { cores: {
+      primaria: "#00AC88", secundaria: "#567B70", destaque: "#4D9B49",
+      fundo_claro: "#DDF0EA", fundo_escuro: "#003526", texto: "#00261E",
+    }, estrategia: "analoga" };
+    const comEixo = { cores: {
+      primaria: "#33a88d", secundaria: "#007279", destaque: "#f1b872",
+      fundo_claro: "#fbe7d7", fundo_escuro: "#003227", texto: "#0c241e",
+    }, estrategia: "complementar" };
+    expect(proposalScore(comEixo)).toBeGreaterThan(proposalScore(allGreen));
+  });
 });

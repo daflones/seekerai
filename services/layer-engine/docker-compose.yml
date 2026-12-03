@@ -1,0 +1,19 @@
+services:
+  layer-engine:
+    build:
+      context: .
+      target: light          # trocar para "full" num host com GPU NVIDIA
+    ports:
+      - "8200:8200"
+    environment:
+      LAYER_ENGINE_TOKEN: ${LAYER_ENGINE_TOKEN:-}
+      LAYER_ENGINE_JOBS: /srv/jobs
+      HF_HOME: /srv/.cache/huggingface
+    volumes:
+      - layer-jobs:/srv/jobs
+      - layer-models:/srv/.cache/huggingface
+    restart: unless-stopped
+
+volumes:
+  layer-jobs:
+  layer-models:
