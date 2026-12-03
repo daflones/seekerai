@@ -550,13 +550,17 @@ export async function runBrandKitJob(jobId: string): Promise<void> {
       if (!oficiais.length) oficiais = ids.map((c) => String(c?.cor ?? ""));
       kc.propostas = (kc.propostas as Record<string, unknown>[])
         .map((pp) => materializeProposal(pp, oficiais).proposta);
+      const reanc = (kc.propostas as Record<string, unknown>[])
+        .map((pp, i) => pp?.realinhada ? `proposta ${i}: ${String(pp.realinhada)}` : "")
+        .filter(Boolean).join("; ");
+      if (reanc) recomFix = (recomFix ? recomFix + "; " : "") + reanc;
       // Recomendada nunca aponta p/ proposta desalinhada da identidade.
       const props2 = kc.propostas as Record<string, unknown>[];
       const recI = Number(kc.recomendada);
       if (oficiais.length && (!Number.isInteger(recI) || recI < 0 || recI >= props2.length || props2[recI]?.desalinhada)) {
         const first = props2.findIndex((x) => !x.desalinhada);
         if (first >= 0 && first !== recI) {
-          recomFix = `recomendada ${recI} desalinhada da identidade → ${first}`;
+          recomFix = (recomFix ? recomFix + "; " : "") + `recomendada ${recI} desalinhada da identidade → ${first}`;
           kc.recomendada = first;
         }
       }
@@ -719,6 +723,10 @@ export async function runColorJob(jobId: string): Promise<void> {
       if (!oficiais.length) oficiais = ids.map((c) => String(c?.cor ?? ""));
       base.propostas = (base.propostas as Record<string, unknown>[])
         .map((pp) => materializeProposal(pp, oficiais).proposta);
+      const reanc = (base.propostas as Record<string, unknown>[])
+        .map((pp, i) => pp?.realinhada ? `proposta ${i}: ${String(pp.realinhada)}` : "")
+        .filter(Boolean).join("; ");
+      if (reanc) recomFixAlt = (recomFixAlt ? recomFixAlt + "; " : "") + reanc;
       const props2 = base.propostas as Record<string, unknown>[];
       const recI = Number(base.recomendada);
       if (oficiais.length && (!Number.isInteger(recI) || recI < 0 || recI >= props2.length || props2[recI]?.desalinhada)) {

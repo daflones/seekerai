@@ -291,16 +291,21 @@ describe("buildPalette — builder OKLCH (intenção → HEX)", () => {
 });
 
 describe("buildPalette — identidade e dedup de eixos", () => {
-  it("âncora >75° de todas as oficiais → proposta desalinhada", async () => {
+  it("âncora >75° de todas as oficiais CROMÁTICAS → reancora na oficial", async () => {
     const { materializeProposal } = await import("./color-builder");
-    const oficiais = ["#00b2a9", "#06776a", "#169887"]; // teals do Dumare
+    const { oklch } = await import("./color-kit");
+    const oficiais = ["#00b2a9", "#ffffff", "#000000"]; // V13 real: só teal é matiz
     const ok = materializeProposal({ nome: "fiel", ancora: "#00b2a9" }, oficiais);
-    expect(ok.proposta.desalinhada).toBeUndefined();
-    const ocra = materializeProposal({ nome: "terrosa", ancora: "#c4b049" }, oficiais);
-    expect(ocra.proposta.desalinhada).toBeTruthy();
-    // sem oficiais → liberdade total
-    const livre = materializeProposal({ nome: "x", ancora: "#c4b049" }, []);
-    expect(livre.proposta.desalinhada).toBeUndefined();
+    expect(ok.proposta.realinhada).toBeUndefined();
+    // branco/preto acromáticos NÃO salvam uma âncora vermelha do realinhamento
+    const vermelha = materializeProposal({ nome: "porto", ancora: "#f25454" }, oficiais);
+    expect(vermelha.proposta.realinhada).toBeTruthy();
+    // paleta reconstruída na família teal — nunca rosa
+    const ph = oklch((vermelha.proposta.cores as Record<string, string>).primaria)[2];
+    expect(ph).toBeGreaterThan(160); expect(ph).toBeLessThan(230);
+    // sem oficiais cromáticas → liberdade total
+    const livre = materializeProposal({ nome: "x", ancora: "#f25454" }, ["#ffffff", "#000000"]);
+    expect(livre.proposta.realinhada).toBeUndefined();
   });
   it("acento e secundária no mesmo eixo → secundária desce p/ neutro", async () => {
     const { buildPalette } = await import("./color-builder");

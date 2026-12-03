@@ -155,21 +155,26 @@ export function materializeProposal(p: Record<string, unknown>, oficiais?: strin
     neutro: p.neutro as PaletteSpec["neutro"],
   };
   if (!normHex(spec.ancora)) return { proposta: p, construida: false };
+  let out_realinhada = "";
+  // Guarda de identidade: âncora longe de TODAS as oficiais cromáticas
+  // (C>0.03 — branco/preto não são matiz) é reancorada na oficial mais
+  // próxima: a direção criativa fica, a cor volta p/ família da marca.
+  const ofs = (oficiais ?? []).map(normHex).filter(Boolean)
+    .filter((o) => oklch(o)[1] > 0.03);
+  if (ofs.length) {
+    const aH = oklch(normHex(spec.ancora))[2];
+    const dists = ofs.map((o) => Math.min(Math.abs(oklch(o)[2] - aH), 360 - Math.abs(oklch(o)[2] - aH)));
+    const minDist = Math.min(...dists);
+    if (minDist > 75) {
+      const nova = ofs[dists.indexOf(minDist)];
+      out_realinhada = `âncora ${spec.ancora} fora da identidade → ${nova}`;
+      spec.ancora = nova;
+    }
+  }
   const { cores, auxiliares, funcoes } = buildPalette(spec);
   const out: Record<string, unknown> = { ...p, cores, auxiliares, funcoes,
     _builder: { ancora: spec.ancora, estrategia: estOr(spec.estrategia), intensidade: intOr(spec.intensidade) } };
-  // Guarda de identidade: com cores oficiais identificadas, âncora que
-  // desvia >75° de matiz de TODAS elas = direção fora da marca — a
-  // proposta não pode ser recomendada automaticamente.
-  const ofs = (oficiais ?? []).map(normHex).filter(Boolean);
-  if (ofs.length) {
-    const aH = oklch(normHex(spec.ancora))[2];
-    const minDist = Math.min(...ofs.map((o) => {
-      const oH = oklch(o)[2];
-      return Math.min(Math.abs(oH - aH), 360 - Math.abs(oH - aH));
-    }));
-    if (minDist > 75) out.desalinhada = `âncora fora da identidade (${Math.round(minDist)}° do matiz oficial)`;
-  }
+  if (out_realinhada) out.realinhada = out_realinhada;
   return { proposta: out, construida: true };
 }
 const estOr = (e: PaletteSpec["estrategia"]) => e ?? "analoga";
