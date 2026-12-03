@@ -4,7 +4,7 @@ begin;
 -- 0 = desligado. Editável pelo admin no financeiro; aplica só para quem
 -- ainda não tem nenhum pagamento confirmado.
 insert into public.app_settings (key, value)
-  values ('first_purchase_discount_pct', '20'::jsonb)
+  values ('first_purchase_discount_pct', '0'::jsonb)
   on conflict (key) do nothing;
 
 -- Libera a nova chave no configure_app_setting.
