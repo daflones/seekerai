@@ -10,6 +10,7 @@ import { getMessages, type Messages } from "@/lib/i18n/messages";
 import type { Locale } from "@/lib/i18n/shared";
 import { BusinessToolsPreview } from "./business-tools-preview";
 import { FancySelect } from "./fancy-select";
+import { selectDemoResults } from "@/lib/demo-results";
 
 // Shape sanitizado que a rota /api/demo/search devolve — contatos
 // sempre mascarados, sem URLs de site/maps.
@@ -34,10 +35,11 @@ const domainPreview = (nome: string | null, isBrazil: boolean) => {
   return `${slug || "seu-negocio"}.${isBrazil ? "com.br" : "com"}`;
 };
 
-export function ProductDemo({ full = false, loc, t }: {
+export function ProductDemo({ full = false, loc, t, compactLabels }: {
   full?: boolean;
   loc?: Locale;
   t?: Messages["demo"];
+  compactLabels?: { more: string; less: string };
 }) {
   const locale: Locale = useMemo(
     () => loc ?? { lang: "pt", region: "BR", currency: "brl", isBrazil: true },
@@ -65,13 +67,13 @@ export function ProductDemo({ full = false, loc, t }: {
   const [saved, setSaved] = useState<string[]>([]);
   const [savedOnly, setSavedOnly] = useState(false);
   const [sort, setSort] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const [active, setActive] = useState<DemoResult | null>(null);
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState(false);
 
   const canonicalNiche = (label: string) =>
     nGroups.flatMap((g) => g.options).find((o) => o.label === label)?.canonical ?? label;
-  const leadKey = (l: DemoResult, i: number) => `${l.nome ?? i}-${l.bairro ?? ""}-${i}`;
   const serviceLabel = (id: string) => {
     const s = services.find((item) => item.id === id);
     return s ? serviceName(s.id, s.label, lang) : id;
@@ -92,8 +94,8 @@ export function ProductDemo({ full = false, loc, t }: {
     return () => { dead = true; };
   }, []);
 
-  const filtered = (leads ?? []).filter((l, i) => !savedOnly || saved.includes(leadKey(l, i)));
-  if (sort) [...filtered].reverse();
+  const filtered = selectDemoResults(leads ?? [], saved, savedOnly, sort);
+  const visible = compactLabels && !expanded ? filtered.slice(0, 3) : filtered;
   const message = active
     ? tt.msg.replace("{name}", active.nome ?? "").replace("{service}", serviceLabel(query.service).toLowerCase())
     : "";
@@ -119,7 +121,7 @@ export function ProductDemo({ full = false, loc, t }: {
     setQuery({ service, niche, city });
     setLeads(Array.isArray(data.leads) ? data.leads : []);
     if (data.site?.slug) setSite(data.site);
-    setSearched(true); setSaved([]); setSavedOnly(false);
+    setSearched(true); setSaved([]); setSavedOnly(false); setExpanded(false);
     if (typeof data.restante === "number") {
       setRestante(data.restante);
       if (data.restante === 0) setTimeout(() => setUpsell(true), 1800);
@@ -141,7 +143,7 @@ export function ProductDemo({ full = false, loc, t }: {
       : "—";
 
   return (
-    <div className={`product-window${full ? " product-full" : ""}`}>
+    <div className={`product-window${full ? " product-full" : ""}${compactLabels ? " product-compact" : ""}`}>
       <div className="window-chrome">
         <div className="window-dots" aria-hidden="true"><i /><i /><i /></div>
         <span><span className="chrome-lock">◇</span> {tt.chrome}</span>
@@ -183,12 +185,11 @@ export function ProductDemo({ full = false, loc, t }: {
           {error && <p className="auth-error" role="alert">{error}</p>}
           <div className="results-toolbar">
             <span aria-live="polite"><strong>{filtered.length} {tt.opportunities}</strong><span className="result-location"> {tt.inCity} {searched ? query.city : city}</span></span>
-            <div><button aria-pressed={savedOnly} onClick={() => setSavedOnly(!savedOnly)}><ListFilter size={13} />{savedOnly ? tt.allBtn : tt.savedBtn}</button><button aria-label={tt.sortAria} onClick={() => setSort(!sort)}><ArrowDownUp size={13} /><span>Score</span></button><LayoutGrid size={14} className="grid-icon" /></div>
+            <div><button aria-pressed={savedOnly} onClick={() => setSavedOnly(!savedOnly)}><ListFilter size={13} />{savedOnly ? tt.allBtn : tt.savedBtn}</button><button aria-label={tt.sortAria} aria-pressed={sort} onClick={() => setSort(!sort)}><ArrowDownUp size={13} /><span>Score</span></button><LayoutGrid size={14} className="grid-icon" /></div>
           </div>
           <div className={`lead-grid${loading ? " is-loading" : ""}`} aria-busy={loading}>
             {loading && <div className="demo-loading"><Loader2 size={20} className="spin" /><span>{tt.loadingReal}</span></div>}
-            {!loading && filtered.map((lead, i) => {
-              const key = leadKey(lead, i);
+            {!loading && visible.map(({ lead, index: i, key }) => {
               return (
                 <article className="lead-card" key={key}>
                   {lead.foto && (
@@ -216,6 +217,7 @@ export function ProductDemo({ full = false, loc, t }: {
               <div className="empty-state"><Radar size={24} /><strong>{tt.loadingReal}</strong></div>
             )}
           </div>
+          {compactLabels && filtered.length > 3 && !loading && <div className="lp-demo-expand"><button type="button" className="button button-glass" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>{expanded ? compactLabels.less : compactLabels.more}<span>{expanded ? "−" : `+${filtered.length - 3}`}</span></button></div>}
           <div className="product-footnote"><span><span className="status-dot" /> {tt.footnote}</span><span>{tt.demoMode}</span></div>
         </div>
       </div>

@@ -1,15 +1,14 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { Fragment, type CSSProperties, type ReactNode } from "react";
-import { ArrowRight, ArrowUpRight, Bookmark, Check, ChevronDown, Globe, MessageCircle, Play, ShieldCheck, Sparkles, Timer } from "lucide-react";
+import { ArrowUpRight, Check, ChevronDown, Play, ShieldCheck, Timer } from "lucide-react";
 import { Brand } from "@/components/brand";
 import { Navigation } from "@/components/navigation";
 import { Pricing } from "@/components/pricing";
 import { ProductDemo } from "@/components/product-demo";
 import { publicPlanCards } from "@/lib/plans/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import { contentFor, formatPlanPrice } from "@/lib/plans/model";
-import { planText } from "@/lib/catalog-i18n";
+import { formatPlanPrice } from "@/lib/plans/model";
 import { formatMoney, planIntlCents } from "@/lib/i18n/shared";
 import { getLocale, getTheme } from "@/lib/i18n";
 import { getMessages } from "@/lib/i18n/messages";
@@ -18,6 +17,7 @@ import { verifiedSession } from "@/lib/auth/session";
 import { redirect } from "next/navigation";
 import { LandingCopilot, LandingHeroVisual, LandingJourney, LandingNiches } from "@/components/landing-experience";
 import { HeroAccentMorph } from "@/components/hero-accent-morph";
+import { LandingTools } from "@/components/landing-tools";
 import { LandingShowcase, LandingVideo } from "@/components/landing-media";
 import { LandingBuilderBridge } from "@/components/landing-builder-bridge";
 import { getLandingMessages } from "@/lib/i18n/landing-messages";
@@ -26,6 +26,7 @@ import { videoSource } from "@/lib/landing-content";
 import { LANDING_LANGS, landingOrder, ovHasPositioned, ovProps, ovText, type LandingBlock, type LandingOverrides } from "@/lib/landing-overrides";
 import type { Lang } from "@/lib/i18n/shared";
 import "./landing-ui.css";
+import "./landing-refinements.css";
 
 export const dynamic = "force-dynamic";
 
@@ -205,19 +206,11 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ b
 
     demo: (
       <section id="demonstracao" className="lp-section lp-search-section" {...P("sec:demo")}>
-        <div className="container"><div className="lp-heading"><span className="eyebrow" {...P("demo.eyebrow")}>{T("demo.eyebrow", h.feyebrow)}</span><h2 {...P("demo.title")}>{T("demo.title", l.searchTitle)}</h2><p {...P("demo.desc")}>{T("demo.desc", l.searchDescription)}</p></div><ProductDemo loc={loc} t={t.demo} /></div>
+        <div className="container"><div className="lp-heading"><span className="eyebrow" {...P("demo.eyebrow")}>{T("demo.eyebrow", h.feyebrow)}</span><h2 {...P("demo.title")}>{T("demo.title", l.searchTitle)}</h2><p {...P("demo.desc")}>{T("demo.desc", l.searchDescription)}</p></div><ProductDemo key={`${loc.lang}-${loc.region}`} loc={loc} t={t.demo} compactLabels={{ more: l.searchMore, less: l.searchLess }} /></div>
       </section>
     ),
 
-    tools: (
-      <section id="recursos" className="lp-section lp-tools-section" {...P("sec:tools")}><div className="container">
-        <div className="lp-heading"><span className="eyebrow" {...P("tools.kicker")}>{T("tools.kicker", l.tools.kicker)}</span><h2 {...P("tools.title")}>{T("tools.title", l.tools.title)}</h2></div>
-        <div className="lp-tools-grid">{l.tools.items.map(([title, description], i) => {
-          const Icon = [Globe, MessageCircle, Bookmark, Sparkles][i];
-          return <article key={title}><span className="lp-big-icon"><Icon size={24} /></span><h3 {...P(`tools.card${i}.title`)}>{T(`tools.card${i}.title`, title)}</h3><p {...P(`tools.card${i}.desc`)}>{T(`tools.card${i}.desc`, description)}</p></article>;
-        })}</div><p className="lp-small-note" {...P("tools.note")}>{T("tools.note", l.tools.note)}</p>
-      </div></section>
-    ),
+    tools: <LandingTools t={l} {...ovPropsBag} />,
 
     pricing: SHOW_LANDING_PRICES && pricing.plans.length === 0 ? null : <div {...P("sec:pricing")} className="container">{SHOW_LANDING_PRICES
       ? <Pricing plans={pricing.plans} source={pricing.source} locale={loc} t={t.pricing} discountPct={discountPct} />
@@ -236,29 +229,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ b
         <h2><span {...P("final.title")}>{T("final.title", l.closeTitle)}</span><br /><span className="gradient-text" {...P("final.accent")}>{T("final.accent", l.closeAccent)}</span></h2>
         <p {...P("final.desc")}>{T("final.desc", l.closeDescription)}</p>
         <ul className="cta-benefits"><li><Check size={13} /><span {...P("final.b0")}>{T("final.b0", h.re2)}</span></li><li><Check size={13} /><span {...P("final.b1")}>{T("final.b1", h.re3)}</span></li></ul>
-        {SHOW_LANDING_PRICES && pricing.plans.length > 0
-          ? <div className="cta-plans">{pricing.plans.map((plan) => {
-              const content = contentFor(plan, loc.lang);
-              const pt = (s: string) => planText(s, loc.lang);
-              return (
-              <Link key={plan.slug} href={`/cadastro?plano=${plan.slug}`}
-                className={`cta-plan${plan.featured ? " is-featured" : ""}`}>
-                <strong>{pt(plan.name)}</strong>
-                {content.description && <span className="cta-plan-desc">{pt(content.description)}</span>}
-                <span className="cta-plan-price">
-                  {plan.priceCents > 0 && discountPct > 0 &&
-                    <s className="cta-plan-was">{loc.isBrazil
-                      ? `R$ ${formatPlanPrice(plan.priceCents)}`
-                      : formatMoney(planIntlCents(plan, loc.currency) ?? 0, loc.currency, loc.lang)}</s>}
-                  {loc.isBrazil
-                    ? <>R$ {formatPlanPrice(disc(plan.priceCents))}</>
-                    : formatMoney(disc(planIntlCents(plan, loc.currency) ?? 0), loc.currency, loc.lang)}
-                  <small>{t.pricing.perMonth}</small>
-                </span>
-                <em>{pt(content.cta)} <ArrowUpRight size={13} /></em>
-              </Link>);
-            })}</div>
-          : <Link href="/cadastro" className="button button-primary"><span {...P("final.cta")}>{T("final.cta", h.ctab)}</span> <ArrowUpRight size={17} /></Link>}
+        <div className="lp-close-actions"><Link href="/cadastro" className="button button-primary"><span {...P("final.cta")}>{T("final.cta", l.primaryCta)}</span></Link>{showPlans && <a href="#planos" className="button button-glass">{l.plansCta}</a>}</div>
         <span className="cta-speed"><Timer size={14} /><span {...P("final.speed")}>{T("final.speed", l.closeSpeed)}</span></span>
         <span className="final-note" {...P("final.note")}>{T("final.note", h.ctanote)}</span>
         <span className="cta-wordmark" aria-hidden="true" {...P("final.wordmark")}>{T("final.wordmark", "seekerai.")}</span>
@@ -281,7 +252,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ b
         productLinks={[[l.navSites, "#sites-ia"], [l.navMessages, "#abordagens"]]} />
       <main id="conteudo" className="landing-v2">{ordered}</main>
       <footer className="footer" {...P("sec:footer")}><div className="container"><div className="footer-top"><div><Brand /><p><span {...P("foot.slogan1")}>{T("foot.slogan1", h.footSlogan1)}</span><br /><span {...P("foot.slogan2")}>{T("foot.slogan2", h.footSlogan2)}</span></p></div><div className="footer-links"><a href="#como-funciona" {...P("foot.how")}>{T("foot.how", h.footHow)}</a>{(SHOW_LANDING_PRICES ? pricing.plans.length > 0 : true) && <a href="#planos" {...P("foot.plans")}>{T("foot.plans", h.footPlans)}</a>}<Link href="/explorar" {...P("foot.demo")}>{T("foot.demo", h.footDemo)} <ArrowUpRight size={12} /></Link></div><div className="footer-links"><Link href="/termos" {...P("foot.terms")}>{T("foot.terms", h.footTerms)}</Link><Link href="/privacidade" {...P("foot.privacy")}>{T("foot.privacy", h.footPrivacy)}</Link><Link href="/cadastro" {...P("foot.early")}>{T("foot.early", h.footEarly)}</Link></div></div><div className="footer-bottom"><span>© {new Date().getFullYear()} SeekerAi. <span {...P("foot.copy")}>{T("foot.copy", h.footCopy)}</span></span><LocaleSwitcher current={loc} /><span><span className="status-dot" /><span {...P("foot.building")}>{T("foot.building", h.footBuilding)}</span></span></div></div></footer>
-      <div className="mobile-sticky-cta" {...P("sec:sticky")}><Link href="/cadastro" className="button button-primary"><span {...P("sticky.cta")}>{T("sticky.cta", l.primaryCta)}</span> <ArrowRight size={16} /></Link></div>
+      <div className="mobile-sticky-cta" {...P("sec:sticky")}><Link href="/cadastro" className="button button-primary"><span {...P("sticky.cta")}>{T("sticky.cta", l.primaryCta)}</span></Link></div>
       {builder && <LandingBuilderBridge lang={lang} />}
     </>
   );

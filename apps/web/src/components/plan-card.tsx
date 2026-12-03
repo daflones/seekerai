@@ -47,6 +47,7 @@ export function PlanCardView({
   const disc = (cents: number) =>
     showDisc ? Math.max(100, Math.round(cents * (100 - discountPct) / 100)) : cents;
   return <article className={`plan-card plan-theme-${content.theme}${plan.featured ? " plan-featured" : ""}`}>
+    <div className="plan-card-intro">
     {content.badge && <span className="plan-tag"><BadgeIcon size={11} />{L(content.badge)}</span>}
     <div className="plan-title-row"><h3>{L(plan.name)}</h3>{plan.featured && <span className="plan-orbit-dot" aria-hidden="true" />}</div>
     {isIntl
@@ -60,6 +61,7 @@ export function PlanCardView({
     {billedCaption && <span className="plan-billed-note">{billedCaption}</span>}
     <p className="plan-description">{L(content.description)}</p>
     <span className="plan-divider" />
+    </div>
     <ul>{content.features.filter((feature) => feature.visible).map((feature) => {
       const Icon = featureIcons[feature.icon];
       return <li key={feature.id} className={feature.highlight ? "plan-benefit-highlight" : ""}><span className="plan-benefit-icon"><Icon size={13} /></span><span>{L(feature.text)}</span></li>;

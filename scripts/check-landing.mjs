@@ -45,7 +45,7 @@ try {
         assert.equal(await page.locator(".lp-niche-controls button").nth(i).getAttribute("aria-pressed"), "true");
         // Nicho com site real publicado renderiza iframe; sem exemplo real,
         // cai na composição ilustrativa (SVG).
-        const live = await page.locator(".lp-niche-browser .lp-niche-live iframe").count();
+        const live = await page.locator(".lp-niche-device .lp-niche-live iframe").count();
         const mock = await page.locator(".lp-niche-browser .lp-site-nav strong").count();
         assert.equal(live + mock, 1, `${lang}/${theme}/niche-${i}: preview`);
         if (mock) {

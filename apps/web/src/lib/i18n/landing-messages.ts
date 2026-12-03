@@ -6,8 +6,8 @@ const pt = {
   heroKicker: "PROSPECÇÃO + CRIAÇÃO + VENDAS",
   heroTitle: "Não chegue só com uma proposta.",
   heroAccent: "Chegue com o site pronto.", heroAccentPre: "Chegue com", heroAccents: ["o site pronto.", "a ideia pronta.", "o link na mão."],
-  heroDescription: "Encontre o negócio certo, crie uma prévia de site com IA e apresente com uma mensagem feita para aquele cliente. Tudo no mesmo fluxo.",
-  primaryCta: "Criar minha primeira oportunidade",
+  heroDescription: "Encontre negócios que precisam de um site, crie uma prévia com IA e envie uma apresentação feita para cada cliente. Da prospecção à negociação, em uma só plataforma.",
+  primaryCta: "Criar meu primeiro site",
   previewCta: "Ver como funciona",
   heroNote: "Você revisa, personaliza e decide quando enviar.",
   heroSpeed: "Da busca à proposta pronta para apresentar: minutos, não semanas.",
@@ -17,11 +17,14 @@ const pt = {
   personalized: "Abordagem com contexto", heroMessage: "Olá! Preparei uma prévia de site para o {name} — uma ideia para apresentar os serviços e facilitar o contato com os clientes. Posso te mostrar?",
   navSites: "Sites com IA",
   navMessages: "Abordagens",
+  plansCta: "Comparar planos",
+  searchMore: "Ver todas as oportunidades",
+  searchLess: "Mostrar menos",
   flow: {
     kicker: "MENOS FERRAMENTAS ABERTAS. MAIS AÇÃO.",
-    title: "Uma oportunidade. Quatro passos para ir além.",
+    title: "Encontre o cliente. Mostre o que você pode criar.",
     description: "Da descoberta à conversa: veja como as peças se conectam. Selecione uma etapa.",
-    total: "Do cadastro à primeira proposta apresentada: cerca de 10 minutos.",
+    total: "Um fluxo para encontrar, criar, apresentar e negociar.",
     steps: [
       { title: "Encontre", time: "≈ 2 min", body: "Busque negócios pelo nicho e pela região. Analise a presença digital e escolha onde seu serviço pode fazer diferença.", detail: "Um lead com contexto, não só um telefone." },
       { title: "Crie", time: "≈ 3 min", body: "Gere a primeira versão do site com IA usando o contexto do estabelecimento. Revise o conteúdo e ajuste o visual no editor.", detail: "Uma ideia que o cliente consegue enxergar." },
@@ -33,7 +36,7 @@ const pt = {
     kicker: "DO “EU FAÇO SITES” AO “FIZ ESTA IDEIA PARA VOCÊ”",
     title: "Cada negócio merece uma apresentação própria.",
     description: "Uma barbearia não vende como uma clínica. A IA monta a versão certa para cada nicho — com os dados reais do negócio, do Google Maps ao Instagram.",
-    aiTitle: "A IA monta tudo para você", aiSources: ["Dados do Google Maps", "Avaliações e nota real", "Fotos e vídeos do Instagram", "Horários e contato"],
+    aiTitle: "Uma primeira versão com os dados do negócio", aiSources: ["Dados do Google Maps", "Avaliações e nota real", "Fotos e vídeos do Instagram", "Horários e contato"],
     select: "Escolha um nicho", features: "O que valorizar neste site", note: "Sites reais publicados quando o nicho já tem exemplo na plataforma; composição ilustrativa nos demais. A IA cria a versão do seu lead.",
     niches: [
       { name: "Barbearias", brand: "HORIZONTE", headline: "Seu estilo.\nSeu momento.", tagline: "Cuidado nos detalhes, do primeiro atendimento ao último acabamento.", cta: "Conheça os serviços", features: ["Serviços em destaque", "Identidade marcante", "Contato fácil"], message: "Olá! Vi a presença da Horizonte e preparei uma ideia de site para apresentar os cortes e facilitar o contato de quem quer agendar. Posso te mostrar a prévia?" },
@@ -44,8 +47,8 @@ const pt = {
   },
   outreach: {
     kicker: "UMA MENSAGEM QUE TEM MOTIVO PARA EXISTIR",
-    title: "Não venda uma promessa. Mostre uma possibilidade.",
-    description: "O site torna sua proposta concreta. A abordagem conecta essa ideia ao que o negócio precisa — sem parecer uma mensagem enviada para todo mundo.",
+    title: "Uma abordagem que já tem algo para mostrar.",
+    description: "Apresente a prévia junto de uma mensagem que explique como o site pode ajudar aquele negócio. Você revisa o texto e decide quando iniciar a conversa.",
     genericLabel: "Sem contexto", generic: "Olá, faço sites. Você tem interesse?",
     personalLabel: "Com contexto e uma ideia para mostrar",
     points: ["Comece por uma observação relevante", "Explique o benefício para aquele negócio", "Convide a pessoa a ver a prévia"],
@@ -53,8 +56,8 @@ const pt = {
   },
   copilot: {
     kicker: "NÃO PRECISA IMPROVISAR SOZINHO",
-    title: "A conversa continuou. Seu copiloto também.",
-    description: "Pergunte sobre aquele lead, prepare a próxima mensagem ou peça ajuda com uma objeção. O assistente por texto considera os dados e o contexto enviados na conversa.",
+    title: "Saiba como continuar a conversa.",
+    description: "O cliente achou caro? Já tem Instagram? Use o contexto da oportunidade para preparar respostas e próximos contatos com o copiloto de IA.",
     context: "CONTEXTO DO LEAD", assistant: "Copiloto SeekerAi", choose: "Experimente uma pergunta", note: "Respostas ilustrativas. No app, o copiloto responde com IA ao contexto do lead. Nenhuma ferramenta garante o fechamento.",
     examples: [
       { prompt: "Ele achou caro. O que respondo?", answer: "Antes de baixar o preço, descubra a prioridade. Você pode perguntar: “O que seria mais importante resolver primeiro: apresentar melhor seus serviços ou facilitar o contato? Podemos ajustar o escopo a isso.”" },
@@ -74,12 +77,12 @@ const pt = {
     play: "Assistir à demonstração", note: "O vídeo só carrega quando você dá play.", error: "Não foi possível reproduzir. Abra o vídeo em uma nova aba.", open: "Abrir vídeo",
   },
   tools: {
-    kicker: "NÃO É SÓ UM BUSCADOR", title: "Seu trabalho inteiro ganha companhia.",
+    kicker: "SEU FLUXO, NO MESMO LUGAR", title: "Do primeiro contato ao projeto que você entrega.",
     items: [
-      ["Sites editáveis", "Crie, revise e personalize a apresentação antes de compartilhar."],
-      ["Abordagens e estratégia", "Prepare mensagens, argumentos e próximos passos para cada lead."],
-      ["CRM e organização", "Guarde o contexto e acompanhe as oportunidades sem perder o fio da conversa."],
-      ["Estúdio criativo", "Explore recursos de criação de imagens e projetos para complementar sua oferta."],
+      ["Crie. Ajuste. Apresente.", "Gere o site com IA e refine textos, imagens e aparência antes de mostrar ao cliente."],
+      ["Cada contato tem um contexto", "Prepare a abordagem e os argumentos a partir das informações de cada negócio."],
+      ["Nenhuma conversa perdida", "Salve oportunidades e acompanhe seus próximos contatos no CRM."],
+      ["Mais possibilidades para sua oferta", "Crie imagens e explore recursos criativos para complementar o site e a apresentação."],
     ],
     note: "Recursos e consumo de créditos variam conforme o plano e a ação escolhida.",
   },
@@ -91,10 +94,10 @@ const pt = {
   ],
   closeTitle: "Seu próximo cliente pode",
   closeAccent: "ver a ideia, não só imaginar.",
-  closeDescription: "Encontre uma oportunidade. Crie algo para mostrar. Comece uma conversa melhor.",
-  closeSpeed: "Faça sua primeira venda hoje — a proposta fica pronta em minutos.",
-  searchTitle: "Comece pelo negócio certo.",
-  searchDescription: "A busca é o primeiro passo. O que você cria e apresenta depois é o que dá força à sua oferta.",
+  closeDescription: "Comece com um negócio, uma ideia de site e uma apresentação que o cliente consegue visualizar.",
+  closeSpeed: "Seu próximo passo: criar uma prévia para apresentar.",
+  searchTitle: "Encontre negócios para apresentar seu trabalho.",
+  searchDescription: "Escolha o serviço, o tipo de negócio e a região. Explore as oportunidades e veja onde sua oferta pode fazer diferença.",
 };
 
 export type LandingMessages = typeof pt;
@@ -104,10 +107,11 @@ const en: LandingMessages = {
   metaDescription: "From lead to proposal in minutes: find businesses, create websites with AI, write tailored outreach and get a copilot to help move the conversation forward.",
   heroKicker: "PROSPECTING + CREATION + SALES", heroTitle: "Don't just bring a proposal.", heroAccent: "Arrive with the site ready.", heroAccentPre: "Arrive with the", heroAccents: ["site ready.", "demo ready.", "link in hand."],
   heroDescription: "Find the right business, create an AI website preview and introduce it with a message written for that client. One connected workflow.",
-  primaryCta: "Create my first opportunity", previewCta: "See how it works", heroNote: "You review, personalize and decide when to send.",
+  primaryCta: "Create my first website", previewCta: "See how it works", heroNote: "You review, personalize and decide when to send.",
   heroSpeed: "From search to a proposal ready to present: minutes, not weeks.",
   exampleLabel: "Illustrative example", siteReady: "Website preview created", linkReady: "A link to present your idea", personalized: "Outreach with context", heroMessage: "Hi! I prepared a website preview for {name} — a way to showcase the services and make it easy for clients to get in touch. Want to see it?",
   navSites: "AI websites", navMessages: "Outreach",
+  plansCta: "Compare plans", searchMore: "View all opportunities", searchLess: "Show less",
   flow: {
     kicker: "FEWER OPEN TOOLS. MORE PROGRESS.", title: "One opportunity. Four steps to take it further.",
     description: "From discovery to conversation: see how it all connects. Select a step.",
@@ -176,7 +180,7 @@ const en: LandingMessages = {
   ],
   closeTitle: "Your next client can", closeAccent: "see the idea, not just imagine it.",
   closeDescription: "Find an opportunity. Create something to show. Start a better conversation.",
-  closeSpeed: "Make your first sale today — the proposal is ready in minutes.",
+  closeSpeed: "Your next step: create a preview to present.",
   searchTitle: "Start with the right business.", searchDescription: "Search is the first step. What you create and present next gives your offer its strength.",
 };
 
@@ -185,10 +189,11 @@ const es: LandingMessages = {
   metaDescription: "Del lead a la propuesta en minutos: encuentra negocios, crea sitios con IA, escribe mensajes personalizados y cuenta con un copiloto para avanzar en la venta.",
   heroKicker: "PROSPECCIÓN + CREACIÓN + VENTAS", heroTitle: "No llegues solo con una propuesta.", heroAccent: "Llega con el sitio listo.", heroAccentPre: "Llega con", heroAccents: ["el sitio listo.", "la demo lista.", "el link en mano."],
   heroDescription: "Encuentra el negocio adecuado, crea una vista previa con IA y preséntala con un mensaje pensado para ese cliente. Todo en un mismo flujo.",
-  primaryCta: "Crear mi primera oportunidad", previewCta: "Ver cómo funciona", heroNote: "Tú revisas, personalizas y decides cuándo enviar.",
+  primaryCta: "Crear mi primer sitio", previewCta: "Ver cómo funciona", heroNote: "Tú revisas, personalizas y decides cuándo enviar.",
   heroSpeed: "De la búsqueda a la propuesta lista para presentar: minutos, no semanas.",
   exampleLabel: "Ejemplo ilustrativo", siteReady: "Vista previa creada", linkReady: "Un enlace para presentar tu idea", personalized: "Contacto con contexto", heroMessage: "¡Hola! Preparé una vista previa de sitio para {name} — una idea para presentar los servicios y facilitar el contacto. ¿Puedo mostrártela?",
   navSites: "Sitios con IA", navMessages: "Mensajes",
+  plansCta: "Comparar planes", searchMore: "Ver todas las oportunidades", searchLess: "Mostrar menos",
   flow: {
     kicker: "MENOS HERRAMIENTAS ABIERTAS. MÁS ACCIÓN.", title: "Una oportunidad. Cuatro pasos para ir más allá.",
     description: "Del descubrimiento a la conversación: mira cómo se conecta todo. Selecciona una etapa.",
@@ -257,7 +262,7 @@ const es: LandingMessages = {
   ],
   closeTitle: "Tu próximo cliente puede", closeAccent: "ver la idea, no solo imaginarla.",
   closeDescription: "Encuentra una oportunidad. Crea algo para mostrar. Inicia una conversación mejor.",
-  closeSpeed: "Haz tu primera venta hoy: la propuesta queda lista en minutos.",
+  closeSpeed: "Tu siguiente paso: crear una vista previa para presentar.",
   searchTitle: "Empieza por el negocio adecuado.", searchDescription: "La búsqueda es el primer paso. Lo que creas y presentas después da fuerza a tu oferta.",
 };
 
@@ -266,10 +271,11 @@ const fr: LandingMessages = {
   metaDescription: "Du prospect à la proposition en quelques minutes : trouvez des entreprises, créez des sites avec l’IA et des messages personnalisés, avec un copilote pour préparer la vente.",
   heroKicker: "PROSPECTION + CRÉATION + VENTE", heroTitle: "Ne venez pas seulement avec une proposition.", heroAccent: "Montrez déjà le site.", heroAccentPre: "Montrez", heroAccents: ["déjà le site.", "l'idée prête.", "le lien prêt."],
   heroDescription: "Trouvez la bonne entreprise, créez un aperçu de site avec l’IA et présentez-le avec un message adapté à ce client. Un seul parcours.",
-  primaryCta: "Créer ma première opportunité", previewCta: "Voir comment ça marche", heroNote: "Vous vérifiez, personnalisez et décidez quand envoyer.",
+  primaryCta: "Créer mon premier site", previewCta: "Voir comment ça marche", heroNote: "Vous vérifiez, personnalisez et décidez quand envoyer.",
   heroSpeed: "De la recherche à la proposition prête à présenter : des minutes, pas des semaines.",
   exampleLabel: "Exemple illustratif", siteReady: "Aperçu du site créé", linkReady: "Un lien pour présenter votre idée", personalized: "Une approche contextualisée", heroMessage: "Bonjour ! J'ai préparé un aperçu de site pour {name} — pour présenter vos services et faciliter le contact. Je peux vous le montrer ?",
   navSites: "Sites avec l’IA", navMessages: "Messages",
+  plansCta: "Comparer les offres", searchMore: "Voir toutes les opportunités", searchLess: "Afficher moins",
   flow: {
     kicker: "MOINS D’OUTILS OUVERTS. PLUS D’ACTION.", title: "Une opportunité. Quatre étapes pour aller plus loin.",
     description: "De la découverte à la conversation : voyez comment tout s’articule. Sélectionnez une étape.",
@@ -338,7 +344,7 @@ const fr: LandingMessages = {
   ],
   closeTitle: "Votre prochain client peut", closeAccent: "voir l’idée, pas seulement l’imaginer.",
   closeDescription: "Trouvez une opportunité. Créez quelque chose à montrer. Ouvrez une meilleure conversation.",
-  closeSpeed: "Réalisez votre première vente aujourd'hui — la proposition est prête en quelques minutes.",
+  closeSpeed: "La prochaine étape : créer un aperçu à présenter.",
   searchTitle: "Commencez par la bonne entreprise.", searchDescription: "La recherche est la première étape. Ce que vous créez et présentez ensuite donne de la force à votre offre.",
 };
 
@@ -347,10 +353,11 @@ const de: LandingMessages = {
   metaDescription: "Vom Lead zum Angebot in Minuten: Unternehmen finden, Websites mit KI erstellen, persönliche Nachrichten verfassen und Verkaufsgespräche mit einem Copiloten vorbereiten.",
   heroKicker: "AKQUISE + KREATION + VERTRIEB", heroTitle: "Komm nicht nur mit einem Angebot.", heroAccent: "Zeig gleich die Website.", heroAccentPre: "Zeig gleich", heroAccents: ["die Website.", "die Idee.", "den Link."],
   heroDescription: "Finde das passende Unternehmen, erstelle eine Website-Vorschau mit KI und präsentiere sie mit einer Nachricht für genau diesen Kunden. Ein durchgehender Ablauf.",
-  primaryCta: "Meine erste Chance entdecken", previewCta: "So funktioniert es", heroNote: "Du prüfst, passt an und entscheidest, wann du sendest.",
+  primaryCta: "Meine erste Website erstellen", previewCta: "So funktioniert es", heroNote: "Du prüfst, passt an und entscheidest, wann du sendest.",
   heroSpeed: "Von der Suche zum präsentierfähigen Angebot: Minuten, nicht Wochen.",
   exampleLabel: "Anschauliches Beispiel", siteReady: "Website-Vorschau erstellt", linkReady: "Ein Link, um deine Idee zu zeigen", personalized: "Ansprache mit Kontext", heroMessage: "Hallo! Ich habe eine Website-Vorschau für {name} vorbereitet — um die Leistungen zu zeigen und den Kontakt zu erleichtern. Soll ich sie Ihnen zeigen?",
   navSites: "KI-Websites", navMessages: "Ansprache",
+  plansCta: "Tarife vergleichen", searchMore: "Alle Chancen anzeigen", searchLess: "Weniger anzeigen",
   flow: {
     kicker: "WENIGER OFFENE TOOLS. MEHR FORTSCHRITT.", title: "Eine Chance. Vier Schritte zum nächsten Level.",
     description: "Von der Suche zum Gespräch: So greifen die Schritte ineinander. Wähle einen Schritt.",
@@ -419,7 +426,7 @@ const de: LandingMessages = {
   ],
   closeTitle: "Dein nächster Kunde kann", closeAccent: "die Idee sehen, statt sie nur zu erahnen.",
   closeDescription: "Finde eine Chance. Erstelle etwas zum Zeigen. Starte ein besseres Gespräch.",
-  closeSpeed: "Machen Sie heute Ihren ersten Verkauf — das Angebot ist in wenigen Minuten fertig.",
+  closeSpeed: "Dein nächster Schritt: eine Vorschau zum Präsentieren erstellen.",
   searchTitle: "Beginne mit dem passenden Unternehmen.", searchDescription: "Die Suche ist der erste Schritt. Was du danach erstellst und zeigst, macht dein Angebot stark.",
 };
 
@@ -428,10 +435,11 @@ const it: LandingMessages = {
   metaDescription: "Dal lead alla proposta in pochi minuti: trova attività, crea siti con l’IA, scrivi messaggi personalizzati e usa un copilota per preparare la vendita.",
   heroKicker: "PROSPEZIONE + CREAZIONE + VENDITE", heroTitle: "Non arrivare solo con una proposta.", heroAccent: "Arriva con un sito pronto.", heroAccentPre: "Arriva con", heroAccents: ["un sito pronto.", "la demo pronta.", "il link pronto."],
   heroDescription: "Trova l’attività giusta, crea un’anteprima del sito con l’IA e presentala con un messaggio pensato per quel cliente. Tutto nello stesso flusso.",
-  primaryCta: "Creare la mia prima opportunità", previewCta: "Scopri come funziona", heroNote: "Rivedi, personalizzi e decidi tu quando inviare.",
+  primaryCta: "Creare il mio primo sito", previewCta: "Scopri come funziona", heroNote: "Rivedi, personalizzi e decidi tu quando inviare.",
   heroSpeed: "Dalla ricerca alla proposta pronta da presentare: minuti, non settimane.",
   exampleLabel: "Esempio illustrativo", siteReady: "Anteprima del sito creata", linkReady: "Un link per presentare la tua idea", personalized: "Un approccio con contesto", heroMessage: "Ciao! Ho preparato un'anteprima di sito per {name} — per presentare i servizi e facilitare il contatto. Posso fartela vedere?",
   navSites: "Siti con IA", navMessages: "Messaggi",
+  plansCta: "Confronta i piani", searchMore: "Vedi tutte le opportunità", searchLess: "Mostra meno",
   flow: {
     kicker: "MENO STRUMENTI APERTI. PIÙ AZIONE.", title: "Un’opportunità. Quattro passi per andare oltre.",
     description: "Dalla scoperta alla conversazione: guarda come si collegano i passaggi. Seleziona una fase.",
@@ -500,7 +508,7 @@ const it: LandingMessages = {
   ],
   closeTitle: "Il tuo prossimo cliente può", closeAccent: "vedere l’idea, non solo immaginarla.",
   closeDescription: "Trova un’opportunità. Crea qualcosa da mostrare. Inizia una conversazione migliore.",
-  closeSpeed: "Fai la tua prima vendita oggi: la proposta è pronta in pochi minuti.",
+  closeSpeed: "Il prossimo passo: creare un’anteprima da presentare.",
   searchTitle: "Inizia dall’attività giusta.", searchDescription: "La ricerca è il primo passo. Quello che crei e presenti dopo dà forza alla tua offerta.",
 };
 
