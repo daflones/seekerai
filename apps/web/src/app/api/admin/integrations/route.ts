@@ -26,6 +26,22 @@ const mutationSchema = z.discriminatedUnion("acao", [
     valor: z.enum(["google_places", "apify", "on", "off"]),
     motivo: reason.optional().or(z.literal("")),
   }),
+  // Meta CAPI — master on/off e allowlist de eventos (CSV).
+  z.object({
+    acao: z.literal("definir-setting"),
+    chave: z.literal("meta_capi"),
+    valor: z.enum(["on", "off"]),
+    motivo: reason.optional().or(z.literal("")),
+  }),
+  z.object({
+    acao: z.literal("definir-setting"),
+    chave: z.literal("meta_capi_events"),
+    valor: z.string().max(400).regex(
+      /^$|^(Search|AddToCart|ViewContent|InitiateCheckout|AddPaymentInfo|CompleteRegistration|StartTrial|Lead|Contact|Purchase|Subscribe)(,(Search|AddToCart|ViewContent|InitiateCheckout|AddPaymentInfo|CompleteRegistration|StartTrial|Lead|Contact|Purchase|Subscribe))*$/,
+      "Eventos inválidos — use nomes padrão separados por vírgula.",
+    ),
+    motivo: reason.optional().or(z.literal("")),
+  }),
   z.object({
     acao: z.literal("remover-run"),
     runId: z.string().uuid(),

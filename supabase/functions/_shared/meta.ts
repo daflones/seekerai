@@ -4,7 +4,7 @@
 // META_TEST_EVENT_CODE pra testar no Gerenciador de Eventos.
 // Falha silenciosa: tracking nunca derruba a request que chamou.
 import { isRecord, serviceClient } from "./common.ts";
-import { getSecret } from "./secrets.ts";
+import { getSecret, getSetting } from "./secrets.ts";
 
 async function sha256Hex(text: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
@@ -25,8 +25,30 @@ interface CapiEvent {
   url?: string | null;
 }
 
+/** Config do admin (app_settings): "meta_capi" = on/off master;
+ *  "meta_capi_events" = CSV com os eventos habilitados (vazio = todos). */
+async function capiEnabled(eventName: string): Promise<boolean> {
+  try {
+    const [master, list] = await Promise.all([
+      getSetting("meta_capi", "on"),
+      getSetting("meta_capi_events", ""),
+    ]);
+    if (String(master) !== "on") return false;
+    const allow = String(list).split(",").map((x) => x.trim()).filter(Boolean);
+    return allow.length === 0 || allow.includes(eventName);
+  } catch { return true; } // sem leitura da config → envia (fail-open)
+}
+
+async function logCapi(source: string, ev: CapiEvent, ok: boolean, status: number | null, userKeys: string[]): Promise<void> {
+  await serviceClient().from("meta_capi_log").insert({
+    event_name: ev.eventName, event_id: ev.eventId, source,
+    ok, http_status: status, user_keys: userKeys,
+  }).then(() => null).catch(() => null);
+}
+
 export async function sendMetaCapi(ev: CapiEvent): Promise<void> {
   try {
+    if (!await capiEnabled(ev.eventName)) return;
     const [pixel, token] = await Promise.all([
       getSecret("META_PIXEL_ID"),
       getSecret("META_CAPI_TOKEN"),
@@ -58,7 +80,7 @@ export async function sendMetaCapi(ev: CapiEvent): Promise<void> {
     const testCode = await getSecret("META_TEST_EVENT_CODE");
     if (testCode) body.test_event_code = testCode;
 
-    await fetch(
+    const res = await fetch(
       `https://graph.facebook.com/v21.0/${encodeURIComponent(pixel)}/events?access_token=${encodeURIComponent(token)}`,
       {
         method: "POST",
@@ -67,6 +89,7 @@ export async function sendMetaCapi(ev: CapiEvent): Promise<void> {
         signal: AbortSignal.timeout(10_000),
       },
     ).catch(() => null);
+    await logCapi("webhook", ev, res?.ok === true, res?.status ?? null, Object.keys(user_data));
   } catch { /* tracking nunca derruba request */ }
 }
 

@@ -2629,3 +2629,14 @@ label.so-pal-swatch { position: relative; cursor: pointer; }
   resize: vertical;
 }
 .so-err { color: #ff8a8a; font-size: 11px; font-style: normal; display: block; margin-bottom: 8px; }
+
+/* Meta CAPI — painel admin */
+.meta-capi .secrets-list { margin-bottom: 14px; }
+.meta-capi-master { display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: #a879d10a; border: 1px solid #a879d114; border-radius: 8px; margin-bottom: 12px; }
+.meta-capi-master .dash-hint { margin: 0 0 0 auto; font-size: 11px; }
+.meta-capi-events, .meta-capi-log { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.meta-capi-events th, .meta-capi-events td,
+.meta-capi-log th, .meta-capi-log td { text-align: left; padding: 6px 10px; border-bottom: 1px solid #a879d114; color: var(--muted); }
+.meta-capi-events th, .meta-capi-log th { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
+.meta-capi-events td code, .meta-capi-log td code { color: var(--white); }
+.meta-capi h3 { font-size: 13px; font-weight: 700; color: var(--white); margin-bottom: 8px; }

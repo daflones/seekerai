@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { META_PIXEL_ID } from "@/lib/meta";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 // Meta Conversions API — espelho server-side dos eventos de pixel de
 // meio de funil (Search, AddToCart, ViewContent, InitiateCheckout,
@@ -40,6 +41,18 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: false }, { status: 400 });
     }
 
+    // Controle do admin: app_settings.meta_capi = on/off master;
+    // meta_capi_events = CSV de eventos habilitados (vazio = todos).
+    const admin = createSupabaseAdminClient();
+    const { data: cfg } = await admin.from("app_settings")
+      .select("key,value").in("key", ["meta_capi", "meta_capi_events"]);
+    const master = cfg?.find((c) => c.key === "meta_capi")?.value;
+    const allow = String(cfg?.find((c) => c.key === "meta_capi_events")?.value ?? "")
+      .split(",").map((x) => x.trim()).filter(Boolean);
+    if (master === "off" || (allow.length > 0 && !allow.includes(event))) {
+      return NextResponse.json({ ok: false }, { status: 204 });
+    }
+
     const user_data: Record<string, unknown> = {};
     const ip = clientIp(req);
     const ua = req.headers.get("user-agent");
@@ -72,7 +85,7 @@ export async function POST(req: NextRequest) {
       payload.test_event_code = process.env.META_TEST_EVENT_CODE;
     }
 
-    await fetch(
+    const res = await fetch(
       `https://graph.facebook.com/v21.0/${encodeURIComponent(META_PIXEL_ID)}/events?access_token=${encodeURIComponent(token)}`,
       {
         method: "POST",
@@ -81,6 +94,11 @@ export async function POST(req: NextRequest) {
         signal: AbortSignal.timeout(8_000),
       },
     ).catch(() => null);
+    await Promise.resolve(admin.from("meta_capi_log").insert({
+      event_name: event, event_id: eventId, source: "pixel-mirror",
+      ok: res?.ok === true, http_status: res?.status ?? null,
+      user_keys: Object.keys(user_data),
+    })).catch(() => null);
     return NextResponse.json({ ok: true });
   } catch {
     return NextResponse.json({ ok: false }, { status: 204 });
