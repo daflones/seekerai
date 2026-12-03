@@ -80,6 +80,55 @@ describe("planReferences — capacidade e ordem", () => {
   });
 });
 
+describe("§14 cenários A–E — ref principal × Instagram × modificação", () => {
+  const ig = (n: number) =>
+    Array.from({ length: n }, (_, i) => ({ url: `https://ig/${i}.jpg`, cats: ["produto"], score: 5 - i }));
+  // Ref principal = foto de produto marcada obrigatória (caso comum do §14)
+  const primary = (modifica: boolean) =>
+    ref({ urls: ["https://x/principal.png"], finalidade: "produto", permite_ia: modifica, obrigatoria: !modifica });
+
+  it("A: principal obrigatória, IG off, modificação off → camada intacta", () => {
+    const p = planReferences({ manual: [primary(false)], cap: 5 });
+    expect(p.protectedIdx).toEqual([0]);
+    expect(p.aiUrls).toEqual([]); // nada ao modelo; a foto entra por composite
+    expect(p.manifest[0].destino).toBe("composite");
+  });
+
+  it("B: principal obrigatória, IG on, modificação off → intacta e IG complementa", () => {
+    const p = planReferences({ manual: [primary(false)], ig: ig(4), cap: 5 });
+    expect(p.protectedIdx).toEqual([0]);
+    expect(p.aiUrls).toEqual(ig(4).map((g) => g.url));
+    expect(p.manifest[0].papel).toBe("produto");
+    expect(p.manifest[0].motivo).toMatch(/obrigatória/);
+    // IG nunca desloca a manual — a protegida nem vai ao modelo
+    expect(p.manifest.filter((e) => e.fonte === "manual" && e.destino === "modelo")).toHaveLength(0);
+  });
+
+  it("C: principal com modificação, IG off → modelo, primeiro no payload", () => {
+    const p = planReferences({ manual: [primary(true)], cap: 5 });
+    expect(p.aiUrls[0]).toBe("https://x/principal.png");
+    expect(p.manifest[0].destino).toBe("modelo");
+    expect(p.manifest[0].provider_idx).toBe(0);
+  });
+
+  it("D: principal com modificação, IG on → manual continua IMAGEM 1", () => {
+    const p = planReferences({ manual: [primary(true)], ig: ig(4), cap: 5 });
+    expect(p.aiUrls[0]).toBe("https://x/principal.png");
+    expect(p.aiUrls).toHaveLength(5);
+    const roles = refRolesPrompt(p.manifest.filter((e) => e.destino === "modelo")
+      .sort((a, b) => (a.provider_idx ?? 0) - (b.provider_idx ?? 0)));
+    expect(roles).toContain("IMAGEM 1: referência MANUAL");
+    expect(roles).toContain("TRANSFORMAÇÃO AUTORIZADA");
+    expect(roles).toMatch(/IMAGEM 2:.*Instagram/);
+  });
+
+  it("E: sem ref principal, IG on → IG preenche o cap inteiro", () => {
+    const p = planReferences({ manual: [], ig: ig(4), cap: 5 });
+    expect(p.aiUrls).toEqual(ig(4).map((g) => g.url));
+    expect(p.manifest.every((e) => e.fonte === "instagram")).toBe(true);
+  });
+});
+
 describe("refRolesPrompt + humanizacaoInstr", () => {
   it("numera imagens e marca manual como protagonista", () => {
     const txt = refRolesPrompt([

@@ -16,6 +16,7 @@ import { canvasSize, checkArt, fallbackSpec, sanitizeSpec, sniffImageMime, type 
 import { editArtImage, genArtImage, IMG_TIERS, layerizeArt, parseReview, parseReviewV3, reviewPrompt, reviewPromptV3, type ArtMode } from "./artgen";
 import { ANTI_UI_RULES, DESIGN_DOCTRINE, HUMAN_DOCTRINE, languagesMenu, PALETTE_DOCTRINE, PHOTO_DIRECTION, PHOTO_REALISM, REF_PRIORITY_DOCTRINE, TEXT_DENSITY_DOCTRINE, TYPO_DIRECTION, VERACITY_RULES } from "./artstyles";
 import { humanizacaoInstr, planReferences, refRolesPrompt, type Humanizacao } from "./refs";
+import { researchDesignRefs } from "./designrefs";
 import { adSystemV1, adSystemV3, normalizePromptVersion } from "./artprompts";
 import { BRANDKIT_SYSTEM_V1, BRANDKIT_SYSTEM_V2, BRANDKIT_SYSTEM_V3, BRANDKIT_SYSTEM_V4, COLOR_ALTS_SYSTEM, TYPO_ALTS_SYSTEM, normalizeBrandKitVersion, normalizeKitFonts, validateBrandKit } from "./brandkit-prompts";
 import { copyElementos, type CopyElemento } from "./copy-elementos";
@@ -846,9 +847,10 @@ async function callArtDirector(params: {
   hasLogo?: boolean; // logo real será aplicada como camada após a geração
   memoria?: string; // bloco da memória criativa antirrepetição (v3)
   humanizacao?: Humanizacao; // auto|priorizar|nunca (default auto)
+  designDigest?: string; // digest das referências externas de design (§7)
 }): Promise<{ ad: AdBriefing | null; modelo: string | null; promptV: string; typoDigest: string; fontesIdx: number | null; colorDigest: string }> {
   const { ws, lead, diag, kit, aspect, composite, protectedIdx,
-    copy, slidesCopy, refDescs, direcao, hasLogo, memoria, humanizacao } = params;
+    copy, slidesCopy, refDescs, direcao, hasLogo, memoria, humanizacao, designDigest } = params;
   const slideCount = slidesCopy.length;
   const nicho = s(diag?.nicho ?? lead?.categoria, 120);
   // Identidade tipográfica aprovada — digest estruturado da proposta
@@ -874,6 +876,7 @@ async function callArtDirector(params: {
       `COPY FINAL (textos EXATOS): ${copyPromptBlock(slidesCopy[0] ?? {})} badge=${s(copy.badge, 40) || "—"}`,
       slideCount > 1 ? `CARROSSEL ${slideCount} slides — textos por slide: ${JSON.stringify(slidesCopy)}` : "",
       refDescs.length ? `REFERÊNCIAS:\n${refDescs.join("\n")}` : "Sem referências do usuário.",
+      designDigest || "",
       humanizacaoInstr(humanizacao),
       direcao ? `DIREÇÃO CRIATIVA OBRIGATÓRIA: ${s(direcao, 500)}` : "",
       hasLogo ? "LOGO: a logo oficial será aplicada DEPOIS como arquivo real — o briefing NÃO deve pedir ao modelo para desenhar logotipo." : "",
@@ -893,6 +896,7 @@ async function callArtDirector(params: {
       `COPY FINAL (textos EXATOS): ${copyPromptBlock(slidesCopy[0] ?? {})} badge=${s(copy.badge, 40) || "—"}`,
       slideCount > 1 ? `CARROSSEL ${slideCount} slides — textos por slide: ${JSON.stringify(slidesCopy)}` : "",
       refDescs.length ? `REFERÊNCIAS (prioridade absoluta: REF# manual > IG# automático):\n${refDescs.join("\n")}` : "Sem referências do usuário.",
+      designDigest || "",
       humanizacaoInstr(humanizacao),
       memoria || "",
       direcao ? `DIREÇÃO CRIATIVA OBRIGATÓRIA (ignora a escolha livre da ETAPA 2 — os 3 conceitos ainda devem ser descritos, mas o briefing segue esta direção): ${s(direcao, 500)}` : "",
@@ -988,6 +992,7 @@ async function callArtDirector(params: {
       `COPY FINAL (textos EXATOS): ${copyPromptBlock(slidesCopy[0] ?? {})} badge=${s(copy.badge, 40) || "—"}`,
       slideCount > 1 ? `CARROSSEL ${slideCount} slides — textos por slide: ${JSON.stringify(slidesCopy)}` : "",
       refDescs.length ? `REFERÊNCIAS:\n${refDescs.join("\n")}` : "Sem referências do usuário.",
+      designDigest || "",
       humanizacaoInstr(humanizacao),
       direcao ? `DIREÇÃO CRIATIVA OBRIGATÓRIA (ignora a escolha livre da ETAPA 2 — os 3 conceitos ainda devem ser descritos, mas o briefing segue esta direção): ${s(direcao, 500)}` : "",
       (await getSetting("social_ad_prompt_extra", "")) || "",
@@ -1237,11 +1242,24 @@ async function runGenArt(params: {
   // ── Memória criativa antirrepetição (grátis — só DB + storage próprio)
   const memoria = await creativeMemory(admin, ws.id).catch(() => null);
 
+  // ── Pesquisa de referências externas de design (§7): repertório real
+  // de publicidade/editorial, resumido por visão em atributos
+  // composicionais para o diretor de arte. Uma busca Serper + uma
+  // descrição visual por geração; `social_design_refs = "0"` desliga.
+  // Falha silenciosa — nunca bloqueia a geração.
+  const designOn = String(await getSetting("social_design_refs", "1")) !== "0";
+  const design = designOn
+    ? await researchDesignRefs({
+        query: [s(copy.objetivo, 120), s(diag?.nicho ?? lead?.categoria, 60), formato].filter(Boolean).join(" "),
+      }).catch(() => null)
+    : null;
+  if (design?.modelo) modeloTrail.push(design.modelo);
+
   // ── Direção de arte ──
   const { ad, modelo: adModelo, promptV, typoDigest, fontesIdx, colorDigest } = await callArtDirector({
     ws, lead, diag, kit, aspect, composite, protectedIdx,
     copy, slidesCopy, refDescs, direcao, hasLogo: Boolean(logoUrl),
-    memoria: memoria?.texto ?? "", humanizacao,
+    memoria: memoria?.texto ?? "", humanizacao, designDigest: design?.digest ?? "",
   });
   if (adModelo) modeloTrail.push(adModelo);
   if (!ad?.briefing) throw new Error("A direção de arte não saiu — tente novamente.");
@@ -1277,6 +1295,7 @@ async function runGenArt(params: {
     // no payload do provedor — distingue "não enviada" de "mal usada".
     refs_manifest: refsManifest,
     refs_descartadas: refsDescartadas.length ? refsDescartadas : null,
+    design_refs: design ? design.refs.map((r) => ({ url: r.url.slice(0, 200), fonte: r.source.slice(0, 80) })) : null,
     memoria_usada: Boolean(memoria?.texto),
     config: {
       incluir_textos: comTextos, usar_logo: comLogo,
@@ -1294,6 +1313,16 @@ async function runGenArt(params: {
   const editModel = (await getSetting("social_modelo_edicao", "")) || undefined;
   const editCandidates = editModel
     ? [editModel, ...(candidates ?? IMG_TIERS[tier === "layers" ? "essencial" : tier])] : candidates;
+  // Referências manuais enviadas ao modelo — anexadas à revisão para o
+  // crítico comparar a arte final DIRETAMENTE com a referência do
+  // usuário (§11): a substituição do assunto é falha crítica que a
+  // nota estética sozinha não captura.
+  const manualModelUrls = refsManifest
+    .filter((e) => e.fonte === "manual" && e.destino === "modelo")
+    .sort((a, b) => (a.provider_idx ?? 0) - (b.provider_idx ?? 0))
+    .map((e) => aiRefUrls[e.provider_idx ?? 0])
+    .filter(Boolean)
+    .slice(0, 2);
   const reviewExtra = [
     comTextos
       ? `Textos que DEVEM constar: ${JSON.stringify(slidesCopy)}.`
@@ -1302,8 +1331,8 @@ async function runGenArt(params: {
       ? "A LOGO oficial já está aplicada na arte como arquivo real: reprove se ela estiver sobre texto, sobre rosto/produto, cortada ou ilegível."
       : comLogo ? "" : "A arte NÃO deve conter logotipo nem marca d'água — reprove se houver.",
     `Referências obrigatórias (devem aparecer): ${refEntries.map((e, i) => e.obrigatoria ? `REF${i + 1}` : null).filter(Boolean).join(",") || "nenhuma"}.`,
-    refsManifest.filter((e) => e.fonte === "manual" && e.destino === "modelo").length
-      ? `Referências manuais enviadas ao modelo (protagonismo/fidelidade obrigatórios): ${refsManifest.filter((e) => e.fonte === "manual" && e.destino === "modelo").length} imagem(ns).` : "",
+    manualModelUrls.length
+      ? `As ${manualModelUrls.length === 1 ? "imagem" : "imagens"} seguinte(s) à arte são a(s) referência(s) MANUAL(is) do usuário — compare a arte com elas: o assunto (produto, pessoa, embalagem, ambiente) deve ser reconhecivelmente o MESMO. Outra pessoa, outro produto ou um ambiente inventado no lugar da referência é FALHA CRÍTICA, mesmo que a arte seja bonita.` : "",
     humanizacao === "nunca" ? "A arte NÃO pode conter pessoas novas criadas pela IA (mãos e silhuetas também contam) — reprove se houver." : "",
     refsManifest.some((e) => e.fonte === "manual" && e.permite_ia)
       ? "Transformação AUTORIZADA nas refs manuais: a arte DEVERIA profissionalizar a fotografia enviada (iluminação, enquadramento, ambientação, qualidade). Reproduzir a foto amadora sem evolução merece nota baixa em direção de arte; DESCARACTERIZAR o assunto (outro produto, outra pessoa, ambiente inventado como real) é falha crítica." : "",
@@ -1484,7 +1513,7 @@ async function runGenArt(params: {
         if (!bestUrl) { bestUrl = artUrl; bestComposed = reviewUrl; bestScore = 0; }
         break;
       }
-      const rev = await visionDescribe((promptV === "v3" ? reviewPromptV3 : reviewPrompt)(reviewExtra), [reviewUrl], 700, reviewModel);
+      const rev = await visionDescribe((promptV === "v3" ? reviewPromptV3 : reviewPrompt)(reviewExtra), [reviewUrl, ...manualModelUrls], 700, reviewModel);
       if (rev) modeloTrail.push(rev.modelo);
       let parsed = (promptV === "v3" ? parseReviewV3 : parseReview)(rev?.content ?? null);
       // Logo cobrindo conteúdo? Reposiciona (custo zero de geração) e
@@ -1496,7 +1525,7 @@ async function runGenArt(params: {
           logoZona = alt;
           const retry = await applyLogoPng(artUrl, `-s${si}a${attempt}r`);
           if (!retry) break;
-          const rev2 = await visionDescribe((promptV === "v3" ? reviewPromptV3 : reviewPrompt)(reviewExtra), [retry], 700, reviewModel);
+          const rev2 = await visionDescribe((promptV === "v3" ? reviewPromptV3 : reviewPrompt)(reviewExtra), [retry, ...manualModelUrls], 700, reviewModel);
           if (rev2) modeloTrail.push(rev2.modelo);
           const parsed2 = (promptV === "v3" ? parseReviewV3 : parseReview)(rev2?.content ?? null);
           reviewUrl = retry;
@@ -2233,8 +2262,13 @@ async function runRefinePost(
     ? input.modo : s((ws.preferencias ?? {}).modo_qualidade, 20) as ArtMode) || "premium";
   if (srcEngine === "gen" && modoRef !== "layers" && src.images?.[0]) {
     const aiRefs = refEntries.filter((e) => e.permite_ia).map((e) => e.urls[0]);
-    const protectedDesc = refEntries.filter((e) => !e.permite_ia && e.obrigatoria)
+    // TODA referência manual sem autorização de modificação vira
+    // restrição de preservação — não só as obrigatórias (§1/§2): uma
+    // ref de assunto/estilo não obrigatória antes caía no limbo e o
+    // modelo podia redesenhá-la livremente.
+    const protectedDesc = refEntries.filter((e) => !e.permite_ia)
       .map((e) => e.uso).join("; ");
+    const editRefUrls = refEntries.map((e) => e.urls[0]).filter(Boolean).slice(0, 2);
     const instr = [
       instruction,
       "Mantenha os textos exatos já existentes na arte, exceto quando a instrução pedir mudança neles.",
@@ -2259,7 +2293,7 @@ async function runRefinePost(
         : await uploadDataUrl(admin, gen.url, `social/${ws.user_id}/gen/${renderRef}ref${attempt}.png`);
       if (!up) continue;
       artUrl = up;
-      const rev = await visionDescribe(reviewPromptV3(`Edição pedida: ${s(input.prompt, 300)}`), [artUrl], 700);
+      const rev = await visionDescribe(reviewPromptV3(`Edição pedida: ${s(input.prompt, 300)}${editRefUrls.length ? " A(s) imagem(ns) após a arte é/são a(s) referência(s) do usuário: o assunto deve continuar reconhecivelmente o mesmo — substituição é falha crítica." : ""}`), [artUrl, ...editRefUrls], 700);
       if (rev) modeloTrail.push(rev.modelo);
       const pr = parseReviewV3(rev?.content ?? null);
       quality = Math.max(quality, pr?.total ?? 0);
