@@ -20,7 +20,7 @@ describe("siteStrings", () => {
   });
   it("lang desconhecida/ausente: ausente→pt, desconhecida→en", () => {
     expect(siteStrings(undefined).navContato).toBe("Contato");
-    expect(siteStrings("de").navContato).toBe("Contact");
+    expect(siteStrings("unknown").navContato).toBe("Contact");
   });
   it("mensagens do WhatsApp saem no idioma do site", () => {
     expect(siteStrings("en").waFloatMsg("Joe's")).toContain("Hi!");

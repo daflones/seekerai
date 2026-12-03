@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowUpRight, CircleDollarSign, Compass, Images, Radar, ShieldCheck, Sparkles, TrendingUp, Users, Zap } from "lucide-react";
+import { ArrowUpRight, Radar, ShieldCheck, Sparkles, TrendingUp, Users, Zap } from "lucide-react";
 import { requireSession } from "@/lib/auth/session";
 import { getLocale, formatMoney } from "@/lib/i18n";
 import { getMessages } from "@/lib/i18n/messages";
-import { AnimatedNumber } from "@/components/animated-number";
+import { DashboardOverview, type DashboardSite, type DashboardLead } from "@/components/dashboard-overview";
 import { DashNotifications } from "@/components/dash-notifications";
 import { CheckoutSuccess } from "@/components/checkout-success";
 import { PayFailBanner } from "@/components/pay-fail-banner";
@@ -24,34 +24,34 @@ export default async function AppPage({ searchParams }: { searchParams: Promise<
   }
 
   const t = getMessages(loc.lang).dash;
-  const monthStart = new Date();
-  monthStart.setDate(1);
-  monthStart.setHours(0, 0, 0, 0);
-
   // Créditos diários gratuitos descontinuados — sem renovação diária,
   // o dashboard mostra o estado "sem assinatura" direto.
-  const dailyActive = false;
-  const [{ data: wallet }, { count: leadsTotal }, { count: leadsNovos }, { data: subs }, { data: ops }, { data: wonLeads }, { data: allWon }, { data: notifs }] = await Promise.all([
+  const [{ data: wallet, error: walletError }, { count: leadsTotal }, { count: leadsNovos }, { data: subs }, { data: ops }, { data: wonLeads }, { data: allWon, count: wonCount }, { data: notifs }, sitesResult, { count: totalSites }, latestLeadsResult, { count: contactsCount }, { count: proposalsCount }] = await Promise.all([
     supabase.from("credit_wallets").select("saldo").eq("user_id", user.id).maybeSingle(),
-    supabase.from("leads").select("id", { count: "exact", head: true }),
-    supabase.from("leads").select("id", { count: "exact", head: true }).eq("status", "novo"),
+    supabase.from("leads").select("id", { count: "exact", head: true }).eq("user_id", user.id),
+    supabase.from("leads").select("id", { count: "exact", head: true }).eq("user_id", user.id).eq("status", "novo"),
     supabase.from("subscriptions").select("status").eq("user_id", user.id)
       .in("status", ["active", "past_due"]).limit(1),
     supabase.from("credit_operations").select("action,cost,status,created_at")
-      .eq("status", "completed").order("created_at", { ascending: false }).limit(30),
+      .eq("user_id", user.id).eq("status", "completed").order("created_at", { ascending: false }).limit(30),
     supabase.from("leads").select("id,nome,valor_fechado,updated_at")
-      .eq("status", "ganho").order("updated_at", { ascending: false }).limit(10),
+      .eq("user_id", user.id).eq("status", "ganho").order("updated_at", { ascending: false }).limit(10),
     // Soma total de TODOS os ganhos — a lista acima mostra só os 20 últimos.
-    supabase.from("leads").select("valor_fechado").eq("status", "ganho"),
+    supabase.from("leads").select("valor_fechado", { count: "exact" }).eq("user_id", user.id).eq("status", "ganho"),
     supabase.from("notifications").select("id,tipo,titulo,corpo,lida")
       .eq("user_id", user.id).order("created_at", { ascending: false }).limit(6),
+    // Presentation-only reads: session/RLS and explicit ownership are preserved.
+    supabase.from("sites").select("slug,nome,created_at,hero:config->fotos->>hero")
+      .eq("owner_id", user.id).eq("publicado", true).order("created_at", { ascending: false }).limit(2),
+    supabase.from("sites").select("slug", { count: "exact", head: true }).eq("owner_id", user.id).eq("publicado", true),
+    supabase.from("leads").select("id,nome,categoria,cidade,status,created_at")
+      .eq("user_id", user.id).order("created_at", { ascending: false }).limit(5),
+    supabase.from("leads").select("id", { count: "exact", head: true }).eq("user_id", user.id).in("status", ["contatado", "respondeu"]),
+    supabase.from("leads").select("id", { count: "exact", head: true }).eq("user_id", user.id).eq("status", "proposta"),
   ]);
 
   type Op = { action: string; cost: number; status: string; created_at: string };
   const operacoes = (ops ?? []) as Op[];
-  const buscas = operacoes.filter((o) => o.action === "search").length;
-  const gastoMes = operacoes.filter((o) => new Date(o.created_at) >= monthStart)
-    .reduce((acc, o) => acc + o.cost, 0);
   const porAcao = Object.entries(
     operacoes.reduce<Record<string, number>>((acc, o) => {
       acc[o.action] = (acc[o.action] ?? 0) + o.cost;
@@ -99,56 +99,11 @@ export default async function AppPage({ searchParams }: { searchParams: Promise<
         <Link href="/app/planos#creditos" className="button button-primary button-small">{t.noCreditsCta}</Link>
       </div>
     )}
-    <div className="dash-hero">
-      <div className="dash-welcome">
-        <span className="eyebrow"><span className="status-dot" />{t.eyebrow}</span>
-        <h1>{t.welcome},<br />{profile.nome || t.welcomeFallback}<span className="gradient-text">.</span></h1>
-        <p className="private-intro">{t.intro}</p>
-      </div>
-      <div className="dash-insight-stack">
-        <Link href="/app/buscar" className="dash-insight">
-          <span className="dash-insight-top"><Radar size={16} />{t.n1t}<ArrowUpRight size={18} /></span>
-          <div className="dash-insight-mid">
-            <strong>{t.n1s}</strong>
-            <span className="seek-radar dash-radar" aria-hidden="true">
-              <span /><span /><span /><i /><b /><b /><b />
-            </span>
-          </div>
-          <span className="dash-insight-cta">{getMessages(loc.lang).shell.seek}<ArrowUpRight size={15} /></span>
-        </Link>
-      </div>
-    </div>
-
-    <div className="stat-grid dash-metrics">
-      <section className="stat-card">
-        <span className="stat-icon"><CircleDollarSign size={18} /></span>
-        <small>{t.s1l}</small>
-        <strong><AnimatedNumber value={wallet?.saldo ?? 0} locales={dateLocale} /></strong>
-        <span className="stat-meter" aria-hidden="true"><i style={{ width: `${Math.min(100, (wallet?.saldo ?? 0) / Math.max(1, (wallet?.saldo ?? 0) + gastoMes) * 100)}%` }} /></span>
-        <span className="stat-sub">{assinatura ? t.s1subOn : dailyActive ? t.s1subOff : t.s1subOffExp}</span>
-      </section>
-      <section className="stat-card">
-        <span className="stat-icon"><Users size={18} /></span>
-        <small>{t.s2l}</small>
-        <strong><AnimatedNumber value={leadsTotal ?? 0} locales={dateLocale} /></strong>
-        <span className="stat-meter" aria-hidden="true"><i style={{ width: `${(leadsNovos ?? 0) / Math.max(1, leadsTotal ?? 0) * 100}%` }} /></span>
-        <span className="stat-sub">{leadsNovos ? `${leadsNovos} ${t.s2subNew}` : t.s2subNone}</span>
-      </section>
-      <section className="stat-card">
-        <span className="stat-icon"><Radar size={18} /></span>
-        <small>{t.s3l}</small>
-        <strong><AnimatedNumber value={buscas} locales={dateLocale} /></strong>
-        <span className="stat-meter" aria-hidden="true"><i style={{ width: `${Math.min(100, buscas / 30 * 100)}%` }} /></span>
-        <span className="stat-sub">{t.s3sub}</span>
-      </section>
-      <section className="stat-card">
-        <span className="stat-icon"><TrendingUp size={18} /></span>
-        <small>{t.s4l}</small>
-        <strong><AnimatedNumber value={gastoMes} locales={dateLocale} /></strong>
-        <span className="stat-meter" aria-hidden="true"><i style={{ width: `${Math.min(100, gastoMes / Math.max(1, (wallet?.saldo ?? 0) + gastoMes) * 100)}%` }} /></span>
-        <span className="stat-sub">{t.s4sub}</span>
-      </section>
-    </div>
+    <DashboardOverview lang={loc.lang} name={profile.nome || t.welcomeFallback} t={t}
+      credits={walletError ? null : wallet?.saldo ?? 0} totalLeads={leadsTotal} totalSites={totalSites}
+      pipeline={{ new: leadsNovos, contact: contactsCount, proposal: proposalsCount, won: wonCount }}
+      sites={(sitesResult.data ?? []) as unknown as DashboardSite[]} leads={(latestLeadsResult.data ?? []) as DashboardLead[]}
+      sitesError={Boolean(sitesResult.error)} leadsError={Boolean(latestLeadsResult.error)} />
 
     <div className="dash-overview">
     <section className="dash-panel dash-revenue">
@@ -207,15 +162,7 @@ export default async function AppPage({ searchParams }: { searchParams: Promise<
             </>}
       </section>
 
-      <section className="dash-panel dash-next">
-        <div className="dash-panel-heading"><h2><Compass size={16} /> {t.nextTitle}</h2></div>
-        <ul className="dash-actions">
-          <li><Link href="/app/buscar"><Radar size={16} /><div><strong>{t.n1t}</strong><small>{t.n1s}</small></div><ArrowUpRight size={15} /></Link></li>
-          <li><Link href="/app/leads"><Users size={16} /><div><strong>{t.n2t}</strong><small>{t.n2s}</small></div><ArrowUpRight size={15} /></Link></li>
-          <li><Link href="/app/portfolio"><Images size={16} /><div><strong>{t.n3t}</strong><small>{t.n3s}</small></div><ArrowUpRight size={15} /></Link></li>
-          {!assinatura && <li><Link href="/app/planos"><CircleDollarSign size={16} /><div><strong>{t.n4t}</strong><small>{t.n4s}</small></div><ArrowUpRight size={15} /></Link></li>}
-        </ul>
-      </section>
+
     </div>
 
     <p className="private-disclaimer">

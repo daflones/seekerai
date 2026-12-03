@@ -1,3 +1,5 @@
+import { FR, DE, IT } from "./site-i18n-extra";
+
 // Strings fixas dos templates de site — config.lang ("pt"|"en"|"es") vem do
 // país do lead na geração. Idiomas sem dict caem no inglês (mais neutro que PT).
 export interface SiteStrings {
@@ -200,7 +202,7 @@ const EN: SiteStrings = {
 
 const ES: SiteStrings = {
   navPortfolio: "Portafolio", navDuvidas: "Dudas", navContato: "Contacto",
-  heroTop: "Un lugar para ti", scrollConhecer: (p) => `Desliza para conocer ${p}`,
+  heroTop: "Un lugar para", scrollConhecer: (p) => `Desliza para conocer ${p}`,
   reelsEyebrow: "En reels", sobConsulta: "Bajo consulta", ofertasEyebrow: "Solo aquí",
   portfolioEyebrow: "Portafolio", corridorA: "Detalles que", corridorB: "marcan la diferencia",
   trabalhosA: "Trabajos", emDestaque: "destacados", experienciaEyebrow: "La experiencia",
@@ -268,7 +270,7 @@ const ES: SiteStrings = {
   gateCta: "Creado con SeekerAi →",
 };
 
-const DICTS: Record<string, SiteStrings> = { pt: PT, en: EN, es: ES };
+const DICTS: Record<string, SiteStrings> = { pt: PT, en: EN, es: ES, fr: FR, de: DE, it: IT };
 
 /** Strings do site pela lang do config — desconhecidas caem no inglês. */
 export function siteStrings(lang: string | null | undefined): SiteStrings {
@@ -277,12 +279,12 @@ export function siteStrings(lang: string | null | undefined): SiteStrings {
 
 /** Locale do Intl.DateTimeFormat pra cada lang. */
 export function siteLocale(lang: string | null | undefined): string {
-  return { pt: "pt-BR", en: "en-US", es: "es-ES" }[lang ?? "pt"] ?? "en-US";
+  return { pt: "pt-BR", en: "en-US", es: "es-ES", fr: "fr-FR", de: "de-DE", it: "it-IT" }[lang ?? "pt"] ?? "en-US";
 }
 
 /** Formatação de preço na moeda do país do site (BRL/USD/EUR). */
 export function siteMoney(lang: string | null | undefined): Intl.NumberFormat {
-  const currency = { pt: "BRL", en: "USD", es: "EUR" }[lang ?? "pt"] ?? "USD";
+  const currency = { pt: "BRL", en: "USD", es: "EUR", fr: "EUR", de: "EUR", it: "EUR" }[lang ?? "pt"] ?? "USD";
   return new Intl.NumberFormat(siteLocale(lang), { style: "currency", currency });
 }
 
@@ -290,6 +292,9 @@ export function siteMoney(lang: string | null | undefined): Intl.NumberFormat {
     "el estudio" → "del estudio" (es). */
 export function conjLugar(prep: string, lang: string | null | undefined): string {
   const l = lang ?? "pt";
+  if (l === "fr") return prep.replace(/^le /, "du ").replace(/^la /, "de la ");
+  if (l === "de") return `im ${prep}`;
+  if (l === "it") return prep.replace(/^il /, "del ").replace(/^la /, "della ");
   if (l === "en") return `at ${prep}`;
   if (l === "es") return prep.replace(/^el /, "del ").replace(/^la /, "de la ").replace(/^un /, "de un ").replace(/^una /, "de una ");
   return prep.replace(/^o /, "do ").replace(/^a /, "da ");
@@ -298,7 +303,26 @@ export function conjLugar(prep: string, lang: string | null | undefined): string
 /** "do estúdio" → "no estúdio" / "at the studio" → "at the studio" / "del estudio" → "en el estudio". */
 export function conjNoLugar(de: string, lang: string | null | undefined): string {
   const l = lang ?? "pt";
+  if (l === "fr") return de.replace(/^du /, "au ").replace(/^de la /, "à la ");
+  if (l === "de") return de;
+  if (l === "it") return de.replace(/^del /, "nel ").replace(/^della /, "nella ");
   if (l === "en") return de; // "at the studio" já serve pros dois usos
   if (l === "es") return de.replace(/^del /, "en el ").replace(/^de la /, "en la ").replace(/^de un /, "en un ").replace(/^de una /, "en una ");
   return de.replace(/^do /, "no ").replace(/^da /, "na ");
+}
+
+
+const MEDIA_LABELS: Record<string, { play: string; detail: string; work: string; menu: string; outOf: string; reviewTranslation: string; one: string; many: string; inPlace: string; enlarge: string; price: string }> = {
+  pt: { inPlace: "em", enlarge: "ampliar", price: "valor", play: "Assistir", detail: "detalhe", work: "trabalho", menu: "Menu", outOf: "de", reviewTranslation: "Avaliações traduzidas do português.", one: "item", many: "itens" },
+  en: { inPlace: "in", enlarge: "enlarge", price: "price", play: "Watch", detail: "detail", work: "work", menu: "Menu", outOf: "out of", reviewTranslation: "Reviews translated from Portuguese.", one: "item", many: "items" },
+  es: { inPlace: "en", enlarge: "ampliar", price: "precio", play: "Ver", detail: "detalle", work: "trabajo", menu: "Menú", outOf: "de", reviewTranslation: "Reseñas traducidas del portugués.", one: "elemento", many: "elementos" },
+  fr: { inPlace: "à", enlarge: "agrandir", price: "tarif", play: "Regarder", detail: "détail", work: "réalisation", menu: "Menu", outOf: "sur", reviewTranslation: "Avis traduits du portugais.", one: "élément", many: "éléments" },
+  de: { inPlace: "in", enlarge: "vergrößern", price: "Preis", play: "Ansehen", detail: "Detail", work: "Arbeit", menu: "Menü", outOf: "von", reviewTranslation: "Aus dem Portugiesischen übersetzte Bewertungen.", one: "Eintrag", many: "Einträge" },
+  it: { inPlace: "a", enlarge: "ingrandisci", price: "prezzo", play: "Guarda", detail: "dettaglio", work: "lavoro", menu: "Menu", outOf: "su", reviewTranslation: "Recensioni tradotte dal portoghese.", one: "elemento", many: "elementi" },
+};
+export function siteMediaLabel(key: keyof typeof MEDIA_LABELS[string], lang?: string | null): string {
+  return (MEDIA_LABELS[lang ?? "pt"] ?? MEDIA_LABELS.en)[key];
+}
+export function siteItemLabel(count: number, lang?: string | null): string {
+  return siteMediaLabel(count === 1 ? "one" : "many", lang);
 }

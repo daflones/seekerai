@@ -10,11 +10,19 @@ Generated with ChatGPT's built-in image-generation tool, at the user's request. 
 
 Each original generated PNG was visually reviewed and converted to an 800 px wide WebP for the landing. The three WebPs total approximately 322 KiB. Images load lazily, have intrinsic dimensions and can be enlarged with a native accessible dialog (Escape, close button and backdrop). Native dialog restores focus to its trigger. No dependency or environment variable was added.
 
-The creation card embeds an actual published site selected from the existing clinic curation, falling back to the existing public showcase. Its desktop viewport scales with ResizeObserver and links to the published project. No database setting or hero curation is changed. The contact and CRM cards use the same business name and a link to the published contact section. The CRM explicitly separates a copilot closing suggestion, a simulated client acceptance of R$ 1,490, and the proposal-won CRM record. A clear disclaimer states that the negotiation is simulated and does not represent a commercial relationship with the real business. A visible localized note identifies brands, messages, values and AI-created artwork as illustrative. Interface copy is localized in all six landing languages; campaign lettering intentionally remains Portuguese and is identified as such.
+The creation card now embeds the published **Dona Fulô | BH** restaurant (`dona-fulo-bh-belo-horizonte`), independently of the locale-filtered niche gallery. The iframe scales a 1200 px desktop viewport with ResizeObserver. Its native scrolling and keyboard access are enabled; the separate open button covers only its own bottom-right area. The curated React-template frame retains scripts and origin so Next.js styles, media and interactions load normally. The translated route explicitly rejects customer-authored/custom HTML and other template types before rendering; other site frames retain the previous sandbox. No top-navigation, popups or form permissions are granted.
+
+`?preview_lang=pt|en|es|fr|de|it` changes only the rendering of that curated restaurant. The original published URL remains unchanged. The read-only dictionary translates the existing headings, menu, descriptions, FAQ, review text and relative dates, weekdays and UI labels; names, original media, contacts, review authors/ratings, times and figures remain intact. Translated reviews carry a visible translation note. Preview URLs use noindex/nofollow and canonicalize to the original published page. Existing publication and subscription gates still apply. Unknown/new strings are kept intact until translated; no database writes, runtime translation service, dependency or environment variable is introduced.
+
+The contact and CRM examples use the same business name. The CRM separates the copilot closing suggestion, a simulated client acceptance of R$ 1,490, and the proposal-won record. Localized notes clearly identify these messages/amounts as simulations and the generated campaign brands as fictional. The hero site selection, animated structure and existing niche/mobile views remain unchanged. At the user’s subsequent request, wording now describes complete websites that can be shared rather than previews or demo versions.
+
+## Language variants
+
+The three campaign images now follow all six languages in the landing selector: Portuguese, English, Spanish, French, German and Italian. Portuguese remains at the original paths above; the other five sets use `/images/landing/{en,es,fr,de,it}/` with the same filenames. Both thumbnail and enlarged artwork use the selected locale. The regional Portuguese and English selector options share their respective language artwork. All 18 WebPs are 800 px wide and lazy-loaded. Exact localization prompts and final repository paths are recorded in `docs/landing-artwork-localization.json`.
 
 The original `LandingHeroVisual` implementation and `heroMessage` were compared with the parent of the first landing refinement commit and are unchanged. The demo now uses that actual component with the current published hero selection. Published projects were inspected on 2026-12-02 (America/Sao_Paulo):
 
-- https://seekerai.digital/site/rio-prime-clinc-clinica-de-estetica-dermatologia-endocrin-9
+- https://seekerai.digital/site/dona-fulo-bh-belo-horizonte (also checked 2026-12-03)
 - https://seekerai.digital/site/vera-robalo-barbearia-sao-paulo-3
 - https://seekerai.digital/site/savatore-burger-itaim-paulista-sao-paulo
 
@@ -34,9 +42,9 @@ Use case: ads-marketing. Create one finished professional Brazilian Instagram fe
 
 ## Verification
 
-- Production build passed.
-- 16 existing landing regression tests passed.
-- Changed TSX/TS files passed ESLint.
-- Interactive source-based demonstration checked in the browser: three loaded campaign images, enlargement and closing, a 390 px mobile simulation without horizontal overflow, full-page navigation and annual pricing interaction.
-- The in-conversation demonstration embeds smaller WebPs and displays enlarged posts inline to fit the host's auto-sized frame; the application uses the native modal dialog. Published-site previews in the inline review are actual browser captures; the application loads the live published sites. The PT review uses Rio Prime Clinic, the existing Vera Robalo barbershop preview, and the original SAVATORE BURGER hero and its unchanged context message.
-- Full application browser regression across all six languages/themes remains to be run in an environment with the application server and its configured data. No deployment was performed; EasyPanel remains the user's deployment path.
+- Production build and TypeScript passed after the multilingual changes.
+- Landing/i18n regression suites: 40 passing tests; two additional route tests cover the read-only translation and rejection of custom HTML in the trusted frame.
+- Changed TS/TSX files pass targeted ESLint. Global lint retains the repository's pre-existing PDF worker errors/warnings.
+- Browser checks against the actual local Next application with a read-only public-site fixture: language selector updates all six image sets and the Dona Fulô URL/content; site CSS/media load; wheel scrolling inside the frame advances the restaurant page; German artwork opens in the native dialog and Escape closes it.
+- Source-based inline review: all six locales switch artwork and restaurant text; post enlargement/closing works; the 390 px mobile simulation has no horizontal overflow. Its restaurant page is a local rendered copy of the actual published configuration with embedded photographs, not a screenshot. Video playback/live external actions are not included in this offline review. The application loads the actual published route.
+- The full automated six-language/two-theme/five-width browser script was not run in this environment. No application deployment or database update was performed; EasyPanel remains the user's deployment path.

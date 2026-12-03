@@ -1,0 +1,373 @@
+{
+  "Sabor e tradição em cada garfada": {
+    "en": "Flavour and tradition in every bite",
+    "es": "Sabor y tradición en cada bocado",
+    "fr": "Saveurs et tradition à chaque bouchée",
+    "de": "Geschmack und Tradition mit jedem Bissen",
+    "it": "Sapore e tradizione in ogni boccone"
+  },
+  "Dona Fulô, restaurante em Belo Horizonte, oferece uma experiência gastronômica única.": {
+    "en": "Dona Fulô, a restaurant in Belo Horizonte, offers a distinctive Brazilian dining experience.",
+    "es": "Dona Fulô, restaurante en Belo Horizonte, ofrece una experiencia gastronómica brasileña única.",
+    "fr": "Dona Fulô, restaurant à Belo Horizonte, propose une expérience gastronomique brésilienne singulière.",
+    "de": "Dona Fulô in Belo Horizonte bietet ein besonderes brasilianisches Genusserlebnis.",
+    "it": "Dona Fulô, ristorante a Belo Horizonte, offre un’esperienza gastronomica brasiliana unica."
+  },
+  "Uma experiência única em cada visita": {
+    "en": "A unique experience with every visit",
+    "es": "Una experiencia única en cada visita",
+    "fr": "Une expérience unique à chaque visite",
+    "de": "Ein besonderes Erlebnis bei jedem Besuch",
+    "it": "Un’esperienza unica a ogni visita"
+  },
+  "No Dona Fulô, cada prato é uma celebração da culinária brasileira, elaborado com carinho e ingredientes frescos. Nossa chef Cleide traz uma proposta autoral, tornando cada refeição uma experiência memorável.": {
+    "en": "At Dona Fulô, every dish celebrates Brazilian cuisine, prepared with care and fresh ingredients. Chef Cleide brings her own creative approach, making every meal memorable.",
+    "es": "En Dona Fulô, cada plato celebra la cocina brasileña, elaborado con cariño e ingredientes frescos. Nuestra chef Cleide aporta una propuesta de autor y convierte cada comida en una experiencia memorable.",
+    "fr": "Chez Dona Fulô, chaque plat célèbre la cuisine brésilienne, préparé avec soin et des ingrédients frais. Notre cheffe Cleide apporte sa touche personnelle et fait de chaque repas un moment mémorable.",
+    "de": "Bei Dona Fulô feiert jedes Gericht die brasilianische Küche und wird mit Sorgfalt und frischen Zutaten zubereitet. Unsere Köchin Cleide setzt eigene kreative Akzente und macht jedes Essen unvergesslich.",
+    "it": "Da Dona Fulô, ogni piatto celebra la cucina brasiliana, preparato con cura e ingredienti freschi. La nostra chef Cleide propone una cucina d’autore che rende ogni pasto un’esperienza memorabile."
+  },
+  "Com um ambiente acolhedor e um atendimento atencioso, buscamos garantir que seus momentos ao nosso lado sejam sempre especiais. Venha nos conhecer e se surpreender com o sabor de nossas receitas.": {
+    "en": "With a welcoming atmosphere and attentive service, we want every moment with us to feel special. Come and discover the flavours of our recipes.",
+    "es": "Con un ambiente acogedor y un servicio atento, queremos que cada momento a nuestro lado sea especial. Ven a conocernos y descubre el sabor de nuestras recetas.",
+    "fr": "Dans une ambiance chaleureuse, avec un service attentionné, nous souhaitons rendre chaque moment à nos côtés spécial. Venez découvrir les saveurs de nos recettes.",
+    "de": "Mit einer einladenden Atmosphäre und aufmerksamem Service möchten wir jeden Moment bei uns besonders machen. Besuche uns und entdecke den Geschmack unserer Rezepte.",
+    "it": "Con un ambiente accogliente e un servizio attento, desideriamo rendere speciale ogni momento insieme. Vieni a trovarci e scopri il sapore delle nostre ricette."
+  },
+  "viver a boa mesa": {
+    "en": "to enjoy good food",
+    "es": "disfrutar de la buena mesa",
+    "fr": "savourer la bonne cuisine",
+    "de": "Genießen",
+    "it": "gustare la buona cucina"
+  },
+  "pratos da casa feitos com carinho. Ambiente acolhedor pra comer bem e ficar à vontade.": {
+    "en": "house dishes prepared with care. A welcoming place to eat well and make yourself at home.",
+    "es": "platos de la casa preparados con cariño. Un ambiente acogedor para comer bien y sentirse a gusto.",
+    "fr": "des plats maison préparés avec soin. Un cadre chaleureux pour bien manger et se sentir à l’aise.",
+    "de": "mit Sorgfalt zubereitete Spezialitäten des Hauses. Ein einladender Ort zum guten Essen und Wohlfühlen.",
+    "it": "piatti della casa preparati con cura. Un ambiente accogliente per mangiare bene e sentirsi a proprio agio."
+  },
+  "a casa": {
+    "en": "the restaurant",
+    "es": "el restaurante",
+    "fr": "le restaurant",
+    "de": "Restaurant",
+    "it": "il ristorante"
+  },
+  "saborear": {
+    "en": "savour",
+    "es": "saborear",
+    "fr": "savourer",
+    "de": "Genießen",
+    "it": "assaporare"
+  },
+  "RESTAURANTE": {
+    "en": "RESTAURANT",
+    "es": "RESTAURANTE",
+    "fr": "RESTAURANT",
+    "de": "RESTAURANT",
+    "it": "RISTORANTE"
+  },
+  "Mesa posta, coração aberto": {
+    "en": "A table set with care, a warm welcome",
+    "es": "La mesa está puesta, el corazón abierto",
+    "fr": "Une table dressée, un accueil chaleureux",
+    "de": "Ein gedeckter Tisch, ein herzlicher Empfang",
+    "it": "La tavola è pronta, il cuore è aperto"
+  },
+  "Pedir pelo WhatsApp": {
+    "en": "Order on WhatsApp",
+    "es": "Pedir por WhatsApp",
+    "fr": "Commander sur WhatsApp",
+    "de": "Auf WhatsApp bestellen",
+    "it": "Ordina su WhatsApp"
+  },
+  "prato": {
+    "en": "dish",
+    "es": "plato",
+    "fr": "plat",
+    "de": "Gericht",
+    "it": "piatto"
+  },
+  "Combos e promoções": {
+    "en": "Combos and special offers",
+    "es": "Combos y promociones",
+    "fr": "Menus et offres spéciales",
+    "de": "Menüs und Angebote",
+    "it": "Menu e promozioni"
+  },
+  "peça pelo WhatsApp": {
+    "en": "order on WhatsApp",
+    "es": "pide por WhatsApp",
+    "fr": "commandez sur WhatsApp",
+    "de": "auf WhatsApp bestellen",
+    "it": "ordina su WhatsApp"
+  },
+  "Cardápio": {
+    "en": "Menu",
+    "es": "Carta",
+    "fr": "Carte",
+    "de": "Speisekarte",
+    "it": "Menu"
+  },
+  "Escolha o seu": {
+    "en": "Choose your",
+    "es": "Elige tu",
+    "fr": "Choisissez votre",
+    "de": "Wähle dein",
+    "it": "Scegli il tuo"
+  },
+  "A maravilha que é ver a nossa chef fazendo essa obra de arte que é a Carne de So": {
+    "en": "Watch our chef prepare the house speciality: Carne de Sol Sertaneja.",
+    "es": "Mira a nuestra chef preparar la especialidad: Carne de Sol Sertaneja.",
+    "fr": "Découvrez notre cheffe préparant la spécialité : Carne de Sol Sertaneja.",
+    "de": "Unsere Köchin bereitet die Spezialität Carne de Sol Sertaneja zu.",
+    "it": "La nostra chef prepara la specialità Carne de Sol Sertaneja."
+  },
+  "Você quer uma sugestão da nossa chefe Cleide? Tá aí... Camarão Maravilha da Fulô": {
+    "en": "Chef Cleide’s suggestion: Camarão Maravilha da Fulô.",
+    "es": "La sugerencia de la chef Cleide: Camarão Maravilha da Fulô.",
+    "fr": "La suggestion de la cheffe Cleide : Camarão Maravilha da Fulô.",
+    "de": "Der Tipp von Köchin Cleide: Camarão Maravilha da Fulô.",
+    "it": "Il consiglio della chef Cleide: Camarão Maravilha da Fulô."
+  },
+  "O Dona Fulô ficou em 2º lugar na categoria cozinha brasileira do prêmio Cumbucca": {
+    "en": "Dona Fulô placed second in Brazilian cuisine at the Cumbucca awards.",
+    "es": "Dona Fulô obtuvo el segundo puesto en cocina brasileña en los premios Cumbucca.",
+    "fr": "Dona Fulô a obtenu la deuxième place en cuisine brésilienne aux prix Cumbucca.",
+    "de": "Dona Fulô belegte beim Cumbucca-Preis den zweiten Platz in brasilianischer Küche.",
+    "it": "Dona Fulô si è classificato secondo nella cucina brasiliana ai premi Cumbucca."
+  },
+  "Entradas": {
+    "en": "Starters",
+    "es": "Entrantes",
+    "fr": "Entrées",
+    "de": "Vorspeisen",
+    "it": "Antipasti"
+  },
+  "Pratos": {
+    "en": "Dishes",
+    "es": "Platos",
+    "fr": "Plats",
+    "de": "Gerichte",
+    "it": "Piatti"
+  },
+  "Experimente nossas deliciosas opções de entradas, como a coxinha de camarão com requeijão.": {
+    "en": "Try our delicious starters, including shrimp coxinha with creamy cheese.",
+    "es": "Prueba nuestros deliciosos entrantes, como la coxinha de camarón con queso cremoso.",
+    "fr": "Goûtez nos délicieuses entrées, dont la coxinha aux crevettes et au fromage crémeux.",
+    "de": "Probiere unsere köstlichen Vorspeisen, etwa Garnelen-Coxinha mit cremigem Käse.",
+    "it": "Prova i nostri deliziosi antipasti, come la coxinha di gamberi con formaggio cremoso."
+  },
+  "Prato da Casa: Carne de Sol Sertaneja": {
+    "en": "House Special: Carne de Sol Sertaneja",
+    "es": "Especialidad de la casa: Carne de Sol Sertaneja",
+    "fr": "Spécialité maison : Carne de Sol Sertaneja",
+    "de": "Hausspezialität: Carne de Sol Sertaneja",
+    "it": "Specialità della casa: Carne de Sol Sertaneja"
+  },
+  "Carne de sol em cubos refogada com manteiga de garrafa e acompanhamentos.": {
+    "en": "Diced sun-cured beef sautéed in clarified butter and served with side dishes.",
+    "es": "Carne de sol en dados salteada con mantequilla clarificada y acompañamientos.",
+    "fr": "Dés de bœuf séché sautés au beurre clarifié, servis avec des accompagnements.",
+    "de": "Gewürfeltes, luftgetrocknetes Rindfleisch, in geklärter Butter angebraten und mit Beilagen serviert.",
+    "it": "Manzo essiccato a cubetti, saltato nel burro chiarificato e servito con contorni."
+  },
+  "MAIS PEDIDO": {
+    "en": "MOST POPULAR",
+    "es": "EL MÁS PEDIDO",
+    "fr": "LE PLUS COMMANDÉ",
+    "de": "AM HÄUFIGSTEN BESTELLT",
+    "it": "IL PIÙ ORDINATO"
+  },
+  "Sobremesas": {
+    "en": "Desserts",
+    "es": "Postres",
+    "fr": "Desserts",
+    "de": "Desserts",
+    "it": "Dolci"
+  },
+  "Finalize sua refeição com nossas irresistíveis sobremesas.": {
+    "en": "Finish your meal with our irresistible desserts.",
+    "es": "Termina tu comida con nuestros irresistibles postres.",
+    "fr": "Terminez votre repas avec nos irrésistibles desserts.",
+    "de": "Runde dein Essen mit unseren unwiderstehlichen Desserts ab.",
+    "it": "Concludi il pasto con i nostri irresistibili dolci."
+  },
+  "Delivery": {
+    "en": "Delivery",
+    "es": "Entrega a domicilio",
+    "fr": "Livraison",
+    "de": "Lieferservice",
+    "it": "Consegna a domicilio"
+  },
+  "Aproveite nossos pratos no conforto da sua casa com nosso serviço de delivery.": {
+    "en": "Enjoy our dishes in the comfort of your home with our delivery service.",
+    "es": "Disfruta de nuestros platos en casa con nuestro servicio de entrega a domicilio.",
+    "fr": "Savourez nos plats chez vous grâce à notre service de livraison.",
+    "de": "Genieße unsere Gerichte dank unseres Lieferservices bequem zu Hause.",
+    "it": "Gusta i nostri piatti comodamente a casa con il nostro servizio di consegna."
+  },
+  "Ambiente acolhedor e convidativo": {
+    "en": "A warm, inviting atmosphere",
+    "es": "Un ambiente acogedor y agradable",
+    "fr": "Une ambiance chaleureuse et accueillante",
+    "de": "Eine warme, einladende Atmosphäre",
+    "it": "Un ambiente caldo e accogliente"
+  },
+  "Culinária autoral e de qualidade": {
+    "en": "Creative, quality cuisine",
+    "es": "Cocina de autor y de calidad",
+    "fr": "Une cuisine créative et de qualité",
+    "de": "Kreative Küche mit Qualität",
+    "it": "Cucina d’autore e di qualità"
+  },
+  "Abertura às segundas e terças-feiras": {
+    "en": "Open on Mondays and Tuesdays",
+    "es": "Abierto los lunes y martes",
+    "fr": "Ouvert le lundi et le mardi",
+    "de": "Auch montags und dienstags geöffnet",
+    "it": "Aperto il lunedì e il martedì"
+  },
+  "Quais formas de pagamento vocês aceitam?": {
+    "en": "Which payment methods do you accept?",
+    "es": "¿Qué formas de pago aceptáis?",
+    "fr": "Quels moyens de paiement acceptez-vous ?",
+    "de": "Welche Zahlungsmethoden werden akzeptiert?",
+    "it": "Quali metodi di pagamento accettate?"
+  },
+  "Aceitamos cartões de crédito, débito e pagamentos em dinheiro.": {
+    "en": "We accept credit cards, debit cards and cash.",
+    "es": "Aceptamos tarjetas de crédito, débito y efectivo.",
+    "fr": "Nous acceptons les cartes de crédit, de débit et les espèces.",
+    "de": "Wir akzeptieren Kreditkarten, Debitkarten und Bargeld.",
+    "it": "Accettiamo carte di credito, carte di debito e contanti."
+  },
+  "Vocês oferecem serviço de delivery?": {
+    "en": "Do you offer delivery?",
+    "es": "¿Ofrecéis entrega a domicilio?",
+    "fr": "Proposez-vous la livraison ?",
+    "de": "Gibt es einen Lieferservice?",
+    "it": "Offrite la consegna a domicilio?"
+  },
+  "Sim, temos serviço de delivery para você aproveitar nossos pratos em casa.": {
+    "en": "Yes, our delivery service lets you enjoy our dishes at home.",
+    "es": "Sí, contamos con servicio de entrega para que disfrutes de nuestros platos en casa.",
+    "fr": "Oui, notre service de livraison vous permet de savourer nos plats chez vous.",
+    "de": "Ja, mit unserem Lieferservice kannst du unsere Gerichte auch zu Hause genießen.",
+    "it": "Sì, il nostro servizio di consegna ti permette di gustare i nostri piatti a casa."
+  },
+  "É necessário fazer reservas?": {
+    "en": "Do I need a reservation?",
+    "es": "¿Es necesario reservar?",
+    "fr": "Faut-il réserver ?",
+    "de": "Ist eine Reservierung erforderlich?",
+    "it": "È necessario prenotare?"
+  },
+  "Recomendamos reservas, especialmente nos finais de semana, para garantir sua mesa.": {
+    "en": "We recommend booking, especially at weekends, to secure your table.",
+    "es": "Recomendamos reservar, especialmente los fines de semana, para asegurar tu mesa.",
+    "fr": "Nous recommandons de réserver, surtout le week-end, pour garantir votre table.",
+    "de": "Wir empfehlen besonders am Wochenende eine Reservierung, um dir einen Tisch zu sichern.",
+    "it": "Consigliamo di prenotare, soprattutto nel fine settimana, per assicurarti un tavolo."
+  },
+  "Quais são os horários de funcionamento?": {
+    "en": "What are your opening hours?",
+    "es": "¿Cuál es el horario de apertura?",
+    "fr": "Quels sont vos horaires d’ouverture ?",
+    "de": "Wie sind die Öffnungszeiten?",
+    "it": "Quali sono gli orari di apertura?"
+  },
+  "Estamos abertos de segunda a domingo das 17h às 23h.": {
+    "en": "We are open Monday to Sunday from 5 pm to 11 pm.",
+    "es": "Abrimos de lunes a domingo de 17:00 a 23:00.",
+    "fr": "Nous sommes ouverts du lundi au dimanche de 17 h à 23 h.",
+    "de": "Wir haben montags bis sonntags von 17 bis 23 Uhr geöffnet.",
+    "it": "Siamo aperti dal lunedì alla domenica dalle 17:00 alle 23:00."
+  },
+  "Uma ótima experiência, com ótima relação custo/benefício!\nComida de inspiração nordestina, muito saborosa e bem servida.\nPedimos 2 pratos individuais, mas, juntos, serviriam 3 pessoas tranquilamente.\nA foto foi tirada depois de comermos (esqueci de fazer isso qdo os pratos chegaram...). Mas vale para mostrar como estava bom: comemos tudo!\nDrinks diferentes e muito bons, tb!\nAmbiente bastante agradável.\nTem um espaço kids.": {
+    "en": "A great experience and excellent value! Food inspired by northeastern Brazil, very tasty and generously served. We ordered two individual dishes, but together they could easily have served three people. I took the photo after eating — I forgot when the food arrived. It shows how good it was: we ate everything! The drinks were different and very good too. A very pleasant atmosphere, with a children’s area.",
+    "es": "¡Una experiencia estupenda y una excelente relación calidad-precio! Comida de inspiración del nordeste brasileño, muy sabrosa y abundante. Pedimos dos platos individuales, pero juntos habrían servido para tres personas. La foto fue después de comer; olvidé hacerla al llegar los platos. Se nota lo bueno que estaba: ¡nos lo comimos todo! Bebidas diferentes y muy buenas. Un ambiente muy agradable, con zona infantil.",
+    "fr": "Une très belle expérience avec un excellent rapport qualité-prix ! Une cuisine inspirée du nord-est du Brésil, savoureuse et généreuse. Nous avons commandé deux plats individuels, qui auraient facilement suffi pour trois personnes. La photo a été prise après le repas : j’avais oublié à l’arrivée des plats. Cela montre à quel point c’était bon : nous avons tout mangé ! Des boissons originales et très bonnes. Une ambiance très agréable, avec un espace pour les enfants.",
+    "de": "Ein tolles Erlebnis mit sehr gutem Preis-Leistungs-Verhältnis! Vom Nordosten Brasiliens inspirierte Küche, sehr lecker und großzügige Portionen. Wir bestellten zwei Einzelgerichte, die zusammen locker für drei Personen gereicht hätten. Das Foto entstand erst nach dem Essen; bei der Ankunft der Gerichte hatte ich es vergessen. Es zeigt, wie gut es war: Wir haben alles aufgegessen! Auch die Getränke waren originell und sehr gut. Eine sehr angenehme Atmosphäre mit einem Kinderbereich.",
+    "it": "Un’ottima esperienza con un eccellente rapporto qualità-prezzo! Cucina ispirata al nord-est del Brasile, molto saporita e abbondante. Abbiamo ordinato due piatti individuali, ma insieme sarebbero bastati per tre persone. La foto è stata scattata dopo aver mangiato: all’arrivo dei piatti me ne ero dimenticata. Dimostra quanto fosse buono: abbiamo mangiato tutto! Anche le bevande erano originali e molto buone. Un ambiente molto piacevole, con un’area per bambini."
+  },
+  "Lugar incrível. Voltaremos mais vezes. Ambiente acolhedor, atendimento muito cordial. Chegando cedo consegue escolher mesa, mas logo o restaurante lota. Tudo muito conservado e limpo. Provamos um refrigerante nordestino delicioso.": {
+    "en": "An amazing place. We’ll be back. A welcoming atmosphere and very friendly service. Arrive early to choose a table, because the restaurant soon fills up. Everything is well maintained and clean. We tried a delicious soft drink from northeastern Brazil.",
+    "es": "Un lugar increíble. Volveremos. Ambiente acogedor y atención muy cordial. Llegando temprano puedes elegir mesa, pero pronto se llena. Todo está bien conservado y limpio. Probamos un refresco del nordeste brasileño delicioso.",
+    "fr": "Un endroit incroyable. Nous reviendrons. Une ambiance chaleureuse et un service très cordial. En arrivant tôt, on peut choisir sa table, mais le restaurant se remplit vite. Tout est bien entretenu et propre. Nous avons goûté un délicieux soda du nord-est du Brésil.",
+    "de": "Ein unglaublicher Ort. Wir kommen wieder. Einladende Atmosphäre und sehr freundlicher Service. Wer früh kommt, kann einen Tisch wählen, aber das Restaurant füllt sich schnell. Alles ist gepflegt und sauber. Wir haben eine köstliche Limonade aus dem Nordosten Brasiliens probiert.",
+    "it": "Un posto incredibile. Torneremo. Ambiente accogliente e servizio molto cordiale. Arrivando presto si può scegliere il tavolo, ma il ristorante si riempie in fretta. Tutto è ben tenuto e pulito. Abbiamo provato una deliziosa bibita del nord-est brasiliano."
+  },
+  "Eu realmente gosto deste lugar! Tem uma comida boa em um ambiente agradável. Em dias quentes, pode ser um problema, porque não há climatização. Na última vez que fui estava bem quente. As comidas são deliciosas, e todas muito bem preparadas. Os preços estão na média, com pratos variados. Vale a pena uma visita.": {
+    "en": "I really like this place! Good food in a pleasant setting. Hot days can be a problem because there is no air conditioning. It was very hot on my last visit. The food is delicious and well prepared. Prices are average, with varied dishes. Worth a visit.",
+    "es": "¡Me gusta mucho este lugar! Buena comida en un ambiente agradable. En días de calor puede haber un problema porque no hay aire acondicionado. En mi última visita hacía mucho calor. Los platos son deliciosos y están muy bien preparados. Precios medios y platos variados. Merece una visita.",
+    "fr": "J’aime beaucoup cet endroit ! Une bonne cuisine dans un cadre agréable. Les jours de chaleur peuvent poser problème, car il n’y a pas de climatisation. Lors de ma dernière visite, il faisait très chaud. Les plats sont délicieux et très bien préparés. Des prix moyens et une carte variée. Cela vaut une visite.",
+    "de": "Ich mag diesen Ort wirklich! Gutes Essen in angenehmer Umgebung. An heißen Tagen kann es problematisch werden, weil es keine Klimaanlage gibt. Bei meinem letzten Besuch war es sehr heiß. Die Gerichte sind köstlich und gut zubereitet. Durchschnittliche Preise und eine abwechslungsreiche Karte. Einen Besuch wert.",
+    "it": "Mi piace davvero questo posto! Buona cucina in un ambiente gradevole. Nei giorni caldi può essere un problema perché non c’è aria condizionata. L’ultima volta faceva molto caldo. I piatti sono deliziosi e ben preparati. Prezzi nella media e proposte varie. Vale una visita."
+  },
+  "Excelente!!!\nAtendimento perfeito. Atendentes são encantadores, Wellington, Ian, John Kennedy.\nComida espetacular! Xaxado bom, camarão maravilha.\nDrink: mar de Noronha, uma delícia!": {
+    "en": "Excellent! Perfect service. Wellington, Ian and John Kennedy were charming. Spectacular food! Great Xaxado and wonderful shrimp. The Mar de Noronha drink was delicious!",
+    "es": "¡Excelente! Atención perfecta. Wellington, Ian y John Kennedy fueron encantadores. ¡Comida espectacular! Muy buen Xaxado y camarones maravillosos. ¡El cóctel Mar de Noronha, delicioso!",
+    "fr": "Excellent ! Un service parfait. Wellington, Ian et John Kennedy sont charmants. Une cuisine spectaculaire ! Un très bon Xaxado et de merveilleuses crevettes. Le cocktail Mar de Noronha est délicieux !",
+    "de": "Ausgezeichnet! Perfekter Service. Wellington, Ian und John Kennedy waren sehr charmant. Großartiges Essen! Tolles Xaxado und wunderbare Garnelen. Der Drink Mar de Noronha war köstlich!",
+    "it": "Eccellente! Servizio perfetto. Wellington, Ian e John Kennedy sono stati adorabili. Cibo spettacolare! Ottimo Xaxado e gamberi meravigliosi. Il drink Mar de Noronha era delizioso!"
+  },
+  "Que lugar incrível !! Recomendo de olhos fechados, comida nordestina de qualidade, fiel aos temperos. O espaço é um evento à parte, temático e aconchegante. O cardápio é variado, e o preço justo (na verdade vale cada centavo). Outro ponto positivo é o atendimento, desde a recepção até os garçons. São todos incríveis. Vale muito a pena conhecer .": {
+    "en": "What an incredible place! I wholeheartedly recommend it: quality northeastern Brazilian food, true to its flavours. The setting is an attraction in itself, themed and cosy. The menu is varied and the price fair — worth every penny. Another highlight is the service, from reception to the waiters. Everyone is wonderful. Well worth visiting.",
+    "es": "¡Qué lugar increíble! Lo recomiendo sin dudar: comida de calidad del nordeste brasileño, fiel a sus sabores. El espacio es toda una experiencia, temático y acogedor. Carta variada y precio justo; merece cada céntimo. Otro punto destacado es la atención, desde la recepción hasta los camareros. Todos son increíbles. Merece mucho la pena visitarlo.",
+    "fr": "Quel endroit incroyable ! Je le recommande sans hésiter : une cuisine de qualité du nord-est du Brésil, fidèle à ses saveurs. Le lieu est une expérience à part entière, thématique et chaleureux. La carte est variée et les prix justes : cela vaut chaque centime. Autre point fort, le service, de l’accueil aux serveurs. Tout le monde est formidable. Une visite s’impose.",
+    "de": "Was für ein unglaublicher Ort! Ich empfehle ihn uneingeschränkt: hochwertige Küche aus dem Nordosten Brasiliens, authentisch gewürzt. Das thematisch gestaltete, gemütliche Ambiente ist ein Erlebnis für sich. Die Karte ist abwechslungsreich und der Preis fair, wirklich jeden Cent wert. Ein weiterer Pluspunkt ist der Service, vom Empfang bis zu den Kellnern. Alle sind großartig. Sehr empfehlenswert.",
+    "it": "Che posto incredibile! Lo consiglio senza esitazioni: cucina di qualità del nord-est brasiliano, fedele ai suoi sapori. L’ambiente è un’esperienza a sé, a tema e accogliente. Il menu è vario e il prezzo giusto: vale ogni centesimo. Un altro punto forte è il servizio, dall’accoglienza ai camerieri. Sono tutti fantastici. Merita davvero una visita."
+  },
+  "Segunda-feira": {
+    "en": "Monday",
+    "es": "Lunes",
+    "fr": "Lundi",
+    "de": "Montag",
+    "it": "Lunedì"
+  },
+  "Terça-feira": {
+    "en": "Tuesday",
+    "es": "Martes",
+    "fr": "Mardi",
+    "de": "Dienstag",
+    "it": "Martedì"
+  },
+  "Quarta-feira": {
+    "en": "Wednesday",
+    "es": "Miércoles",
+    "fr": "Mercredi",
+    "de": "Mittwoch",
+    "it": "Mercoledì"
+  },
+  "Quinta-feira": {
+    "en": "Thursday",
+    "es": "Jueves",
+    "fr": "Jeudi",
+    "de": "Donnerstag",
+    "it": "Giovedì"
+  },
+  "Sexta-feira": {
+    "en": "Friday",
+    "es": "Viernes",
+    "fr": "Vendredi",
+    "de": "Freitag",
+    "it": "Venerdì"
+  },
+  "Sábado": {
+    "en": "Saturday",
+    "es": "Sábado",
+    "fr": "Samedi",
+    "de": "Samstag",
+    "it": "Sabato"
+  },
+  "Domingo": {
+    "en": "Sunday",
+    "es": "Domingo",
+    "fr": "Dimanche",
+    "de": "Sonntag",
+    "it": "Domenica"
+  }
+}

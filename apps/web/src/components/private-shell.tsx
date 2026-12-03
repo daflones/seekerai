@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Activity, ChevronDown, CircleDollarSign, ClipboardList, Compass, Globe, Headset, Images, LayoutDashboard, LogOut, MessageCircle, PanelsTopLeft, Radar, Shapes, ShieldCheck, Sparkles, UserRound, Users, Wrench, Zap } from "lucide-react";
+import { WorkspaceShell } from "./workspace-shell";
 import { Brand } from "./brand";
 import { LocaleSwitcher } from "./locale-switcher";
 import { ThemeToggle } from "./theme-toggle";
@@ -67,6 +68,7 @@ export function PrivateShell({
   const pathname = usePathname();
   // O editor visual de sites ocupa a tela inteira — sem header nem nav.
   if (pathname.endsWith("/editar")) return <>{children}</>;
+  if (!adminArea) return <WorkspaceShell name={name} email={email} admin={admin} credits={credits} t={t} locale={locale} theme={theme}>{children}</WorkspaceShell>;
   const nav = [
     { href: "/app", label: t.dashboard, icon: LayoutDashboard, exact: true },
     { href: "/app/buscar", label: t.seek, icon: Compass },

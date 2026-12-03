@@ -1,4 +1,5 @@
 import "server-only";
+import { DONA_FULO_SLUG } from "@/lib/landing-feature-preview";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { parseLandingContent, parseNicheSlugs } from "@/lib/landing-content";
 import { parseLandingOverrides } from "@/lib/landing-overrides";
@@ -26,13 +27,16 @@ export async function publicLandingContent(lang: "pt" | "en" | "es" | "fr" | "de
   // Visitante fora do BR vê só sites no idioma internacional (en); a base
   // BR mantém o comportamento atual (todos os publicados, maioria pt).
   const siteLang = lang === "pt" ? null : "en";
-  const [{ data }, { data: ovRow }, { data: niRow }, { data: nicheRows }] = await Promise.all([
+  const [{ data }, { data: ovRow }, { data: niRow }, { data: nicheRows }, { data: featureRows }] = await Promise.all([
     admin.from("app_settings").select("value").eq("key", "landing_content").maybeSingle(),
     admin.from("app_settings").select("value").eq("key", "landing_overrides").maybeSingle(),
     admin.from("app_settings").select("value").eq("key", "landing_niches").maybeSingle(),
     admin.from("sites").select("slug,nome,config,leads(categoria)")
       .eq("publicado", true).order("created_at", { ascending: false }).limit(120),
+    admin.from("sites").select("slug,nome").eq("publicado", true).in("slug", [DONA_FULO_SLUG]),
   ]);
+  const featureRow = featureRows?.find(row => row.slug === DONA_FULO_SLUG);
+  const featureSite: NicheSite = featureRow ? { slug: featureRow.slug, name: featureRow.nome } : null;
   const content = parseLandingContent(data?.value);
   const overrides = parseLandingOverrides(ovRow?.value);
   const langRows = (nicheRows ?? []).filter((row) => {
@@ -85,12 +89,12 @@ export async function publicLandingContent(lang: "pt" | "en" | "es" | "fr" | "de
   // não expõe nada novo.
   // A curadoria manual é da vitrine BR — fora dele, os demos localizados.
   if (!content.showcase_slugs.length || siteLang) {
-    return { content, overrides, heroSite, sites: langRows.slice(0, 8).map((row) => ({ slug: row.slug, name: row.nome })), nicheSites };
+    return { content, overrides, featureSite, heroSite, sites: langRows.slice(0, 8).map((row) => ({ slug: row.slug, name: row.nome })), nicheSites };
   }
   const { data: rows } = await admin.from("sites").select("slug,nome")
     .eq("publicado", true).in("slug", content.showcase_slugs);
   const bySlug = new Map((rows ?? []).map((row) => [row.slug, { slug: row.slug, name: row.nome }]));
-  return { content, overrides, nicheSites, heroSite, sites: content.showcase_slugs.flatMap((slug) => {
+  return { content, overrides, featureSite, nicheSites, heroSite, sites: content.showcase_slugs.flatMap((slug) => {
     const site = bySlug.get(slug);
     return site ? [site] : [];
   }) };

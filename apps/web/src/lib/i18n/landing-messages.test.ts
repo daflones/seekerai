@@ -11,6 +11,14 @@ function strings(value: unknown): string[] {
 }
 
 describe("landing em seis idiomas", () => {
+  it("apresenta o produto como um site completo que pode ser enviado ao cliente", () => {
+    for (const lang of LANDING_LANGS) {
+      const copy = getLandingMessages(lang);
+      expect(strings(copy).join(" ")).not.toMatch(/\b(prévia|preview|vorschau|aperçu|anteprima|demo)\b/i);
+      expect(copy.heroMessage).toContain("{name}");
+    }
+    expect(getLandingMessages("pt").heroDescription).toContain("site completo");
+  });
   it("mantém todas as chaves, nichos e passos traduzidos", () => {
     const pt = getLandingMessages("pt");
     for (const lang of LANDING_LANGS) {

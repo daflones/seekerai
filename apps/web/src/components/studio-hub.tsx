@@ -4,6 +4,7 @@
 // criação) e Criações (tudo que a pessoa gerou — antes era página
 // própria no menu). `?tab=posts&post=<id>` abre um post salvo pra
 // edição; `?tab=editor` abre o seletor de criações editáveis.
+import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Clapperboard, ImagePlus, Paintbrush, Shapes, Users } from "lucide-react";
 import type { Messages } from "@/lib/i18n/messages";
@@ -31,11 +32,12 @@ interface Props {
 export function StudioHub({ t, leadT, creationsT, lang, loc, trial, dailyActive }: Props) {
   // Começa sempre em "apps" (igual ao SSR — hydration) e só então
   // honra o ?tab= da URL; setar no initializer causaria mismatch.
+  const searchParams = useSearchParams();
   const [tab, setTab] = useState<Tab>("apps");
   useEffect(() => {
-    const p = new URLSearchParams(window.location.search).get("tab") ?? "";
-    if (TABS.includes(p as Tab)) setTab(p as Tab);
-  }, []);
+    const p = searchParams.get("tab") ?? "";
+    setTab(TABS.includes(p as Tab) ? p as Tab : "apps");
+  }, [searchParams]);
 
   // Vai pra aba Posts já com o post carregado no editor — a URL reflete
   // o estado pra link/recarregar funcionar.

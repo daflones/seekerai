@@ -1,0 +1,90 @@
+{
+  "generator": "ChatGPT built-in image generation; edits of the original three PT campaign assets",
+  "languages": [
+    "pt",
+    "en",
+    "es",
+    "fr",
+    "de",
+    "it"
+  ],
+  "regionalVariants": "pt-BR/pt-PT share pt; en-US/en-UK share en",
+  "optimization": "800 px wide WebP, quality 80; no runtime generation",
+  "variants": [
+    {
+      "language": "en",
+      "path": "apps/web/public/images/landing/en/post-brasa-burger.webp",
+      "prompt": "Use case: text-localization. Edit the supplied finished Instagram advertisement into polished English. Preserve the same person or burger photograph, brand identity, brand names, illustration, colours, textures and premium composition. Replace ALL Portuguese marketing text, including the small brand descriptor, with the following exact English copy in the corresponding hierarchy (brand, descriptor if supplied, headline, supporting line, CTA): [\"BRASA BURGER\",\"HUNGRY?\",\"Your next favourite is on the grill.\",\"ORDER DELIVERY\"]. Do not retain any Portuguese copy. Keep the brand name unchanged. Fit the new wording elegantly by adjusting font size, kerning and line breaks while retaining the original typography style. Deliver a single flat portrait 4:5 finished artwork, no mockup, no extra text, no watermark."
+    },
+    {
+      "language": "en",
+      "path": "apps/web/public/images/landing/en/post-horizonte-barbearia.webp",
+      "prompt": "Use case: text-localization. Edit the supplied finished Instagram advertisement into polished English. Preserve the same person or burger photograph, brand identity, brand names, illustration, colours, textures and premium composition. Replace ALL Portuguese marketing text, including the small brand descriptor, with the following exact English copy in the corresponding hierarchy (brand, descriptor if supplied, headline, supporting line, CTA): [\"HORIZONTE\",\"BARBERSHOP\",\"YOUR STYLE. YOUR SIGNATURE.\",\"Haircuts, beards and attention to detail.\",\"BOOK YOUR APPOINTMENT\"]. Do not retain any Portuguese copy. Keep the brand name unchanged. Fit the new wording elegantly by adjusting font size, kerning and line breaks while retaining the original typography style. Deliver a single flat portrait 4:5 finished artwork, no mockup, no extra text, no watermark."
+    },
+    {
+      "language": "en",
+      "path": "apps/web/public/images/landing/en/post-essenza-clinica.webp",
+      "prompt": "Use case: text-localization. Edit the supplied finished Instagram advertisement into polished English. Preserve the same person or burger photograph, brand identity, brand names, illustration, colours, textures and premium composition. Replace ALL Portuguese marketing text, including the small brand descriptor, with the following exact English copy in the corresponding hierarchy (brand, descriptor if supplied, headline, supporting line, CTA): [\"ESSENZA\",\"SKINCARE CLINIC\",\"Your skin deserves this care.\",\"A moment just for you.\",\"BOOK YOUR CONSULTATION\"]. Do not retain any Portuguese copy. Keep the brand name unchanged. Fit the new wording elegantly by adjusting font size, kerning and line breaks while retaining the original typography style. Deliver a single flat portrait 4:5 finished artwork, no mockup, no extra text, no watermark."
+    },
+    {
+      "language": "es",
+      "path": "apps/web/public/images/landing/es/post-brasa-burger.webp",
+      "prompt": "Use case: text-localization. Edit the supplied finished Instagram advertisement into polished natural Spanish. Preserve the same photograph/person/product, composition, brand names, colours, textures and premium typography style. Replace ALL Portuguese text, including small descriptors, using exactly this copy in the corresponding visual hierarchy: [\"BRASA BURGER\",\"¿TIENES HAMBRE?\",\"Tu próximo favorito está a la parrilla.\",\"PIDE A DOMICILIO\"]. Do not retain any Portuguese marketing text. Reflow line breaks and adjust type size elegantly for Spanish, keeping every line legible and the professional layout balanced. Brand names BRASA BURGER, HORIZONTE, ESSENZA stay unchanged. Deliver one flat portrait 4:5 finished artwork, no mockup, no extra copy, no watermark."
+    },
+    {
+      "language": "es",
+      "path": "apps/web/public/images/landing/es/post-horizonte-barbearia.webp",
+      "prompt": "Use case: text-localization. Edit the supplied finished Instagram advertisement into polished natural Spanish. Preserve the same photograph/person/product, composition, brand names, colours, textures and premium typography style. Replace ALL Portuguese text, including small descriptors, using exactly this copy in the corresponding visual hierarchy: [\"HORIZONTE\",\"BARBERÍA\",\"TU ESTILO. TU SELLO.\",\"Corte, barba y cuidado en cada detalle.\",\"RESERVA TU CITA\"]. Do not retain any Portuguese marketing text. Reflow line breaks and adjust type size elegantly for Spanish, keeping every line legible and the professional layout balanced. Brand names BRASA BURGER, HORIZONTE, ESSENZA stay unchanged. Deliver one flat portrait 4:5 finished artwork, no mockup, no extra copy, no watermark."
+    },
+    {
+      "language": "es",
+      "path": "apps/web/public/images/landing/es/post-essenza-clinica.webp",
+      "prompt": "Use case: text-localization. Edit the supplied finished Instagram advertisement into polished natural Spanish. Preserve the same photograph/person/product, composition, brand names, colours, textures and premium typography style. Replace ALL Portuguese text, including small descriptors, using exactly this copy in the corresponding visual hierarchy: [\"ESSENZA\",\"CLÍNICA ESTÉTICA\",\"Tu piel merece este cuidado.\",\"Un momento para ti.\",\"RESERVA TU VALORACIÓN\"]. Do not retain any Portuguese marketing text. Reflow line breaks and adjust type size elegantly for Spanish, keeping every line legible and the professional layout balanced. Brand names BRASA BURGER, HORIZONTE, ESSENZA stay unchanged. Deliver one flat portrait 4:5 finished artwork, no mockup, no extra copy, no watermark."
+    },
+    {
+      "language": "fr",
+      "path": "apps/web/public/images/landing/fr/post-brasa-burger.webp",
+      "prompt": "Use case: text-localization. Localize this supplied professional Instagram advertisement into elegant natural French. Preserve photograph, subject identity, product, brand names, palette, textures and graphic composition. Replace ALL Portuguese text, including the small business descriptor, with exactly this French copy in matching hierarchy: [\"BRASA BURGER\",\"UNE PETITE FAIM ?\",\"Votre prochain coup de cœur est sur le gril.\",\"COMMANDEZ EN LIVRAISON\"]. Keep correct French accents and apostrophes. Adapt typography size and line breaks carefully, without losing hierarchy or crowding the artwork. No remaining Portuguese marketing text, no added slogans, no watermark, no mockup. Single flat portrait 4:5 artwork."
+    },
+    {
+      "language": "fr",
+      "path": "apps/web/public/images/landing/fr/post-horizonte-barbearia.webp",
+      "prompt": "Use case: text-localization. Localize this supplied professional Instagram advertisement into elegant natural French. Preserve photograph, subject identity, product, brand names, palette, textures and graphic composition. Replace ALL Portuguese text, including the small business descriptor, with exactly this French copy in matching hierarchy: [\"HORIZONTE\",\"BARBIER\",\"VOTRE STYLE. VOTRE SIGNATURE.\",\"Coupe, barbe et souci du détail.\",\"PRENEZ RENDEZ-VOUS\"]. Keep correct French accents and apostrophes. Adapt typography size and line breaks carefully, without losing hierarchy or crowding the artwork. No remaining Portuguese marketing text, no added slogans, no watermark, no mockup. Single flat portrait 4:5 artwork."
+    },
+    {
+      "language": "fr",
+      "path": "apps/web/public/images/landing/fr/post-essenza-clinica.webp",
+      "prompt": "Use case: text-localization. Localize this supplied professional Instagram advertisement into elegant natural French. Preserve photograph, subject identity, product, brand names, palette, textures and graphic composition. Replace ALL Portuguese text, including the small business descriptor, with exactly this French copy in matching hierarchy: [\"ESSENZA\",\"CLINIQUE ESTHÉTIQUE\",\"Votre peau mérite cette attention.\",\"Un moment rien que pour vous.\",\"RÉSERVEZ VOTRE CONSULTATION\"]. Keep correct French accents and apostrophes. Adapt typography size and line breaks carefully, without losing hierarchy or crowding the artwork. No remaining Portuguese marketing text, no added slogans, no watermark, no mockup. Single flat portrait 4:5 artwork."
+    },
+    {
+      "language": "de",
+      "path": "apps/web/public/images/landing/de/post-brasa-burger.webp",
+      "prompt": "Use case: text-localization. Edit the supplied finished Instagram advertising artwork into professional, idiomatic German. Preserve the same subject photograph, identity, burger, brand names, colours, textures, photographic lighting and overall composition. Replace ALL Portuguese copy, including descriptor text, with exactly the following German wording in the corresponding visual hierarchy: [\"BRASA BURGER\",\"HUNGER?\",\"Dein nächster Favorit kommt vom Grill.\",\"JETZT BESTELLEN\"]. Preserve German umlauts and punctuation. Adapt line wrapping and type size thoughtfully so longer German text fits cleanly and remains premium, with large clear headlines and an unclipped CTA. No leftover Portuguese text, no invented text, no mockup, no watermark. One flat portrait 4:5 final social-media post."
+    },
+    {
+      "language": "de",
+      "path": "apps/web/public/images/landing/de/post-horizonte-barbearia.webp",
+      "prompt": "Use case: text-localization. Edit the supplied finished Instagram advertising artwork into professional, idiomatic German. Preserve the same subject photograph, identity, burger, brand names, colours, textures, photographic lighting and overall composition. Replace ALL Portuguese copy, including descriptor text, with exactly the following German wording in the corresponding visual hierarchy: [\"HORIZONTE\",\"BARBERSHOP\",\"DEIN STIL. DEINE MARKE.\",\"Haarschnitt, Bart und Liebe zum Detail.\",\"JETZT TERMIN BUCHEN\"]. Preserve German umlauts and punctuation. Adapt line wrapping and type size thoughtfully so longer German text fits cleanly and remains premium, with large clear headlines and an unclipped CTA. No leftover Portuguese text, no invented text, no mockup, no watermark. One flat portrait 4:5 final social-media post."
+    },
+    {
+      "language": "de",
+      "path": "apps/web/public/images/landing/de/post-essenza-clinica.webp",
+      "prompt": "Use case: text-localization. Edit the supplied finished Instagram advertising artwork into professional, idiomatic German. Preserve the same subject photograph, identity, burger, brand names, colours, textures, photographic lighting and overall composition. Replace ALL Portuguese copy, including descriptor text, with exactly the following German wording in the corresponding visual hierarchy: [\"ESSENZA\",\"ÄSTHETIKKLINIK\",\"Deine Haut verdient diese Pflege.\",\"Ein Moment nur für dich.\",\"JETZT BERATUNG BUCHEN\"]. Preserve German umlauts and punctuation. Adapt line wrapping and type size thoughtfully so longer German text fits cleanly and remains premium, with large clear headlines and an unclipped CTA. No leftover Portuguese text, no invented text, no mockup, no watermark. One flat portrait 4:5 final social-media post."
+    },
+    {
+      "language": "it",
+      "path": "apps/web/public/images/landing/it/post-brasa-burger.webp",
+      "prompt": "Use case: text-localization. Adapt this supplied finished Instagram advertising design to professional natural Italian. Preserve the same photograph, subject/person, burger, brand names, graphic elements, colour palette, materials and polished design. Replace EVERY Portuguese text line, including the small descriptor, with exactly these Italian texts in the matching hierarchy: [\"BRASA BURGER\",\"HAI FAME?\",\"Il tuo prossimo preferito è sulla griglia.\",\"ORDINA A DOMICILIO\"]. Keep correct Italian spelling. Reflow the text carefully and adjust sizing only as needed, with balanced spacing and no clipped words. The brand names remain unchanged. No Portuguese marketing copy, no extra text, no mockup, no watermark. Deliver one flat portrait 4:5 finished social post."
+    },
+    {
+      "language": "it",
+      "path": "apps/web/public/images/landing/it/post-horizonte-barbearia.webp",
+      "prompt": "Use case: text-localization. Adapt this supplied finished Instagram advertising design to professional natural Italian. Preserve the same photograph, subject/person, burger, brand names, graphic elements, colour palette, materials and polished design. Replace EVERY Portuguese text line, including the small descriptor, with exactly these Italian texts in the matching hierarchy: [\"HORIZONTE\",\"BARBIERE\",\"IL TUO STILE. LA TUA FIRMA.\",\"Taglio, barba e cura dei dettagli.\",\"PRENOTA IL TUO APPUNTAMENTO\"]. Keep correct Italian spelling. Reflow the text carefully and adjust sizing only as needed, with balanced spacing and no clipped words. The brand names remain unchanged. No Portuguese marketing copy, no extra text, no mockup, no watermark. Deliver one flat portrait 4:5 finished social post."
+    },
+    {
+      "language": "it",
+      "path": "apps/web/public/images/landing/it/post-essenza-clinica.webp",
+      "prompt": "Use case: text-localization. Adapt this supplied finished Instagram advertising design to professional natural Italian. Preserve the same photograph, subject/person, burger, brand names, graphic elements, colour palette, materials and polished design. Replace EVERY Portuguese text line, including the small descriptor, with exactly these Italian texts in the matching hierarchy: [\"ESSENZA\",\"CLINICA ESTETICA\",\"La tua pelle merita questa cura.\",\"Un momento solo per te.\",\"PRENOTA LA TUA CONSULENZA\"]. Keep correct Italian spelling. Reflow the text carefully and adjust sizing only as needed, with balanced spacing and no clipped words. The brand names remain unchanged. No Portuguese marketing copy, no extra text, no mockup, no watermark. Deliver one flat portrait 4:5 finished social post."
+    }
+  ]
+}

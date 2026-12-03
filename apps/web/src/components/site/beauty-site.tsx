@@ -19,14 +19,14 @@ import {
   CountUp, EASE, FadeUp, Magnetic, RevealText, Spotlight,
   useBooking, useMountedReducedMotion, useOverlayLock, VideoCard,
 } from "./primitives";
-import { conjLugar, conjNoLugar, siteLocale, siteMoney, siteStrings } from "./site-i18n";
+import { conjLugar, conjNoLugar, siteLocale, siteMoney, siteStrings, siteItemLabel, siteMediaLabel } from "./site-i18n";
 import { QuickBook, ReviewMarquee, SvcPhotoCard } from "./premium";
 import { siteRuntimeJson } from "./runtime-payload";
 import "./beauty.css";
 
 if (typeof window !== "undefined") gsap.registerPlugin(ScrollTrigger);
 
-export function BeautySite({ slug, config }: { slug: string; config: SiteConfig }) {
+export function BeautySite({ slug, config, translatedPreview = false }: { slug: string; config: SiteConfig; translatedPreview?: boolean }) {
   const cfg = config;
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -194,7 +194,7 @@ export function BeautySite({ slug, config }: { slug: string; config: SiteConfig 
     ) as React.CSSProperties
     : undefined;
   return (
-    <div className="bbeauty" ref={rootRef} data-palette={paleta} data-variant={cfg.tema?.variant} style={themeVars}>
+    <div className="bbeauty" lang={cfg.lang ?? "pt"} ref={rootRef} data-palette={paleta} data-variant={cfg.tema?.variant} style={themeVars}>
       <div className="bbeauty-ambient" aria-hidden><i className="orb-a" /><i className="orb-b" /><i className="orb-c" /></div>
       <div className="bbeauty-grain" aria-hidden />
       <motion.div className="bbeauty-progress" style={{ scaleX: scrollYProgress }} aria-hidden />
@@ -225,7 +225,7 @@ export function BeautySite({ slug, config }: { slug: string; config: SiteConfig 
           <a href="#contato" onClick={anchor("#contato")}>{S.navContato}</a>
           <CtaButton className="bbeauty-nav-cta">{ctaLabel}</CtaButton>
         </div>
-        <button className="bbeauty-nav-burger" aria-label="Menu" onClick={() => setMenuOpen(!menuOpen)}>
+        <button className="bbeauty-nav-burger" aria-label={siteMediaLabel("menu", cfg.lang)} onClick={() => setMenuOpen(!menuOpen)}>
           {menuOpen ? <X size={22} /> : <Menu size={22} />}
         </button>
       </nav>
@@ -265,7 +265,7 @@ export function BeautySite({ slug, config }: { slug: string; config: SiteConfig 
                   </span>
                 )}
                 <p className="bbeauty-hero-desc">
-                  {cfg.tagline ? `${cfg.tagline} em ` : ""}{cfg.cidade?.replace(" · ", ", ") ?? ""} — {vocab?.desc ?? "atendimento de verdade, sem pressa."}
+                  {cfg.tagline ? `${cfg.tagline} ${siteMediaLabel("inPlace", cfg.lang)} ` : ""}{cfg.cidade?.replace(" · ", ", ") ?? ""} — {vocab?.desc ?? "atendimento de verdade, sem pressa."}
                 </p>
               </motion.div>
               <motion.div className="bbeauty-hero-actions"
@@ -287,7 +287,7 @@ export function BeautySite({ slug, config }: { slug: string; config: SiteConfig 
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 transition={{ duration: 1.1, delay: 0.4, ease: EASE }}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img ref={heroImgRef} src={cfg.fotos.hero} alt={`${cfg.nome} — trabalho realizado`} />
+                <img ref={heroImgRef} src={cfg.fotos.hero} alt={`${cfg.nome} — ${siteMediaLabel("work", cfg.lang)}`} />
               </motion.figure>
             )}
             {galeria.length > 0 && (
@@ -298,7 +298,7 @@ export function BeautySite({ slug, config }: { slug: string; config: SiteConfig 
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 1, delay: 0.7 + i * 0.15, ease: EASE }}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={src} alt={`${cfg.nome} — detalhe`} />
+                    <img src={src} alt={`${cfg.nome} — ${siteMediaLabel("detail", cfg.lang)}`} />
                   </motion.figure>
                 ))}
               </div>
@@ -352,7 +352,7 @@ export function BeautySite({ slug, config }: { slug: string; config: SiteConfig 
               </div>
               {destaqueVideo && (
                 <FadeUp delay={0.15} className="bbeauty-space-feature">
-                  <VideoCard v={destaqueVideo} tall ns="bbeauty" />
+                  <VideoCard lang={cfg.lang} v={destaqueVideo} tall ns="bbeauty" />
                 </FadeUp>
               )}
             </div>
@@ -366,7 +366,7 @@ export function BeautySite({ slug, config }: { slug: string; config: SiteConfig 
                       whileInView={{ opacity: 1, x: 0 }}
                       viewport={{ once: true, margin: "-40px" }}
                       transition={{ duration: 0.55, delay: i * 0.07, ease: EASE }}>
-                      <VideoCard v={v} reel ns="bbeauty" />
+                      <VideoCard lang={cfg.lang} v={v} reel ns="bbeauty" />
                     </motion.div>
                   ))}
                 </div>
@@ -408,13 +408,13 @@ export function BeautySite({ slug, config }: { slug: string; config: SiteConfig 
               <FadeUp key={cat} delay={ci * 0.08}>
                 <div className="bbeauty-service-cat">
                   <h3>{cat}</h3>
-                  <small>{itens.length} {itens.length === 1 ? "item" : "itens"} · {vocab?.servicosHint ?? "toque para agendar"}</small>
+                  <small>{itens.length} {siteItemLabel(itens.length, cfg.lang)} · {vocab?.servicosHint ?? S.ctaAgendar}</small>
                   {itens.map((s) => {
                     const meta = <>
                       {s.duracaoMin ? `~${s.duracaoMin} min` : ""}
                       {s.preco ? ` · ${money.format(s.preco)}` : ""}
                       {ctaKind === "agendar" && !s.preco && !s.duracaoMin ? <span className="ask">{S.sobConsulta}</span> : null}
-                      {ctaKind === "agendar" && !s.preco && s.duracaoMin ? <span className="ask"> · valor {noLugar}</span> : null}
+                      {ctaKind === "agendar" && !s.preco && s.duracaoMin ? <span className="ask"> · {siteMediaLabel("price", cfg.lang)} {noLugar}</span> : null}
                       {ctaKind !== "agendar" && !s.preco ? <span className="ask">›</span> : null}
                     </>;
                     const wa = ctaKind !== "agendar" ? waServico(s.nome) : null;
@@ -506,9 +506,9 @@ export function BeautySite({ slug, config }: { slug: string; config: SiteConfig 
                   transition={{ duration: 0.6, delay: (i % 9) * 0.05, ease: EASE }}
                   whileHover={reduced ? undefined : { y: -4 }}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={src} alt={`${cfg.nome} — trabalho ${i + 1}`} loading="lazy" />
+                  <img src={src} alt={`${cfg.nome} — ${siteMediaLabel("work", cfg.lang)} ${i + 1}`} loading="lazy" />
                   <span className="bbeauty-gallery-cap">
-                    <span>{cfg.nome}</span><small>Trabalho {i + 1} · ampliar</small>
+                    <span>{cfg.nome}</span><small>{siteMediaLabel("work", cfg.lang)} {i + 1} · {siteMediaLabel("enlarge", cfg.lang)}</small>
                   </span>
                 </motion.button>
               ))}
@@ -592,8 +592,9 @@ export function BeautySite({ slug, config }: { slug: string; config: SiteConfig 
                 </div>
               </FadeUp>
             )}
+            {translatedPreview && <p style={{ fontSize: 12, opacity: .7, marginBottom: 16 }}>{siteMediaLabel("reviewTranslation", cfg.lang)}</p>}
             {(cfg.avaliacoes.itens?.length ?? 0) > 0 && (
-              <FadeUp><ReviewMarquee itens={cfg.avaliacoes.itens!} ns="bbeauty" /></FadeUp>
+              <FadeUp><ReviewMarquee itens={cfg.avaliacoes.itens!} ns="bbeauty" lang={cfg.lang} /></FadeUp>
             )}
           </div>
         </section>
@@ -734,7 +735,7 @@ export function BeautySite({ slug, config }: { slug: string; config: SiteConfig 
           </div>
 
           <div className="bbeauty-footer-bar">
-            <small>© {new Date().getFullYear()} {cfg.nome} · Todos os direitos</small>
+            <small>© {new Date().getFullYear()} {cfg.nome} · {S.direitos}</small>
             <div className="bbeauty-pill bbeauty-footer-craft">
               <small>{S.feitoCom}</small><span className="bbeauty-heart">♥</span><small>{S.por}</small><strong>SeekerAi</strong>
             </div>

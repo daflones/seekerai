@@ -8,11 +8,13 @@ import { injectSiteRuntime } from "@/components/site/runtime-payload";
 import { EDITOR_HEADER, editorToken } from "@/lib/site-editor";
 import { siteStrings } from "@/components/site/site-i18n";
 import { BarbershopSite } from "@/components/site/barbershop-site";
+import { DONA_FULO_SLUG, previewLang } from "@/lib/landing-feature-preview";
+import { localizeDonaFuloPreview } from "@/lib/i18n/dona-fulo-preview";
 import { BeautySite } from "@/components/site/beauty-site";
 
 export const dynamic = "force-dynamic";
 
-type Props = { params: Promise<{ slug: string }> };
+type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ preview_lang?: string }> };
 
 /** Trial de 7 dias e tolerância pós-plano/pós-domínio: 7 dias. */
 const TRIAL_MS = 7 * 24 * 3600 * 1000;
@@ -109,27 +111,34 @@ function SiteGate({ nome, lang }: { nome: string; lang?: string }) {
   );
 }
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const { slug } = await params;
   const site = await loadSite(slug);
   if (!site) return { title: "Site", robots: { index: false } };
   if (await siteBlocked(slug, site.lead_id)) {
     return { title: siteStrings(site.config.lang).gateTitle, robots: { index: false } };
   }
+  const selected = slug === DONA_FULO_SLUG ? previewLang((await searchParams).preview_lang) : null;
+  const metadataConfig = selected ? localizeDonaFuloPreview(site.config, selected) : site.config;
   return {
-    title: site.config.seo?.title ?? site.nome,
-    description: site.config.seo?.description ?? undefined,
+    title: metadataConfig.seo?.title ?? site.nome,
+    ...(selected ? { robots: { index: false, follow: false }, alternates: { canonical: `/site/${slug}` } } : {}),
+    description: metadataConfig.seo?.description ?? undefined,
     openGraph: site.config.fotos?.hero ? { images: [site.config.fotos.hero] } : undefined,
   };
 }
 
-export default async function SitePage({ params }: Props) {
+export default async function SitePage({ params, searchParams }: Props) {
   const { slug } = await params;
   if (!/^[a-z0-9-]{2,80}$/.test(slug)) notFound();
   // Fetch interno do editor visual: pula o gate pra capturar o HTML.
   const internal = (await headers()).get(EDITOR_HEADER) === editorToken();
   const site = await loadSite(slug, { raw: internal });
   if (site) {
+    const selected = slug === DONA_FULO_SLUG ? previewLang((await searchParams).preview_lang) : null;
+    // Only the first-party React template may run in the trusted landing frame.
+    // A future switch to customer-authored HTML must never inherit its origin.
+    if (selected && site.tipo !== "beleza") notFound();
     const owner = site.owner_id ?? (site.config as { owner?: string }).owner ?? null;
     if (!internal && await siteBlocked(slug, site.lead_id, owner)) return <SiteGate nome={site.nome} lang={site.config.lang} />;
     // Projetos do estúdio: HTML gerado por IA, renderizado direto.
@@ -159,7 +168,8 @@ export default async function SitePage({ params }: Props) {
         </main>
       );
     }
-    if (site.tipo === "beleza") return <BeautySite slug={slug} config={site.config} />;
+    const displayConfig = selected ? localizeDonaFuloPreview(site.config, selected) : site.config;
+    if (site.tipo === "beleza") return <BeautySite slug={slug} config={displayConfig} translatedPreview={Boolean(selected && selected !== "pt")} />;
     return <BarbershopSite slug={slug} config={site.config} />;
   }
 

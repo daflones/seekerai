@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  BookmarkPlus, CheckCircle2, ChevronLeft, ChevronRight, ExternalLink,
+  BookmarkPlus, BriefcaseBusiness, Building2, CheckCircle2, ChevronLeft, ChevronRight, ExternalLink, LayoutGrid, List,
   AlarmClock, Globe, Heart, Instagram, Loader2, MapPin, MessageCircle, Phone,
   Radar, Search, SlidersHorizontal, Sparkles, Star, Users, XCircle,
 } from "lucide-react";
@@ -18,6 +18,8 @@ import { getMessages, type Messages } from "@/lib/i18n/messages";
 import type { Locale } from "@/lib/i18n/shared";
 import { FancySelect } from "./fancy-select";
 import { GenActivity, type GenEvent } from "./gen-activity";
+import { SearchEmptyState, SearchFormHeading } from "./search-ui-parts";
+import { getSearchUiMessages } from "@/lib/i18n/search-ui-messages";
 
 const PAGE_SIZE = 9;
 const STORE_KEY = "seekerai_search_v1";
@@ -98,6 +100,8 @@ export function SearchConsole({
 }) {
   const locale: Locale = loc ?? { lang: "pt", region: "BR", currency: "brl", isBrazil: true };
   const lang = locale.lang;
+  const ui = getSearchUiMessages(lang);
+  const [view, setView] = useState<"grid" | "list">("grid");
   const nGroups = nicheGroupsFor(lang);
   const cGroups = cityGroupsFor(locale);
   // Nicho/cidade exibidos localizados; o canônico PT alimenta pesos e a query pro provedor.
@@ -509,7 +513,7 @@ export function SearchConsole({
     return best;
   })();
 
-  return <div className="seek-console">
+  return <div className="seek-console seek-console-v3">
     {firstSearch && <div className="seek-first" role="note">
       <span className="seek-first-ic"><Sparkles size={20} /></span>
       <div>
@@ -518,9 +522,10 @@ export function SearchConsole({
       </div>
     </div>}
     <form className="seek-form" onSubmit={(e) => { e.preventDefault(); void search(); }}>
+      <SearchFormHeading lang={lang} />
       <label className="seek-field">
         <span>{t.fService}</span>
-        <FancySelect ariaLabel={t.fServiceAria} value={service} onChange={setService}
+        <FancySelect ariaLabel={t.fServiceAria} icon={<BriefcaseBusiness size={17} />} value={service} onChange={setService}
           groups={[...new Set(services.map((s) => s.categoria))].map((categoria) => ({
             label: serviceCategory(categoria, lang),
             options: services.filter((s) => s.categoria === categoria)
@@ -529,7 +534,7 @@ export function SearchConsole({
       </label>
       <label className="seek-field">
         <span>{t.fNiche}</span>
-        <FancySelect ariaLabel={t.fNicheAria} value={niche} onChange={setNiche}
+        <FancySelect ariaLabel={t.fNicheAria} icon={<Building2 size={17} />} value={niche} onChange={setNiche}
           groups={nGroups.map((group) => ({
             label: group.label,
             options: group.options.map((o) => ({ value: o.label, label: o.label })),
@@ -660,14 +665,9 @@ export function SearchConsole({
       ? <OutOfCredits lang={locale.lang} trial={!subscribed} expired={!subscribed && !dailyActive} />
       : <p role="alert" className="auth-error">{error}</p>)}
 
-    {results === null && !busy && !error && <div className="seek-idle">
-      <div className="seek-radar" aria-hidden="true"><span /><span /><span /><i /><b /><b /><b /></div>
-      <div className="seek-idle-text"><strong>{t.tutS2}</strong><p>{t.tutS3}</p></div>
-    </div>}
+    {results === null && !busy && !error && <SearchEmptyState lang={lang} />}
 
-    {meta && results !== null && !busy && <p className="seek-meta">
-      {results.length} {results.length === 1 ? t.foundOne : t.found}
-    </p>}
+    {results !== null && !busy && <div className="seek-results-heading"><div><h2>{ui.results}</h2>{meta && <p className="seek-meta">{results.length} {results.length === 1 ? t.foundOne : t.found}</p>}</div>{results.length > 0 && <div className="seek-view-toggle" role="group" aria-label={`${ui.grid} / ${ui.list}`}><button type="button" aria-label={ui.grid} aria-pressed={view === "grid"} onClick={() => setView("grid")}><LayoutGrid size={17} /></button><button type="button" aria-label={ui.list} aria-pressed={view === "list"} onClick={() => setView("list")}><List size={17} /></button></div>}</div>}
 
     {results !== null && results.length === 0 && !error && !busy &&
       <p className="seek-empty">{t.empty}</p>}
@@ -703,12 +703,12 @@ export function SearchConsole({
     </div>}
     {results !== null && filtered.length === 0 && !busy && <p className="seek-empty">{t.noneHere}</p>}
 
-    <div className="seek-grid">
+    <div className={`seek-grid${view === "list" ? " seek-grid-list" : ""}`}>
       {pageItems.map((p) => {
         const i = results!.indexOf(p);
         const check = p.siteCheck ? siteCheckBadge(p.siteCheck, t) : null;
         return <article key={p.id ?? i} className={`seek-card${selected.has(i) ? " selected" : ""}`}>
-          <button type="button" className="seek-card-check" aria-label={t.selectAll}
+          <button type="button" className="seek-card-check" aria-label={`${ui.select}: ${p.nome ?? "—"}`}
             aria-pressed={selected.has(i)} onClick={() => toggleSelect(i)}>
             {selected.has(i) ? <CheckCircle2 size={17} /> : <span className="seek-check-dot" />}
           </button>

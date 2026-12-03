@@ -13,7 +13,7 @@ function ToolVisual({ index, lang, site, t }: { index: number; lang: Lang; site:
   const labels = landingExamples[lang];
   const business = site?.name.split(" | ")[0] ?? "Horizonte Barbearia";
   if (index === 0) return site
-    ? <LandingFeatureSite site={site} publishedLabel={t.gallery.live} openLabel={t.gallery.open} />
+    ? <LandingFeatureSite site={site} lang={lang} publishedLabel={t.gallery.live} openLabel={t.gallery.open} />
     : <div className="lp-feature-site-empty"><Globe size={26} aria-hidden="true" /><p>{t.gallery.description}</p><a href="#sites-reais">{t.gallery.preview}</a></div>;
   if (index === 1) return <div className="lp-example-chat">
     <div className="lp-example-contact"><span className="lp-example-avatar" aria-hidden="true">{business.split(/\s+/).slice(0, 2).map(word => word[0]).join("")}</span><div><strong>{business}</strong>{site ? <a href={`/site/${site.slug}#contato`} target="_blank" rel="noopener noreferrer">{labels.contact}</a> : <small>contato@horizonte.example</small>}</div></div>

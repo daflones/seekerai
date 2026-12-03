@@ -7,6 +7,7 @@
    por CSS no doc estático — a única interação (data-bk-open) é religada
    pelo site-runtime.js. */
 
+import { siteMediaLabel } from "./site-i18n";
 import { ArrowRight } from "lucide-react";
 import type { SiteServico } from "@/lib/sites";
 
@@ -26,7 +27,7 @@ interface ReviewItem {
   autor: string; nota?: number; texto: string; quando?: string; foto?: string;
 }
 
-function ReviewCard({ r, ns }: { r: ReviewItem; ns: string }) {
+function ReviewCard({ r, ns, lang }: { r: ReviewItem; ns: string; lang?: string }) {
   return (
     <article className={`${ns}-revm-card`}>
       <header>
@@ -40,7 +41,7 @@ function ReviewCard({ r, ns }: { r: ReviewItem; ns: string }) {
         </div>
         <GoogleG />
       </header>
-      <span className="stars" aria-label={`${r.nota ?? 5} de 5`}>{"★".repeat(r.nota ?? 5)}</span>
+      <span className="stars" aria-label={`${r.nota ?? 5} ${siteMediaLabel("outOf", lang)} 5`}>{"★".repeat(r.nota ?? 5)}</span>
       <p>“{r.texto}”</p>
     </article>
   );
@@ -48,7 +49,7 @@ function ReviewCard({ r, ns }: { r: ReviewItem; ns: string }) {
 
 /* Duas fileiras de reviews reais rolando em direções opostas — a
    animação é CSS puro (funciona no doc capturado pelo editor). */
-export function ReviewMarquee({ itens, ns }: { itens: ReviewItem[]; ns: string }) {
+export function ReviewMarquee({ itens, ns, lang }: { itens: ReviewItem[]; ns: string; lang?: string }) {
   const half = Math.ceil(itens.length / 2);
   const rows = [itens.slice(0, half), itens.slice(half)];
   return (
@@ -58,7 +59,7 @@ export function ReviewMarquee({ itens, ns }: { itens: ReviewItem[]; ns: string }
           <div className={`${ns}-revm-track`}>
             {[0, 1].map((k) => (
               <div key={k} className={`${ns}-revm-set`} aria-hidden={k === 1}>
-                {row.map((r, i) => <ReviewCard key={`${r.autor}-${i}`} r={r} ns={ns} />)}
+                {row.map((r, i) => <ReviewCard lang={lang} key={`${r.autor}-${i}`} r={r} ns={ns} />)}
               </div>
             ))}
           </div>

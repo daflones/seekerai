@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { requireSession } from "@/lib/auth/session";
+import { SearchPageHeading } from "@/components/search-ui-parts";
 import { SearchConsole } from "@/components/search-console";
 import { getLocale } from "@/lib/i18n";
 import { getMessages } from "@/lib/i18n/messages";
@@ -36,9 +37,7 @@ export default async function BuscarPage({ searchParams }: {
     : Math.floor(saldo / 4);
 
   return <>
-    <span className="eyebrow">{t.eyebrow}</span>
-    <h1>{t.title}<span className="gradient-text">.</span></h1>
-    <p className="private-intro">{t.intro}</p>
+    <SearchPageHeading t={t} />
     {params.checkout === "1" && (
       <p className="auth-success seek-paid-hint" role="status">{t.paidReady}</p>
     )}

@@ -14,6 +14,8 @@ import "./pricing-ui.css";
 import "./workspace-ui.css";
 import "./public-ui.css";
 import "./editor-ui.css";
+import "./workspace-v3.css";
+import "./search-ui.css";
 
 const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "https://seekerai.digital";
 

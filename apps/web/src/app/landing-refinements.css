@@ -100,8 +100,8 @@
  .landing-v2 .lp-feature-site { width: min(100%, 540px); border: 1px solid var(--lp-line); border-radius: 12px; overflow: hidden; background: var(--ink); box-shadow: 0 12px 32px #0002; }
 .landing-v2 .lp-feature-site .lp-mini-bar span { color: var(--muted); }
 .landing-v2 .lp-feature-site-viewport { position: relative; width: 100%; aspect-ratio: 3 / 2; overflow: hidden; background: var(--panel-raised); }
-.landing-v2 .lp-feature-site-viewport iframe { position: absolute; top: 0; left: 0; width: 1200px; height: 800px; border: 0; transform-origin: top left; pointer-events: none; }
-.landing-v2 .lp-feature-site-open { position: absolute; inset: 0; display: flex; align-items: flex-end; justify-content: flex-end; padding: 12px; }
+.landing-v2 .lp-feature-site-viewport iframe { position: absolute; top: 0; left: 0; width: 1200px; height: 800px; border: 0; transform-origin: top left; }
+.landing-v2 .lp-feature-site-open { position: absolute; right: 12px; bottom: 12px; display: inline-flex; }
 .landing-v2 .lp-feature-site-open > span { display: inline-flex; align-items: center; gap: 6px; padding: 7px 10px; color: #f5f2fa; background: #100e16eb; border: 1px solid #ffffff24; border-radius: 7px; font-size: 11px; }
 .landing-v2 .lp-feature-site-open:focus-visible { outline: 2px solid var(--violet-light); outline-offset: -4px; }
 .landing-v2 .lp-feature-site-caption { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px; color: var(--fg2); font-size: 11px; line-height: 1.5; }

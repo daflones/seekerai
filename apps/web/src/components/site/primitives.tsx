@@ -1,5 +1,7 @@
 "use client";
 
+import { siteMediaLabel } from "./site-i18n";
+
 /* Primitivos compartilhados dos sites premium (/site/<slug>).
    Usados por barbershop-site.tsx (.bshop) e beauty-site.tsx (.bbeauty).
    Classes CSS aceitam prefixo `ns` pra cada tema aplicar o seu. */
@@ -134,9 +136,9 @@ export function CountUp({ to }: { to: number }) {
 }
 
 /* Card de vídeo com overlay de play. `ns` = prefixo do tema (bshop/bbeauty). */
-export function VideoCard({ v, tall, reel, ns = "bshop" }: {
+export function VideoCard({ v, tall, reel, ns = "bshop", lang = "pt" }: {
   v: { src: string; titulo: string; descricao?: string };
-  tall?: boolean; reel?: boolean; ns?: string;
+  tall?: boolean; reel?: boolean; ns?: string; lang?: string;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [playing, setPlaying] = useState(false);
@@ -149,7 +151,7 @@ export function VideoCard({ v, tall, reel, ns = "bshop" }: {
           onLoadedMetadata={(e) => { const v2 = e.currentTarget; if (v2.currentTime === 0) v2.currentTime = 0.08; }}
           onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} />
         {!playing && (
-          <button className={`${ns}-video-play`} aria-label={`Assistir: ${v.titulo}`}
+          <button className={`${ns}-video-play`} aria-label={`${siteMediaLabel("play", lang)}: ${v.titulo}`}
             onClick={() => videoRef.current?.play()}>
             <span className={`${ns}-video-playbtn`}><Play size={reel ? 18 : 22} fill="currentColor" /></span>
           </button>

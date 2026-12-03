@@ -12,10 +12,11 @@ beforeEach(() => {
   setting = { video_enabled: false, video_urls: {}, showcase_slugs: ["primeiro-site", "site-retirado", "segundo-site"] };
   mocks.admin.mockReturnValue({ from: mocks.from });
   mocks.limit.mockResolvedValue({ data: sites });
+  mocks.in.mockResolvedValue({ data: sites });
   mocks.order.mockReturnValue({ limit: mocks.limit });
   mocks.from.mockImplementation((table) => {
     if (table === "app_settings") return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { value: setting } }) }) }) };
-    return { select: mocks.select.mockReturnValue({ eq: mocks.eq.mockReturnValue({ in: mocks.in.mockResolvedValue({ data: sites }), order: mocks.order }) }) };
+    return { select: mocks.select.mockReturnValue({ eq: mocks.eq.mockReturnValue({ in: mocks.in, order: mocks.order }) }) };
   });
 });
 
@@ -31,7 +32,7 @@ describe("vitrine pública com curadoria", () => {
   it("sem seleção, cai para os sites publicados mais recentes", async () => {
     setting = null;
     const result = await publicLandingContent();
-    expect(mocks.in).not.toHaveBeenCalled();
+    expect(mocks.in).toHaveBeenCalledWith("slug", ["dona-fulo-bh-belo-horizonte"]);
     expect(mocks.eq).toHaveBeenCalledWith("publicado", true);
     expect(mocks.order).toHaveBeenCalledWith("created_at", { ascending: false });
     expect(mocks.limit).toHaveBeenCalledWith(120);
@@ -50,5 +51,17 @@ describe("vitrine pública com curadoria", () => {
       null, null,
       { slug: "tattoo-real", name: "Tattoo Real" },
     ]);
+  });
+});
+
+
+describe("curated feature preview", () => {
+  it("selects the published Dona Fulô independently of the visitor language", async () => {
+    mocks.in.mockResolvedValue({ data: [{ slug: "dona-fulo-bh-belo-horizonte", nome: "Dona Fulô | BH" }] });
+    mocks.limit.mockResolvedValue({ data: [{ slug: "international-site", nome: "International", config: { lang: "en" } }] });
+    const result = await publicLandingContent("fr");
+    expect(result.featureSite).toEqual({ slug: "dona-fulo-bh-belo-horizonte", name: "Dona Fulô | BH" });
+    expect(result.sites).toEqual([{ slug: "international-site", name: "International" }]);
+    expect(mocks.eq).toHaveBeenCalledWith("publicado", true);
   });
 });
