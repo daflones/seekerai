@@ -8,7 +8,7 @@ import { CalendarClock, CheckCircle2, ChevronDown, Copy, CreditCard, Loader2, Qr
 import type { BillingStatus } from "./checkout-success";
 import { callAction } from "@/lib/app-client";
 import { metaCookies, trackMeta } from "@/lib/meta";
-import { CREDIT_PACKS, formatMoney, planIntlCents, type CreditPack, type Locale } from "@/lib/i18n/shared";
+import { CREDIT_PACKS, CUR_SYMBOL, formatMoney, formatMoneyNumber, planIntlCents, type CreditPack, type Locale } from "@/lib/i18n/shared";
 import { BILLING_PERIODS, periodDef, periodMonthlyCents, periodTotalCents, type BillingPeriod } from "@/lib/plans/periods";
 import { getMessages, type Messages } from "@/lib/i18n/messages";
 import { planText } from "@/lib/catalog-i18n";
@@ -123,6 +123,8 @@ export function PlanCheckout({ plans, allPlans, hasSubscription, currentPlanSlug
   const tc = getMessages(locale.lang).common;
   const tp = getMessages(locale.lang).pricing;
   const money = (cents: number) => formatMoney(cents, locale.currency, locale.lang);
+  const num = (cents: number) => formatMoneyNumber(cents, locale.lang);
+  const sym = CUR_SYMBOL[locale.currency];
   const def = periodDef(period);
   // Gringo: preço internacional configurado no admin (USD/EUR/GBP por plano).
   // Brasil: preço em BRL vindo do banco.
@@ -233,8 +235,9 @@ export function PlanCheckout({ plans, allPlans, hasSubscription, currentPlanSlug
       {flag && <span className="plan-flag">{flag}</span>}
       <h3>{planText(plan.name, locale.lang)}</h3>
       <p className="plan-price">
+        <span>{sym}</span>
         {!isFree && pct > 0 && <s className="plan-price-was">{money(priceFor(plan))}</s>}
-        {isFree ? money(0) : money(off(priceFor(plan)))}
+        {isFree ? num(0) : num(off(priceFor(plan)))}
         {!isFree && <small>{t.perMonth}</small>}
       </p>
       {!isFree && pct > 0 && <span className="plan-off-tag">{pct}% {offLabel || t.firstBuy}</span>}
@@ -367,7 +370,8 @@ export function PlanCheckout({ plans, allPlans, hasSubscription, currentPlanSlug
             const pct = pix.pack ? 0 : effPctFor(pix.plan);
             return <>
               <p className="plan-price pix-price">
-                {money(pix.pack ? packCents(pix.pack) : effOff(priceFor(pp!), pct))}
+                <span>{sym}</span>
+                {num(pix.pack ? packCents(pix.pack) : effOff(priceFor(pp!), pct))}
                 {!pix.pack && <small>{t.perMonth}</small>}
               </p>
               {!pix.pack && pct > 0 && <span className="plan-off-tag">{pct}% {t.upgradeOff}</span>}

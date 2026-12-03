@@ -102,6 +102,18 @@ export function formatMoney(cents: number, currency: Currency, lang: Lang = "pt"
   });
 }
 
+export const CUR_SYMBOL: Record<Currency, string> = { brl: "R$", usd: "US$", eur: "€", gbp: "£" };
+
+/** Só os dígitos no locale (sem símbolo) — o preço grande dos cards
+ *  usa <span> pro símbolo pequeno ao lado, igual ao "R$". */
+export function formatMoneyNumber(cents: number, lang: Lang = "pt"): string {
+  const locale = { pt: "pt-BR", en: "en-US", es: "es-ES", fr: "fr-FR", de: "de-DE", it: "it-IT" }[lang];
+  return (cents / 100).toLocaleString(locale, {
+    minimumFractionDigits: cents === 0 ? 0 : 2,
+    maximumFractionDigits: 2,
+  });
+}
+
 export const LANG_NAMES: Record<Lang, string> = {
   pt: "Português",
   en: "English",
