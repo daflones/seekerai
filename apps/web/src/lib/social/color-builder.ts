@@ -75,13 +75,14 @@ export function buildPalette(spec: PaletteSpec): {
   const cores: Record<string, string> = { primaria };
   const hueDist = (x: number, y: number) => Math.min(Math.abs(x - y), 360 - Math.abs(x - y));
 
-  // Secundária: relação com a âncora por estratégia.
+  // Secundária: SEMPRE da família da âncora — o contraste de matiz
+  // mora no destaque, não na base. (Secundária complementar
+  // dessaturada virava "malva-lama" fora da marca — o #87667C do V13-c.)
   if (est === "analoga") {
-    const sec = cromHex(pL - 0.08, Math.max(pC * 0.75, 0.03), wrap(aH + 32));
+    const sec = cromHex(pL - 0.16, Math.max(pC * 0.8, 0.03), wrap(aH + 28));
     if (normHex(sec) !== primaria) cores.secundaria = sec;
   } else if (est === "complementar") {
-    // Complemento SUAVE: croma baixo p/ não disputar com o destaque.
-    cores.secundaria = cromHex(0.55, Math.max(pC * 0.35, 0.025), wrap(aH + 165));
+    cores.secundaria = cromHex(Math.max(pL - 0.24, 0.3), Math.max(pC * 0.85, 0.04), wrap(aH - 8));
   } else if (est === "monocromatica") {
     cores.secundaria = cromHex(pL - 0.18, pC * 0.9, aH);
   } else if (est === "profunda") {
@@ -90,23 +91,33 @@ export function buildPalette(spec: PaletteSpec): {
     cores.secundaria = cromHex(0.78, Math.max(pC * 0.5, 0.02), aH);
   }
 
-  // Fundos: escuro cromático da família da âncora; claro quase-neutro
-  // levemente tonalizado na direção da âncora.
+  // Fundos: escuro cromático da família da âncora. Claro = marfim
+  // QUENTE por padrão (referência estética: creme/areia, não branco
+  // azulado); "frio" p/ neutro azulado, "cromatico" p/ tinta da âncora.
   cores.fundo_escuro = cromHex(0.28, Math.min(Math.max(pC * 0.55, 0.03), 0.08), aH);
-  const claroC = spec.neutro === "acromatico" ? 0.008 : Math.min(Math.max(pC * 0.25, 0.015), 0.035);
-  const claroH = spec.neutro === "quente" ? wrap(aH + 30) : spec.neutro === "frio" ? wrap(aH - 30) : aH;
-  cores.fundo_claro = cromHex(0.95, claroC, claroH);
+  const claro: [number, number, number] =
+    spec.neutro === "acromatico" ? [0.96, 0.006, 0]
+    : spec.neutro === "frio" ? [0.95, 0.014, 250]
+    : spec.neutro === "cromatico" ? [0.93, Math.min(Math.max(pC * 0.3, 0.015), 0.04), aH]
+    : [0.94, 0.03, 62]; // marfim quente — padrão
+  cores.fundo_claro = cromHex(claro[0], claro[1], claro[2]);
 
   // Texto: escuro profundo quase-neutro na direção da âncora.
   cores.texto = cromHex(0.24, Math.min(Math.max(pC * 0.3, 0.015), 0.05), aH);
 
-  // Destaque: só se pedido — direção do acento ou complemento da âncora.
+  // Destaque: só se pedido — TERROSO por construção (croma moderado,
+  // L média): coral/areia/dourado, nunca neon. Direção do acento ou
+  // complemento da âncora (+180°).
   const acHex = spec.acento ? normHex(spec.acento) : "";
+  const destL = inten === "vibrante" ? 0.62 : 0.65;
+  const destC = inten === "vibrante" ? 0.14 : inten === "contida" ? 0.08 : 0.11;
   if (acHex) {
-    const dest = cromHex(inten === "vibrante" ? 0.62 : 0.58, CHROMA.vibrante, oklch(acHex)[2]);
+    const dest = cromHex(destL, destC, oklch(acHex)[2]);
     if (normHex(dest) !== primaria) cores.destaque = dest;
   } else if (spec.acento !== null && est !== "monocromatica") {
-    const dest = cromHex(0.6, Math.max(CHROMA[inten] + 0.04, 0.1), wrap(aH + 150));
+    // +195° (não +180°): o complemento exato de teal/verde cai em rosa
+    // empoeirado; +15° puxa p/ coral-terroso/dourado — o acento da ref.
+    const dest = cromHex(destL, destC, wrap(aH + 195));
     if (normHex(dest) !== primaria) cores.destaque = dest;
   }
 
@@ -120,11 +131,15 @@ export function buildPalette(spec: PaletteSpec): {
     }
   }
 
-  // Auxiliares: variações de suporte da família (meio-tom + tinta clara).
+  // Auxiliares: variações de suporte da família (meio-tom + tinta
+  // clara) + areia quente quando os neutros são quentes.
   const auxiliares = [
     cromHex(0.5, Math.max(pC * 0.6, 0.03), aH),
-    cromHex(0.85, Math.max(pC * 0.35, 0.02), aH),
+    cromHex(0.84, Math.max(pC * 0.35, 0.02), aH),
   ];
+  if (spec.neutro !== "frio" && spec.neutro !== "acromatico" && spec.neutro !== "cromatico") {
+    auxiliares.push(cromHex(0.72, 0.05, 55));
+  }
 
   // Funcoes derivadas do mapa FINAL (HEX pode dividir papéis).
   const PAPEL_F: Record<string, string> = {

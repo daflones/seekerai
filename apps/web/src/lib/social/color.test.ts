@@ -319,4 +319,24 @@ describe("buildPalette — identidade e dedup de eixos", () => {
       expect(dh).toBeGreaterThanOrEqual(50); // sem eixos sobrepostos
     }
   });
+  it("referência Dumare: família na base, marfim no claro, acento terroso", async () => {
+    const { buildPalette } = await import("./color-builder");
+    const { oklch } = await import("./color-kit");
+    const { cores, auxiliares } = buildPalette({
+      ancora: "#00b2a9", estrategia: "complementar", intensidade: "media",
+    });
+    const aH = oklch("#00b2a9")[2];
+    // secundária NUNCA é complementar desbotada (o malva #87667C) — fica na família
+    const sDist = Math.min(Math.abs(oklch(cores.secundaria)[2] - aH), 360 - Math.abs(oklch(cores.secundaria)[2] - aH));
+    expect(sDist).toBeLessThan(45);
+    // fundo claro é marfim quente (matiz ~40-90°), não ciano gelo
+    const fcH = oklch(cores.fundo_claro)[2];
+    expect(fcH).toBeGreaterThan(30); expect(fcH).toBeLessThan(110);
+    // destaque é complemento terroso (coral/areia ~0-60°), não neon
+    const dH = oklch(cores.destaque)[2], dC = oklch(cores.destaque)[1];
+    expect(Math.min(Math.abs(dH - aH), 360 - Math.abs(dH - aH))).toBeGreaterThan(120);
+    expect(dC).toBeLessThan(0.16);
+    // auxiliar areia presente nos neutros quentes
+    expect(auxiliares.length).toBeGreaterThanOrEqual(3);
+  });
 });
