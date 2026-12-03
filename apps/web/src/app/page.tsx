@@ -210,7 +210,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ b
       </section>
     ),
 
-    tools: <LandingTools t={l} {...ovPropsBag} />,
+    tools: <LandingTools t={l} exampleSite={landing.nicheSites[1] ?? landing.sites[0] ?? null} {...ovPropsBag} />,
 
     pricing: SHOW_LANDING_PRICES && pricing.plans.length === 0 ? null : <div {...P("sec:pricing")} className="container">{SHOW_LANDING_PRICES
       ? <Pricing plans={pricing.plans} source={pricing.source} locale={loc} t={t.pricing} discountPct={discountPct} />

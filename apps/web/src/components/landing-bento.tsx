@@ -13,7 +13,7 @@ export function BentoCard({ name, description, Icon, background, children, class
   background: ReactNode;
 } & Omit<ComponentPropsWithoutRef<"article">, "title">) {
   return <article className={`lp-bento-card ${className}`} {...props}>
-    <div className="lp-bento-art" aria-hidden="true">{background}</div>
+    <div className="lp-bento-art">{background}</div>
     <div className="lp-bento-copy"><span className="lp-bento-icon"><Icon size={20} aria-hidden="true" /></span><h3>{name}</h3><p>{description}</p>{children}</div>
   </article>;
 }
