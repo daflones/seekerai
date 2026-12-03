@@ -5,8 +5,8 @@ import { allowedOrigin } from "@/lib/auth/validation";
 import { authRateLimit } from "@/lib/auth/rate-limit";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { chatText, getSecret, parseJson, visionDescribe } from "@/lib/social/ai";
-import { genArtImage, layerProvidersStatus, parseReviewV3, reviewPromptV3 } from "@/lib/social/artgen";
-import { runArtLab } from "@/lib/social/pipeline";
+import { editArtImage, genArtImage, layerProvidersStatus, parseReviewV3, reviewPromptV3, type ArtMode } from "@/lib/social/artgen";
+import { runArtLab, uploadDataUrl } from "@/lib/social/pipeline";
 
 // Painel "Social Studio — Inteligência Artificial": configurações do motor
 // visual (modelos, limites, prompts), testes de integração e laboratório
@@ -67,6 +67,7 @@ const postSchema = z.discriminatedUnion("acao", [
   z.object({ acao: z.literal("posts"), workspaceId: z.string().uuid() }),
   z.object({ acao: z.literal("avaliar"), postId: z.string().uuid(), confirmar: z.boolean().optional() }),
   z.object({ acao: z.literal("refinar"), postId: z.string().uuid(), confirmar: z.boolean().optional() }),
+  z.object({ acao: z.literal("refinar_exec"), postId: z.string().uuid(), confirmar: z.boolean().optional() }),
 ]);
 
 async function requireAdmin() {
@@ -216,9 +217,9 @@ export async function POST(request: NextRequest) {
     }, { headers: { "Cache-Control": "no-store" } });
   }
 
-  if (body.acao === "avaliar" || body.acao === "refinar") {
+  if (body.acao === "avaliar" || body.acao === "refinar" || body.acao === "refinar_exec") {
     const { data: post } = await admin.from("social_posts")
-      .select("id,workspace_id,images,objetivo,copy,caption,meta")
+      .select("id,user_id,workspace_id,formato,tipo,images,objetivo,copy,caption,meta")
       .eq("id", body.postId).maybeSingle();
     if (!post) return NextResponse.json({ error: "Post não encontrado." }, { status: 404 });
     const meta = (post.meta ?? {}) as Record<string, unknown>;
@@ -262,6 +263,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ revisao }, { headers: { "Cache-Control": "no-store" } });
     }
 
+    if (body.acao === "refinar") {
     // refinar — instruções específicas por dimensão (§4), distingue
     // correção localizada de recomposição. Arte original preservada.
     const base = (meta.revisao_manual ?? null) as { critical?: string[]; fixes?: string[]; scores?: unknown } | null;
@@ -299,6 +301,49 @@ export async function POST(request: NextRequest) {
     await admin.from("social_posts")
       .update({ meta: { ...meta, refinamento: registro } }).eq("id", post.id);
     return NextResponse.json({ refinamento: registro }, { headers: { "Cache-Control": "no-store" } });
+    }
+
+    // refinar_exec — executa a correção visual com o prompt_edicao gerado
+    // (§4). Cria um POST NOVO (variação editada): a arte original e suas
+    // referências ficam preservadas — nunca há substituição automática.
+    if (body.acao === "refinar_exec") {
+    const instr = (meta.refinamento ?? null) as { prompt_edicao?: string; preservar?: unknown } | null;
+    if (!instr?.prompt_edicao) {
+      return NextResponse.json({ error: "Gere as instruções primeiro (ação 'refinar')." }, { status: 400 });
+    }
+    const tier: ArtMode = (["essencial", "premium", "avancado"] as const)
+      .includes(meta.modo as "essencial" | "premium" | "avancado")
+      ? meta.modo as ArtMode : "premium";
+    const editModel = (await settingGet(admin, "social_modelo_edicao")) as string | null;
+    const estimativa = editModel ? estCost(editModel) : estCost("openai/gpt-image-2.6-sunburst");
+    if (!body.confirmar) {
+      return NextResponse.json({ estimativa_usd: estimativa, modelo: editModel ?? `cadeia ${tier}` },
+        { headers: { "Cache-Control": "no-store" } });
+    }
+    const preservar = Array.isArray(instr.preservar) ? ` Preservar: ${(instr.preservar as unknown[]).join("; ")}.` : "";
+    const gen = await editArtImage(artUrl, `${instr.prompt_edicao}${preservar}`, refUrls, tier,
+      { candidates: editModel ? [editModel] : undefined });
+    if (!gen) return NextResponse.json({ error: "O modelo de edição não retornou imagem." }, { status: 502 });
+    const refinedUrl = gen.url.startsWith("http")
+      ? gen.url
+      : await uploadDataUrl(admin, gen.url, `social/${post.user_id}/refined/${post.id}.png`);
+    if (!refinedUrl) return NextResponse.json({ error: "Falha ao salvar a arte refinada." }, { status: 502 });
+    const { data: novo, error: insErr } = await admin.from("social_posts").insert({
+      user_id: post.user_id, workspace_id: post.workspace_id,
+      formato: post.formato, tipo: "avulsa", status: "gerado",
+      objetivo: post.objetivo, copy: post.copy, caption: post.caption,
+      images: [refinedUrl],
+      meta: {
+        ...meta, refinado_de: post.id, editado_de: post.id,
+        prompt_v: meta.prompt_v ?? null, modo: tier, avaliacao: "pendente",
+        custo_usd: gen.costUsd ?? null, modelo: gen.modelo ?? null,
+      },
+    }).select("id").single();
+    if (insErr) return NextResponse.json({ error: "Arte refinada gerada mas não foi possível registrar o post." }, { status: 500 });
+    return NextResponse.json({
+      refinado: { post_id: novo?.id, imagem: refinedUrl, modelo: gen.modelo, custo_usd: gen.costUsd },
+    }, { headers: { "Cache-Control": "no-store" } });
+    }
   }
 
   // lab — estimativa obrigatória antes de gastar.

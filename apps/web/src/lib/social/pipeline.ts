@@ -178,7 +178,7 @@ const HEADLINE_DIRECTION = "Parta de um detalhe confirmado da marca para criar a
 
 interface RefEntry extends ManualRefInput { original: string }
 
-async function uploadDataUrl(admin: Admin, data: string, path: string): Promise<string | null> {
+export async function uploadDataUrl(admin: Admin, data: string, path: string): Promise<string | null> {
   const m = data.match(/^data:(image\/[a-z0-9+.-]+);base64,(.+)$/i);
   if (!m) return null;
   const buf = Buffer.from(m[2], "base64");
@@ -1404,6 +1404,13 @@ export async function runGenArt(params: {
   // nota estética sozinha não captura.
   const manualModelUrls = refEntries.filter(subjectRef).map((e) => e.original).slice(0, 2);
   const reviewExtra = [
+    // §1 — o avaliador automático recebe a MESMA intenção da avaliação sob
+    // demanda: creative brief, objetivo e identidade aprovada.
+    `Objetivo comercial: ${s(copy.objetivo, 220)}`,
+    ad.creative_brief ? `Intenção artística (Creative Brief): ${JSON.stringify(ad.creative_brief).slice(0, 900)}` : "",
+    ad.briefing && !ad.creative_brief ? `Intenção artística (briefing do diretor): ${s(ad.briefing, 500)}` : "",
+    typoDigest ? `Identidade tipográfica aprovada: ${s(typoDigest, 380)}` : "",
+    colorDigest ? `Identidade cromática aprovada: ${s(colorDigest, 280)}` : "",
     !comTextos && "A arte não deve conter texto publicitário.",
     logoUrl
       ? "A LOGO oficial já está aplicada na arte como arquivo real: reprove se ela estiver sobre texto, sobre rosto/produto, cortada ou ilegível."

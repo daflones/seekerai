@@ -85,7 +85,7 @@ export function AdminSocialIa() {
     setEvalPosts(j.posts ?? []);
   };
 
-  const evalAction = async (acao: "avaliar" | "refinar", postId: string) => {
+  const evalAction = async (acao: "avaliar" | "refinar" | "refinar_exec", postId: string) => {
     setEvalBusy(`${acao}:${postId}`);
     const est = await api({ acao, postId });
     if (est.error) { setEvalRes((r) => ({ ...r, [postId]: { erro: est.error } })); setEvalBusy(null); return; }
@@ -229,6 +229,13 @@ export function AdminSocialIa() {
                   onClick={() => void evalAction("refinar", id)}>
                   {evalBusy === `refinar:${id}` ? "…" : "Refinar (~US$0,01)"}
                 </button>
+                {(res?.refinamento || (p.revisao_manual && (p as Record<string, unknown>).refinamento)) ? (
+                  <button type="button" className="button button-glass button-small"
+                    disabled={evalBusy === `refinar_exec:${id}`}
+                    onClick={() => void evalAction("refinar_exec", id)}>
+                    {evalBusy === `refinar_exec:${id}` ? "…" : "Executar refino (~US$0,13)"}
+                  </button>
+                ) : null}
               </div>
               {res?.erro && <p className="form-error" style={{ fontSize: 11 }}>{res.erro}</p>}
               {res?.revisao ? (
