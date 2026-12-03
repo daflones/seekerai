@@ -8,13 +8,11 @@ const ref = (over: Partial<ManualRefInput> = {}): ManualRefInput => ({
 });
 
 describe("planReferences — hierarquia e destinos", () => {
-  it("manual 'decidir' vai ao modelo (nunca cai no limbo)", () => {
+  it("manual 'decidir' sem modificação é assunto protegido mesmo sem obrigatória", () => {
     const p = planReferences({ manual: [ref()], cap: 5 });
-    expect(p.aiUrls).toEqual(["https://x/a.png"]);
-    expect(p.papeis).toEqual(["assunto"]);
-    expect(p.protectedIdx).toEqual([]);
-    expect(p.manifest[0].destino).toBe("modelo");
-    expect(p.manifest[0].provider_idx).toBe(0);
+    expect(p.aiUrls).toEqual([]);
+    expect(p.protectedIdx).toEqual([0]);
+    expect(p.manifest[0].destino).toBe("composite");
   });
 
   it("obrigatória sem permite_ia → composite, nunca modelo", () => {
@@ -49,6 +47,14 @@ describe("planReferences — hierarquia e destinos", () => {
 });
 
 describe("planReferences — capacidade e ordem", () => {
+  it("prioriza o assunto mesmo se a referência estética foi anexada antes", () => {
+    const p = planReferences({ manual: [
+      ref({ finalidade: "estetica", urls: ["style"] }),
+      ref({ finalidade: "pessoa", permite_ia: true, urls: ["subject"] }),
+    ], ig: [{ url: "competitor", score: 9, cats: ["equipe"] }], cap: 4 });
+    expect(p.aiUrls).toEqual(["subject", "style"]);
+    expect(p.manifest.slice(0, 2).map((e) => e.provider_idx)).toEqual([1, 0]);
+  });
   const ig = (n: number, base = 5) =>
     Array.from({ length: n }, (_, i) => ({ url: `https://ig/${i}.jpg`, cats: ["produto"], score: base - i }));
 
@@ -85,7 +91,7 @@ describe("§14 cenários A–E — ref principal × Instagram × modificação",
     Array.from({ length: n }, (_, i) => ({ url: `https://ig/${i}.jpg`, cats: ["produto"], score: 5 - i }));
   // Ref principal = foto de produto marcada obrigatória (caso comum do §14)
   const primary = (modifica: boolean) =>
-    ref({ urls: ["https://x/principal.png"], finalidade: "produto", permite_ia: modifica, obrigatoria: !modifica });
+    ref({ urls: ["https://x/principal.png"], finalidade: "produto", permite_ia: modifica, obrigatoria: true });
 
   it("A: principal obrigatória, IG off, modificação off → camada intacta", () => {
     const p = planReferences({ manual: [primary(false)], cap: 5 });
@@ -97,7 +103,8 @@ describe("§14 cenários A–E — ref principal × Instagram × modificação",
   it("B: principal obrigatória, IG on, modificação off → intacta e IG complementa", () => {
     const p = planReferences({ manual: [primary(false)], ig: ig(4), cap: 5 });
     expect(p.protectedIdx).toEqual([0]);
-    expect(p.aiUrls).toEqual(ig(4).map((g) => g.url));
+    expect(p.aiUrls).toEqual([]);
+    expect(p.descartadas).toHaveLength(4);
     expect(p.manifest[0].papel).toBe("produto");
     expect(p.manifest[0].motivo).toMatch(/obrigatória/);
     // IG nunca desloca a manual — a protegida nem vai ao modelo
@@ -111,18 +118,15 @@ describe("§14 cenários A–E — ref principal × Instagram × modificação",
     expect(p.manifest[0].provider_idx).toBe(0);
   });
 
-  it("D: principal com modificação, IG on → manual IMAGEM 1, IG cortado a 2", () => {
+  it("D: principal com modificação, IG on → manual continua IMAGEM 1", () => {
     const p = planReferences({ manual: [primary(true)], ig: ig(4), cap: 5 });
     expect(p.aiUrls[0]).toBe("https://x/principal.png");
-    // Garantia de código (§10): com ref manual no modelo, IG fica
-    // limitado a 2 imagens — não dilui a atenção na ref principal.
-    expect(p.aiUrls).toHaveLength(3);
-    expect(p.descartadas).toHaveLength(2);
+    expect(p.aiUrls).toHaveLength(1);
     const roles = refRolesPrompt(p.manifest.filter((e) => e.destino === "modelo")
       .sort((a, b) => (a.provider_idx ?? 0) - (b.provider_idx ?? 0)));
     expect(roles).toContain("IMAGEM 1: referência MANUAL");
     expect(roles).toContain("TRANSFORMAÇÃO AUTORIZADA");
-    expect(roles).toMatch(/IMAGEM 2:.*Instagram/);
+    expect(roles).not.toContain("IMAGEM 2:");
   });
 
   it("E: sem ref principal, IG on → IG preenche o cap inteiro", () => {

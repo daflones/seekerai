@@ -143,6 +143,12 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
   const [fmt, setFmt] = useState<string>("feed");
   const [artPrompt, setArtPrompt] = useState("");
   const [slidesN, setSlidesN] = useState(4);
+  const [assistBusy, setAssistBusy] = useState<"tema" | "legenda" | null>(null);
+  const [artCaption, setArtCaption] = useState<{ caption: string; hashtags: string } | null>(null);
+  const [lastArt, setLastArt] = useState<PostRow | null>(null);
+  const [capCopied, setCapCopied] = useState(false);
+  const artJobRef = useRef<string | null>(null);
+  const lastTemaRef = useRef<string | null>(null);
 
   // planejamento
   const [planWeeks, setPlanWeeks] = useState(1);
@@ -228,7 +234,7 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
 
   useEffect(() => {
     setEditPost(null); setViewPost(null); setError(""); setHist(null); setSection("overview");
-    setRefs([]);
+    setRefs([]); setLastArt(null); setArtCaption(null); lastTemaRef.current = null;
     if (wsId) void loadDetail(wsId);
   }, [wsId, loadDetail]);
 
@@ -272,6 +278,17 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
         if (j.job.status === "done") {
           stopPoll(); setJob(null); setBusy(false);
           if (wsId) void loadDetail(wsId);
+          if (artJobRef.current === jobId) {
+            artJobRef.current = null;
+            void (async () => {
+              try {
+                const pr = await fetch(`/api/social/posts?workspaceId=${wsId}`);
+                const pj = await pr.json().catch(() => null);
+                const newest = (pj?.posts ?? [])[0] as PostRow | undefined;
+                if (newest?.images?.length) setLastArt(newest);
+              } catch { /* mantém */ }
+            })();
+          }
           if (editPost) void refreshEditPost(editPost.id);
           setHist(null);
         } else if (j.job.status === "error") {
@@ -310,6 +327,37 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
       return null;
     }
   }, [poll, prefModo, t.fail]);
+
+  /** Assistentes de texto (tema/legenda) — 1 crédito por geração. */
+  const assist = useCallback(async (kind: "tema" | "legenda") => {
+    if (!wsId || assistBusy) return;
+    setAssistBusy(kind); setError("");
+    try {
+      const r = await fetch("/api/social/assist", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          workspaceId: wsId, kind,
+          hint: artPrompt || undefined,
+          previous: kind === "tema"
+            ? (artPrompt && artPrompt === lastTemaRef.current ? artPrompt : undefined)
+            : (artCaption ? `${artCaption.caption}\n\n${artCaption.hashtags}` : undefined),
+        }),
+      });
+      const j = await r.json().catch(() => null);
+      if (!r.ok) {
+        if (isCreditsError(String(j?.error ?? ""))) { setError("__credits"); setPaywallOpen(true); }
+        else setError(String(j?.error ?? t.fail));
+        return;
+      }
+      if (kind === "tema") {
+        const text = [j.tema, j.briefing].filter(Boolean).join(" — ");
+        if (text) { setArtPrompt(text); lastTemaRef.current = text; }
+      } else if (j.caption) {
+        setArtCaption({ caption: String(j.caption), hashtags: String(j.hashtags ?? "") });
+        setCapCopied(false);
+      }
+    } catch { setError(t.fail); } finally { setAssistBusy(null); }
+  }, [wsId, assistBusy, artPrompt, artCaption, t.fail]);
 
   /** "Gerar artes da semana": um job por item pendente, progresso agregado. */
   const genWeekArts = useCallback(async (items: PlanItemRow[], pendingRefs: PostRef[] = []) => {
@@ -1799,6 +1847,26 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
                     <label>{t.artPromptLabel}</label>
                     <textarea className="ps-prompt" rows={3} value={artPrompt}
                       onChange={(e) => setArtPrompt(e.target.value)} placeholder={t.artPromptPh} />
+                    <div className="so-quick">
+                      <button type="button" className="so-link" disabled={busy || assistBusy !== null || !kit}
+                        onClick={() => void assist("tema")}>
+                        {assistBusy === "tema" ? <Loader2 size={12} className="spin" /> : <Sparkles size={12} />} {t.genTheme}
+                      </button>
+                      <button type="button" className="so-link" disabled={busy || assistBusy !== null || !kit}
+                        onClick={() => void assist("legenda")}>
+                        {assistBusy === "legenda" ? <Loader2 size={12} className="spin" /> : <Sparkles size={12} />} {t.genCaption}
+                      </button>
+                      <em className="ps-hint">{t.oneCredit}</em>
+                    </div>
+                    {artCaption && (
+                      <div className="ps-caption">
+                        <pre>{artCaption.caption}{artCaption.hashtags ? `\n\n${artCaption.hashtags}` : ""}</pre>
+                        <button type="button" className="ps-copy" onClick={() => {
+                          void navigator.clipboard.writeText(`${artCaption.caption}${artCaption.hashtags ? `\n\n${artCaption.hashtags}` : ""}`);
+                          setCapCopied(true); setTimeout(() => setCapCopied(false), 1500);
+                        }}>{capCopied ? <Check size={13} /> : <Copy size={13} />} {t.copyCaption}</button>
+                      </div>
+                    )}
                   </div>
                   <RefPicker t={t} refs={refs} onChange={setRefs} sources={refSources} />
                   <div className="so-row so-artopts">
@@ -1828,15 +1896,18 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
                   </div>
                   <div className="so-quick">
                     <button className="st-btn st-btn-primary" disabled={busy || !kit}
-                      onClick={() => void startJob("/api/social/posts", {
-                        workspaceId: ws.id, formato: fmt, count: 1,
-                        slides: fmt === "carousel" ? slidesN : undefined,
-                        prompt: artPrompt || undefined,
-                        incluir_textos: artOpts.textos,
-                        usar_logo: artOpts.logo, ig_refs: artOpts.igrefs,
-                        humanizacao: artOpts.human,
-                        ...(refs.length ? { refs } : {}),
-                      })}>
+                      onClick={async () => {
+                        const id = await startJob("/api/social/posts", {
+                          workspaceId: ws.id, formato: fmt, count: 1,
+                          slides: fmt === "carousel" ? slidesN : undefined,
+                          prompt: artPrompt || undefined,
+                          incluir_textos: artOpts.textos,
+                          usar_logo: artOpts.logo, ig_refs: artOpts.igrefs,
+                          humanizacao: artOpts.human,
+                          ...(refs.length ? { refs } : {}),
+                        });
+                        if (id) { artJobRef.current = id; setLastArt(null); }
+                      }}>
                       {busy ? <Loader2 size={14} className="spin" /> : <Sparkles size={14} />} {t.genArt}
                     </button>
                     <span className="so-cost">{t.genCost}</span>
@@ -1845,6 +1916,35 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
                       {t.samplesBtn}
                     </button>
                   </div>
+                  {lastArt && (
+                    <section className="so-c" style={{ marginTop: 12 }}>
+                      <h4><Sparkles size={14} /> {t.artReady}</h4>
+                      <div className="so-artgrid">
+                        {lastArt.images.map((u) => (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img key={u} src={u} alt="" onClick={() => setViewPost(lastArt)} />
+                        ))}
+                      </div>
+                      <div className="so-vactions">
+                        <a className="button button-glass button-small" href={`${lastArt.images[0]}?download`} target="_blank" rel="noreferrer">
+                          <Download size={13} /> {t.artDownload}
+                        </a>
+                        <button type="button" className="button button-glass button-small"
+                          onClick={() => setViewPost(lastArt)}>
+                          <ZoomIn size={13} /> {t.openArt}
+                        </button>
+                      </div>
+                      {lastArt.caption && (
+                        <div className="ps-caption">
+                          <pre>{lastArt.caption}{lastArt.hashtags ? `\n\n${lastArt.hashtags}` : ""}</pre>
+                          <button type="button" className="ps-copy" onClick={() => {
+                            void navigator.clipboard.writeText(`${lastArt.caption}${lastArt.hashtags ? `\n\n${lastArt.hashtags}` : ""}`);
+                            setCapCopied(true); setTimeout(() => setCapCopied(false), 1500);
+                          }}>{capCopied ? <Check size={13} /> : <Copy size={13} />} {t.copyCaption}</button>
+                        </div>
+                      )}
+                    </section>
+                  )}
                   {!kit && <em className="ps-hint">{t.needKit}</em>}
                 </div>
               )

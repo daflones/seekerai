@@ -214,8 +214,12 @@ export function colorDigestForAD(kit: Record<string, unknown> | null | undefined
     : Array.isArray(kit?.combinacoes) ? kit!.combinacoes : [];
   const comboTxt = (combos as Record<string, unknown>[]).slice(0, 4).map((c) => {
     const o = recObj(c);
-    return `${o.contexto ?? "uso"}: fundo ${o.fundo ?? "?"}/tit ${o.titulos ?? "?"}/txt ${o.textos ?? "?"}${o.destaque ? `/ac ${o.destaque}` : ""}${o.quando ? ` (${String(o.quando).slice(0, 60)})` : ""}`;
-  }).join("; ");
+    // Só inclui a combinação se tiver hexes reais — "?" no digest
+    // confunde o diretor de arte (bug observado na auditoria v3).
+    const fundo = normHex(o.fundo), tit = normHex(o.titulos), txt = normHex(o.textos);
+    if (!fundo && !tit && !txt) return "";
+    return `${o.contexto ?? "uso"}: fundo ${fundo || "?"}/tit ${tit || "?"}/txt ${txt || "?"}${o.destaque ? `/ac ${o.destaque}` : ""}${o.quando ? ` (${String(o.quando).slice(0, 60)})` : ""}`;
+  }).filter(Boolean).join("; ");
   return [
     "IDENTIDADE CROMÁTICA APROVADA (obrigatória — só cores da paleta):",
     Object.entries(pal).map(([k, h]) => {

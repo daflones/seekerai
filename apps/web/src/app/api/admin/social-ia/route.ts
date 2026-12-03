@@ -13,6 +13,7 @@ import { runArtLab } from "@/lib/social/pipeline";
 // comparativo. Credenciais nunca saem do backend — só status booleano.
 
 const SETTING_KEYS = [
+  "social_prompt_v",
   "social_max_attempts", "social_quality_target", "social_max_refs",
   "social_img_essencial", "social_img_premium", "social_img_avancado",
   "social_modelo_ad", "social_modelo_copy", "social_modelo_review",

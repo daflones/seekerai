@@ -4,7 +4,7 @@
 // o diretor de arte; as fontes ficam registradas no meta do job.
 // Custo controlado: 1 busca + até 2 descrições visuais por geração.
 // Falha silenciosa: pesquisa indisponível nunca derruba a geração.
-import { getSecret, postJson, visionDescribe } from "./ai";
+import { getSecret, parseJson, postJson, visionDescribe } from "./ai";
 
 const s = (v: unknown, max = 400) => typeof v === "string" ? v.slice(0, max) : "";
 
@@ -48,7 +48,7 @@ export async function researchDesignRefs(input: {
     method: "POST",
     headers: { "X-API-KEY": key, "Content-Type": "application/json" },
     body: JSON.stringify({
-      q: `${s(input.query, 120)} advertising poster art direction editorial layout`,
+      q: `campaign poster editorial typography art direction ${s(input.query, 90)}`,
       num: 8,
       gl: "br",
       hl: "pt-br",
@@ -72,29 +72,27 @@ export async function researchDesignRefs(input: {
   const desc = await visionDescribe(
     [
       "Você é um diretor de arte analisando referências de design publicitário profissional.",
-      "Para CADA imagem, extraia atributos objetivos em 3-4 linhas:",
+      'Descarte fotos isoladas, mockups sem arte legível e resultados irrelevantes. Responda JSON {"pecas":[{"imagem":1,"tecnica":"decisão visual observada e função"}]}; use o índice da imagem (1-based), ou lista vazia.',
       "estrutura de composição (grid/assimetria/centralização), relação texto-imagem,",
       "hierarquia visual e escala, uso de espaço negativo, tratamento fotográfico,",
       "recursos gráficos (máscaras, recortes, sobreposições, linhas), direção tipográfica.",
-      "Termine com uma linha 'REPERTÓRIO:' sintetizando as técnicas mais úteis",
-      "para uma peça de social media. NÃO descreva marcas, logotipos ou textos —",
+      "Relacione acabamento, contraste e profundidade à ordem de leitura. NÃO reproduza marcas, logotipos ou textos —",
       "apenas linguagem visual.",
     ].join("\n"),
     pick.map((h) => h.url),
     700,
   ).catch(() => null);
 
-  const digest = desc?.content
-    ? [
-      "REFERÊNCIAS EXTERNAS DE DESIGN (pesquisadas agora — inspire-se nas",
-      "técnicas, NUNCA copie layout/marca/texto literalmente):",
-      s(desc.content, 1800),
-    ].join("\n")
-    : [
-      "REFERÊNCIAS EXTERNAS DE DESIGN pesquisadas (títulos):",
-      ...pick.map((h, i) => `${i + 1}. ${h.title} — ${h.source}`),
-      "(A descrição visual falhou; trate como indicação de repertório apenas.)",
-    ].join("\n");
-
-  return { digest, refs: pick, modelo: desc?.modelo ?? null };
+  const result = parseJson<{ pecas?: { imagem?: number; tecnica?: string }[] }>(desc?.content);
+  const refs: DesignRefHit[] = [];
+  const techniques: string[] = [];
+  for (const item of Array.isArray(result?.pecas) ? result.pecas : []) {
+    const hit = pick[(item?.imagem ?? 0) - 1];
+    const technique = s(item?.tecnica, 500).trim();
+    if (!hit || !technique || refs.includes(hit)) continue;
+    refs.push(hit);
+    techniques.push(`${hit.source}: ${technique}`);
+  }
+  if (!refs.length) return null;
+  return { digest: ["Repertório externo: adapte a técnica, não copie layout, marcas ou textos.", ...techniques].join("\n"), refs, modelo: desc?.modelo };
 }

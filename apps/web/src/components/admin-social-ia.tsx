@@ -32,6 +32,7 @@ const SETTINGS: { key: string; label: string; placeholder: string; textarea?: bo
   { key: "social_modelo_copy", label: "Modelo — copywriting", placeholder: "vazio = padrão" },
   { key: "social_modelo_review", label: "Modelo — avaliação visual", placeholder: "vazio = cadeia visão padrão" },
   { key: "social_modelo_edicao", label: "Modelo — edição de arte", placeholder: "vazio = mesma cadeia do modo" },
+  { key: "social_prompt_v", label: "Versão do diretor de arte", placeholder: "v3 (atual) ou v4 (Creative Engine — teste)" },
   { key: "social_max_attempts", label: "Tentativas por arte", placeholder: "3" },
   { key: "social_quality_target", label: "Nota mínima (0–10)", placeholder: "8.5" },
   { key: "social_max_refs", label: "Limite de referências", placeholder: "6" },

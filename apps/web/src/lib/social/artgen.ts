@@ -175,7 +175,10 @@ async function orImageCall(
   opts: { aspect?: string; quality?: "low" | "medium" | "high" } = {},
   diag?: (msg: string) => void,
 ): Promise<GenImage | null> {
-  if (model.startsWith("ideogram/")) return ideogramCall(model, prompt, opts, diag);
+  if (model.startsWith("ideogram/")) {
+    if (images.length) { diag?.("provedor sem suporte a imagens de entrada"); return null; }
+    return ideogramCall(model, prompt, opts, diag);
+  }
   const viaImages = await orImagesCall(model, prompt, images, opts, 150_000, diag).catch(() => null);
   if (viaImages) return viaImages;
   return orChatImageCall(model, prompt, images, 120_000, diag);
@@ -217,6 +220,7 @@ export async function editArtImage(
 // ── Revisão visual ponderada ─────────────────────────────────
 
 export interface ArtReview {
+  strategy?: "detail" | "redesign" | "concept";
   total: number;
   critical: string[];
   fixes: string[];
@@ -267,7 +271,8 @@ export function reviewPrompt(extra: string): string {
     "",
     'Responda SOMENTE JSON:',
     '{"scores":{"composicao":0,"direcao_arte":0,"tipografia":0,"densidade_texto":0,"fotografia":0,"identidade_marca":0,"originalidade":0,"qualidade_publicitaria":0,"referencias":0},',
-    '"total":0.0,"critical":["..."],"fixes":["correção ESPECÍFICA e acionável"]}',
+    '"total":0.0,"strategy":"detail|redesign|concept","critical":["..."],"fixes":["correção ESPECÍFICA e acionável"]}',
+    "detail: bom conceito, ajuste localizado. redesign: boa fotografia, reconstrua a relação texto/imagem e o CTA. concept: a ideia central não serve; indique uma alternativa concreta.",
   ].join("\n");
 }
 
@@ -276,7 +281,7 @@ export function reviewPrompt(extra: string): string {
 const RUBRIC_V3 = [
   "tipografia (15%) — contraste de famílias, hierarquia, escala, tracking, sem efeitos gratuitos (sombra/contorno/glow/3D penaliza)",
   "diagramacao (15%) — grid, margens, alinhamentos intencionais, espaço negativo, integração texto↔foto",
-  "direcao_arte (15%) — sofisticação e coerência artística da PEÇA (foto bonita ≠ boa direção de arte); construção gráfica real: camadas de marca, tipografia com presença, foto integrada — não 'texto sobre foto'",
+  "direcao_arte (15%) — sofisticação e coerência artística da PEÇA (foto bonita ≠ boa direção de arte)",
   "fotografia (10%) — realismo, iluminação plausível, enquadramento, atmosfera; pessoas naturais e anatomicamente corretas quando presentes",
   "originalidade (10%) — conceito autoral; template ou anúncio genérico penaliza forte",
   "fidelidade_refs (10%) — respeito às referências MANUAIS e suas permissões (produto enviado deve protagonizar); transformação autorizada deve EVOLUIR a foto — reprodução amadora sem evolução penaliza",
@@ -294,8 +299,7 @@ const CRITICAL_RULES_V3 = CRITICAL_RULES + "; " + [
   "texto curvado/arqueado sem função compositiva",
   "quebra de linha cortando expressão no meio (ex.: 'MARÉ DE\\nLUZ' sem intenção)",
   "estrutura repetitiva título+subtítulo+parágrafo+CTA empilhados sem conceito",
-  "fotografia de fundo com textos pequenos sobrepostos em cima e/ou embaixo, sem nenhuma camada de construção gráfica (banda, painel, forma, recorte, máscara) — é arte amadora, não peça projetada",
-  "título genérico de frase pronta ('sua experiência começa aqui', 'conheça', 'momentos inesquecíveis')",
+  "blocos de texto/CTA soltos sobre área poluída da foto ou espaço sobrando, sem zona de leitura projetada (calma da foto, campo de cor ou banda da marca)",
   "botão/CTA genérico desconectado do conceito visual",
   "tipografia destoando da identidade aprovada (família/peso indevidos)",
   "produto/embalagem/pessoa real alterados além do permitido (formato, cor ou identidade trocados)",
@@ -326,7 +330,8 @@ export function reviewPromptV3(extra: string): string {
     "",
     'Responda SOMENTE JSON:',
     '{"scores":{"tipografia":0,"diagramacao":0,"direcao_arte":0,"fotografia":0,"originalidade":0,"fidelidade_refs":0,"identidade_marca":0,"densidade_texto":0,"qualidade_publicitaria":0},',
-    '"total":0.0,"critical":["..."],"fixes":["correção ESPECÍFICA e acionável"]}',
+    '"total":0.0,"strategy":"detail|redesign|concept","critical":["..."],"fixes":["correção ESPECÍFICA e acionável"]}',
+    "detail corrige detalhes; redesign preserva a fotografia mas reconstrói o design; concept pede outra ideia central. Aponte a relação visual que motivou a decisão.",
   ].join("\n");
 }
 
@@ -368,6 +373,7 @@ export function parseReview(content: string | null): ArtReview | null {
       ? declared
       : Math.min(10, Math.max(0, Object.keys(scores).length ? weighted : (declared ?? 0)));
     return {
+      strategy: j.strategy === "redesign" || j.strategy === "concept" ? j.strategy : "detail",
       total,
       critical: Array.isArray(j.critical) ? (j.critical as unknown[]).map(String).slice(0, 8) : [],
       fixes: Array.isArray(j.fixes) ? (j.fixes as unknown[]).map(String).slice(0, 8) : [],

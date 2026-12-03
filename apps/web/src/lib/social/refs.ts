@@ -49,7 +49,11 @@ export interface RefPlan {
   descartadas: ManifestEntry[];
 }
 
-const PROTEGIDAS = new Set(["produto", "pessoa", "estabelecimento", "logo", "obrigatoria"]);
+const STYLE = new Set(["estetica", "composicao", "identidade", "iluminacao"]);
+
+export function subjectRef(r: ManualRefInput): boolean {
+  return r.finalidade !== "logo" && !STYLE.has(r.finalidade);
+}
 
 /** Função inferida da referência quando o usuário deixou "decidir":
  *  obrigatória → assunto principal; modificável → referência de
@@ -81,11 +85,11 @@ export function planReferences(input: {
   const cap = Math.max(1, input.cap);
   const manifest: ManifestEntry[] = [];
   const protectedIdx: number[] = [];
-  const modelManual: { url: string; papel: string }[] = [];
+  const modelManual: { url: string; papel: string; idx: number }[] = [];
 
   manual.forEach((r, i) => {
     const papel = papelRef(r);
-    const protegida = !r.permite_ia && (r.obrigatoria || PROTEGIDAS.has(r.finalidade));
+    const protegida = r.finalidade === "logo" || (!r.permite_ia && (r.obrigatoria || subjectRef(r)));
     if (protegida) {
       protectedIdx.push(i);
       manifest.push({
@@ -96,7 +100,7 @@ export function planReferences(input: {
           : `finalidade "${r.finalidade}" protegida — entra como camada intacta`,
       });
     } else {
-      modelManual.push({ url: r.urls[0], papel });
+      modelManual.push({ url: r.urls[0], papel, idx: i });
       manifest.push({
         idx: i + 1, fonte: "manual", papel, obrigatoria: r.obrigatoria,
         permite_ia: r.permite_ia, destino: "modelo", provider_idx: null,
@@ -109,19 +113,14 @@ export function planReferences(input: {
     }
   });
 
+  modelManual.sort((a, b) => Number(subjectRef(manual[b.idx])) - Number(subjectRef(manual[a.idx])));
   // Espécime tipográfico — referência de identidade aprovada.
   const spec = typoSpecUrl
     ? { url: typoSpecUrl, papel: "especime_tipografico" } : null;
 
-  // IG — complemento; nunca desloca manual. Quando a referência manual
-  // vai ao modelo (modificação autorizada ou estética), a quantidade de
-  // IG é CORTADA para no máx. 2: um bando de fotos do Instagram no
-  // payload dilui a atenção do modelo na ref principal (§10 — garantia
-  // de código, não só de prompt).
-  const capacidadeIg = Math.min(
-    modelManual.length > 0 ? 2 : 4,
-    Math.max(0, cap - modelManual.length - (spec ? 1 : 0)),
-  );
+  // IG — complemento; nunca desloca manual.
+  const hasSubject = manual.some(subjectRef);
+  const capacidadeIg = hasSubject ? 0 : Math.max(0, cap - modelManual.length - (spec ? 1 : 0));
   const igSel = ig.filter((g) => g.url).slice(0, capacidadeIg);
   const igOut = ig.filter((g) => g.url).slice(capacidadeIg);
 
@@ -137,10 +136,8 @@ export function planReferences(input: {
   ];
 
   // provider_idx nas entradas do manifesto.
-  let mi = 0;
-  for (const e of manifest) {
-    if (e.destino === "modelo") e.provider_idx = mi++;
-  }
+  let mi = modelManual.length;
+  modelManual.forEach((m, i) => { manifest[m.idx].provider_idx = i; });
   if (spec) {
     manifest.push({
       idx: 0, fonte: "especime_tipografico", papel: "especime_tipografico",
@@ -160,7 +157,8 @@ export function planReferences(input: {
     idx: igSel.length + i + 1, fonte: "instagram" as const,
     papel: "referencia_instagram", obrigatoria: false, permite_ia: null,
     destino: "descartada" as const, provider_idx: null,
-    motivo: "capacidade do modelo esgotada por referências de maior prioridade",
+    motivo: hasSubject ? "contexto classificado para a direção de arte; pixels reservados ao assunto manual"
+      : "capacidade do modelo esgotada por referências de maior prioridade",
     score: g.score, cats: g.cats,
   }));
   manifest.push(...descartadas);
@@ -193,6 +191,8 @@ export function refRolesPrompt(
       ? "espécime da tipografia da marca — aparência das letras; NÃO copie textos nem layout dele"
       : e.fonte === "instagram" || e.papel === "referencia_instagram"
         ? "foto real do estabelecimento (Instagram) — referência de ambiente/produtos/identidade; inspire-se, não copie literalmente, NUNCA substitui referência manual"
+        : STYLE.has(e.papel)
+          ? `referência MANUAL de estilo (${e.papel}): extraia somente esta técnica; não importe assunto, marca ou texto`
         : e.permite_ia
           ? `referência MANUAL do usuário (${e.papel}) com TRANSFORMAÇÃO AUTORIZADA — ` +
             `aja como fotógrafo publicitário: reconstrua iluminação, melhore enquadramento ` +
@@ -206,8 +206,7 @@ export function refRolesPrompt(
   return [
     "REFERÊNCIAS DE IMAGEM anexadas (na ordem enviada):",
     ...linhas,
-    "A referência manual determina o assunto — não a substitua por outra",
-    "imagem; as demais servem de apoio a ambiente, atmosfera e identidade.",
+    "Siga a função indicada para cada imagem; estilo e ambiente não definem o protagonista.",
   ].join("\n");
 }
 
