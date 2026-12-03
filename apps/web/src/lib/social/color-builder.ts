@@ -126,7 +126,7 @@ export function buildPalette(spec: PaletteSpec): {
   const claro: [number, number, number] =
     neutro === "acromatico" ? [0.96, 0.006, 0]
     : neutro === "frio" ? [0.95, 0.014, 250]
-    : neutro === "cromatico" ? [0.93, Math.min(Math.max(pC * 0.3, 0.015), 0.04), aH]
+    : neutro === "cromatico" ? [0.94, Math.min(Math.max(pC * 0.25, 0.012), 0.022), aH]
     : [0.94, 0.03, 62]; // marfim quente — padrão
   cores.fundo_claro = cromHex(claro[0], claro[1], claro[2]);
 
@@ -137,15 +137,23 @@ export function buildPalette(spec: PaletteSpec): {
   // L média): coral/areia/dourado, nunca neon. Direção do acento ou
   // complemento da âncora (+180°).
   const acHex = spec.acento ? normHex(spec.acento) : "";
-  const destL = inten === "vibrante" ? 0.62 : 0.65;
-  const destC = inten === "vibrante" ? 0.14 : inten === "contida" ? 0.08 : 0.11;
+  // Acentos na zona amarela pedem L alta e matiz na janela 70–92° —
+  // acima de ~95° (chartreuse/oliva) e abaixo de 0.8 de L viram sujo;
+  // a referência usa "dourado solar" #EBC36E (L=0.84, h=85).
+  const acentoH = acHex ? oklch(acHex)[2] : wrap(aH + 195);
+  const dourado = acentoH > 50 && acentoH < 120;
+  const destL = dourado ? (inten === "contida" ? 0.76 : 0.82)
+    : inten === "vibrante" ? 0.62 : 0.65;
+  const destC = dourado ? 0.11
+    : inten === "vibrante" ? 0.14 : inten === "contida" ? 0.08 : 0.11;
+  const destH = dourado ? Math.min(Math.max(acentoH, 70), 92) : acentoH;
   if (acHex) {
-    const dest = cromHex(destL, destC, oklch(acHex)[2]);
+    const dest = cromHex(destL, destC, destH);
     if (normHex(dest) !== primaria) cores.destaque = dest;
   } else if (spec.acento !== null && est !== "monocromatica") {
     // +195° (não +180°): o complemento exato de teal/verde cai em rosa
     // empoeirado; +15° puxa p/ coral-terroso/dourado — o acento da ref.
-    const dest = cromHex(destL, destC, wrap(aH + 195));
+    const dest = cromHex(destL, destC, destH);
     if (normHex(dest) !== primaria) cores.destaque = dest;
   }
 
