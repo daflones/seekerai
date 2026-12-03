@@ -319,6 +319,20 @@ describe("buildPalette — identidade e dedup de eixos", () => {
       expect(dh).toBeGreaterThanOrEqual(50); // sem eixos sobrepostos
     }
   });
+  it("intenção fora do enum não quebra — normaliza com fallback", async () => {
+    const { buildPalette } = await import("./color-builder");
+    // o crash real do V14: intensidade "média" (acento) → SAT_L[undefined][0]
+    expect(() => buildPalette({
+      ancora: "#00b2a9", estrategia: "complementar",
+      intensidade: "média" as never, neutro: "quente e areia" as never,
+    })).not.toThrow();
+    const { cores } = buildPalette({
+      ancora: "#00b2a9", estrategia: "triádica inventada" as never,
+      intensidade: "ALTA" as never, neutro: "frio e azulado" as never,
+    });
+    expect(cores.primaria).toMatch(/^#[0-9a-f]{6}$/);
+    expect(cores.fundo_escuro).toMatch(/^#[0-9a-f]{6}$/);
+  });
   it("referência Dumare: família na base, marfim no claro, acento terroso", async () => {
     const { buildPalette } = await import("./color-builder");
     const { oklch } = await import("./color-kit");

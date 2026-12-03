@@ -1384,12 +1384,9 @@ async function runGenArt(params: {
     let fixes: string[] = [];
     const genDiag: string[] = [];
     const genUnavailable = () => {
-      const credit = genDiag.find((d) => /credits|balance|insufficient/i.test(d));
-      if (credit) {
-        return new Error(`Saldo insuficiente no provedor de imagem — recarregue os créditos do OpenRouter. (${s(credit, 150)})`);
-      }
-      const why = genDiag[0] ? ` (${s(genDiag[0], 150)})` : "";
-      return new Error(`Geração de imagem indisponível no momento — tente novamente.${why}`);
+      // Nunca expor saldo/provedor ao usuário — diagnóstico fica no log
+      // do job (genDiag), a mensagem é sempre genérica.
+      return new Error("Geração de imagem indisponível no momento — tente novamente.");
     };
 
     for (let attempt = 1; attempt <= Math.max(1, maxAttempts); attempt++) {

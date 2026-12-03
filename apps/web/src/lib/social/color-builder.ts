@@ -53,8 +53,35 @@ export interface PaletteSpec {
 const wrap = (h: number) => ((h % 360) + 360) % 360;
 
 /* ── Perfis OKLCH por intensidade ───────────────────────────────────── */
-const CHROMA = { contida: 0.07, media: 0.11, vibrante: 0.16 };
-const SAT_L = { contida: [0.55, 0.68], media: [0.5, 0.66], vibrante: [0.45, 0.65] };
+const CHROMA = { contida: 0.07, media: 0.11, vibrante: 0.16 } as const;
+const SAT_L = { contida: [0.55, 0.68], media: [0.5, 0.66], vibrante: [0.45, 0.65] } as const;
+
+/** O modelo pode emitir sinônimos/acentos fora do enum ("média", "alta",
+ *  "moderada") — normaliza ou cai no default; sem isso `SAT_L[inten]` é
+ *  undefined e o builder quebra com "reading '0'". */
+const stripAcc = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").trim();
+const norm3 = <T extends string>(v: unknown, map: Record<string, T>, fb: T): T =>
+  map[stripAcc(String(v ?? ""))] ?? fb;
+const normInten = (v: unknown) => norm3(v, {
+  contida: "contida", baixa: "contida", suave: "contida",
+  media: "media", moderada: "media",
+  vibrante: "vibrante", alta: "vibrante", intensa: "vibrante",
+} as const, "media");
+const normEst = (v: unknown) => norm3(v, {
+  monocromatica: "monocromatica", monocromatico: "monocromatica",
+  analoga: "analoga", analogo: "analoga",
+  complementar: "complementar", complemento: "complementar", split: "complementar", triadica: "complementar",
+  profunda: "profunda", profundo: "profunda", profundidade: "profunda",
+  clara: "clara", claro: "clara",
+} as const, "analoga");
+const normNeu = (v: unknown): PaletteSpec["neutro"] | undefined => {
+  const k = stripAcc(String(v ?? ""));
+  if (k.includes("quent")) return "quente";
+  if (k.includes("fri")) return "frio";
+  if (k.includes("cromat")) return "cromatico";
+  if (k.includes("acromat") || k.includes("neutro puro")) return "acromatico";
+  return undefined;
+};
 
 /** Constrói cores{papel→hex}+auxiliares a partir da intenção.
  *  Garantias: fundo_escuro L≤0.32, fundo_claro L≥0.9, texto ≥4.5:1
@@ -64,8 +91,9 @@ export function buildPalette(spec: PaletteSpec): {
 } {
   const anc = normHex(spec.ancora) ?? "#5a6b66";
   const [aL, aC, aH] = oklch(anc);
-  const inten = spec.intensidade ?? "media";
-  const est = spec.estrategia ?? "analoga";
+  const inten = normInten(spec.intensidade);
+  const est = normEst(spec.estrategia);
+  const neutro = normNeu(spec.neutro);
   const C = CHROMA[inten];
   // Âncora refinada: croma alinhado à intensidade, luminosidade na
   // faixa de protagonismo — preserva o MATIZ da marca, não o amadorismo.
@@ -96,9 +124,9 @@ export function buildPalette(spec: PaletteSpec): {
   // azulado); "frio" p/ neutro azulado, "cromatico" p/ tinta da âncora.
   cores.fundo_escuro = cromHex(0.28, Math.min(Math.max(pC * 0.55, 0.03), 0.08), aH);
   const claro: [number, number, number] =
-    spec.neutro === "acromatico" ? [0.96, 0.006, 0]
-    : spec.neutro === "frio" ? [0.95, 0.014, 250]
-    : spec.neutro === "cromatico" ? [0.93, Math.min(Math.max(pC * 0.3, 0.015), 0.04), aH]
+    neutro === "acromatico" ? [0.96, 0.006, 0]
+    : neutro === "frio" ? [0.95, 0.014, 250]
+    : neutro === "cromatico" ? [0.93, Math.min(Math.max(pC * 0.3, 0.015), 0.04), aH]
     : [0.94, 0.03, 62]; // marfim quente — padrão
   cores.fundo_claro = cromHex(claro[0], claro[1], claro[2]);
 
@@ -137,7 +165,7 @@ export function buildPalette(spec: PaletteSpec): {
     cromHex(0.5, Math.max(pC * 0.6, 0.03), aH),
     cromHex(0.84, Math.max(pC * 0.35, 0.02), aH),
   ];
-  if (spec.neutro !== "frio" && spec.neutro !== "acromatico" && spec.neutro !== "cromatico") {
+  if (neutro !== "frio" && neutro !== "acromatico" && neutro !== "cromatico") {
     auxiliares.push(cromHex(0.72, 0.05, 55));
   }
 
