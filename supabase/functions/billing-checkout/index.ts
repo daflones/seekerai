@@ -571,13 +571,17 @@ Deno.serve(async (req) => {
     const pixProvider = (await getSetting("pix_provider", "stripe")) === "mercosulpay"
       ? "mercosulpay" : "stripe";
 
-    // Cookies do Pixel enviados pelo cliente — o webhook repassa pro
-    // evento Purchase (CAPI) casar a conversão com a sessão do anúncio.
+    // Cookies do Pixel enviados pelo cliente + IP/UA repassados pelo
+    // proxy web (o IP daqui seria o do servidor Next) — o webhook usa
+    // tudo no user_data do evento Purchase (CAPI) pra casar a conversão
+    // com a sessão do anúncio.
     const fb = {
       fbp: typeof body.fbp === "string" ? body.fbp.slice(0, 200) : undefined,
       fbc: typeof body.fbc === "string" ? body.fbc.slice(0, 200) : undefined,
+      ip: typeof body._client_ip === "string" ? body._client_ip.slice(0, 60) : undefined,
+      ua: typeof body._client_ua === "string" ? body._client_ua.slice(0, 400) : undefined,
     };
-    const fbMeta = (fb.fbp || fb.fbc) ? { fb } : {};
+    const fbMeta = (fb.fbp || fb.fbc || fb.ip || fb.ua) ? { fb } : {};
 
     // Pacote avulso de créditos — porta de entrada pra quem ainda não
     // assina ("sem compromisso mensal"). O webhook soma no saldo igual.

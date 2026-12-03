@@ -15,9 +15,28 @@ export function fbq(...args: unknown[]): void {
   }
 }
 
-/** Dispara um evento padrão do pixel (Purchase, InitiateCheckout etc.). */
+/** Dispara um evento padrão do pixel (Purchase, InitiateCheckout etc.).
+ *  Envia o MESMO evento pela Conversions API com um event_id compartilhado
+ *  — o Meta deduplica pixel+CAPI pelo par (event_name, event_id), então a
+ *  cobertura server-side não gera contagem dupla. */
 export function trackMeta(event: string, params?: Record<string, unknown>): void {
-  fbq("track", event, params);
+  const eventId = typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  fbq("track", event, params, { eventID: eventId });
+  if (typeof navigator === "undefined") return;
+  const payload = JSON.stringify({
+    event, event_id: eventId, params: params ?? null,
+    url: window.location.href, ...metaCookies(),
+  });
+  // sendBeacon sobrevive a redirects (ex.: saída pro checkout hospedado).
+  const blob = new Blob([payload], { type: "application/json" });
+  if (!navigator.sendBeacon?.("/api/meta/event", blob)) {
+    void fetch("/api/meta/event", {
+      method: "POST", body: payload,
+      headers: { "Content-Type": "application/json" }, keepalive: true,
+    }).catch(() => null);
+  }
 }
 
 /** Cookies _fbp/_fbc que o pixel grava — enviados no checkout pra

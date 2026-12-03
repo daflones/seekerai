@@ -111,6 +111,19 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Sessão expirada. Entre novamente." }, { status: 401 });
   }
 
+  // O checkout precisa do IP/User-Agent REAIS do cliente para o CAPI
+  // (client_ip_address/client_user_agent melhoram o match do Pixel) —
+  // a edge function veria o IP deste proxy, então repassamos nos campos
+  // privados _client_ip/_client_ua, que só o billing-checkout consome.
+  const upstreamPayload = parsed.data.funcao === "billing-checkout"
+    ? {
+        ...parsed.data.payload,
+        _client_ip: request.headers.get("cf-connecting-ip")
+          ?? request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? undefined,
+        _client_ua: request.headers.get("user-agent")?.slice(0, 400) ?? undefined,
+      }
+    : parsed.data.payload;
+
   const upstream = await fetch(`${config.url}/functions/v1/${parsed.data.funcao}`, {
     method: "POST",
     headers: {
@@ -118,7 +131,7 @@ export async function POST(request: NextRequest) {
       apikey: config.key,
       "Content-Type": "application/json",
     },
-    body: JSON.stringify(parsed.data.payload),
+    body: JSON.stringify(upstreamPayload),
     signal: AbortSignal.timeout(150_000),
   }).catch(() => null);
   // Edge sem resposta ou falhou: se ela morreu antes de liquidar a reserva,

@@ -15,6 +15,9 @@ interface CapiEvent {
   eventName: string;
   eventId: string;
   email?: string | null;
+  externalId?: string | null;
+  ip?: string | null;
+  ua?: string | null;
   valueReais?: number | null;
   currency?: string;
   fbp?: string | null;
@@ -32,8 +35,12 @@ export async function sendMetaCapi(ev: CapiEvent): Promise<void> {
 
     const user_data: Record<string, unknown> = {};
     if (ev.email) user_data.em = [await sha256Hex(ev.email.trim().toLowerCase())];
+    if (ev.externalId) user_data.external_id = [await sha256Hex(ev.externalId)];
     if (ev.fbp) user_data.fbp = ev.fbp;
     if (ev.fbc) user_data.fbc = ev.fbc;
+    // IP e User-Agent NÃO são hasheados — o Meta pede em claro.
+    if (ev.ip) user_data.client_ip_address = ev.ip;
+    if (ev.ua) user_data.client_user_agent = ev.ua;
 
     const event: Record<string, unknown> = {
       event_name: ev.eventName,
@@ -80,6 +87,9 @@ async function trackPayment(
     eventName,
     eventId: `${payment.id}${eventIdSuffix}`,
     email,
+    externalId: payment.user_id,
+    ip: typeof fb.ip === "string" ? fb.ip : null,
+    ua: typeof fb.ua === "string" ? fb.ua : null,
     valueReais: payment.amount_cents / 100,
     currency: typeof meta.currency === "string" ? meta.currency : "BRL",
     fbp: typeof fb.fbp === "string" ? fb.fbp : null,
