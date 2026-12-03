@@ -1,9 +1,9 @@
 import { readFile, writeFile } from "node:fs/promises";
 import sharp from "sharp";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { chatText, visionDescribe } from "./ai";
 import { genArtImage } from "./artgen";
-import { runGenArt } from "./pipeline";
+import { resolveEvalConfig, runGenArt } from "./pipeline";
 
 vi.mock("./ai", async (load) => ({
   ...await load<typeof import("./ai")>(),
@@ -82,4 +82,37 @@ it("compõe e avalia os PNGs finais do carrossel, com a foto protegida mesmo sem
   expect(vi.mocked(visionDescribe).mock.lastCall?.[1]).toEqual([background]);
   vi.mocked(visionDescribe).mockResolvedValue({ modelo: "fixture", content: '{"total":9.9,"critical":["produto trocado"],"fixes":[]}' });
   await expect(runGenArt(params)).rejects.toThrow(/revisão/);
+});
+
+
+describe("resolveEvalConfig — controle independente (§2)", () => {
+  it("auto + modo_teste = sem avaliação (padrão econômico)", () => {
+    const c = resolveEvalConfig({ modoTeste: true });
+    expect(c.evalOn).toBe(false);
+    expect(c.refineOn).toBe(false);
+  });
+  it("auto fora de teste avalia e refina até o teto", () => {
+    const c = resolveEvalConfig({ modoTeste: false });
+    expect(c.evalOn).toBe(true);
+    expect(c.refineOn).toBe(true);
+    expect(c.maxRefines).toBe(2);
+  });
+  it("sempre avalia mesmo em modo_teste", () => {
+    expect(resolveEvalConfig({ modoTeste: true, evalMode: "sempre" }).evalOn).toBe(true);
+  });
+  it("nunca desliga tudo", () => {
+    const c = resolveEvalConfig({ modoTeste: false, evalMode: "nunca" });
+    expect(c.evalOn).toBe(false);
+    expect(c.refineOn).toBe(false);
+  });
+  it("avaliação sem refinamento (refine_mode=nao)", () => {
+    const c = resolveEvalConfig({ evalMode: "sempre", refineMode: "nao" });
+    expect(c.evalOn).toBe(true);
+    expect(c.refineOn).toBe(false);
+  });
+  it("teto de refinamentos e reavaliação desligável", () => {
+    const c = resolveEvalConfig({ maxRefines: 1, reEval: "nao" });
+    expect(c.maxRefines).toBe(1);
+    expect(c.reEval).toBe(false);
+  });
 });

@@ -67,3 +67,45 @@ copy (estrategista+copywriter, agora com lista de clichês proibidos)
 - `modo_teste` continua pulando a revisão — artes de teste saem sem nota por design.
 - Feedback só influencia o workspace que avaliou; sem avaliações não há efeito.
 - Sem geração real executada nesta entrega — qualidade visual aguarda teste manual.
+
+---
+
+# Controles de avaliação/refinamento + avaliação sob demanda (2ª entrega)
+
+## 6. Auditoria do avaliador multimodal atual
+
+**Prompt completo** (`reviewPromptV3`, `artgen.ts:314`):
+
+> "Você é um diretor de arte sênior premiado avaliando uma peça publicitária gerada para Instagram. Analise a IMAGEM real (não o prompt). Seja duro: nota alta exige excelência de DIREÇÃO DE ARTE — tipografia, diagramação e conceito — não só fotografia bonita. Uma foto bonita com layout genérico é nota 5-6 no máximo. Cara de anúncio genérico, poluição verbal ou elementos de interface NÃO passa de 6. Tipografia mal tratada (sombra, contorno, caixa alta gigante sem motivo) derruba a nota. Arte sofisticada, original e econômica pode chegar a 9+."
+> + contexto específico da peça + rubrica de 9 critérios ponderados (tipografia 15%, diagramação 15%, direção de arte 15%, fotografia 10%, originalidade 10%, fidelidade_refs 10%, identidade_marca 10%, densidade_texto 10%, qualidade_publicitaria 5%) + 25+ falhas críticas → reprovação imediata.
+
+- **Modelo**: `social_modelo_review` ou cadeia de visão padrão (Groq→OR), `maxTokens 700`.
+- **Dados enviados**: arte final composta (com logo já aplicada) + até 2 referências manuais + contexto (textos exatos, refs obrigatórias, permissões de transformação, negativos, memória).
+- **Critérios de rejeição**: qualquer falha crítica → reprovado; nota < `social_quality_target` (default 8.5) → nova tentativa.
+- **Critérios de refinamento**: `strategy` = `detail` (edição pontual) | `redesign` (mesma foto, design reconstruído) | `concept` (outra ideia — regenera do zero).
+- **Estrutura da crítica**: JSON `scores`+`total`+`strategy`+`critical[]`+`fixes[]` (correções específicas viram prompt da próxima tentativa — não genéricas).
+- **Custo estimado**: ~US$ 0,005–0,02 por avaliação (visão, ≤2 imagens, 700 tokens).
+- **Limitações**: avalia a imagem sem ver o creative_brief original (só o extra textual); não compara lado a lado com versões anteriores; depende da qualidade do modelo de visão.
+
+## Controle independente (§2) — settings novos no painel
+
+| Setting | Valores | Padrão |
+|---|---|---|
+| `social_eval_mode` | auto / sempre / nunca | auto (teste não avalia — econômico) |
+| `social_refine_mode` | auto / nao | auto |
+| `social_max_refines` | número | 2 |
+| `social_eval_pos_refino` | sim / nao | sim |
+
+`modo_teste` continua existindo (skipLayerize, 1 tentativa, sem custo extra) mas **não decide mais** a avaliação — `social_eval_mode=sempre` liga a revisão até em modo teste.
+
+## Avaliação/refinamento sob demanda (§3-4)
+
+Painel → "Avaliação sob demanda": escolhe o espaço → lista artes recentes (nota, versão, data) → **Avaliar** (~US$ 0,02, estimativa antes) ou **Refinar** (~US$ 0,01). O avaliador recebe: imagem, creative_brief, prompt original, copy, digests tipográfico/cromático, refs originais, objetivo. Relatório completo salvo em `meta.revisao_manual`. Refinamento gera instruções por dimensão (`tipo: localizada|recomposicao` + `preservar` + `prompt_edicao`) em `meta.refinamento` — arte original intacta.
+
+## Comparação de versões (§5)
+
+Cada arte registra em `meta.config`: `avaliacao` (modo), `refinamento` (teto), `reavalia_refino`, `modo_teste` — além de `prompt_v`, modelo, custo e `versoes` (todas as tentativas com nota). Matriz possível: v3 sem avaliação (`eval_mode=nunca`), v4 sem avaliação, v4 avaliada (`sempre`/`auto`), v4 refinada (refine_on + eval_pos_refino) — mesmo modelo/kit/refs/objetivo.
+
+## Isolamento do feedback (§7)
+
+A memória criativa consulta `social_posts` por `workspace_id` — no modelo atual **workspace = marca/cliente** (Quiosque Dumare é um workspace; o kit e o diagnóstico são do workspace). Reprovações de um cliente não vazam para outro workspace. Preferências do usuário ficam implícitas por workspace; motivos são deduplicados e limitados a 4 linhas — não acumulam restrição infinita.

@@ -33,6 +33,10 @@ const SETTINGS: { key: string; label: string; placeholder: string; textarea?: bo
   { key: "social_modelo_review", label: "Modelo — avaliação visual", placeholder: "vazio = cadeia visão padrão" },
   { key: "social_modelo_edicao", label: "Modelo — edição de arte", placeholder: "vazio = mesma cadeia do modo" },
   { key: "social_prompt_v", label: "Versão do diretor de arte", placeholder: "v3 (atual) ou v4 (Creative Engine — teste)" },
+  { key: "social_eval_mode", label: "Avaliação multimodal", placeholder: "auto (padrão) | sempre | nunca" },
+  { key: "social_refine_mode", label: "Refinamento automático", placeholder: "auto (padrão) | nao (só avalia)" },
+  { key: "social_max_refines", label: "Máx. de refinamentos", placeholder: "vazio = 2" },
+  { key: "social_eval_pos_refino", label: "Reavaliar após refinar", placeholder: "sim (padrão) | nao" },
   { key: "social_max_attempts", label: "Tentativas por arte", placeholder: "3" },
   { key: "social_quality_target", label: "Nota mínima (0–10)", placeholder: "8.5" },
   { key: "social_max_refs", label: "Limite de referências", placeholder: "6" },
@@ -69,6 +73,26 @@ export function AdminSocialIa() {
   const [msg, setMsg] = useState("");
   const [testRes, setTestRes] = useState<Record<string, unknown> | null>(null);
   const [testing, setTesting] = useState<string | null>(null);
+  // Avaliação/refinamento sob demanda (artes já geradas — sem re-gerar).
+  const [evalWs, setEvalWs] = useState("");
+  const [evalPosts, setEvalPosts] = useState<Record<string, unknown>[]>([]);
+  const [evalRes, setEvalRes] = useState<Record<string, Record<string, unknown>>>({});
+  const [evalBusy, setEvalBusy] = useState<string | null>(null);
+
+  const loadPosts = async (workspaceId: string) => {
+    setEvalWs(workspaceId); setEvalPosts([]); setEvalRes({});
+    const j = await api({ acao: "posts", workspaceId });
+    setEvalPosts(j.posts ?? []);
+  };
+
+  const evalAction = async (acao: "avaliar" | "refinar", postId: string) => {
+    setEvalBusy(`${acao}:${postId}`);
+    const est = await api({ acao, postId });
+    if (est.error) { setEvalRes((r) => ({ ...r, [postId]: { erro: est.error } })); setEvalBusy(null); return; }
+    const j = await api({ acao, postId, confirmar: true });
+    setEvalRes((r) => ({ ...r, [postId]: j }));
+    setEvalBusy(null);
+  };
 
   const load = async () => {
     const j = await fetch("/api/admin/social-ia").then((r) => r.json()).catch(() => null);
@@ -172,6 +196,55 @@ export function AdminSocialIa() {
       </div>
 
       <Lab workspaces={workspaces} modelos={modelos} runs={runs} onDone={() => void load()} />
+
+      {/* ── Avaliação sob demanda (artes já geradas — sem re-gerar) ── */}
+      <h3 style={{ margin: "22px 0 10px" }}>Avaliação sob demanda</h3>
+      <p className="dash-hint" style={{ marginTop: 0 }}>
+        Avalie ou refine uma arte JÁ gerada — a estimativa aparece antes de qualquer chamada paga.
+      </p>
+      <select value={evalWs} onChange={(e) => void loadPosts(e.target.value)}>
+        <option value="">Espaço…</option>
+        {workspaces.map((w) => <option key={w.id} value={w.id}>{w.nome}</option>)}
+      </select>
+      <div className="lb-grid" style={{ marginTop: 10 }}>
+        {evalPosts.map((p) => {
+          const id = String(p.id);
+          const res = evalRes[id] as { revisao?: Record<string, unknown>; refinamento?: Record<string, unknown>; erro?: string } | undefined;
+          return (
+            <div key={id} className="ft-card" style={{ padding: 10 }}>
+              {typeof p.imagem === "string" && (
+                <img src={p.imagem} alt="" style={{ width: "100%", borderRadius: 8, display: "block" }} />
+              )}
+              <p className="dash-hint" style={{ margin: "8px 0", fontSize: 11 }}>
+                {String(p.prompt_v ?? "?")} · nota {String(p.nota ?? "—")} · {new Date(String(p.created_at)).toLocaleDateString("pt-BR")}
+              </p>
+              <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                <button type="button" className="button button-glass button-small"
+                  disabled={evalBusy === `avaliar:${id}`}
+                  onClick={() => void evalAction("avaliar", id)}>
+                  {evalBusy === `avaliar:${id}` ? "…" : "Avaliar (~US$0,02)"}
+                </button>
+                <button type="button" className="button button-glass button-small"
+                  disabled={evalBusy === `refinar:${id}`}
+                  onClick={() => void evalAction("refinar", id)}>
+                  {evalBusy === `refinar:${id}` ? "…" : "Refinar (~US$0,01)"}
+                </button>
+              </div>
+              {res?.erro && <p className="form-error" style={{ fontSize: 11 }}>{res.erro}</p>}
+              {res?.revisao ? (
+                <pre style={{ fontSize: 10, maxHeight: 200, overflow: "auto", whiteSpace: "pre-wrap", margin: "8px 0 0" }}>
+                  {JSON.stringify({ nota: res.revisao.nota, scores: res.revisao.scores, strategy: res.revisao.strategy, critical: res.revisao.critical, fixes: res.revisao.fixes }, null, 1)}
+                </pre>
+              ) : null}
+              {res?.refinamento ? (
+                <pre style={{ fontSize: 10, maxHeight: 200, overflow: "auto", whiteSpace: "pre-wrap", margin: "8px 0 0" }}>
+                  {JSON.stringify(res.refinamento, null, 1)}
+                </pre>
+              ) : null}
+            </div>
+          );
+        })}
+      </div>
 
       {/* ── Histórico de runs ── */}
       {runs.length > 0 && (

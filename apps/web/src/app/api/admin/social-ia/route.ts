@@ -4,8 +4,8 @@ import { verifiedSession } from "@/lib/auth/session";
 import { allowedOrigin } from "@/lib/auth/validation";
 import { authRateLimit } from "@/lib/auth/rate-limit";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import { getSecret } from "@/lib/social/ai";
-import { genArtImage, layerProvidersStatus } from "@/lib/social/artgen";
+import { chatText, getSecret, parseJson, visionDescribe } from "@/lib/social/ai";
+import { genArtImage, layerProvidersStatus, parseReviewV3, reviewPromptV3 } from "@/lib/social/artgen";
 import { runArtLab } from "@/lib/social/pipeline";
 
 // Painel "Social Studio — Inteligência Artificial": configurações do motor
@@ -14,6 +14,7 @@ import { runArtLab } from "@/lib/social/pipeline";
 
 const SETTING_KEYS = [
   "social_prompt_v",
+  "social_eval_mode", "social_refine_mode", "social_max_refines", "social_eval_pos_refino",
   "social_max_attempts", "social_quality_target", "social_max_refs",
   "social_img_essencial", "social_img_premium", "social_img_avancado",
   "social_modelo_ad", "social_modelo_copy", "social_modelo_review",
@@ -63,6 +64,9 @@ const postSchema = z.discriminatedUnion("acao", [
     tier: z.enum(["essencial", "premium", "avancado"]),
     modelo: z.string().max(120),
   }),
+  z.object({ acao: z.literal("posts"), workspaceId: z.string().uuid() }),
+  z.object({ acao: z.literal("avaliar"), postId: z.string().uuid(), confirmar: z.boolean().optional() }),
+  z.object({ acao: z.literal("refinar"), postId: z.string().uuid(), confirmar: z.boolean().optional() }),
 ]);
 
 async function requireAdmin() {
@@ -191,6 +195,110 @@ export async function POST(request: NextRequest) {
         ? { modelo: gen.modelo, ok: true, tempoMs: Date.now() - t0, custo_usd: gen.costUsd }
         : { modelo, ok: false, erro: "modelo não retornou imagem" },
     }, { headers: { "Cache-Control": "no-store" } });
+  }
+
+  if (body.acao === "posts") {
+    const { data } = await admin.from("social_posts")
+      .select("id,images,objetivo,status,created_at,meta")
+      .eq("workspace_id", body.workspaceId)
+      .order("created_at", { ascending: false }).limit(15);
+    return NextResponse.json({
+      posts: (data ?? []).map((p: Record<string, unknown>) => {
+        const m = (p.meta ?? {}) as Record<string, unknown>;
+        return {
+          id: p.id, objetivo: p.objetivo, status: p.status, created_at: p.created_at,
+          imagem: Array.isArray(p.images) ? (p.images as string[])[0] : null,
+          prompt_v: m.prompt_v ?? null, nota: m.nota ?? m.avaliacao ?? null,
+          avaliacao_humana: m.avaliacao_humana ?? null,
+          revisao_manual: m.revisao_manual ?? null,
+        };
+      }),
+    }, { headers: { "Cache-Control": "no-store" } });
+  }
+
+  if (body.acao === "avaliar" || body.acao === "refinar") {
+    const { data: post } = await admin.from("social_posts")
+      .select("id,workspace_id,images,objetivo,copy,caption,meta")
+      .eq("id", body.postId).maybeSingle();
+    if (!post) return NextResponse.json({ error: "Post não encontrado." }, { status: 404 });
+    const meta = (post.meta ?? {}) as Record<string, unknown>;
+    const artUrl = Array.isArray(post.images) ? (post.images as string[])[0] : null;
+    if (!artUrl) return NextResponse.json({ error: "Post sem arte gerada." }, { status: 400 });
+    // Referências originais enviadas ao modelo (§3) — reenviadas ao avaliador.
+    const refUrls = (Array.isArray(meta.refs_enviadas) ? meta.refs_enviadas as { url?: string }[] : [])
+      .map((r) => r.url).filter((u): u is string => typeof u === "string").slice(0, 3);
+    const contexto = [
+      `Objetivo comercial: ${post.objetivo ?? "—"}`,
+      meta.creative_brief ? `Creative Brief: ${JSON.stringify(meta.creative_brief).slice(0, 1200)}` : "",
+      meta.ad_briefing ? `Prompt original: ${String(meta.ad_briefing).slice(0, 800)}` : "",
+      (meta.ad_fontes as { digest?: string } | null)?.digest
+        ? `Tipografia aprovada: ${String((meta.ad_fontes as { digest: string }).digest).slice(0, 500)}` : "",
+      (meta.ad_cores as { digest?: string } | null)?.digest
+        ? `Paleta aprovada: ${String((meta.ad_cores as { digest: string }).digest).slice(0, 400)}` : "",
+      post.copy ? `Copy: ${JSON.stringify(post.copy).slice(0, 600)}` : "",
+    ].filter(Boolean).join("\n");
+
+    if (body.acao === "avaliar") {
+      if (!body.confirmar) {
+        return NextResponse.json({
+          estimativa_usd: 0.02,
+          contexto: { imagem: artUrl, refs: refUrls, prompt_v: meta.prompt_v ?? null, revisoes: contexto.length },
+        }, { headers: { "Cache-Control": "no-store" } });
+      }
+      const rev = await visionDescribe(
+        reviewPromptV3(`Avaliação SOB DEMANDA de arte já gerada — não houve nova geração.\n${contexto}`),
+        [artUrl, ...refUrls], 900,
+        (await settingGet(admin, "social_modelo_review")) as string | undefined || undefined,
+      );
+      const parsed = parseReviewV3(rev?.content ?? null);
+      const revisao = {
+        nota: parsed?.total ?? null, scores: parsed?.scores ?? null,
+        strategy: parsed?.strategy ?? null, critical: parsed?.critical ?? [],
+        fixes: parsed?.fixes ?? [], raw: rev?.content ?? null,
+        modelo: rev?.modelo ?? null, em: new Date().toISOString(),
+      };
+      await admin.from("social_posts")
+        .update({ meta: { ...meta, revisao_manual: revisao } }).eq("id", post.id);
+      return NextResponse.json({ revisao }, { headers: { "Cache-Control": "no-store" } });
+    }
+
+    // refinar — instruções específicas por dimensão (§4), distingue
+    // correção localizada de recomposição. Arte original preservada.
+    const base = (meta.revisao_manual ?? null) as { critical?: string[]; fixes?: string[]; scores?: unknown } | null;
+    if (!base && !meta.avaliacao) {
+      return NextResponse.json({ error: "Avalie a arte primeiro (ação 'avaliar')." }, { status: 400 });
+    }
+    if (!body.confirmar) {
+      return NextResponse.json({ estimativa_usd: 0.01 }, { headers: { "Cache-Control": "no-store" } });
+    }
+    const res = await chatText({
+      system: [
+        "Você é um diretor de arte sênior escrevendo INSTRUÇÕES DE REFINAMENTO",
+        "para uma peça publicitária já gerada. Receba a avaliação crítica e o",
+        "contexto; produza correções ESPECÍFICAS por dimensão — nada genérico",
+        "('deixar mais bonito' é proibido). Diferencie: 'localizada' = edição",
+        "pontual preservando composição e fotografia; 'recomposicao' = a",
+        "estrutura falhou e a peça precisa ser reconstruída. JSON puro:",
+        '{"tipo":"localizada|recomposicao","instrucoes":{"tipografia":"...","diagramacao":"...",',
+        '"hierarquia":"...","composicao":"...","elementos_graficos":"...","copywriting":"...",',
+        '"cores":"...","fotografia":"...","fidelidade_refs":"...","identidade":"...","acabamento":"..."},',
+        '"preservar":["o que NÃO pode mudar"],"prompt_edicao":"instrução compilada para o modelo de edição"}',
+        "Omita dimensões sem correção necessária.",
+      ].join("\n"),
+      user: [
+        contexto,
+        `Avaliação: nota ${base?.scores ? JSON.stringify(base.scores).slice(0, 400) : (meta.avaliacao ?? "—")}`,
+        `Falhas críticas: ${(base?.critical ?? []).join("; ") || "—"}`,
+        `Correções apontadas: ${(base?.fixes ?? []).join("; ") || "—"}`,
+      ].filter(Boolean).join("\n"),
+      maxTokens: 1200, prefer: "groq",
+    });
+    const refinamento = parseJson<Record<string, unknown>>(res?.content);
+    if (!refinamento) return NextResponse.json({ error: "O refinamento não saiu — tente novamente." }, { status: 502 });
+    const registro = { ...refinamento, base_em: new Date().toISOString(), modelo: res?.modelo ?? null };
+    await admin.from("social_posts")
+      .update({ meta: { ...meta, refinamento: registro } }).eq("id", post.id);
+    return NextResponse.json({ refinamento: registro }, { headers: { "Cache-Control": "no-store" } });
   }
 
   // lab — estimativa obrigatória antes de gastar.

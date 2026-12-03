@@ -1180,7 +1180,7 @@ async function creativeMemory(admin: Admin, workspaceId: string): Promise<Creati
     titulos.length ? `títulos usados: ${titulos.slice(0, 8).join(", ")}` : "",
     pilares.size ? `pilares explorados: ${[...pilares].join(", ")}` : "",
     feedback.length
-      ? `feedback do usuário nesta conta (evite repetir o que foi reprovado): ${feedback.slice(0, 6).join("; ")}`
+      ? `feedback do usuário nesta conta (evite repetir o que foi reprovado): ${[...new Set(feedback)].slice(0, 4).join("; ")}`
       : "",
     aprovadas >= 3 ? `nota: ${aprovadas} das últimas artes foram aprovadas — mantenha a linha vencedora` : "",
   ].filter(Boolean);
@@ -1188,6 +1188,29 @@ async function creativeMemory(admin: Admin, workspaceId: string): Promise<Creati
     ? `MEMÓRIA CRIATIVA — artes RECENTES deste estabelecimento (NÃO repita composição, cenário, produto, linguagem ou tratamento tipográfico sem justificativa; explore outro pilar de conteúdo):\n${linhas.join("\n")}`
     : "";
   return { texto, phashes, temas };
+}
+
+/** Controle independente de avaliação/refinamento (§2 do Creative
+ * Engine). modo_teste NÃO implica skipReview — quem decide é
+ * social_eval_mode: "auto" (economia: teste não avalia) | "sempre" |
+ * "nunca". Refinamento: social_refine_mode "auto"|"nao",
+ * social_max_refines (teto de refinos) e social_eval_pos_refino
+ * ("sim"|"nao" — reavalia a arte refinada). */
+export interface EvalConfig {
+  evalOn: boolean; refineOn: boolean; maxRefines: number; reEval: boolean;
+  evalMode: string; refineMode: string;
+}
+
+export function resolveEvalConfig(p: {
+  modoTeste?: boolean; evalMode?: string; refineMode?: string;
+  maxRefines?: number; reEval?: string;
+}): EvalConfig {
+  const evalMode = (p.evalMode ?? "auto").toLowerCase();
+  const refineMode = (p.refineMode ?? "auto").toLowerCase();
+  const evalOn = evalMode === "sempre" || (evalMode !== "nunca" && !p.modoTeste);
+  const maxRefines = Math.max(0, p.maxRefines ?? 2);
+  const refineOn = evalOn && refineMode !== "nao" && maxRefines > 0;
+  return { evalOn, refineOn, maxRefines, reEval: p.reEval !== "nao", evalMode, refineMode };
 }
 
 /** Direção de arte por briefing → modelo de IMAGEM produz a peça; o
@@ -1312,6 +1335,18 @@ export async function runGenArt(params: {
   if (adModelo) modeloTrail.push(adModelo);
   if (!ad?.briefing) throw new Error("A direção de arte não saiu — tente novamente.");
 
+  // §2 — avaliação/refinamento controlados por settings, não por modo_teste.
+  const evalCfg = resolveEvalConfig({
+    modoTeste: Boolean(skipReview),
+    evalMode: (await getSetting("social_eval_mode", "auto")).trim() || "auto",
+    refineMode: (await getSetting("social_refine_mode", "auto")).trim() || "auto",
+    maxRefines: Number(await getSetting("social_max_refines", "")) || undefined,
+    reEval: (await getSetting("social_eval_pos_refino", "sim")).trim() || "sim",
+  });
+  const attemptCap = evalCfg.evalOn
+    ? Math.max(1, Math.min(maxAttempts, evalCfg.refineOn ? 1 + evalCfg.maxRefines : 1))
+    : 1;
+
   // Registro da ideação: conceitos avaliados + direção escolhida (meta do post).
   const adMeta: Record<string, unknown> = {
     ad_conceitos: (ad.conceitos ?? []).slice(0, 3).map((c) => ({
@@ -1351,6 +1386,9 @@ export async function runGenArt(params: {
       incluir_textos: comTextos, usar_logo: comLogo,
       ig_refs: Boolean(igRefs?.length), modo_teste: Boolean(skipReview || skipLayerize),
       humanizacao: humanizacao ?? "auto",
+      // §5 — diferenças de configuração registradas p/ comparar versões
+      avaliacao: evalCfg.evalMode, refinamento: evalCfg.refineOn ? evalCfg.maxRefines : "nao",
+      reavalia_refino: evalCfg.reEval ? "sim" : "nao",
     },
   };
 
@@ -1544,7 +1582,7 @@ export async function runGenArt(params: {
       return new Error("Geração de imagem indisponível no momento — tente novamente.");
     };
 
-    for (let attempt = 1; attempt <= Math.max(1, maxAttempts); attempt++) {
+    for (let attempt = 1; attempt <= Math.max(1, attemptCap); attempt++) {
       if (attempt > 1 && fixes.length && (strategy === "concept" || composite)) {
         const revised = await callArtDirector({ ...directorContext, slidesCopy: [slCopy],
           direcao: [direcao, strategy === "concept" ? "Desenvolva outro conceito." : "Mantenha a fotografia e ajuste apenas as camadas editáveis.",
@@ -1641,14 +1679,15 @@ export async function runGenArt(params: {
       if (!composite && logoUrl) {
         reviewUrl = (await applyLogoPng(artUrl, `-s${si}a${attempt}`)) ?? artUrl;
       }
-      if (skipReview) {
-        // Modo teste — arte sai sem nota, marcada "pendente de avaliação".
+      if (!evalCfg.evalOn || (attempt > 1 && !evalCfg.reEval)) {
+        // Avaliação desligada ou refinamento sem reavaliação — aceita a
+        // arte como está (modo econômico; sai "pendente de avaliação").
         if (!bestUrl) { bestUrl = artUrl; bestComposed = reviewUrl; bestLayers = layers; bestScore = 0; }
         break;
       }
       const rev = await visionDescribe(candidateReview, [reviewUrl, ...manualModelUrls], 700, reviewModel);
       if (rev) modeloTrail.push(rev.modelo);
-      let parsed = (promptV === "v3" ? parseReviewV3 : parseReview)(rev?.content ?? null);
+      let parsed = (promptV === "v3" || promptV === "v4" ? parseReviewV3 : parseReview)(rev?.content ?? null);
       // Logo cobrindo conteúdo? Reposiciona (custo zero de geração) e
       // reavalia a composição uma única vez.
       if (parsed && !composite && logoUrl
@@ -1661,7 +1700,7 @@ export async function runGenArt(params: {
           if (!retry) { logoZona = originalZone; break; }
           const rev2 = await visionDescribe(candidateReview, [retry, ...manualModelUrls], 700, reviewModel);
           if (rev2) modeloTrail.push(rev2.modelo);
-          const parsed2 = (promptV === "v3" ? parseReviewV3 : parseReview)(rev2?.content ?? null);
+          const parsed2 = (promptV === "v3" || promptV === "v4" ? parseReviewV3 : parseReview)(rev2?.content ?? null);
           if (parsed2 && (parsed2.critical.length < parsed.critical.length ||
             (parsed2.critical.length === parsed.critical.length && parsed2.total >= parsed.total))) {
             parsed = parsed2; reviewUrl = retry;
@@ -1680,6 +1719,13 @@ export async function runGenArt(params: {
         bestZona = logoZona;
         bestReviewNotes = parsed.fixes;
         if (!composite) images[si] = reviewUrl;
+      }
+      if (!evalCfg.refineOn && !bestUrl) {
+        // Avaliação SEM refinamento: a arte sai com a nota — aceitar
+        // mesmo abaixo do alvo (o relatório é o resultado, não o retry).
+        bestUrl = artUrl; bestComposed = reviewUrl; bestLayers = layers;
+        bestScore = parsed.total; bestZona = logoZona;
+        bestReviewNotes = [...parsed.critical, ...parsed.fixes];
       }
       fixes = [...parsed.critical.map((c) => `FALHA CRÍTICA: ${s(c, 140)}`),
         ...parsed.fixes.map((f) => s(f, 140))].slice(0, 8);
