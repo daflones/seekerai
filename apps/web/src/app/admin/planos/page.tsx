@@ -8,11 +8,13 @@ import { AdminCheckoutVisibility } from "@/components/admin-checkout-visibility"
 import { AdminUpgradeDiscount } from "@/components/admin-upgrade-discount";
 import { AdminLandingPrices } from "@/components/admin-landing-prices";
 import { AdminDiscount } from "@/components/admin-discount";
+import { AdminCreditos } from "@/components/admin-creditos";
+import { Coins } from "lucide-react";
 
 export default async function PlanAdminPage() {
   const { supabase } = await requireSession("/admin/planos", { admin: true });
   const { data, error } = await supabase.from("plans")
-    .select("id,slug,nome,preco_centavos,intl_prices,ordem,destaque,landing_visible,card_content,card_i18n,card_revision").order("ordem");
+    .select("id,slug,nome,preco_centavos,intl_prices,ordem,destaque,landing_visible,card_content,card_i18n,card_revision,creditos_mensais").order("ordem");
   const { data: packsRow } = await supabase.from("app_settings")
     .select("value").eq("key", "credit_packs").maybeSingle();
   const { data: hiddenRow } = await supabase.from("app_settings")
@@ -24,6 +26,10 @@ export default async function PlanAdminPage() {
   const { data: discRow } = await supabase.from("app_settings")
     .select("value").eq("key", "first_purchase_discount_pct").maybeSingle();
   const discountPct = Math.min(90, Math.max(0, Math.trunc(Number(discRow?.value ?? 0)) || 0));
+  const { data: creditRules } = await supabase.from("credit_action_rules")
+    .select("action,cost,enabled").order("action");
+  const { data: creditSettings } = await supabase.from("credit_settings")
+    .select("welcome_credits").eq("singleton", true).maybeSingle();
   const upgradeDisc = (upgRow?.value ?? {}) as Record<string, number>;
   const packs = parseCreditPacks(packsRow?.value).length
     ? parseCreditPacks(packsRow?.value)
@@ -50,6 +56,14 @@ export default async function PlanAdminPage() {
     <p className="private-intro">Configure o preço real do plano e a apresentação do card. A prévia usa o mesmo componente da landing.</p>
     {error ? <p role="alert" className="auth-error">Não foi possível carregar os planos.</p> : plans.length ? <PlanEditor initialPlans={plans} /> : <p className="auth-notice">Nenhum plano inicial foi provisionado. Execute o seed antes de editar.</p>}
     <AdminDiscount initialPct={discountPct} />
+    <section className="dash-panel">
+      <h2><Coins size={16} /> Créditos e custos</h2>
+      <AdminCreditos
+        plans={(data ?? []).map((p) => ({ id: p.id, slug: p.slug, nome: p.nome, creditos_mensais: p.creditos_mensais }))}
+        rules={creditRules ?? []}
+        welcome={creditSettings?.welcome_credits ?? 0}
+      />
+    </section>
     <AdminPacks initial={packs} />
     <AdminUpgradeDiscount
       plans={plans.map((p) => ({ slug: p.slug, name: p.name, order: p.order }))}
