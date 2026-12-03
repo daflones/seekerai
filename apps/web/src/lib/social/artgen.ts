@@ -276,7 +276,7 @@ export function reviewPrompt(extra: string): string {
 const RUBRIC_V3 = [
   "tipografia (15%) — contraste de famílias, hierarquia, escala, tracking, sem efeitos gratuitos (sombra/contorno/glow/3D penaliza)",
   "diagramacao (15%) — grid, margens, alinhamentos intencionais, espaço negativo, integração texto↔foto",
-  "direcao_arte (15%) — sofisticação e coerência artística da PEÇA (foto bonita ≠ boa direção de arte)",
+  "direcao_arte (15%) — sofisticação e coerência artística da PEÇA (foto bonita ≠ boa direção de arte); construção gráfica real: camadas de marca, tipografia com presença, foto integrada — não 'texto sobre foto'",
   "fotografia (10%) — realismo, iluminação plausível, enquadramento, atmosfera; pessoas naturais e anatomicamente corretas quando presentes",
   "originalidade (10%) — conceito autoral; template ou anúncio genérico penaliza forte",
   "fidelidade_refs (10%) — respeito às referências MANUAIS e suas permissões (produto enviado deve protagonizar); transformação autorizada deve EVOLUIR a foto — reprodução amadora sem evolução penaliza",
@@ -294,6 +294,8 @@ const CRITICAL_RULES_V3 = CRITICAL_RULES + "; " + [
   "texto curvado/arqueado sem função compositiva",
   "quebra de linha cortando expressão no meio (ex.: 'MARÉ DE\\nLUZ' sem intenção)",
   "estrutura repetitiva título+subtítulo+parágrafo+CTA empilhados sem conceito",
+  "fotografia de fundo com textos pequenos sobrepostos em cima e/ou embaixo, sem nenhuma camada de construção gráfica (banda, painel, forma, recorte, máscara) — é arte amadora, não peça projetada",
+  "título genérico de frase pronta ('sua experiência começa aqui', 'conheça', 'momentos inesquecíveis')",
   "botão/CTA genérico desconectado do conceito visual",
   "tipografia destoando da identidade aprovada (família/peso indevidos)",
   "produto/embalagem/pessoa real alterados além do permitido (formato, cor ou identidade trocados)",

@@ -111,10 +111,13 @@ describe("§14 cenários A–E — ref principal × Instagram × modificação",
     expect(p.manifest[0].provider_idx).toBe(0);
   });
 
-  it("D: principal com modificação, IG on → manual continua IMAGEM 1", () => {
+  it("D: principal com modificação, IG on → manual IMAGEM 1, IG cortado a 2", () => {
     const p = planReferences({ manual: [primary(true)], ig: ig(4), cap: 5 });
     expect(p.aiUrls[0]).toBe("https://x/principal.png");
-    expect(p.aiUrls).toHaveLength(5);
+    // Garantia de código (§10): com ref manual no modelo, IG fica
+    // limitado a 2 imagens — não dilui a atenção na ref principal.
+    expect(p.aiUrls).toHaveLength(3);
+    expect(p.descartadas).toHaveLength(2);
     const roles = refRolesPrompt(p.manifest.filter((e) => e.destino === "modelo")
       .sort((a, b) => (a.provider_idx ?? 0) - (b.provider_idx ?? 0)));
     expect(roles).toContain("IMAGEM 1: referência MANUAL");

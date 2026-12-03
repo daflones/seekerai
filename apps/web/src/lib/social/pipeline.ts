@@ -826,7 +826,7 @@ export interface AdBriefing {
   conceitos?: { nome?: string; linguagem?: string; ideia?: string; nota?: number }[];
   escolhido?: { nome?: string; motivo?: string };
   linguagem?: string; densidade?: string;
-  tipografia?: string; fotografia?: string;
+  tipografia?: string; fotografia?: string; construcao?: string;
   zonas?: { ref?: number; x?: number; y?: number; w?: number; h?: number; radius?: number; rotation?: number; fit?: "cover" | "contain"; border?: string; borderWidth?: number; shadow?: boolean }[];
   textos?: { role?: string; x?: number; y?: number; w?: number; align?: string; size?: number; weight?: number; color?: string; uppercase?: boolean; pill?: boolean }[];
   logo_zona?: { x?: number; y?: number; w?: number };
@@ -1283,6 +1283,7 @@ async function runGenArt(params: {
       ? { proposta_idx: rec(kit?.cores) ? Number((kit!.cores as Record<string, unknown>).selecionada ?? (kit!.cores as Record<string, unknown>).recomendada) || 0 : null, digest: s(colorDigest, 2000) }
       : null,
     ad_fotografia: s(ad.fotografia, 400) || null,
+    ad_construcao: s(ad.construcao, 800) || null,
     ad_briefing: s(ad.briefing, 4000) || null,
     prompt_v: promptV,
     refs_ig: (igRefs ?? []).length ? (igRefs ?? []).map((g) => g.url).slice(0, 6) : null,
@@ -1418,6 +1419,7 @@ async function runGenArt(params: {
     let bestComposed: string | null = null; // arte com logo p/ a avaliação final
     let bestScore = -1;
     let fixes: string[] = [];
+    let forceFresh = false; // §13: conceito condenado → regenera, não remenda
     const genDiag: string[] = [];
     const genUnavailable = () => {
       // Nunca expor saldo/provedor ao usuário — diagnóstico fica no log
@@ -1454,10 +1456,13 @@ async function runGenArt(params: {
       } else {
         // MODO A — arte publicitária completa gerada pelo modelo.
         // "avancado" gera candidatas alternativas nas 2 primeiras
-        // tentativas e depois refina a melhor avaliada.
-        const genFresh = attempt === 1 || (tier === "avancado" && attempt === 2);
+        // tentativas e depois refina a melhor avaliada. Quando o crítico
+        // condena o CONCEITO (não detalhes), a próxima tentativa gera do
+        // zero — remendar uma composição fracassada não resolve (§13).
+        const genFresh = attempt === 1 || (tier === "avancado" && attempt === 2) || forceFresh;
         const prompt = [
           ad.briefing,
+          ad.construcao ? `CONSTRUÇÃO GRÁFICA da peça: ${s(ad.construcao, 600)}` : "",
           `CANVAS: ${aspect}.`,
           comTextos
             ? slTexts
@@ -1544,6 +1549,12 @@ async function runGenArt(params: {
       fixes = [...parsed.critical.map((c) => `FALHA CRÍTICA: ${s(c, 140)}`),
         ...parsed.fixes.map((f) => s(f, 140))].slice(0, 8);
       bestReviewNotes = fixes;
+      // §13 — distinção de falha: nota baixa ou crítica de conceito/
+      // estrutura condena a proposta → próxima tentativa é composição
+      // NOVA, não edição da arte atual. Detalhes continuam refinando.
+      forceFresh = parsed.total < 5
+        || /conceito|template|gen[eé]rica|composi[cç][aã]o|constru[cç][aã]o|estrutura/i
+          .test(parsed.critical.join(" "));
       if (!reprovado && parsed.total >= target) break;
     }
 
@@ -1739,8 +1750,10 @@ export async function runArtLab(params: {
       "Você é copywriter sênior. Escreva a copy de UM post publicitário real",
       "para a marca — textos destinados ao cliente final, pt-BR, sem emojis",
       "na arte, sem inventar ofertas/preços/urgências e sem usar as palavras",
-      "'amostra', 'exemplo' ou 'teste'. Só inclua os elementos que a peça",
-      "merece (não force título+subtítulo+parágrafo+CTA). JSON puro:",
+      "'amostra', 'exemplo' ou 'teste'. Título: frase CURTA e autoral",
+      "(metáfora, contraste ou imagem mental — ex.: 'O mar à mesa.'),",
+      "nunca clichê tipo 'sua experiência começa aqui'. Só inclua os",
+      "elementos que a peça merece (não force título+subtítulo+parágrafo+CTA). JSON puro:",
       '{"title":"até ~60 chars","subtitle":"até ~80 (opcional)","body":"até ~140 (opcional)","cta":"curto",',
       '"elementos":[{"id":"...","funcao":"gancho|apoio|contexto|chamada|preco|data|selo|micro","texto":"...","prioridade":1,"tratamento":"display|destaque|texto|micro"}]}',
     ].join("\n"),
@@ -1894,6 +1907,15 @@ export async function runPostsJob(jobId: string): Promise<void> {
           ' "estilo_composicao": "um de: editorial, minimalista, tipografico,',
           '   produto, assimetrico, split, colagem, comercial"',
           "}",
+          "HEADLINE AUTORAL — o título é o elemento criativo mais",
+          "importante da peça e define a composição tipográfica. PROIBIDO",
+          "clichês de IA: 'sua experiência ... começa aqui', 'conheça',",
+          "'os melhores momentos', 'momentos inesquecíveis', 'qualidade",
+          "e excelência', 'venha viver', 'descubra', 'aproveite o melhor",
+          "de'. Prefira uma frase curta e autoral — metáfora, contraste,",
+          "trocadilho sutil ou imagem mental — que mereça tipografia",
+          "display (ex.: quiosque à beira-mar → 'O mar à mesa.'). O",
+          "título comunica a ESSÊNCIA da proposta, não resume o serviço.",
           "Copy em pt-BR, natural, sem emojis na arte (na legenda só se o tom",
           "permitir). NÃO invente preços, descontos, datas, urgências ou",
           "produtos. A densidade de texto da arte é decisão estratégica:",

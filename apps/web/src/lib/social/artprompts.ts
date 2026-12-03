@@ -1,9 +1,10 @@
 import "server-only";
 
 import {
-  ANTI_UI_RULES, DESIGN_DOCTRINE, HUMAN_DOCTRINE, languagesMenu, nicheStyleHint,
-  PALETTE_DOCTRINE, PHOTO_DIRECTION, PHOTO_REALISM, REF_PRIORITY_DOCTRINE,
-  TEXT_DENSITY_DOCTRINE, TYPO_DIRECTION, TYPO_PRO_DOCTRINE, VERACITY_RULES,
+  ANTI_UI_RULES, DESIGN_DOCTRINE, GRAPHIC_BUILD, HUMAN_DOCTRINE, languagesMenu,
+  nicheStyleHint, PALETTE_DOCTRINE, PHOTO_DIRECTION, PHOTO_REALISM,
+  REF_PRIORITY_DOCTRINE, TEXT_DENSITY_DOCTRINE, TYPO_DIRECTION, TYPO_PRO_DOCTRINE,
+  VERACITY_RULES,
 } from "./artstyles";
 
 // ── Prompts versionados do Diretor de Arte ──────────────────
@@ -118,6 +119,8 @@ export function adSystemV3(params: {
     "",
     DESIGN_DOCTRINE,
     "",
+    GRAPHIC_BUILD,
+    "",
     ANTI_UI_RULES,
     "",
     PALETTE_DOCTRINE,
@@ -136,6 +139,7 @@ export function adSystemV3(params: {
     '"conceito":"...","linguagem":"combinação escolhida","densidade":"sem_texto|minima|equilibrada|rica",',
     '"tipografia":"direção tipográfica concreta (famílias, contraste, tracking, entrelinhas, escala, integração com a foto)",',
     '"fotografia":"direção fotográfica concreta (enquadramento, luz, atmosfera, tratamento, ponto focal)",',
+    '"construcao":"a estrutura gráfica da peça — camadas, banda/painel/forma de marca, como foto e tipografia se integram, áreas de respiro",',
     '"briefing":"prompt COMPLETO em português para gerar a arte final (com os textos)",',
     '"briefing_fundo":"(só se composite) prompt para arte SEM nenhum texto/letra e SEM as fotos protegidas, deixando a zona reservada limpa e harmonizada",',
     '"zonas":[{"ref":0,"x":55,"y":18,"w":34,"h":62,"radius":24,"rotation":0,',

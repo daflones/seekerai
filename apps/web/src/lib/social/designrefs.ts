@@ -48,7 +48,7 @@ export async function researchDesignRefs(input: {
     method: "POST",
     headers: { "X-API-KEY": key, "Content-Type": "application/json" },
     body: JSON.stringify({
-      q: `${s(input.query, 140)} advertising design`,
+      q: `${s(input.query, 120)} advertising poster art direction editorial layout`,
       num: 8,
       gl: "br",
       hl: "pt-br",

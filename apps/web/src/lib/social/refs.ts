@@ -113,8 +113,15 @@ export function planReferences(input: {
   const spec = typoSpecUrl
     ? { url: typoSpecUrl, papel: "especime_tipografico" } : null;
 
-  // IG — complemento; nunca desloca manual.
-  const capacidadeIg = Math.max(0, cap - modelManual.length - (spec ? 1 : 0));
+  // IG — complemento; nunca desloca manual. Quando a referência manual
+  // vai ao modelo (modificação autorizada ou estética), a quantidade de
+  // IG é CORTADA para no máx. 2: um bando de fotos do Instagram no
+  // payload dilui a atenção do modelo na ref principal (§10 — garantia
+  // de código, não só de prompt).
+  const capacidadeIg = Math.min(
+    modelManual.length > 0 ? 2 : 4,
+    Math.max(0, cap - modelManual.length - (spec ? 1 : 0)),
+  );
   const igSel = ig.filter((g) => g.url).slice(0, capacidadeIg);
   const igOut = ig.filter((g) => g.url).slice(capacidadeIg);
 

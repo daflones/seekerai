@@ -194,6 +194,29 @@ export const DESIGN_DOCTRINE = [
   "não informou.",
 ].join("\n");
 
+/** Construção gráfica — a peça é PROJETADA, não uma foto com texto. */
+export const GRAPHIC_BUILD = [
+  "CONSTRUÇÃO GRÁFICA: a peça é projetada como design editorial, não",
+  "fotografia com textos sobrepostos. O briefing precisa descrever a",
+  "CONSTRUÇÃO, não só a cena. Repertório à disposição:",
+  "- camada gráfica de marca: banda, painel, faixa curva ou bloco de",
+  "  cor da identidade recebendo a tipografia (texto sai de cima da",
+  "  foto para áreas gráficas projetadas);",
+  "- tipografia como protagonista: título-herói ocupando área real do",
+  "  canvas quando a copy pedir presença — escala editorial, não",
+  "  'legenda sobre foto';",
+  "- integração foto↔forma: elemento fotográfico ultrapassando moldura,",
+  "  forma atravessando o enquadramento, transição suave entre imagem",
+  "  e área gráfica (máscara, degradê, recorte);",
+  "- assinatura comercial: CTA como elemento editorial (texto",
+  "  destacado, selo com função, faixa, linha de assinatura) —",
+  "  integrado à construção, nunca no espaço que sobrou.",
+  "A fotografia em fundo integral só é válida quando participa da",
+  "composição (áreas de leitura criadas por luz/máscara/degradê).",
+  "Evite o título-no-topo + foto-no-meio + CTA-embaixo: é o template",
+  "de arte amadora, não uma decisão.",
+].join("\n");
+
 /** Paleta como sistema — proporções e combinações, não "usar tudo". */
 export const PALETTE_DOCTRINE = [
   "PALETA INTELIGENTE: o Brand Kit define um SISTEMA, não uma receita.",
