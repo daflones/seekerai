@@ -29,8 +29,12 @@ export function WelcomeQuiz({ name, plan, t }: { name: string; plan?: string | n
     { value: "outra", label: tt.d7, icon: CircleEllipsis },
   ];
   const router = useRouter();
-  // Cadastro concluído — evento de conversão da campanha.
-  useEffect(() => { trackMeta("CompleteRegistration"); }, []);
+  // Cadastro concluído — evento de conversão da campanha. O plano
+  // grátis funciona como o período de avaliação do produto.
+  useEffect(() => {
+    trackMeta("CompleteRegistration");
+    trackMeta("StartTrial", { content_name: "free-plan" });
+  }, []);
   const [origem, setOrigem] = useState("");
   const [dificuldade, setDificuldade] = useState("");
   const [busy, setBusy] = useState(false);

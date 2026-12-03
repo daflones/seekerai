@@ -135,6 +135,9 @@ export function SearchPaywall({ loc, t, initialOpen = null, onPaid, beforeChecko
     const res = await callAction<{ checkoutUrl?: string } & PixResult>("billing-checkout", payload);
     setBusy(null);
     if (!res.ok) { setError(res.error); return; }
+    trackMeta("AddPaymentInfo", {
+      content_name: kind === "pack" ? `credit-pack-${id}` : `plan-${id}`,
+    });
     beforeCheckout();
     // Cartão e PIX Stripe: o QR do PIX é exibido na página hospedada —
     // ao voltar pro /app a busca salva retoma sozinha. QR inline só no

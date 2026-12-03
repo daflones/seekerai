@@ -7,6 +7,7 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { services } from "@/lib/service-catalog";
 import { cityGroupsFor, nicheGroupsFor, serviceCategory, serviceName } from "@/lib/catalog-i18n";
 import { getMessages, type Messages } from "@/lib/i18n/messages";
+import { trackMeta } from "@/lib/meta";
 import type { Locale } from "@/lib/i18n/shared";
 import { BusinessToolsPreview } from "./business-tools-preview";
 import { FancySelect } from "./fancy-select";
@@ -122,6 +123,7 @@ export function ProductDemo({ full = false, loc, t, compactLabels }: {
     setLeads(Array.isArray(data.leads) ? data.leads : []);
     if (data.site?.slug) setSite(data.site);
     setSearched(true); setSaved([]); setSavedOnly(false); setExpanded(false);
+    trackMeta("Search", { content_name: q });
     if (typeof data.restante === "number") {
       setRestante(data.restante);
       if (data.restante === 0) setTimeout(() => setUpsell(true), 1800);

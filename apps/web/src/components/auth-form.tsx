@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { ArrowUpRight, CheckCircle2, Eye, EyeOff, LoaderCircle, LockKeyhole } from "lucide-react";
 import { Turnstile } from "./turnstile";
 import { getMessages, type Messages } from "@/lib/i18n/messages";
+import { trackMeta } from "@/lib/meta";
 import { CALLING_CODES } from "@/lib/phone";
 
 export type AuthMode = "login" | "signup" | "recover" | "password" | "onboarding";
@@ -56,6 +57,14 @@ export function AuthForm({ mode, available, siteKey, next, plan, email, t, regio
   const labels = { login: tt.loginBtn, signup: tt.signupBtn, recover: tt.recoverBtn, password: tt.passwordBtn, onboarding: tt.onboardingBtn };
   // DDI do país de acesso: chip "+CC" no campo; se a pessoa já digitar
   // "+", a entrada vale (outro país ou formato internacional explícito).
+  // Funil Meta: cadastro aberto via CTA de plano = "adicionou ao carrinho"
+  // (escolheu o produto e foi p/ o checkout de conta).
+  useEffect(() => {
+    if (mode === "signup" && plan && plan !== "gratis") {
+      trackMeta("AddToCart", { content_name: `plan-${plan}` });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const phoneRegion = (region ?? "BR").toUpperCase();
   const phoneCc = CALLING_CODES[phoneRegion] ?? (phoneRegion === "BR" ? "55" : null);
   const phonePlaceholder = phoneRegion === "BR" ? "(11) 99999-9999" : (PHONE_EXAMPLES[phoneRegion] ?? "612 345 678");

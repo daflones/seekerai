@@ -183,6 +183,12 @@ export function PlanCheckout({ plans, allPlans, hasSubscription, currentPlanSlug
     const res = await callAction<{ checkoutUrl?: string } & PixResult>("billing-checkout", payload);
     setBusy(null);
     if (!res.ok) { setError(res.error); return; }
+    // Meio de pagamento engajado (QR exibido ou redirect) = info de
+    // pagamento adicionada no funil Meta.
+    trackMeta("AddPaymentInfo", {
+      value: valueCents / 100, currency: locale.currency.toUpperCase(),
+      content_name: pack ? `credit-pack-${pack.id}` : `plan-${planSlug}`,
+    });
     // Cartão e PIX Stripe usam a página hospedada (o QR do PIX aparece
     // lá); QR inline só no fallback MercosulPay.
     if (res.data.checkoutUrl) {
