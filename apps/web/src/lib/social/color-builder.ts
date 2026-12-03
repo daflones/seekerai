@@ -132,19 +132,27 @@ export function buildPalette(spec: PaletteSpec): {
     cores.secundaria = cromHex(0.78, Math.max(pC * 0.5, 0.02), aH);
   }
 
-  // Fundos: escuro cromático da família da âncora. Claro = marfim
-  // QUENTE por padrão (referência estética: creme/areia, não branco
-  // azulado); "frio" p/ neutro azulado, "cromatico" p/ tinta da âncora.
-  cores.fundo_escuro = cromHex(0.28, Math.min(Math.max(pC * 0.55, 0.03), 0.08), aH);
+  // Fundos e texto são SUSTENTAÇÃO — neutros com presença própria, não
+  // mais variações da família. A tinta da âncora entra em no máximo UM
+  // neutro (o escuro); saturar escuro/texto com o matiz da marca era o
+  // "verde-escuro estranho" (#003227 pântano) e o texto-verde (#00261E).
+  // Referência: verde-carvão #213D39 é L~0.29, C~0.04 — cinza profundo
+  // levemente tonalizado, não verde saturado escuro.
+  const escH = neutro === "acromatico" ? 0 : neutro === "frio" ? 250 : aH;
+  const escC = neutro === "acromatico" ? 0.008 : Math.min(Math.max(pC * 0.35, 0.02), 0.05);
+  cores.fundo_escuro = cromHex(0.29, escC, escH);
   const claro: [number, number, number] =
-    neutro === "acromatico" ? [0.96, 0.006, 0]
-    : neutro === "frio" ? [0.95, 0.014, 250]
-    : neutro === "cromatico" ? [0.94, Math.min(Math.max(pC * 0.25, 0.012), 0.022), aH]
+    neutro === "acromatico" ? [0.965, 0.005, 0]
+    : neutro === "frio" ? [0.96, 0.011, 250]
+    : neutro === "cromatico" ? [0.945, Math.min(Math.max(pC * 0.2, 0.01), 0.016), aH]
     : [0.94, 0.03, 62]; // marfim quente — padrão
   cores.fundo_claro = cromHex(claro[0], claro[1], claro[2]);
 
-  // Texto: escuro profundo quase-neutro na direção da âncora.
-  cores.texto = cromHex(0.24, Math.min(Math.max(pC * 0.3, 0.015), 0.05), aH);
+  // Texto = grafite de leitura, quase acromático — NÃO é mais um verde
+  // escuro; a ligação com a marca mora no fundo_escuro.
+  const txtH = neutro === "cromatico" ? aH : neutro === "frio" ? 250 : 60;
+  const txtC = neutro === "acromatico" ? 0.004 : neutro === "cromatico" ? 0.018 : 0.012;
+  cores.texto = cromHex(0.25, txtC, txtH);
 
   // Destaque: só se pedido — TERROSO por construção (croma moderado,
   // L média): coral/areia/dourado, nunca neon. Direção do acento ou
@@ -185,15 +193,16 @@ export function buildPalette(spec: PaletteSpec): {
     }
   }
 
-  // Auxiliares: variações de suporte da família (meio-tom + tinta
-  // clara) + areia quente quando os neutros são quentes.
-  const auxiliares = [
-    cromHex(0.5, Math.max(pC * 0.6, 0.03), aH),
-    cromHex(0.84, Math.max(pC * 0.35, 0.02), aH),
-  ];
-  if (neutro !== "frio" && neutro !== "acromatico" && neutro !== "cromatico") {
-    auxiliares.push(cromHex(0.72, 0.05, 55));
-  }
+  // Auxiliares: UMA tinta clara da família (o "verde brisa" da
+  // referência) + UM neutro de sustentação (areia/grafite médio).
+  // Duas variações de família nos aux era parte do excesso monocromático.
+  const auxiliares = [cromHex(0.84, Math.max(pC * 0.35, 0.02), aH)];
+  const auxNeutro: [number, number, number] =
+    neutro === "acromatico" ? [0.7, 0.006, 0]
+    : neutro === "frio" ? [0.7, 0.018, 250]
+    : neutro === "cromatico" ? [0.5, Math.max(pC * 0.6, 0.03), aH]
+    : [0.72, 0.05, 55]; // areia quente
+  auxiliares.push(cromHex(auxNeutro[0], auxNeutro[1], auxNeutro[2]));
 
   // Funcoes derivadas do mapa FINAL (HEX pode dividir papéis).
   const PAPEL_F: Record<string, string> = {

@@ -350,8 +350,12 @@ describe("buildPalette — identidade e dedup de eixos", () => {
     const dH = oklch(cores.destaque)[2], dC = oklch(cores.destaque)[1];
     expect(Math.min(Math.abs(dH - aH), 360 - Math.abs(dH - aH))).toBeGreaterThan(120);
     expect(dC).toBeLessThan(0.16);
-    // auxiliar areia presente nos neutros quentes
-    expect(auxiliares.length).toBeGreaterThanOrEqual(3);
+    // auxiliares = 1 tinta da família + 1 neutro (areia) — não duas
+    // variações da família (era parte do excesso monocromático)
+    expect(auxiliares.length).toBe(2);
+    const auxHues = auxiliares.map((h) => oklch(h)[2]);
+    const famAux = auxHues.filter((h) => Math.min(Math.abs(h - aH), 360 - Math.abs(h - aH)) < 45);
+    expect(famAux.length).toBe(1);
   });
   it("acento na mesma família da âncora vira eixo de contraste (o #4D9B49 da V21)", async () => {
     const { buildPalette } = await import("./color-builder");
@@ -397,6 +401,23 @@ describe("buildPalette — identidade e dedup de eixos", () => {
     const oH = oklch("#00b2a9")[2];
     const d = Math.abs(pH - oH);
     expect(Math.min(d, 360 - d)).toBeLessThan(20);
+  });
+  it("neutros são sustentação: texto grafite, escuro carvão — não pântano", async () => {
+    const { buildPalette } = await import("./color-builder");
+    const { oklch } = await import("./color-kit");
+    const { cores, auxiliares } = buildPalette({
+      ancora: "#00b2a9", acento: "#32CD32", estrategia: "profunda",
+      intensidade: "vibrante", neutro: "quente",
+    });
+    // texto = quase acromático (era #00261E verde-escuro na V21/V22)
+    expect(oklch(cores.texto)[1]).toBeLessThan(0.03);
+    // fundo escuro = carvão tonalizado, não verde saturado (#003227)
+    expect(oklch(cores.fundo_escuro)[1]).toBeLessThan(0.07);
+    expect(oklch(cores.fundo_escuro)[0]).toBeGreaterThan(0.24);
+    // no máx. UMA tinta da família nos auxiliares
+    const aH = oklch(cores.primaria)[2];
+    const famAux = auxiliares.filter((h) => Math.min(Math.abs(oklch(h)[2] - aH), 360 - Math.abs(oklch(h)[2] - aH)) < 45);
+    expect(famAux.length).toBeLessThanOrEqual(1);
   });
   it("proposalScore penaliza paleta all-green (V21) e premia eixo de acento", async () => {
     const { proposalScore } = await import("./color-kit");
