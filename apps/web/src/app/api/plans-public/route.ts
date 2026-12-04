@@ -15,12 +15,16 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   const loc = await getLocale();
   const admin = createSupabaseAdminClient();
-  const [{ plans }, { data: discRow }, { data: hiddenRow }, { data: packsRow }] = await Promise.all([
+  const [{ plans, source }, { data: discRow }, { data: hiddenRow }, { data: packsRow }, { data: planRows }] = await Promise.all([
     publicPlanCards(),
     admin.from("app_settings").select("value").eq("key", "first_purchase_discount_pct").maybeSingle(),
     admin.from("app_settings").select("value").eq("key", "checkout_hidden").maybeSingle(),
     admin.from("app_settings").select("value").eq("key", "credit_packs").maybeSingle(),
+    admin.from("plans").select("slug,creditos_mensais").eq("ativo", true),
   ]);
+  // Authenticated purchase surfaces must never sell preview/seed cards.
+  if (source !== "database") return NextResponse.json({ error: "Plan catalog unavailable" }, { status: 503 });
+  const planCredits = new Map((planRows ?? []).map(p => [p.slug, p.creditos_mensais]));
   const discountPct = Math.min(90, Math.max(0, Math.trunc(Number(discRow?.value ?? 0)) || 0));
   const hiddenRaw = hiddenRow?.value as { plans?: unknown; packs?: unknown } | null;
   const hiddenPlans = Array.isArray(hiddenRaw?.plans) ? hiddenRaw.plans : [];
@@ -45,11 +49,14 @@ export async function GET() {
         ? Math.max(100, Math.round(monthly * (100 - discountPct) / 100))
         : monthly;
       const name = planText(p.name, loc.lang);
+      const content = contentFor(p, loc.lang);
       return {
         slug: p.slug,
         name,
         featured: p.featured,
-        cta: planText(contentFor(p, loc.lang).cta || p.name, loc.lang),
+        cta: planText(content.cta, loc.lang),
+        content: { ...content, features: content.features.filter(feature => feature.visible) },
+        creditsPerCycle: planCredits.get(p.slug) ?? null,
         priceCents,
         wasCents: discountPct > 0 && priceCents < monthly ? monthly : null,
       };

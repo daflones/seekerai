@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { CheckCircle2, Copy, CreditCard, Loader2, QrCode, Zap } from "lucide-react";
 
+import type { OfferPlan } from "@/lib/plans/offers";
 import { callAction } from "@/lib/app-client";
 import { metaCookies, trackMeta } from "@/lib/meta";
 import { formatMoney, type Currency, type Locale } from "@/lib/i18n/shared";
@@ -11,14 +12,6 @@ import { getBillingUiMessages } from "@/lib/i18n/billing-ui-messages";
 import { getMessages } from "@/lib/i18n/messages";
 import type { BillingStatus } from "./checkout-success";
 
-interface OfferPlan {
-  slug: string;
-  name: string;
-  featured: boolean;
-  cta: string;
-  priceCents: number;
-  wasCents: number | null;
-}
 
 interface OfferPack {
   id: string;
@@ -213,7 +206,7 @@ export function SearchPaywall({ loc, t, initialOpen = null, onPaid, beforeChecko
         const key = `plan:${p.slug}`;
         const isOpen = open === key;
         return <div key={p.slug} className={`cta-plan upsell-plan upsell-pick${p.featured ? " is-featured" : ""}${isOpen ? " is-open" : ""}`}>
-          {p.featured && <span className="upsell-flag">{tp.featured}</span>}
+          {(p.content?.badge ?? (p.featured ? tp.featured : "")) && <span className="upsell-flag">{p.content?.badge ?? tp.featured}</span>}
           <button type="button" className="upsell-head" aria-expanded={isOpen}
             onClick={() => setOpen(isOpen ? null : key)}>
             <strong>{p.name}</strong>
@@ -222,9 +215,11 @@ export function SearchPaywall({ loc, t, initialOpen = null, onPaid, beforeChecko
               {money(p.priceCents)}<small>{tp.perMonth}</small>
             </span>
             {offers.discountPct > 0 && <em className="upsell-off">{offers.discountPct}% {tp.firstBuy}</em>}
+            {p.content?.description && <span className="billing-offer-description">{p.content.description}</span>}
+            {p.creditsPerCycle != null && p.creditsPerCycle > 0 && <span className="billing-offer-credits"><Zap size={13} aria-hidden="true" />{p.creditsPerCycle} {b.monthlyCredits}</span>}
             <em className="upsell-cta">{p.cta} {isOpen && <CheckCircle2 size={15} />}</em>
           </button>
-
+          {p.content?.features.some(feature => feature.visible) && <details className="billing-offer-benefits"><summary>{tp.seeBenefits}</summary><ul>{p.content.features.filter(feature => feature.visible).map(feature => <li key={feature.id}><CheckCircle2 size={14} aria-hidden="true" /><span>{feature.text}</span></li>)}</ul></details>}
         </div>;
       })}
     </div>}

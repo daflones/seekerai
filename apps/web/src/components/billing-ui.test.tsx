@@ -36,6 +36,21 @@ describe("billing presentation and credit access", () => {
       if (lang !== "pt") expect(b.insufficientBody).not.toBe(getBillingUiMessages("pt").insufficientBody);
     }
   });
+  it("renders configured card information instead of a generic featured label or sample benefits", () => {
+    const plan = structuredClone(previewPlanCards[0]);
+    plan.content.badge = "Destaque configurado";
+    plan.content.description = "Texto exclusivo definido no painel.";
+    plan.content.cta = "Escolher configuração do admin";
+    plan.featured = true;
+    plan.content.features = Array.from({ length: 9 }, (_, i) => ({ id: `feature-${i}`, text: `Recurso configurado ${i}`, visible: i !== 7, highlight: false, icon: "check" as const }));
+    const html = renderToStaticMarkup(<PlanCheckout plans={[plan]} hasSubscription={false} currentPlanSlug={null} locale={parseLocaleTag("pt-BR")} t={getMessages("pt").plansPage} />);
+    expect(html).toContain("Destaque configurado");
+    expect(html).toContain("Texto exclusivo definido no painel.");
+    expect(html).toContain("Escolher configuração do admin");
+    expect(html).toContain("Recurso configurado 8");
+    expect(html).not.toContain("Recurso configurado 7");
+    expect(html).not.toContain("MAIS ESCOLHIDO");
+  });
   it("keeps payment methods, period controls and packs available to non-subscribers", () => {
     const loc = parseLocaleTag("pt-BR");
     const html = renderToStaticMarkup(<PlanCheckout plans={previewPlanCards} hasSubscription={false} currentPlanSlug={null} locale={loc} t={getMessages("pt").plansPage} planCredits={{ essencial: 100 }} />);

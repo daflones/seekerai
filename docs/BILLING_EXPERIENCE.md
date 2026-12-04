@@ -37,3 +37,11 @@ Only the support-image journey list item is hidden using `hidden` plus a scoped 
 Frontend deployment remains with EasyPanel. The PIX provider change additionally requires publishing `supabase/functions/billing-checkout` to the SeekerAI Supabase project; EasyPanel does not deploy Edge Functions. The connected Supabase account currently cannot access that project, so no live Edge deployment or schema change has been made in this session. Preserve the existing function authentication configuration when publishing.
 
 Final checks: 44 targeted tests passed; TypeScript and the production build passed. Changed-file ESLint has no errors and retains the 10 existing warnings in legacy Lead/Posts/Social code. No real payment was created in browser QA.
+
+## Admin card source of truth — 2026-12-04
+
+The full plans page and the in-flow offer API now use the published admin card metadata. Names, configured base prices, ordering, featured state, badges, descriptions, CTAs, localized card content and visible benefits are preserved. Monthly credit allowances are read from `plans.creditos_mensais`, rather than inferred from marketing text. The offer API returns the metadata to the modal; hidden features and admin-hidden plans stay hidden. Purchase surfaces do not replace a missing configured catalog with preview/seed plan cards. A hidden current plan with invalid card content does not invent default benefits.
+
+The local browser review was refreshed from the actual published catalog and public offers endpoint, replacing the old sample plan texts and pack amounts. The published plan limits captured during this review are 50/150/350 leads per search; these are a review snapshot, not new constants in application code. Future admin publications are read again on page/offer load with the existing no-store behavior. No admin settings or database rows were changed.
+
+Regression tests cover custom admin names/prices/badges/CTAs, every visible benefit (including beyond six rows), hidden benefits/plans, actual allowance metadata and unavailable-catalog handling.

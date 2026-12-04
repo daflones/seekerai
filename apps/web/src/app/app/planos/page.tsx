@@ -3,7 +3,6 @@ import { requireSession } from "@/lib/auth/session";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { publicPlanCards } from "@/lib/plans/server";
 import { cardContentSchema, parseCardI18n, parseIntlPrices, planSlug, type PlanCard } from "@/lib/plans/model";
-import { defaultCardContent } from "@/lib/plans/preview";
 import { CREDIT_PACKS, parseCreditPacks } from "@/lib/i18n/shared";
 import { BillingPageHeading } from "@/components/billing-page-heading";
 import { PlanCheckout } from "@/components/plan-checkout";
@@ -24,7 +23,7 @@ export default async function PlanosPage({ searchParams }: { searchParams: Promi
   const decline = params.checkout === "cancelado"
     ? await lastDeclineDetail(supabase, user.id) : null;
   const admin = createSupabaseAdminClient();
-  const [{ plans }, { data: subscriptions }, { data: discRow }, { data: prevPaid }, { data: planRows }, { data: packsRow }, { data: hiddenRow }, { data: upgRow }, { data: wallet }] = await Promise.all([
+  const [{ plans: configuredPlans, source }, { data: subscriptions }, { data: discRow }, { data: prevPaid }, { data: planRows }, { data: packsRow }, { data: hiddenRow }, { data: upgRow }, { data: wallet }] = await Promise.all([
     publicPlanCards(),
     supabase.from("subscriptions").select("id,status,plan_id,billing_months,current_period_end,plans:plan_id(slug)")
       .eq("user_id", user.id).in("status", ["pending", "active", "past_due"]).limit(1),
@@ -36,6 +35,7 @@ export default async function PlanosPage({ searchParams }: { searchParams: Promi
     admin.from("app_settings").select("value").eq("key", "upgrade_discounts").maybeSingle(),
     supabase.from("credit_wallets").select("saldo").eq("user_id", user.id).maybeSingle(),
   ]);
+  const plans = source === "database" ? configuredPlans : [];
   const allPacks = parseCreditPacks(packsRow?.value).length
     ? parseCreditPacks(packsRow?.value)
     : CREDIT_PACKS;
@@ -56,7 +56,7 @@ export default async function PlanosPage({ searchParams }: { searchParams: Promi
       lookupPlans = [...plans, {
         id: cur.id, slug: slug.data, name: cur.nome, priceCents: cur.preco_centavos,
         order: cur.ordem, featured: cur.destaque, visible: false, revision: cur.card_revision,
-        content: content.success ? content.data : defaultCardContent(slug.data),
+        content: content.success ? content.data : { badge: "", description: "", cta: "", theme: "violet", buttonStyle: "solid", features: [] },
         i18n: parseCardI18n(cur.card_i18n),
         intlPrices: parseIntlPrices(cur.intl_prices),
       } satisfies PlanCard];

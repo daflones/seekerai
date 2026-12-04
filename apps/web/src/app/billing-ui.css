@@ -124,3 +124,13 @@
 .billing-selected-payment .upsell-methods { margin-top: 14px; padding: 14px 0 0; }
 .billing-selected-payment .upsell-method-btns { max-width: 390px; }
 .billing-selected-payment .pix-rec-inline { max-width: 650px; }
+
+.billing-checkout .billing-plan-cta { margin-top:auto; padding-top:14px; margin-bottom:10px; font-size:13px; color:var(--fg2); }
+.billing-checkout .billing-plan-cta+.plan-actions { margin-top:0; }
+.billing-offer-description { display:block; margin-top:13px; font:400 13px/1.75 var(--font-body); color:var(--muted); }
+.billing-offer-credits { display:flex; gap:5px; align-items:center; flex-wrap:wrap; margin-top:13px; font:400 12px var(--font-body); color:var(--fg2); }
+.billing-offers .billing-offer-benefits { border-top:1px solid var(--border); padding:0 19px; }
+.billing-offer-benefits summary { padding:14px 0; font-size:13px; color:var(--fg2); cursor:pointer; }
+.billing-offer-benefits ul { padding:0 0 18px; display:flex; flex-direction:column; gap:11px; }
+.billing-offer-benefits li { display:flex; align-items:flex-start; gap:7px; font-size:12px; line-height:1.7; color:var(--fg2); }
+.billing-offer-benefits li>svg { flex-shrink:0; margin-top:3px; color:var(--violet-light); }

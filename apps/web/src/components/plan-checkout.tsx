@@ -17,6 +17,7 @@ import { planText } from "@/lib/catalog-i18n";
 interface PlanItemContent {
   badge?: string;
   description?: string;
+  cta?: string;
   features?: { id: string; text: string; visible: boolean }[];
   theme?: "cream" | "teal" | "violet" | "gold";
   buttonStyle?: "solid" | "light" | "outline";
@@ -242,9 +243,10 @@ export function PlanCheckout({ plans, allPlans, hasSubscription, currentPlanSlug
     const content = locale.lang === "pt" ? plan.content : (plan.i18n?.[locale.lang] ?? plan.content);
     // Desconto exibido = upgrade (transição) ou primeira compra — nunca os dois.
     const pct = offPct > 0 ? offPct : discountPct;
+    const badge = content.badge ?? flag;
     const off = (cents: number) => pct > 0 ? Math.max(100, Math.round(cents * (100 - pct) / 100)) : cents;
     return <article key={plan.slug} className={`plan-card-checkout${plan.featured ? " featured" : ""}`}>
-      {flag && <span className="plan-flag">{flag}</span>}
+      {badge && <span className="plan-flag">{planText(badge, locale.lang)}</span>}
       <div className="billing-plan-name"><span className="billing-plan-icon" aria-hidden="true">{plan.slug === "king" ? <Crown size={21} /> : plan.featured ? <Sparkles size={21} /> : <Zap size={21} />}</span><h3>{planText(plan.name, locale.lang)}</h3></div>
       <div className="plan-price billing-plan-price">
         {!isFree && pct > 0 && <s className="plan-price-was">{money(priceFor(plan))}</s>}
@@ -265,6 +267,7 @@ export function PlanCheckout({ plans, allPlans, hasSubscription, currentPlanSlug
           {content.features.filter((f) => f.visible).map((f) => <li key={f.id}><CheckCircle2 size={15} aria-hidden="true" /><span>{f.text}</span></li>)}
         </ul>
       </details>}
+      {!isFree && content.cta && <p className="billing-plan-cta">{planText(content.cta, locale.lang)}</p>}
       {isFree ? <p className="plan-current-note">{t.freeNote}</p> : planActions(plan)}
     </article>;
   }
