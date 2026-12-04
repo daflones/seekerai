@@ -17,9 +17,9 @@ const NVIDIA_BASE = "https://integrate.api.nvidia.com/v1";
 const GROQ_TEXT_MODEL = process.env.GROQ_TEXT_MODEL?.trim() || "openai/gpt-oss-120b";
 const OR_FREE_TEXT_MODEL = process.env.OR_FREE_TEXT_MODEL?.trim() || "nvidia/nemotron-3-ultra-550b-a55b:free";
 const VISION_MODELS = (process.env.VISION_MODEL?.trim()
-  || "openai/gpt-4o-mini,google/gemini-2.5-flash,google/gemma-4-26b-a4b-it:free,google/gemma-4-31b-it:free")
+  || "openai/gpt-4o-mini,google/gemini-2.5-flash-lite,google/gemma-4-26b-a4b-it:free,google/gemma-4-31b-it:free")
   .split(",").map((s) => s.trim()).filter(Boolean);
-const REVIEW_MODEL = process.env.AI_REVIEW_MODEL?.trim() || "google/gemini-2.5-flash";
+const REVIEW_MODEL = process.env.AI_REVIEW_MODEL?.trim() || "google/gemini-2.5-flash-lite";
 
 const secretCache = new Map<string, { v: string | null; t: number }>();
 
@@ -190,21 +190,25 @@ export function parseJson<T = Record<string, unknown>>(raw: string | null | unde
 }
 
 /** Visão: descreve imagens com modelos dedicados (gemma free → gemini).
- * `model` opcional (admin) é tentado antes da cadeia padrão. */
-export async function visionDescribe(prompt: string, imageUrls: string[], maxTokens = 400, model?: string): Promise<ChatResult | null> {
+ * `model` opcional (admin) é tentado antes da cadeia padrão.
+ * `requireJson`: saída truncada/não-JSON (ex.: modelo com reasoning
+ * esgotando max_tokens) cai para o próximo modelo em vez de devolver
+ * conteúdo que o avaliador não consegue parsear. */
+export async function visionDescribe(prompt: string, imageUrls: string[], maxTokens = 400, model?: string, requireJson = false): Promise<ChatResult | null> {
   const content = [
     { type: "text", text: prompt },
     ...imageUrls.map((url) => ({ type: "image_url", image_url: { url } })),
   ];
+  const ok = (out: string | null) => !!out && (!requireJson || !!parseJson(out));
   const models = model && !VISION_MODELS.includes(model) ? [model, ...VISION_MODELS] : VISION_MODELS;
   for (const model of models) {
     const data = await orChat([{ role: "user", content }], model, maxTokens, 45_000);
     const out = firstContent(data);
-    if (out) return { content: out, modelo: model };
+    if (ok(out)) return { content: out!, modelo: model };
   }
   const nv = await nvidiaChat("You describe images precisely and concisely.", prompt, maxTokens, 45_000, imageUrls);
   const out = firstContent(nv);
-  return out ? { content: out, modelo: NVIDIA_TEXT_MODEL } : null;
+  return ok(out) ? { content: out!, modelo: NVIDIA_TEXT_MODEL } : null;
 }
 
 /** Geração de imagem: NVIDIA FLUX (grátis) → OpenRouter (pago). */

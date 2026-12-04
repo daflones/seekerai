@@ -248,8 +248,8 @@ export async function POST(request: NextRequest) {
       }
       const rev = await visionDescribe(
         reviewPromptV3(`Avaliação SOB DEMANDA de arte já gerada — não houve nova geração.\n${contexto}`),
-        [artUrl, ...refUrls], 900,
-        (await settingGet(admin, "social_modelo_review")) as string | undefined || undefined,
+        [artUrl, ...refUrls], 3072,
+        (await settingGet(admin, "social_modelo_review")) as string | undefined || undefined, true,
       );
       const parsed = parseReviewV3(rev?.content ?? null);
       const revisao = {

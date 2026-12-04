@@ -1724,7 +1724,7 @@ export async function runGenArt(params: {
         if (!bestUrl) { bestUrl = artUrl; bestComposed = reviewUrl; bestLayers = layers; bestScore = 0; }
         break;
       }
-      const rev = await visionDescribe(candidateReview, [reviewUrl, ...manualModelUrls], 700, reviewModel);
+      const rev = await visionDescribe(candidateReview, [reviewUrl, ...manualModelUrls], 3072, reviewModel, true);
       if (rev) modeloTrail.push(rev.modelo);
       let parsed = (promptV === "v3" || promptV === "v4" ? parseReviewV3 : parseReview)(rev?.content ?? null);
       // Logo cobrindo conteúdo? Reposiciona (custo zero de geração) e
@@ -1737,7 +1737,7 @@ export async function runGenArt(params: {
           logoZona = alt;
           const retry = await applyLogoPng(artUrl, `-s${si}a${attempt}r`);
           if (!retry) { logoZona = originalZone; break; }
-          const rev2 = await visionDescribe(candidateReview, [retry, ...manualModelUrls], 700, reviewModel);
+          const rev2 = await visionDescribe(candidateReview, [retry, ...manualModelUrls], 3072, reviewModel, true);
           if (rev2) modeloTrail.push(rev2.modelo);
           const parsed2 = (promptV === "v3" || promptV === "v4" ? parseReviewV3 : parseReview)(rev2?.content ?? null);
           if (parsed2 && (parsed2.critical.length < parsed.critical.length ||
@@ -1947,7 +1947,7 @@ export async function runArtLab(params: {
       if (url.startsWith("data:")) {
         url = (await uploadDataUrl(admin, url, `social/lab/${ws.id}/${Date.now()}-${modelo.replaceAll("/", "_")}.png`)) ?? url;
       }
-      const rev = await visionDescribe(reviewPrompt(`Textos que DEVEM constar: ${JSON.stringify(slidesCopy)}.`), [url], 700);
+      const rev = await visionDescribe(reviewPrompt(`Textos que DEVEM constar: ${JSON.stringify(slidesCopy)}.`), [url], 3072, undefined, true);
       const parsed = parseReview(rev?.content ?? null);
       resultados.push({
         modelo, provedor, tempoMs, costUsd: gen.costUsd, url,
@@ -2299,7 +2299,7 @@ export async function runPostsJob(jobId: string): Promise<void> {
             '{"total":0-10,"issues":["problema específico"],"fixes":["correção acionável"]}',
             "Seja exigente — nota 9+ só para peça de agência.",
           ].join("\n"),
-          [images[0]], 500,
+          [images[0]], 1600, undefined, true,
         );
         if (rev) modeloTrail.push(rev.modelo);
         const score = parseJson<{ total?: number; issues?: string[]; fixes?: string[] }>(rev?.content);
@@ -2473,7 +2473,7 @@ async function runRefinePost(
         : await uploadDataUrl(admin, gen.url, `social/${ws.user_id}/gen/${renderRef}ref${attempt}.png`);
       if (!up) continue;
       artUrl = up;
-      const rev = await visionDescribe(reviewPromptV3(`Edição pedida: ${s(input.prompt, 300)}${editRefUrls.length ? " A(s) imagem(ns) após a arte é/são a(s) referência(s) do usuário: o assunto deve continuar reconhecivelmente o mesmo — substituição é falha crítica." : ""}`), [artUrl, ...editRefUrls], 700);
+      const rev = await visionDescribe(reviewPromptV3(`Edição pedida: ${s(input.prompt, 300)}${editRefUrls.length ? " A(s) imagem(ns) após a arte é/são a(s) referência(s) do usuário: o assunto deve continuar reconhecivelmente o mesmo — substituição é falha crítica." : ""}`), [artUrl, ...editRefUrls], 3072, undefined, true);
       if (rev) modeloTrail.push(rev.modelo);
       const pr = parseReviewV3(rev?.content ?? null);
       if (pr && !pr.critical.length && (!bestEdit || pr.total > quality)) {
@@ -2658,7 +2658,7 @@ async function runRefinePost(
         "legibilidade, contraste, aderência à marca. JSON puro:",
         '{"total":0-10,"issues":["problema específico"],"fixes":["correção acionável"]}',
       ].join("\n"),
-      [images[0]], 500,
+      [images[0]], 1600, undefined, true,
     );
     if (rev) modeloTrail.push(rev.modelo);
     const score = parseJson<{ total?: number; issues?: string[]; fixes?: string[] }>(rev?.content);
