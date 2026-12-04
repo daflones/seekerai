@@ -29,3 +29,9 @@ prof.json
 prof2.json
 sc-openapi.json
 sc-posts.json
+
+# design-refs: binaries are seeded to Supabase storage; only the catalog is versioned
+design-refs/*.png
+design-refs/*.jpg
+design-refs/*.jpeg
+design-refs/*.webp

@@ -24,9 +24,16 @@ export interface IgRefInput {
   score: number;
 }
 
+export interface DesignRefInput {
+  url: string;
+  papel: string;           // referencia_design_principal | _complementar
+  id: string;              // id na biblioteca (auditoria)
+  motivo: string;          // motivo da seleção
+}
+
 export interface ManifestEntry {
   idx: number;             // REF# (manual) ou IG# (instagram) — ordem de entrada
-  fonte: "manual" | "instagram" | "especime_tipografico";
+  fonte: "manual" | "instagram" | "especime_tipografico" | "design_lib";
   papel: string;           // finalidade declarada/inferida
   obrigatoria: boolean;
   permite_ia: boolean | null;
@@ -79,9 +86,10 @@ export function planReferences(input: {
   manual: ManualRefInput[];
   ig?: IgRefInput[];
   typoSpecUrl?: string | null;
+  design?: DesignRefInput[];
   cap: number;
 }): RefPlan {
-  const { manual, ig = [], typoSpecUrl = null } = input;
+  const { manual, ig = [], typoSpecUrl = null, design = [] } = input;
   const cap = Math.max(1, input.cap);
   const manifest: ManifestEntry[] = [];
   const protectedIdx: number[] = [];
@@ -124,15 +132,24 @@ export function planReferences(input: {
   const igSel = ig.filter((g) => g.url).slice(0, capacidadeIg);
   const igOut = ig.filter((g) => g.url).slice(capacidadeIg);
 
+  // Biblioteca de design (§D) — ÚLTIMA prioridade: só entra na
+  // capacidade que sobrar depois de manual + espécime + IG. Referências
+  // reais do cliente sempre vencem guias de estilo.
+  const capacidadeDesign = Math.max(0, cap - modelManual.length - (spec ? 1 : 0) - igSel.length);
+  const designSel = design.filter((d) => d.url).slice(0, capacidadeDesign);
+  const designOut = design.filter((d) => d.url).slice(capacidadeDesign);
+
   const aiUrls = [
     ...modelManual.map((m) => m.url),
     ...(spec ? [spec.url] : []),
     ...igSel.map((g) => g.url),
+    ...designSel.map((d) => d.url),
   ];
   const papeis = [
     ...modelManual.map((m) => m.papel),
     ...(spec ? [spec.papel] : []),
     ...igSel.map(() => "referencia_instagram"),
+    ...designSel.map((d) => d.papel),
   ];
 
   // provider_idx nas entradas do manifesto.
@@ -151,6 +168,21 @@ export function planReferences(input: {
       obrigatoria: false, permite_ia: null, destino: "modelo",
       provider_idx: mi++, motivo: `relevante para o objetivo (score ${g.score.toFixed(1)})`,
       score: g.score, cats: g.cats,
+    });
+  });
+  designSel.forEach((d, i) => {
+    manifest.push({
+      idx: i + 1, fonte: "design_lib", papel: d.papel,
+      obrigatoria: false, permite_ia: null, destino: "modelo",
+      provider_idx: mi++, motivo: `biblioteca de design: ${(d.motivo || "selecionada").slice(0, 140)}`,
+    });
+  });
+  designOut.forEach((d, i) => {
+    manifest.push({
+      idx: designSel.length + i + 1, fonte: "design_lib", papel: d.papel,
+      obrigatoria: false, permite_ia: null, destino: "descartada",
+      provider_idx: null,
+      motivo: "capacidade do modelo esgotada por referências reais do cliente (prioridade)",
     });
   });
   const descartadas = igOut.map((g, i) => ({
@@ -187,7 +219,11 @@ export function refRolesPrompt(
 ): string {
   if (!entries.length) return "";
   const linhas = entries.map((e, i) => {
-    const role = e.fonte === "especime_tipografico" || e.papel === "especime_tipografico"
+    const role = e.fonte === "design_lib" || e.papel.startsWith("referencia_design")
+      ? `referência ARTÍSTICA de design (${e.papel.replace("referencia_design_", "")}): ` +
+        `guia de COMO representar — composição, tipografia e acabamento; ` +
+        `NÃO importe assunto, pessoas, produtos, marcas, textos nem layout exato dela`
+      : e.fonte === "especime_tipografico" || e.papel === "especime_tipografico"
       ? "espécime da tipografia da marca — aparência das letras; NÃO copie textos nem layout dele"
       : e.fonte === "instagram" || e.papel === "referencia_instagram"
         ? "foto real do estabelecimento (Instagram) — referência de ambiente/produtos/identidade; inspire-se, não copie literalmente, NUNCA substitui referência manual"

@@ -16,6 +16,7 @@ import { canvasSize, checkArt, fallbackSpec, sanitizeSpec, sniffImageMime, type 
 import { editArtImage, genArtImage, IMG_TIERS, layerizeArt, parseReview, parseReviewV3, reviewPrompt, reviewPromptV3, type ArtMode } from "./artgen";
 import { ANTI_UI_RULES, DESIGN_DOCTRINE, HUMAN_DOCTRINE, languagesMenu, PALETTE_DOCTRINE, PHOTO_DIRECTION, PHOTO_REALISM, REF_PRIORITY_DOCTRINE, TEXT_DENSITY_DOCTRINE, TYPO_DIRECTION, VERACITY_RULES } from "./artstyles";
 import { humanizacaoInstr, planReferences, refRolesPrompt, subjectRef, type Humanizacao, type ManualRefInput } from "./refs";
+import { buildDesignSelection, loadDesignLibrary, recentDesignRefIds, recordDesignRefUsage } from "./reflibrary";
 import { researchDesignRefs } from "./designrefs";
 import { adSystemV1, adSystemV3, adSystemV4, normalizePromptVersion } from "./artprompts";
 import { compileImagePrompt, parseCreativeBrief } from "./creative-brief";
@@ -1301,10 +1302,39 @@ export async function runGenArt(params: {
         `social/${ws.user_id}/typo-spec/${ws.id}-${spec.params.titulo?.replaceAll(" ", "_")}-${spec.params.pesoTitulo}.png`);
     }
   }
+  // ── Creative Reference Library (§D) — repertório interno de design
+  // aprovado. `social_reflib = "1"` ativa (global ou por workspace);
+  // default desligado até validação (§21). Seleção determinística por
+  // metadados + anti-repetição por marca — zero chamadas pagas. As
+  // imagens ocupam SÓ a capacidade que sobrar das refs reais.
+  const reflibOn = String(await cfgGet(ws, "social_reflib", "0")) === "1";
+  const designLib = reflibOn
+    ? buildDesignSelection(
+        await loadDesignLibrary(admin).catch(() => ({ positivas: [], negativas: [] })),
+        {
+          nicho: s(diag?.nicho ?? lead?.categoria, 80),
+          objetivo: s(copy.objetivo, 220) || s(direcao, 220),
+          personalidade: s(diag?.posicionamento_recomendado, 140),
+          formato,
+          humanizacao,
+          textoLen: slidesCopy.reduce((n, c) =>
+            n + [c.title, c.subtitle, c.body, c.cta].map((t) => s(t, 400)).join("").length, 0),
+          recentIds: await recentDesignRefIds(admin, ws.id).catch(() => new Set<string>()),
+          max: Math.min(3, Math.max(1, Number(await cfgGet(ws, "social_reflib_max", 2)) || 2)),
+        })
+    : null;
+  if (designLib?.picks.length) {
+    recordDesignRefUsage(admin, designLib.picks.map((p) => p.ref)).catch(() => {});
+  }
+
   const plan = planReferences({
     manual: refEntries,
     ig: igRefs ?? [],
     typoSpecUrl,
+    design: (designLib?.picks ?? []).map((p) => ({
+      url: p.ref.arquivo, papel: `referencia_design_${p.papel}`,
+      id: p.ref.id, motivo: p.motivo,
+    })),
     cap: Math.max(REF_CAP, refEntries.length),
   });
   const { aiUrls: aiRefUrls, papeis: aiRefPapeis, protectedIdx, manifest: refsManifest, descartadas: refsDescartadas } = plan;
@@ -1346,11 +1376,17 @@ export async function runGenArt(params: {
   const directorContext = {
     ws, lead, diag, kit, aspect, composite, protectedIdx,
     copy, slidesCopy, refDescs, direcao, hasLogo: Boolean(logoUrl),
-    memoria: memoria?.texto ?? "", humanizacao, designDigest: design?.digest ?? "",
+    memoria: memoria?.texto ?? "", humanizacao,
+    designDigest: [designLib?.digest, design?.digest].filter(Boolean).join("\n\n"),
   };
   const { ad, modelo: adModelo, promptV, typoDigest, fontesIdx, colorDigest } = await callArtDirector(directorContext);
   if (adModelo) modeloTrail.push(adModelo);
   if (!ad?.briefing) throw new Error("A direção de arte não saiu — tente novamente.");
+  // §11 — a seleção de referências artísticas fica registrada no brief
+  // auditável (adaptação das refs vira decisão rastreável).
+  if (designLib?.audit.length && rec(ad.creative_brief)) {
+    (ad.creative_brief as Record<string, unknown>).refs_design = designLib.audit;
+  }
 
   // §2 — avaliação/refinamento controlados por settings, não por modo_teste.
   const evalCfg = resolveEvalConfig({
@@ -1396,6 +1432,12 @@ export async function runGenArt(params: {
     // no payload do provedor — distingue "não enviada" de "mal usada".
     refs_manifest: refsManifest,
     design_research: { status: !designOn ? "desligada" : design ? "analisada" : "sem_analise", digest: design?.digest ?? null },
+    // §19 — biblioteca de design: refs selecionadas, motivo e papel;
+    // o manifesto marca destino/provider_idx e descartes por capacidade.
+    refs_design: designLib?.audit.length ? designLib.audit : null,
+    refs_design_status: reflibOn
+      ? (designLib ? "selecionada" : "biblioteca_vazia_ou_sem_aderencia")
+      : "desligada",
     refs_descartadas: refsDescartadas.length ? refsDescartadas : null,
     design_refs: design ? design.refs.map((r) => ({ url: r.url.slice(0, 200), fonte: r.source.slice(0, 80) })) : null,
     memoria_usada: Boolean(memoria?.texto),
@@ -1439,6 +1481,8 @@ export async function runGenArt(params: {
     refsManifest.some((e) => e.fonte === "manual" && e.permite_ia)
       ? "Transformação AUTORIZADA nas refs manuais: a arte DEVERIA profissionalizar a fotografia enviada (iluminação, enquadramento, ambientação, qualidade). Reproduzir a foto amadora sem evolução merece nota baixa em direção de arte; DESCARACTERIZAR o assunto (outro produto, outra pessoa, ambiente inventado como real) é falha crítica." : "",
     memoria?.texto ? `Diversidade: esta arte NÃO pode repetir composição/cenário/tema recente — ${s(memoria.temas[0] ?? "", 100)} e similares já foram usados.` : "",
+    designLib?.audit.length
+      ? `As últimas ${Math.min(2, designLib.urls.length)} imagem(ns) após as referências manuais são guias ARTÍSTICOS de design (composição/acabamento a emular): a arte deve atingir nível semelhante de qualidade gráfica SEM copiar sujeitos, textos ou layouts — cópia visual da referência é falha de originalidade.` : "",
     ad.negativos ? `Não pode conter: ${ad.negativos}` : "",
     globalNeg ? `Proibido em qualquer arte: ${globalNeg}.` : "",
     reviewPromptExtra,
@@ -1724,7 +1768,8 @@ export async function runGenArt(params: {
         if (!bestUrl) { bestUrl = artUrl; bestComposed = reviewUrl; bestLayers = layers; bestScore = 0; }
         break;
       }
-      const rev = await visionDescribe(candidateReview, [reviewUrl, ...manualModelUrls], 3072, reviewModel, true);
+      const designRevUrls = (designLib?.urls ?? []).slice(0, 2);
+      const rev = await visionDescribe(candidateReview, [reviewUrl, ...manualModelUrls, ...designRevUrls], 3072, reviewModel, true);
       if (rev) modeloTrail.push(rev.modelo);
       let parsed = (promptV === "v3" || promptV === "v4" ? parseReviewV3 : parseReview)(rev?.content ?? null);
       // Logo cobrindo conteúdo? Reposiciona (custo zero de geração) e

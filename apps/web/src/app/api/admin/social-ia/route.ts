@@ -20,7 +20,7 @@ const SETTING_KEYS = [
   "social_modelo_ad", "social_modelo_copy", "social_modelo_review",
   "social_modelo_edicao", "social_ad_prompt_extra", "social_negative_prompt",
   "social_review_prompt_extra", "social_lab_max_usd",
-  "social_layer_provider",
+  "social_layer_provider", "social_reflib", "social_reflib_max", "social_design_refs",
 ] as const;
 
 const KNOWN_IMG_MODELS = [
@@ -65,6 +65,22 @@ const postSchema = z.discriminatedUnion("acao", [
     modelo: z.string().max(120),
   }),
   z.object({ acao: z.literal("posts"), workspaceId: z.string().uuid() }),
+  z.object({
+    acao: z.literal("refs_listar"),
+    status: z.enum(["pendente", "aprovada", "inativa"]).optional(),
+    polaridade: z.enum(["positiva", "negativa"]).optional(),
+    q: z.string().max(120).optional(),
+  }),
+  z.object({
+    acao: z.literal("refs_upload"),
+    imagens: z.array(z.string().max(7_000_000)).min(1).max(10),
+  }),
+  z.object({
+    acao: z.literal("refs_editar"),
+    id: z.string().uuid(),
+    patch: z.record(z.string(), z.unknown()),
+  }),
+  z.object({ acao: z.literal("refs_excluir"), id: z.string().uuid() }),
   z.object({ acao: z.literal("avaliar"), postId: z.string().uuid(), confirmar: z.boolean().optional() }),
   z.object({ acao: z.literal("refinar"), postId: z.string().uuid(), confirmar: z.boolean().optional() }),
   z.object({ acao: z.literal("refinar_exec"), postId: z.string().uuid(), confirmar: z.boolean().optional() }),
@@ -196,6 +212,82 @@ export async function POST(request: NextRequest) {
         ? { modelo: gen.modelo, ok: true, tempoMs: Date.now() - t0, custo_usd: gen.costUsd }
         : { modelo, ok: false, erro: "modelo não retornou imagem" },
     }, { headers: { "Cache-Control": "no-store" } });
+  }
+
+  // ── Creative Reference Library — curadoria administrativa ──
+  if (body.acao === "refs_listar") {
+    let q = admin.from("social_design_refs").select("*")
+      .order("created_at", { ascending: false }).limit(300);
+    if (body.status) q = q.eq("status", body.status);
+    if (body.polaridade) q = q.eq("polaridade", body.polaridade);
+    const { data, error } = await q;
+    if (error) return NextResponse.json({ error: "Falha ao listar referências." }, { status: 500 });
+    const needle = (body.q ?? "").toLowerCase().trim();
+    const rows = (data ?? []).filter((r: Record<string, unknown>) => !needle
+      || String(r.nome ?? "").toLowerCase().includes(needle)
+      || (Array.isArray(r.nichos) && (r.nichos as string[]).some((n) => n.toLowerCase().includes(needle)))
+      || (Array.isArray(r.linguagem) && (r.linguagem as string[]).some((n) => n.toLowerCase().includes(needle))));
+    return NextResponse.json({ refs: rows }, { headers: { "Cache-Control": "no-store" } });
+  }
+
+  if (body.acao === "refs_upload") {
+    // Upload em lote: imagem → site-assets/design-lib/{id} + linha
+    // 'pendente' (metadados editados/aprovados depois na galeria).
+    const criados: { id: string; arquivo: string }[] = [];
+    for (const img of body.imagens) {
+      const id = crypto.randomUUID();
+      const url = await uploadDataUrl(admin, img, `design-lib/${id}.png`);
+      if (!url) continue;
+      const { data } = await admin.from("social_design_refs").insert({
+        id, nome: `referência ${id.slice(0, 8)}`, arquivo: url,
+        origem: "upload_admin", status: "pendente",
+      }).select("id,arquivo").single();
+      if (data) criados.push(data as { id: string; arquivo: string });
+    }
+    return NextResponse.json({ criados, total: criados.length },
+      { headers: { "Cache-Control": "no-store" } });
+  }
+
+  if (body.acao === "refs_editar") {
+    // Whitelist de campos editáveis (metadados de catalogação).
+    const META_STR = ["nome", "origem", "composicao", "tipografia", "fotografia",
+      "cromatica", "nota_interna"] as const;
+    const META_ARR = ["nichos", "linguagem", "personalidade", "tipo_conteudo",
+      "formato", "elementos", "pontos_fortes", "principios", "evitar"] as const;
+    const META_ENUM: Record<string, string[]> = {
+      polaridade: ["positiva", "negativa"], status: ["pendente", "aprovada", "inativa"],
+      densidade_texto: ["nenhuma", "baixa", "media", "alta"],
+      intensidade_grafica: ["nenhuma", "baixa", "media", "alta"],
+      humanizacao: ["ausente", "sutil", "protagonista"],
+      cta: ["ausente", "discreto", "destaque"],
+    };
+    const patch: Record<string, unknown> = {};
+    for (const k of META_STR) {
+      if (k in body.patch) patch[k] = String(body.patch[k] ?? "").slice(0, 800);
+    }
+    for (const k of META_ARR) {
+      if (k in body.patch) {
+        patch[k] = (Array.isArray(body.patch[k]) ? body.patch[k] as unknown[] : [])
+          .map((x) => String(x).slice(0, 80)).filter(Boolean).slice(0, 20);
+      }
+    }
+    for (const [k, allowed] of Object.entries(META_ENUM)) {
+      if (k in body.patch && allowed.includes(String(body.patch[k]))) patch[k] = String(body.patch[k]);
+    }
+    if (!Object.keys(patch).length) {
+      return NextResponse.json({ error: "Nenhum campo editável enviado." }, { status: 400 });
+    }
+    await admin.from("social_design_refs").update(patch).eq("id", body.id);
+    return NextResponse.json({ message: "Referência atualizada." }, { headers: { "Cache-Control": "no-store" } });
+  }
+
+  if (body.acao === "refs_excluir") {
+    const { data: row } = await admin.from("social_design_refs")
+      .select("arquivo").eq("id", body.id).maybeSingle();
+    await admin.from("social_design_refs").delete().eq("id", body.id);
+    const path = typeof row?.arquivo === "string" ? row.arquivo.split("/object/public/site-assets/")[1] : null;
+    if (path) await admin.storage.from("site-assets").remove([path]).catch(() => {});
+    return NextResponse.json({ message: "Referência excluída." }, { headers: { "Cache-Control": "no-store" } });
   }
 
   if (body.acao === "posts") {

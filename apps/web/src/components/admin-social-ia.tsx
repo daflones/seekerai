@@ -106,6 +106,21 @@ const SECTIONS: { title: string; desc?: string; fields: FieldDef[] }[] = [
     ],
   },
   {
+    title: "Creative Reference Library",
+    desc: "Repertório interno de design profissional — orienta COMO representar, nunca substitui as referências reais do cliente. Desligada por padrão (validação A/B por espaço).",
+    fields: [
+      { key: "social_reflib", label: "Biblioteca de design", type: "select", def: "0", options: [
+        ["0", "Desligada (padrão)"],
+        ["1", "Ativa — seleciona refs aprovadas"],
+      ], desc: "Seleção automática por metadados — sem custo por geração." },
+      { key: "social_reflib_max", label: "Refs de design por arte", type: "number", placeholder: "2", desc: "1 principal + até 1 complementar (teto 3)." },
+      { key: "social_design_refs", label: "Pesquisa externa (Serper)", type: "select", def: "1", options: [
+        ["1", "Ativa — busca repertório na web"],
+        ["0", "Desligada"],
+      ], desc: "Independente da biblioteca — custa 1 descrição visual por geração." },
+    ],
+  },
+  {
     title: "Prompts avançados",
     desc: "Instruções extras anexadas ao diretor de arte e ao avaliador.",
     fields: [
@@ -322,6 +337,8 @@ export function AdminSocialIa() {
         {msg && <span className="dash-hint">{msg}</span>}
       </div>
 
+      <DesignLib />
+
       <Lab workspaces={workspaces} modelos={modelos} runs={runs} onDone={() => void load()} />
 
       {/* ── Avaliação sob demanda (artes já geradas — sem re-gerar) ── */}
@@ -464,6 +481,170 @@ function Lab({ workspaces, modelos, runs, onDone }: {
         {err && <span className="form-error">{err}</span>}
       </div>
       {run && <RunCard run={run} fresh />}
+    </>
+  );
+}
+
+type DesignRefRow = {
+  id: string; nome: string; arquivo: string; status: string; polaridade: string;
+  nichos: string[]; linguagem: string[]; personalidade: string[];
+  tipo_conteudo: string[]; formato: string[]; elementos: string[];
+  principios: string[]; evitar: string[]; pontos_fortes: string[];
+  composicao: string; tipografia: string; fotografia: string; cromatica: string;
+  densidade_texto: string; intensidade_grafica: string; humanizacao: string; cta: string;
+  uso_count: number; nota_interna: string;
+};
+
+const REF_EDIT_ARR: [string, string][] = [
+  ["nichos", "Nichos (vírgula)"], ["linguagem", "Linguagem visual"],
+  ["personalidade", "Personalidade"], ["tipo_conteudo", "Tipos de conteúdo"],
+  ["formato", "Formatos"], ["elementos", "Elementos gráficos"],
+  ["pontos_fortes", "Pontos fortes"], ["principios", "Princípios reaproveitáveis"],
+  ["evitar", "NÃO reproduzir"],
+];
+const REF_EDIT_STR: [string, string][] = [
+  ["nome", "Nome"], ["composicao", "Composição"], ["tipografia", "Tipografia"],
+  ["fotografia", "Fotografia"], ["cromatica", "Estratégia cromática"],
+  ["nota_interna", "Nota interna"],
+];
+const REF_EDIT_ENUM: [string, string, [string, string][]][] = [
+  ["densidade_texto", "Densidade de texto", [["nenhuma","Nenhuma"],["baixa","Baixa"],["media","Média"],["alta","Alta"]]],
+  ["intensidade_grafica", "Intensidade gráfica", [["nenhuma","Nenhuma"],["baixa","Baixa"],["media","Média"],["alta","Alta"]]],
+  ["humanizacao", "Humanização", [["ausente","Ausente"],["sutil","Sutil"],["protagonista","Protagonista"]]],
+  ["cta", "CTA", [["ausente","Ausente"],["discreto","Discreto"],["destaque","Destaque"]]],
+];
+
+function DesignLib() {
+  const [refs, setRefs] = useState<DesignRefRow[]>([]);
+  const [fStatus, setFStatus] = useState("");
+  const [fPol, setFPol] = useState("");
+  const [q, setQ] = useState("");
+  const [editId, setEditId] = useState<string | null>(null);
+  const [patch, setPatch] = useState<Record<string, unknown>>({});
+  const [busy, setBusy] = useState<string | null>(null);
+  const [msg, setMsg] = useState("");
+
+  const load = async () => {
+    const j = await api({ acao: "refs_listar", ...(fStatus ? { status: fStatus } : {}), ...(fPol ? { polaridade: fPol } : {}), ...(q ? { q } : {}) });
+    setRefs(j.refs ?? []);
+  };
+  useEffect(() => { void load(); }, [fStatus, fPol]);
+
+  const upload = async (files: FileList | null) => {
+    if (!files?.length) return;
+    setBusy("upload"); setMsg("");
+    const imagens = (await Promise.all([...files].slice(0, 10).map((f) => new Promise<string>((res) => {
+      const r = new FileReader(); r.onload = () => res(String(r.result)); r.readAsDataURL(f);
+    })))).filter((d) => d.startsWith("data:image"));
+    if (imagens.length) {
+      const j = await api({ acao: "refs_upload", imagens });
+      setMsg(j.error ?? `${j.total ?? 0} referência(s) enviada(s) — edite a catalogação e aprove.`);
+    }
+    setBusy(null); void load();
+  };
+
+  const savePatch = async (id: string, extra?: Record<string, unknown>) => {
+    setBusy(id); const j = await api({ acao: "refs_editar", id, patch: { ...patch, ...extra } });
+    setMsg(j.message ?? j.error ?? ""); setBusy(null);
+    if (extra) setPatch({}); void load();
+  };
+
+  const excluir = async (id: string) => {
+    setBusy(id); const j = await api({ acao: "refs_excluir", id });
+    setMsg(j.message ?? j.error ?? ""); setBusy(null); void load();
+  };
+
+  return (
+    <>
+      <h3 style={{ margin: "26px 0 6px" }}>Creative Reference Library — referências de design</h3>
+      <p className="dash-hint" style={{ marginTop: 0 }}>
+        Galeria interna: envie artes profissionais, catalogue a ficha de design e aprove.
+        Somente refs <strong>positivas aprovadas</strong> entram como imagem; negativas viram “o que evitar”.
+      </p>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12, alignItems: "center" }}>
+        <label className="button button-primary button-small" style={{ cursor: "pointer" }}>
+          {busy === "upload" ? "Enviando…" : "Enviar imagens"}
+          <input type="file" accept="image/*" multiple hidden
+            onChange={(e) => { void upload(e.target.files); e.target.value = ""; }} />
+        </label>
+        <select value={fStatus} onChange={(e) => setFStatus(e.target.value)}>
+          <option value="">Todos os status</option>
+          <option value="pendente">Pendentes</option>
+          <option value="aprovada">Aprovadas</option>
+          <option value="inativa">Inativas</option>
+        </select>
+        <select value={fPol} onChange={(e) => setFPol(e.target.value)}>
+          <option value="">Positivas + negativas</option>
+          <option value="positiva">Positivas</option>
+          <option value="negativa">Negativas</option>
+        </select>
+        <input value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === "Enter" && void load()}
+          placeholder="Filtrar por nicho/linguagem…" style={{ minWidth: 200 }} />
+        {msg && <span className="dash-hint">{msg}</span>}
+      </div>
+      <div className="lb-grid">
+        {refs.map((r) => (
+          <div key={r.id} className="ft-card" style={{ padding: 10 }}>
+            <img src={r.arquivo} alt={r.nome} style={{ width: "100%", borderRadius: 8, display: "block", aspectRatio: "1", objectFit: "cover" }} />
+            <p style={{ margin: "8px 0 2px", fontSize: 12 }}><strong>{r.nome}</strong></p>
+            <p className="dash-hint" style={{ margin: 0, fontSize: 11 }}>
+              {r.polaridade === "negativa" ? "⛔ negativa · " : ""}{r.status} · {r.nichos.slice(0, 3).join(", ") || "sem nicho"} · usada {r.uso_count}×
+            </p>
+            <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 8 }}>
+              <button type="button" className="button button-glass button-small"
+                onClick={() => { setEditId(editId === r.id ? null : r.id); setPatch({}); }}>
+                {editId === r.id ? "Fechar" : "Catalogar"}
+              </button>
+              {r.status !== "aprovada" && (
+                <button type="button" className="button button-glass button-small" disabled={busy === r.id}
+                  onClick={() => void savePatch(r.id, { status: "aprovada" })}>Aprovar</button>
+              )}
+              {r.status === "aprovada" && (
+                <button type="button" className="button button-glass button-small" disabled={busy === r.id}
+                  onClick={() => void savePatch(r.id, { status: "inativa" })}>Desativar</button>
+              )}
+              {r.status === "inativa" && (
+                <button type="button" className="button button-glass button-small" disabled={busy === r.id}
+                  onClick={() => void savePatch(r.id, { status: "aprovada" })}>Reativar</button>
+              )}
+              <button type="button" className="button button-glass button-small" disabled={busy === r.id}
+                onClick={() => void savePatch(r.id, { polaridade: r.polaridade === "negativa" ? "positiva" : "negativa" })}>
+                {r.polaridade === "negativa" ? "→ positiva" : "→ negativa"}
+              </button>
+              <button type="button" className="button button-glass button-small" disabled={busy === r.id}
+                onClick={() => void excluir(r.id)}>Excluir</button>
+            </div>
+            {editId === r.id && (
+              <div style={{ marginTop: 10, display: "grid", gap: 8 }}>
+                {REF_EDIT_STR.map(([k, l]) => (
+                  <label key={k} className="lb-field"><span>{l}</span>
+                    <input defaultValue={String(r[k as keyof DesignRefRow] ?? "")}
+                      onChange={(e) => setPatch((p) => ({ ...p, [k]: e.target.value }))} />
+                  </label>
+                ))}
+                {REF_EDIT_ARR.map(([k, l]) => (
+                  <label key={k} className="lb-field"><span>{l}</span>
+                    <input defaultValue={(r[k as keyof DesignRefRow] as string[] ?? []).join(", ")}
+                      placeholder="separe por vírgula"
+                      onChange={(e) => setPatch((p) => ({ ...p, [k]: e.target.value.split(",").map((x) => x.trim()).filter(Boolean) }))} />
+                  </label>
+                ))}
+                {REF_EDIT_ENUM.map(([k, l, opts]) => (
+                  <label key={k} className="lb-field"><span>{l}</span>
+                    <select defaultValue={String(r[k as keyof DesignRefRow] ?? opts[0][0])}
+                      onChange={(e) => setPatch((p) => ({ ...p, [k]: e.target.value }))}>
+                      {opts.map(([v, ll]) => <option key={v} value={v}>{ll}</option>)}
+                    </select>
+                  </label>
+                ))}
+                <button type="button" className="button button-primary button-small" disabled={busy === r.id}
+                  onClick={() => void savePatch(r.id)}>Salvar catalogação</button>
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+      {!refs.length && <p className="dash-hint">Nenhuma referência cadastrada — envie as primeiras acima.</p>}
     </>
   );
 }
