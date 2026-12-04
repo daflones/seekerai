@@ -52,6 +52,20 @@ async function report(admin: Admin, jobId: string, p: number, etapa: string) {
 
 const getSetting = getAppSetting;
 
+/** Settings com escopo de workspace: `preferencias.settings` (mapa
+ * chave→valor) sobrepõe app_settings — perfis de teste isolados por
+ * espaço sem alterar o comportamento global de produção. */
+export function wsSettingLocal(ws: unknown, key: string): unknown {
+  const prefs = (ws as { preferencias?: unknown } | null)?.preferencias;
+  const map = (prefs as { settings?: unknown } | null)?.settings;
+  return map && typeof map === "object" ? (map as Record<string, unknown>)[key] : undefined;
+}
+
+async function cfgGet<T>(ws: unknown, key: string, def: T): Promise<T> {
+  const v = wsSettingLocal(ws, key);
+  return v !== undefined ? (v as T) : getSetting(key, def);
+}
+
 async function jobDone(admin: Admin, jobId: string, result: unknown, modelo?: string) {
   // social_jobs.modelo é limitado a 160 chars — o trail acumula todas as
   // chamadas (slides × tentativas × revisões) e estoura em carrosséis.
@@ -101,9 +115,12 @@ async function finishJob(
   }
 }
 
-async function jobError(admin: Admin, jobId: string, erro: string) {
+async function jobError(admin: Admin, jobId: string, erro: string, diag?: unknown) {
+  // Diagnóstico da falha vai em `result` (jsonb): versões avaliadas, notas,
+  // críticas e trilha de modelos — jobs que falham ficam auditáveis.
   const { data } = await admin.from("social_jobs").update({
     status: "error", erro: erro.slice(0, 800), updated_at: new Date().toISOString(),
+    ...(diag ? { result: { falha: diag } } : {}),
   }).eq("id", jobId).eq("status", "running").select("user_id,input").maybeSingle();
   await finishJob(admin, data, "refunded");
 }
@@ -868,7 +885,7 @@ async function callArtDirector(params: {
   const fontesIdx = fontesObj
     ? (Number.isInteger(selN) && selN >= 0 ? selN : Number.isInteger(recN) && recN >= 0 ? recN : 0)
     : null;
-  const promptV = normalizePromptVersion(await getSetting("social_prompt_v", "v3"));
+  const promptV = normalizePromptVersion(await cfgGet(ws, "social_prompt_v", "v3"));
   const adRes = promptV === "v1" ? await chatText({
     system: adSystemV1({ aspect, composite, protectedIdx }),
     user: [
@@ -885,10 +902,10 @@ async function callArtDirector(params: {
       humanizacaoInstr(humanizacao),
       direcao ? `DIREÇÃO CRIATIVA OBRIGATÓRIA: ${s(direcao, 500)}` : "",
       hasLogo ? "LOGO: a logo oficial será aplicada DEPOIS como arquivo real — o briefing NÃO deve pedir ao modelo para desenhar logotipo." : "",
-      (await getSetting("social_ad_prompt_extra", "")) || "",
+      (await cfgGet(ws, "social_ad_prompt_extra", "")) || "",
     ].filter(Boolean).join("\n"),
     maxTokens: 2200, prefer: "groq",
-    model: (await getSetting("social_modelo_ad", "")) || undefined,
+    model: (await cfgGet(ws, "social_modelo_ad", "")) || undefined,
   }) : promptV === "v3" || promptV === "v4" ? await chatText({
     system: promptV === "v4"
       ? adSystemV4({ aspect, composite, protectedIdx, nicho, hasLogo: Boolean(hasLogo) })
@@ -907,10 +924,10 @@ async function callArtDirector(params: {
       humanizacaoInstr(humanizacao),
       memoria || "",
       direcao ? `DIREÇÃO CRIATIVA OBRIGATÓRIA (ignora a escolha livre da ETAPA 2 — os 3 conceitos ainda devem ser descritos, mas o briefing segue esta direção): ${s(direcao, 500)}` : "",
-      (await getSetting("social_ad_prompt_extra", "")) || "",
+      (await cfgGet(ws, "social_ad_prompt_extra", "")) || "",
     ].filter(Boolean).join("\n"),
     maxTokens: 3200, prefer: "groq",
-    model: (await getSetting("social_modelo_ad", "")) || undefined,
+    model: (await cfgGet(ws, "social_modelo_ad", "")) || undefined,
   }) : await chatText({
     system: [
       "Você é o DIRETOR DE ARTE de uma agência de publicidade premiada,",
@@ -1002,10 +1019,10 @@ async function callArtDirector(params: {
       designDigest || "",
       humanizacaoInstr(humanizacao),
       direcao ? `DIREÇÃO CRIATIVA OBRIGATÓRIA (ignora a escolha livre da ETAPA 2 — os 3 conceitos ainda devem ser descritos, mas o briefing segue esta direção): ${s(direcao, 500)}` : "",
-      (await getSetting("social_ad_prompt_extra", "")) || "",
+      (await cfgGet(ws, "social_ad_prompt_extra", "")) || "",
     ].filter(Boolean).join("\n"),
     maxTokens: 3200, prefer: "groq",
-    model: (await getSetting("social_modelo_ad", "")) || undefined,
+    model: (await cfgGet(ws, "social_modelo_ad", "")) || undefined,
   });
   const ad = parseJson<AdBriefing>(adRes?.content);
   // v4: o Creative Brief estruturado é compilado localmente no prompt de
@@ -1250,7 +1267,7 @@ export async function runGenArt(params: {
 
   // Catálogo de modelos por tier — override via app_settings
   // (social_img_essencial|premium|avancado = lista separada por vírgula).
-  const tierOverride = await getSetting(`social_img_${tier}`, "");
+  const tierOverride = await cfgGet(ws, `social_img_${tier}`, "");
   const candidates = tierOverride
     ? tierOverride.split(",").map((m) => m.trim()).filter(Boolean)
     : undefined;
@@ -1271,7 +1288,7 @@ export async function runGenArt(params: {
   // (app_settings.social_typo_specimens = "1"). Prioridade: depois das
   // refs manuais, antes das do Instagram — nunca desloca manual.
   let typoSpecUrl: string | null = null;
-  if (String(await getSetting("social_typo_specimens", "")) === "1" && rec(kit?.fontes)) {
+  if (String(await cfgGet(ws, "social_typo_specimens", "")) === "1" && rec(kit?.fontes)) {
     const cores = rec(kit?.cores) ? kit!.cores as Record<string, unknown> : {};
     const spec = await renderTypoSpecimen(kit!.fontes as Record<string, unknown>, {
       bg: s(cores.fundo_escuro) || "#171226",
@@ -1317,7 +1334,7 @@ export async function runGenArt(params: {
   // composicionais para o diretor de arte. Uma busca Serper + uma
   // descrição visual por geração; `social_design_refs = "0"` desliga.
   // Falha silenciosa — nunca bloqueia a geração.
-  const designOn = String(await getSetting("social_design_refs", "1")) !== "0";
+  const designOn = String(await cfgGet(ws, "social_design_refs", "1")) !== "0";
   const design = designOn
     ? await researchDesignRefs({
         query: [s(copy.objetivo, 120), s(diag?.nicho ?? lead?.categoria, 60), formato].filter(Boolean).join(" "),
@@ -1338,10 +1355,10 @@ export async function runGenArt(params: {
   // §2 — avaliação/refinamento controlados por settings, não por modo_teste.
   const evalCfg = resolveEvalConfig({
     modoTeste: Boolean(skipReview),
-    evalMode: (await getSetting("social_eval_mode", "auto")).trim() || "auto",
-    refineMode: (await getSetting("social_refine_mode", "auto")).trim() || "auto",
-    maxRefines: Number(await getSetting("social_max_refines", "")) || undefined,
-    reEval: (await getSetting("social_eval_pos_refino", "sim")).trim() || "sim",
+    evalMode: (await cfgGet(ws, "social_eval_mode", "auto")).trim() || "auto",
+    refineMode: (await cfgGet(ws, "social_refine_mode", "auto")).trim() || "auto",
+    maxRefines: Number(await cfgGet(ws, "social_max_refines", "")) || undefined,
+    reEval: (await cfgGet(ws, "social_eval_pos_refino", "sim")).trim() || "sim",
   });
   const attemptCap = evalCfg.evalOn
     ? Math.max(1, Math.min(maxAttempts, evalCfg.refineOn ? 1 + evalCfg.maxRefines : 1))
@@ -1392,10 +1409,10 @@ export async function runGenArt(params: {
     },
   };
 
-  const globalNeg = await getSetting("social_negative_prompt", "");
-  const reviewPromptExtra = await getSetting("social_review_prompt_extra", "");
-  const reviewModel = (await getSetting("social_modelo_review", "")) || undefined;
-  const editModel = (await getSetting("social_modelo_edicao", "")) || undefined;
+  const globalNeg = await cfgGet(ws, "social_negative_prompt", "");
+  const reviewPromptExtra = await cfgGet(ws, "social_review_prompt_extra", "");
+  const reviewModel = (await cfgGet(ws, "social_modelo_review", "")) || undefined;
+  const editModel = (await cfgGet(ws, "social_modelo_edicao", "")) || undefined;
   const editCandidates = editModel
     ? [editModel, ...(candidates ?? IMG_TIERS[tier === "layers" ? "essencial" : tier])] : candidates;
   // Referências manuais enviadas ao modelo — anexadas à revisão para o
@@ -1583,10 +1600,25 @@ export async function runGenArt(params: {
     const candidateReview = (promptV === "v3" ? reviewPromptV3 : reviewPrompt)([reviewExtra, comTextos && slTexts].filter(Boolean).join("\n"));
     let fixes: string[] = [];
     const genDiag: string[] = [];
+    // Pacote de auditoria anexado a erros — o caller grava em job.result.
+    const failDiag = () => ({
+      versoes: versions.slice(0, 12),
+      gen_diag: genDiag.slice(0, 12),
+      modelos: [...new Set(modelos)].slice(0, 12),
+      custo_usd: custoUsd.length ? +custoUsd.reduce((a, b) => a + b, 0).toFixed(4) : null,
+      prompt_v: promptV, modo: tier, alvo: target,
+      ad_briefing: s(ad.briefing, 800) || null,
+      creative_brief: ad.creative_brief ?? null,
+      slide: si + 1,
+    });
+    const withDiag = (e: Error): Error => {
+      (e as Error & { diag?: unknown }).diag = failDiag();
+      return e;
+    };
     const genUnavailable = () => {
       // Nunca expor saldo/provedor ao usuário — diagnóstico fica no log
       // do job (genDiag), a mensagem é sempre genérica.
-      return new Error("Geração de imagem indisponível no momento — tente novamente.");
+      return withDiag(new Error("Geração de imagem indisponível no momento — tente novamente."));
     };
 
     for (let attempt = 1; attempt <= Math.max(1, attemptCap); attempt++) {
@@ -1615,7 +1647,7 @@ export async function runGenArt(params: {
         const gen = await genArtImage(bgPrompt, aiRefUrls, tier,
           { aspect: ratio, quality: imgQuality, candidates }, genDiag);
         if (!gen) {
-          if (attempt >= maxAttempts && !bestUrl) throw genUnavailable();
+          if (attempt >= Math.max(1, attemptCap) && !bestUrl) throw genUnavailable();
           continue;
         }
         if (gen.costUsd != null) custoUsd.push(gen.costUsd);
@@ -1661,7 +1693,7 @@ export async function runGenArt(params: {
           : await genArtImage(prompt, aiRefUrls, tier,
             { aspect: ratio, quality: imgQuality, candidates }, genDiag);
         if (!gen) {
-          if (attempt >= maxAttempts && !artUrl) {
+          if (attempt >= Math.max(1, attemptCap) && !artUrl) {
             throw genUnavailable();
           }
           break;
@@ -1739,7 +1771,7 @@ export async function runGenArt(params: {
       if (!reprovado && strategy !== "concept" && parsed.total >= target) break;
     }
 
-    if (!bestUrl || !bestComposed) throw new Error("Nenhuma versão passou pela revisão da arte final. Revise as referências e a direção da peça.");
+    if (!bestUrl || !bestComposed) throw withDiag(new Error("Nenhuma versão passou pela revisão da arte final. Revise as referências e a direção da peça."));
     artUrl = bestUrl;
     logoZona = bestZona;
     if (composite) { slideLayers.push(bestLayers); images[si] = bestComposed; }
@@ -1961,7 +1993,7 @@ export async function runPostsJob(jobId: string): Promise<void> {
     const pool: { url: string; uso: string; permite_ia: boolean }[] = [];
     // Referências do usuário vêm primeiro — prioridade no prompt e no
     // corte de 12 imagens.
-    const maxRefs = await getSetting("social_max_refs", MAX_REFS);
+    const maxRefs = await cfgGet(ws, "social_max_refs", MAX_REFS);
     const modo: ArtMode = (["essencial", "premium", "avancado", "layers"].includes(String(input.modo))
       ? input.modo : (s(prefs.modo_qualidade, 20) as ArtMode)) || "premium";
     const refEntries = await prepareRefs(admin, input.refs, String(job.user_id), `j${jobId.slice(0, 6)}`, maxRefs, modo === "layers");
@@ -2058,10 +2090,10 @@ export async function runPostsJob(jobId: string): Promise<void> {
           `FORMATO: ${formato}${isCarousel ? ` — carrossel de ${slideCount} slides` : ""}`,
           input.prompt ? `BRIEFING DO USUÁRIO: ${s(input.prompt, 800)}` : "",
           recentes.length ? `JÁ PUBLICADO (não repita tema/ângulo): ${recentes.join(" | ")}` : "",
-          Object.keys(prefs).length ? `PREFERÊNCIAS APRENDIDAS: ${JSON.stringify(prefs).slice(0, 800)}` : "",
+          Object.keys(prefs).length ? `PREFERÊNCIAS APRENDIDAS: ${JSON.stringify({ ...prefs, settings: undefined }).slice(0, 800)}` : "",
         ].filter(Boolean).join("\n"),
         maxTokens: 2200,
-        model: (await getSetting("social_modelo_copy", "")) || undefined,
+        model: (await cfgGet(ws, "social_modelo_copy", "")) || undefined,
       });
       const copy = parseJson<Record<string, unknown>>(copyRes?.content);
       if (copyRes) modeloTrail.push(copyRes.modelo);
@@ -2125,11 +2157,14 @@ export async function runPostsJob(jobId: string): Promise<void> {
       let quality = 0;
       let reviewNotes: string[] = [];
       let genMeta: Record<string, unknown> | null = null;
-      // Modo teste (app_settings.social_modo_teste = "1"): 1 tentativa,
-      // sem layerize e sem revisão multimodal — arte sai "pendente".
-      const modoTeste = String(await getSetting("social_modo_teste", "")) === "1";
-      const maxAttempts = modoTeste ? 1 : await getSetting("social_max_attempts", 3);
-      const target = await getSetting("social_quality_target", 8.5);
+      // Modo teste (app_settings.social_modo_teste = "1"): sem layerize e
+      // sem revisão por padrão — arte sai "pendente". O teto de tentativas
+      // NÃO é travado pelo modo teste: attemptCap já limita a 1 quando a
+      // avaliação está desligada (eval auto/nunca); com eval=sempre +
+      // refino ativo, um espaço de teste pode chegar a 1+maxRefines.
+      const modoTeste = String(await cfgGet(ws, "social_modo_teste", "")) === "1";
+      const maxAttempts = await cfgGet(ws, "social_max_attempts", 3);
+      const target = await cfgGet(ws, "social_quality_target", 8.5);
       const renderRef = crypto.randomUUID().slice(0, 10);
       let images: string[] = [];
 
@@ -2338,7 +2373,8 @@ export async function runPostsJob(jobId: string): Promise<void> {
     await report(admin, jobId, 98, "Finalizando");
     await jobDone(admin, jobId, { postIds }, modeloTrail.join(", "));
   } catch (e) {
-    await jobError(admin, jobId, e instanceof Error ? e.message : "Falha na geração.");
+    await jobError(admin, jobId, e instanceof Error ? e.message : "Falha na geração.",
+      (e as { diag?: unknown }).diag);
   }
 }
 
@@ -2371,7 +2407,7 @@ async function runRefinePost(
   // Refs novas do usuário ou as gravadas no post de origem.
   const srcMeta: Record<string, unknown> = rec(src.meta) ? src.meta as Record<string, unknown> : {};
   const refs = input.refs ?? (Array.isArray(srcMeta.refs) ? srcMeta.refs as PostRef[] : undefined);
-  const maxRefs = await getSetting("social_max_refs", MAX_REFS);
+  const maxRefs = await cfgGet(ws, "social_max_refs", MAX_REFS);
   const refEntries = await prepareRefs(admin, refs, ws.user_id, `r${jobId.slice(0, 6)}`, maxRefs);
   const igOn = input.ig_refs ?? (rec(srcMeta.config) && typeof srcMeta.config.ig_refs === "boolean"
     ? srcMeta.config.ig_refs : ws.preferencias?.ig_refs !== false);
@@ -2428,7 +2464,7 @@ async function runRefinePost(
       const gen = await editArtImage(artUrl ?? src.images[0], instr, aiRefs.slice(0, 4), modoRef, {
         aspect: ASPECT_RATIO[formato] ?? "1:1",
         quality: modoRef === "essencial" ? "medium" : "high",
-        candidates: (await getSetting(`social_img_${modoRef}`, "")).split(",").map((m) => m.trim()).filter(Boolean) || undefined,
+        candidates: (await cfgGet(ws, `social_img_${modoRef}`, "")).split(",").map((m) => m.trim()).filter(Boolean) || undefined,
       });
       if (!gen) continue;
       if (gen.costUsd != null) custoUsd.push(gen.costUsd);
@@ -2715,7 +2751,7 @@ export async function runPlanJob(jobId: string): Promise<void> {
         input.config?.campanhas ? `CAMPANHAS CONFIRMADAS: ${s(input.config.campanhas, 1500)}` : "",
         recentes.length || postsRecentes.length
           ? `NÃO REPETIR (temas já usados): ${[...recentes, ...postsRecentes].slice(0, 20).join(" | ")}` : "",
-        Object.keys(prefs).length ? `PREFERÊNCIAS: ${JSON.stringify(prefs).slice(0, 600)}` : "",
+        Object.keys(prefs).length ? `PREFERÊNCIAS: ${JSON.stringify({ ...prefs, settings: undefined }).slice(0, 600)}` : "",
       ].filter(Boolean).join("\n"),
       maxTokens: Math.min(8000, 1200 + total * 420),
     });
@@ -2789,7 +2825,7 @@ export async function regenPlanItem(itemId: string, userId: string): Promise<{ o
       diag ? `DIAGNÓSTICO: ${JSON.stringify({ nicho: diag.nicho, publico_alvo: diag.publico_alvo, oportunidades_conteudo: diag.oportunidades_conteudo }).slice(0, 2000)}` : "",
       `ITEM ANTERIOR (rejeitado): ${s(item.tema, 200)}`,
       recentes.length ? `NÃO REPETIR (temas já usados): ${recentes.slice(0, 20).join(" | ")}` : "",
-      Object.keys(prefs).length ? `PREFERÊNCIAS: ${JSON.stringify(prefs).slice(0, 600)}` : "",
+      Object.keys(prefs).length ? `PREFERÊNCIAS: ${JSON.stringify({ ...prefs, settings: undefined }).slice(0, 600)}` : "",
     ].filter(Boolean).join("\n"),
     maxTokens: 1600,
   });

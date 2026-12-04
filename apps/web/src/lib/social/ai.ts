@@ -146,7 +146,10 @@ export async function chatText(opts: {
     { role: "system", content: opts.system },
     { role: "user", content: userContent },
   ];
-  if (opts.prefer === "groq" && !opts.images?.length) {
+  // prefer:"groq" = economia primeiro; um `model` explícito (configurado
+  // no admin/workspace) vence essa preferência — sem o guard a opção de
+  // modelo era silenciosamente ignorada enquanto o Groq respondesse.
+  if (opts.prefer === "groq" && !opts.images?.length && !opts.model) {
     const g = await groqChat(opts.system, opts.user, Math.min(maxTokens, 8192), timeout);
     const gc = firstContent(g);
     if (gc) return { content: gc, modelo: GROQ_TEXT_MODEL };

@@ -460,7 +460,9 @@ a.lp-ready { text-decoration: none; color: inherit; }
 .lb-field input, .lb-field select, .lb-field textarea { width: 100%; background: rgba(255,255,255,.04); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 13px; color: var(--text); font-family: inherit; }
 .lb-field textarea { resize: vertical; }
 .lb-field input[type="color"] { width: 30px; height: 30px; padding: 2px; flex-shrink: 0; }
+.lb-field-desc { display: block; font-size: 11px; color: var(--muted); margin-top: 3px; line-height: 1.35; }
 .lb-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
+@media (max-width: 640px) { .lb-grid { grid-template-columns: 1fr; } }
 .lb-color { display: flex; gap: 6px; }
 .lb-align { display: flex; gap: 4px; }
 .lb-align button { padding: 7px 10px; border: 1px solid var(--border); border-radius: 8px; background: none; color: var(--muted); }

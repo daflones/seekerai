@@ -7,6 +7,25 @@ import { getSecret } from "./secrets.ts";
 
 const SC = "https://api.scrapecreators.com";
 const CACHE_MS = 7 * 24 * 3600 * 1000;
+const BUCKET = "site-assets";
+
+/** URLs assinadas do CDN do IG expiram em dias — espelha no bucket
+ * público para que miniaturas/avatares nunca morram. */
+async function mirrorImage(url: string, handle: string, idx: number): Promise<string | null> {
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(15_000) });
+    const ct = (res.headers.get("content-type") ?? "").split(";")[0];
+    if (!res.ok || !ct.startsWith("image/")) return null;
+    const buf = new Uint8Array(await res.arrayBuffer());
+    if (!buf.length || buf.length > 8 * 1024 * 1024) return null;
+    const ext = ct.includes("png") ? "png" : ct.includes("webp") ? "webp" : "jpg";
+    const p = `ig/${handle.toLowerCase()}/${idx}.${ext}`;
+    const { error } = await serviceClient().storage.from(BUCKET)
+      .upload(p, buf, { contentType: ct, upsert: true });
+    if (error) return null;
+    return `${Deno.env.get("SUPABASE_URL")}/storage/v1/object/public/${BUCKET}/${p}`;
+  } catch { return null; }
+}
 
 export interface IgProfileData {
   seguidores: number | null;
@@ -56,6 +75,8 @@ export async function scProfile(handle: string): Promise<IgProfileData | null> {
   const data = isRecord(d?.data) ? d.data : null;
   const u = isRecord(data?.user) ? data.user : null;
   if (!u) return null;
+  const rawFoto = asStr(u.profile_pic_url_hd ?? u.profile_pic_url, 1200);
+  const foto = rawFoto ? (await mirrorImage(rawFoto, handle, -1)) ?? rawFoto : null;
 
   const timeline = isRecord(u.edge_owner_to_timeline_media) ? u.edge_owner_to_timeline_media : null;
   const edges = Array.isArray(timeline?.edges) ? timeline.edges : [];
@@ -83,7 +104,7 @@ export async function scProfile(handle: string): Promise<IgProfileData | null> {
     seguidores: asNum(isRecord(u.edge_followed_by) ? u.edge_followed_by.count : null),
     posts: asNum(timeline?.count),
     curtidas: likes.length ? Math.round(likes.reduce((a, b) => a + b, 0) / likes.length) : null,
-    foto: asStr(u.profile_pic_url_hd ?? u.profile_pic_url, 1200),
+    foto,
     bio: asStr(u.biography),
     verificado: u.is_verified === true,
     whatsapp,
@@ -129,10 +150,16 @@ export async function scMedia(handle: string): Promise<IgMediaData | null> {
     }
   }
   media.captions = media.captions.slice(0, 10);
+  // Espelha as imagens no bucket — CDN do IG expira; storage é permanente.
+  media.images = (await Promise.all(
+    media.images.map((u, i) => mirrorImage(u, handle, i)),
+  )).filter((u): u is string => Boolean(u));
   return media.images.length || media.videos.length || media.captions.length ? media : null;
 }
 
 // ── Cache por handle ──────────────────────────────────────────
+
+const deadCdn = (v: unknown) => typeof v === "string" && /cdninstagram\.com|fbcdn\.net/.test(v);
 
 export async function igCacheGet<T>(handle: string, part: "perfil" | "media"): Promise<T | null> {
   try {
@@ -141,7 +168,11 @@ export async function igCacheGet<T>(handle: string, part: "perfil" | "media"): P
       .eq("handle", handle.toLowerCase()).maybeSingle();
     const row = data as Record<string, unknown> | null;
     const at = row?.[`${part}_at`] ? Date.parse(String(row[`${part}_at`])) : 0;
-    if (row?.[part] && Date.now() - at < CACHE_MS) return row[part] as T;
+    if (!row?.[part] || Date.now() - at >= CACHE_MS) return null;
+    // URL de CDN no cache = já expirada na prática — força re-coleta + espelho.
+    const val = row[part] as { foto?: unknown; images?: unknown[] } | null;
+    if (deadCdn(val?.foto) || (val?.images ?? []).some(deadCdn)) return null;
+    return row[part] as T;
   } catch { /* cache miss vira scrape */ }
   return null;
 }

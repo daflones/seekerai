@@ -49,6 +49,24 @@ export async function GET(request: NextRequest) {
         ? admin.from("ig_cache").select("perfil,media,refs").eq("handle", handle).maybeSingle()
         : Promise.resolve({ data: null }),
     ]);
+    // URLs assinadas do CDN do Instagram expiram em dias — caches antigos
+    // (anteriores ao espelhamento em site-assets) guardam links mortos.
+    // Servimos apenas URLs permanentes; CDN morto é filtrado e sinalizado
+    // (ig_stale) para a UI sugerir nova análise — nunca renderizar <img> quebrada.
+    const deadIgCdn = (u: unknown) => typeof u === "string" && /cdninstagram\.com|fbcdn\.net/.test(u);
+    const igData = (ig.data ?? null) as {
+      perfil?: { foto?: string | null } | null;
+      media?: { images?: unknown[] } | null;
+    } | null;
+    let igStale = false;
+    if (igData?.media?.images) {
+      const alive = igData.media.images.filter((u) => !deadIgCdn(u));
+      igStale = alive.length !== igData.media.images.length;
+      igData.media.images = alive;
+    }
+    if (igData?.perfil?.foto && deadIgCdn(igData.perfil.foto)) {
+      igData.perfil.foto = null; igStale = true;
+    }
     return NextResponse.json({
       workspace: ws,
       diagnostic: diag.data ?? null,
@@ -56,7 +74,8 @@ export async function GET(request: NextRequest) {
       assets: assets.data ?? [],
       posts: posts.data ?? [],
       planItems: plans.data ?? [],
-      ig: ig.data ?? null,
+      ig: igData ?? null,
+      ig_stale: igStale,
     }, { headers: { "Cache-Control": "no-store" } });
   }
   const { data: list } = await admin.from("social_workspaces")
@@ -69,10 +88,12 @@ export async function GET(request: NextRequest) {
   const { data: igs } = handles.length
     ? await admin.from("ig_cache").select("handle,perfil").in("handle", handles)
     : { data: [] as { handle: string; perfil: unknown }[] };
-  const fotoBy = new Map((igs ?? []).map((x) => [
-    String(x.handle),
-    ((x.perfil as { foto?: string | null } | null)?.foto) ?? null,
-  ]));
+  const fotoBy = new Map((igs ?? []).map((x) => {
+    const foto = ((x.perfil as { foto?: string | null } | null)?.foto) ?? null;
+    // Mesma regra do detalhe: CDN assinado do IG expira — avatar morto vira
+    // monograma em vez de <img> quebrada.
+    return [String(x.handle), foto && /cdninstagram\.com|fbcdn\.net/.test(foto) ? null : foto];
+  }));
   const workspaces = (list ?? []).map((w) => ({
     ...w,
     avatar: fotoBy.get(igHandle(String(w.instagram ?? ""))) ?? null,

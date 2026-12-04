@@ -63,7 +63,7 @@ interface IgData {
 interface Detail {
   workspace: WsRow; diagnostic: DiagRow | null; kits: KitRow[];
   assets: AssetRow[]; posts: PostRow[]; planItems: PlanItemRow[];
-  ig: IgData | null;
+  ig: IgData | null; ig_stale?: boolean;
 }
 
 type Section = "overview" | "analise" | "identidade" | "posts" | "criar" | "planejamento" | "biblioteca" | "historico";
@@ -1027,6 +1027,7 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
                         ))}
                       </div>
                     )}
+                    {d.ig_stale ? <p className="so-muted" style={{ fontSize: 11, margin: "6px 0 0" }}>{t.igStale}</p> : null}
                   </div>
                 )}
                 <div className="so-card">
@@ -1174,6 +1175,7 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
                               ))}
                             </div>
                           )}
+                          {d.ig_stale ? <p className="so-muted" style={{ fontSize: 11, margin: "4px 0 0" }}>{t.igStale}</p> : null}
                         </>
                       ) : <p className="so-muted">{t.analyzeDesc}</p>}
                     </section>

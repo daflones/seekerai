@@ -24,35 +24,152 @@ type LabRun = {
   briefing: string | null; resultados: LabResult[];
 };
 
-const SETTINGS: { key: string; label: string; placeholder: string; textarea?: boolean }[] = [
-  { key: "social_img_essencial", label: "Cadeia essencial (ordem = fallback)", placeholder: "google/gemini-nano-banana-2.1,openai/gpt-image-2.6-flare" },
-  { key: "social_img_premium", label: "Cadeia premium", placeholder: "openai/gpt-image-2.6-sunburst,google/gemini-3-pro-image" },
-  { key: "social_img_avancado", label: "Modelos avançados (candidatas)", placeholder: "openai/gpt-image-2.6-sunburst,google/gemini-3-pro-image" },
-  { key: "social_modelo_ad", label: "Modelo — direção de arte", placeholder: "vazio = ladder Groq/OR padrão" },
-  { key: "social_modelo_copy", label: "Modelo — copywriting", placeholder: "vazio = padrão" },
-  { key: "social_modelo_review", label: "Modelo — avaliação visual", placeholder: "vazio = cadeia visão padrão" },
-  { key: "social_modelo_edicao", label: "Modelo — edição de arte", placeholder: "vazio = mesma cadeia do modo" },
-  { key: "social_prompt_v", label: "Versão do diretor de arte", placeholder: "v3 (atual) ou v4 (Creative Engine — teste)" },
-  { key: "social_eval_mode", label: "Avaliação multimodal", placeholder: "auto (padrão) | sempre | nunca" },
-  { key: "social_refine_mode", label: "Refinamento automático", placeholder: "auto (padrão) | nao (só avalia)" },
-  { key: "social_max_refines", label: "Máx. de refinamentos", placeholder: "vazio = 2" },
-  { key: "social_eval_pos_refino", label: "Reavaliar após refinar", placeholder: "sim (padrão) | nao" },
-  { key: "social_max_attempts", label: "Tentativas por arte", placeholder: "3" },
-  { key: "social_quality_target", label: "Nota mínima (0–10)", placeholder: "8.5" },
-  { key: "social_max_refs", label: "Limite de referências", placeholder: "6" },
-  { key: "social_lab_max_usd", label: "Limite do laboratório (US$)", placeholder: "1.5" },
-  { key: "social_ad_prompt_extra", label: "Prompt extra — direção de arte", placeholder: "Ex.: prefira fotografia realista", textarea: true },
-  { key: "social_negative_prompt", label: "Prompt negativo global", placeholder: "Ex.: marca d'água, texto pequeno demais", textarea: true },
-  { key: "social_review_prompt_extra", label: "Prompt extra — avaliação", placeholder: "Ex.: reprove qualquer texto pequeno", textarea: true },
+type FieldDef = {
+  key: string; label: string; desc?: string; placeholder?: string;
+  type?: "text" | "number" | "textarea" | "select";
+  options?: [string, string][]; def?: string;
+};
+
+const SECTIONS: { title: string; desc?: string; fields: FieldDef[] }[] = [
+  {
+    title: "Modelos de geração",
+    desc: "Cadeias de imagem por modo — a ordem define o fallback automático.",
+    fields: [
+      { key: "social_img_essencial", label: "Cadeia essencial", placeholder: "google/gemini-nano-banana-2.1,openai/gpt-image-2.6-flare" },
+      { key: "social_img_premium", label: "Cadeia premium", placeholder: "openai/gpt-image-2.6-sunburst,google/gemini-3-pro-image" },
+      { key: "social_img_avancado", label: "Modelos avançados (candidatas)", placeholder: "openai/gpt-image-2.6-sunburst,google/gemini-3-pro-image" },
+      { key: "social_layer_provider", label: "Provedor de extração (camadas editáveis)", type: "select", def: "auto", options: [
+        ["auto", "Auto (Ideogram → Engine → Visão)"],
+        ["ideogram", "Ideogram Layerize"],
+        ["engine_light", "Layer Engine — leve (OCR + inpaint, CPU)"],
+        ["engine_full", "Layer Engine — completo (Qwen-Image-Layered, GPU)"],
+        ["vision", "Visão (Gemini OCR + edição generativa)"],
+      ] },
+    ],
+  },
+  {
+    title: "Modelos de inteligência e direção artística",
+    desc: "Vazio = cadeia padrão do provedor (Groq → OpenRouter).",
+    fields: [
+      { key: "social_modelo_ad", label: "Direção de arte", placeholder: "vazio = ladder Groq/OR padrão" },
+      { key: "social_modelo_copy", label: "Copywriting", placeholder: "vazio = padrão" },
+      { key: "social_modelo_review", label: "Avaliação visual", placeholder: "vazio = cadeia visão padrão" },
+      { key: "social_modelo_edicao", label: "Edição de arte", placeholder: "vazio = mesma cadeia do modo" },
+    ],
+  },
+  {
+    title: "Versão do Creative Engine",
+    desc: "O diretor de arte que produz o briefing da peça. v3 é o padrão de produção; v4 usa o Creative Brief estruturado.",
+    fields: [
+      { key: "social_prompt_v", label: "Diretor de arte", type: "select", def: "v3", options: [
+        ["v3", "v3 — produção (atual)"],
+        ["v4", "v4 — Creative Engine (teste)"],
+        ["v2", "v2 — ideação básica"],
+        ["v1", "v1 — baseline"],
+      ] },
+    ],
+  },
+  {
+    title: "Avaliação e controle de qualidade",
+    desc: "O avaliador multimodal usa os mesmos critérios, pesos e falhas críticas na geração e na avaliação sob demanda.",
+    fields: [
+      { key: "social_eval_mode", label: "Avaliação multimodal", type: "select", def: "auto", options: [
+        ["auto", "Auto — desligada em modo teste"],
+        ["sempre", "Sempre — avalia inclusive em modo teste"],
+        ["nunca", "Nunca — nenhuma avaliação"],
+      ], desc: "Auto preserva o modo teste econômico." },
+      { key: "social_quality_target", label: "Nota mínima (0–10)", type: "number", placeholder: "8.5", desc: "Abaixo disso a peça pede refinamento." },
+    ],
+  },
+  {
+    title: "Refinamentos e tentativas",
+    desc: "Total máximo de gerações por arte = min(Tentativas, 1 + Máx. refinamentos) — sem multiplicação oculta.",
+    fields: [
+      { key: "social_refine_mode", label: "Refinamento automático", type: "select", def: "auto", options: [
+        ["auto", "Auto — refina após avaliação reprovar"],
+        ["nao", "Não — só avalia, sem refinar"],
+      ] },
+      { key: "social_max_refines", label: "Máx. de refinamentos", type: "number", placeholder: "2", desc: "Edições de imagem após a geração inicial." },
+      { key: "social_max_attempts", label: "Tentativas por arte", type: "number", placeholder: "3", desc: "Teto absoluto de chamadas de geração." },
+      { key: "social_eval_pos_refino", label: "Reavaliar após refinar", type: "select", def: "sim", options: [
+        ["sim", "Sim — cada refino é reavaliado"],
+        ["nao", "Não — aceita o refino sem nota"],
+      ] },
+    ],
+  },
+  {
+    title: "Limites e controle de custos",
+    desc: "O limite do laboratório vale SOMENTE para as comparações do laboratório — a geração normal não tem teto em dólares (usa créditos por ação).",
+    fields: [
+      { key: "social_max_refs", label: "Limite de referências", type: "number", placeholder: "6" },
+      { key: "social_lab_max_usd", label: "Limite do laboratório (US$)", type: "number", placeholder: "1.5", desc: "Teto por comparação no laboratório abaixo." },
+    ],
+  },
+  {
+    title: "Prompts avançados",
+    desc: "Instruções extras anexadas ao diretor de arte e ao avaliador.",
+    fields: [
+      { key: "social_ad_prompt_extra", label: "Prompt extra — direção de arte", type: "textarea", placeholder: "Ex.: prefira fotografia realista" },
+      { key: "social_negative_prompt", label: "Prompt negativo global", type: "textarea", placeholder: "Ex.: marca d'água, texto pequeno demais" },
+      { key: "social_review_prompt_extra", label: "Prompt extra — avaliação", type: "textarea", placeholder: "Ex.: reprove qualquer texto pequeno" },
+    ],
+  },
 ];
 
-const LAYER_PROVIDERS: [string, string][] = [
-  ["auto", "Auto (Ideogram → Engine → Visão)"],
-  ["ideogram", "Ideogram Layerize"],
-  ["engine_light", "Layer Engine — leve (OCR + inpaint, CPU)"],
-  ["engine_full", "Layer Engine — completo (Qwen-Image-Layered, GPU)"],
-  ["vision", "Visão (Gemini OCR + edição generativa)"],
+// Presets manuais — aplicam valores no formulário; nada é salvo sem o
+// clique em "Salvar configurações" e nada é aplicado automaticamente.
+const PRESETS: { nome: string; desc: string; values: Record<string, string> }[] = [
+  {
+    nome: "Econômico", desc: "sem avaliação e sem refinamento",
+    values: {
+      social_eval_mode: "nunca", social_refine_mode: "nao",
+      social_eval_pos_refino: "nao", social_max_refines: "0", social_max_attempts: "1",
+    },
+  },
+  {
+    nome: "Profissional", desc: "avaliação obrigatória + até 1 refinamento",
+    values: {
+      social_eval_mode: "sempre", social_refine_mode: "auto",
+      social_max_refines: "1", social_eval_pos_refino: "sim", social_max_attempts: "2",
+    },
+  },
+  {
+    nome: "Máxima qualidade", desc: "V4 + avaliação obrigatória + até 2 refinamentos reavaliados",
+    values: {
+      social_prompt_v: "v4", social_eval_mode: "sempre", social_refine_mode: "auto",
+      social_max_refines: "2", social_eval_pos_refino: "sim", social_max_attempts: "3",
+      social_quality_target: "8.5",
+    },
+  },
 ];
+
+function SettingField({ def, value, onChange }: {
+  def: FieldDef; value: string; onChange: (v: string) => void;
+}) {
+  const body = def.type === "select" ? (
+    <select value={value} onChange={(e) => onChange(e.target.value)}>
+      {(def.options ?? []).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+    </select>
+  ) : def.type === "textarea" ? (
+    <textarea rows={2} value={value} placeholder={def.placeholder}
+      onChange={(e) => onChange(e.target.value)} />
+  ) : def.type === "number" ? (
+    <input type="number" min={0} step={def.key.includes("usd") || def.key.includes("target") ? 0.1 : 1}
+      value={value} placeholder={def.placeholder}
+      onChange={(e) => onChange(e.target.value)} />
+  ) : (
+    <input type="text" value={value} placeholder={def.placeholder}
+      onChange={(e) => onChange(e.target.value)} />
+  );
+  return (
+    <label className="lb-field" style={def.type === "textarea" ? { gridColumn: "1 / -1" } : undefined}>
+      <span>{def.label}</span>
+      {body}
+      {def.desc ? <small className="lb-field-desc">{def.desc}</small> : null}
+    </label>
+  );
+}
+
 
 async function api(action: Record<string, unknown>) {
   const res = await fetch("/api/admin/social-ia", {
@@ -121,6 +238,7 @@ export function AdminSocialIa() {
   return (
     <section className="dash-panel ft-panel">
       {/* ── Status das integrações ── */}
+      <h3 style={{ margin: "0 0 10px" }}>Status das integrações</h3>
       <div className="lb-grid" style={{ marginBottom: 18 }}>
         <div className="ft-card" style={{ padding: 14 }}>
           <strong>OpenRouter</strong>
@@ -169,26 +287,35 @@ export function AdminSocialIa() {
       </div>
 
       {/* ── Configurações ── */}
-      <h3 style={{ margin: "0 0 10px" }}>Configuração do motor</h3>
-      <div className="lb-grid">
-        <label className="lb-field"><span>Provedor de extração (camadas editáveis)</span>
-          <select value={settings.social_layer_provider ?? "auto"}
-            onChange={(e) => setSettings((s) => ({ ...s, social_layer_provider: e.target.value }))}>
-            {LAYER_PROVIDERS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-          </select>
-        </label>
-        {SETTINGS.map((f) => (
-          <label className="lb-field" key={f.key} style={f.textarea ? { gridColumn: "1 / -1" } : undefined}>
-            <span>{f.label}</span>
-            {f.textarea
-              ? <textarea rows={2} value={settings[f.key] ?? ""} placeholder={f.placeholder}
-                  onChange={(e) => setSettings((s) => ({ ...s, [f.key]: e.target.value }))} />
-              : <input value={settings[f.key] ?? ""} placeholder={f.placeholder}
-                  onChange={(e) => setSettings((s) => ({ ...s, [f.key]: e.target.value }))} />}
-          </label>
+      <h3 style={{ margin: "0 0 6px" }}>Configuração do motor</h3>
+      <p className="dash-hint" style={{ marginTop: 0 }}>
+        Presets preenchem o formulário — nada é salvo sem clicar em Salvar.
+      </p>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 14 }}>
+        {PRESETS.map((p) => (
+          <button key={p.nome} type="button" className="button button-glass button-small"
+            title={p.desc}
+            onClick={() => setSettings((s) => ({ ...s, ...p.values }))}>
+            {p.nome}
+          </button>
         ))}
+        <span className="dash-hint" style={{ alignSelf: "center", fontSize: 11 }}>
+          Econômico / Profissional / Máxima qualidade — aplicar ≠ salvar
+        </span>
       </div>
-      <div style={{ display: "flex", gap: 10, alignItems: "center", marginTop: 12 }}>
+      {SECTIONS.map((sec) => (
+        <div key={sec.title} className="ft-card" style={{ padding: 14, marginBottom: 12 }}>
+          <strong style={{ fontSize: 13 }}>{sec.title}</strong>
+          {sec.desc ? <p className="dash-hint" style={{ margin: "4px 0 10px" }}>{sec.desc}</p> : <div style={{ marginTop: 6 }} />}
+          <div className="lb-grid">
+            {sec.fields.map((f) => (
+              <SettingField key={f.key} def={f} value={settings[f.key] || f.def || ""}
+                onChange={(v) => setSettings((s) => ({ ...s, [f.key]: v }))} />
+            ))}
+          </div>
+        </div>
+      ))}
+      <div style={{ display: "flex", gap: 10, alignItems: "center", marginTop: 4 }}>
         <button type="button" className="button button-primary button-small" onClick={() => void save()} disabled={saving}>
           {saving ? <Loader2 size={13} className="spin" /> : <Save size={13} />} Salvar configurações
         </button>
@@ -198,7 +325,7 @@ export function AdminSocialIa() {
       <Lab workspaces={workspaces} modelos={modelos} runs={runs} onDone={() => void load()} />
 
       {/* ── Avaliação sob demanda (artes já geradas — sem re-gerar) ── */}
-      <h3 style={{ margin: "22px 0 10px" }}>Avaliação sob demanda</h3>
+      <h3 style={{ margin: "22px 0 10px" }}>Avaliação e refinamento sob demanda</h3>
       <p className="dash-hint" style={{ marginTop: 0 }}>
         Avalie ou refine uma arte JÁ gerada — a estimativa aparece antes de qualquer chamada paga.
       </p>
@@ -289,7 +416,7 @@ function Lab({ workspaces, modelos, runs, onDone }: {
 
   return (
     <>
-      <h3 style={{ margin: "26px 0 10px" }}><FlaskConical size={16} style={{ verticalAlign: -3 }} /> Laboratório de IA</h3>
+      <h3 style={{ margin: "26px 0 10px" }}><FlaskConical size={16} style={{ verticalAlign: -3 }} /> Laboratório de comparação</h3>
       <p className="dash-hint">
         Mesmo briefing, brand kit e referências para cada modelo — as artes saem lado a lado com nota, tempo e custo.
       </p>

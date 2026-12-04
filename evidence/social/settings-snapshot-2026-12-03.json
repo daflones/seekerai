@@ -1,0 +1,90 @@
+{
+  "search_replay": "off",
+  "domain_price_cents": 5999,
+  "landing_content": {
+    "hero_slug": "savatore-burger-itaim-paulista-sao-paulo",
+    "video_urls": {},
+    "video_enabled": false,
+    "showcase_slugs": [
+      "la-maison-218-sao-paulo-2",
+      "studio-fazendo-art-tattoo-e-piercing-sao-paulo-2",
+      "rota-animal-pet-center-natal",
+      "clinica-de-estetica-salomao-sao-paulo-4"
+    ]
+  },
+  "landing_niches": {
+    "en": [
+      "demo-hudson-blade-barbershop",
+      "demo-lumen-aesthetic-clinic",
+      "demo-marin-ember-grill",
+      "demo-inkline-tattoo-studio"
+    ],
+    "pt": [
+      "vera-robalo-barbearia-sao-paulo-3",
+      "rio-prime-clinc-clinica-de-estetica-dermatologia-endocrin-9",
+      "dona-fulo-bh-belo-horizonte",
+      "dattebayo-tattoo-sao-paulo-3"
+    ]
+  },
+  "landing_overrides": {
+    "order": [],
+    "blocks": [],
+    "version": 1,
+    "elements": {},
+    "sections": {
+      "sec:showcase": {
+        "hidden": true
+      }
+    }
+  },
+  "checkout_hidden": {
+    "packs": [],
+    "plans": []
+  },
+  "upgrade_discounts": {
+    "pro:king": 50,
+    "essencial:pro": 50,
+    "essencial:king": 25
+  },
+  "first_purchase_discount_pct": 20,
+  "search_provider": "serper",
+  "card_provider": "stripe",
+  "lead_search": {
+    "targets": {
+      "pro": 50,
+      "king": 50,
+      "default": 5,
+      "essencial": 50
+    },
+    "smart_filter": true,
+    "expand_rounds": 2,
+    "pool_multiplier": 2,
+    "expand_radius_km": 25,
+    "fallback_site_ok": true
+  },
+  "landing_show_prices": true,
+  "social_max_attempts": 1,
+  "social_modo_teste": "1",
+  "social_prompt_v": "v3",
+  "social_brandkit_v": "v4",
+  "credit_packs": [
+    {
+      "id": "pack50",
+      "credits": 50,
+      "brlCents": 1897,
+      "intlCents": 1790
+    },
+    {
+      "id": "pack150",
+      "credits": 150,
+      "brlCents": 2597,
+      "intlCents": 2590
+    },
+    {
+      "id": "pack250",
+      "credits": 250,
+      "brlCents": 4997,
+      "intlCents": 3590
+    }
+  ]
+}

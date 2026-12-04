@@ -58,6 +58,9 @@ export interface IgMedia {
 const rec = (v: unknown): v is Record<string, unknown> => Boolean(v) && typeof v === "object";
 const str = (v: unknown, max = 600) => typeof v === "string" && v.trim() ? v.slice(0, max) : null;
 const num = (v: unknown) => typeof v === "number" && Number.isFinite(v) ? v : null;
+/** URL assinada do CDN do Instagram — expira em dias; nunca é um hit
+ * válido de cache (só URLs espelhadas no site-assets são permanentes). */
+const deadCdn = (v: unknown) => typeof v === "string" && /cdninstagram\.com|fbcdn\.net/.test(v);
 
 async function scFetch(path: string): Promise<Record<string, unknown> | null> {
   const keys = [await getSecret("SCRAPECREATORS_API_KEY"), await getSecret("SCRAPECREATORS_API_KEY_2")]
@@ -88,7 +91,10 @@ export async function igProfile(handle: string): Promise<IgProfile | null> {
       .eq("handle", h).maybeSingle();
     hit = r.data;
   } catch { /* cache miss */ }
-  if (hit?.perfil && Date.now() - Date.parse(String(hit.perfil_at)) < CACHE_MS) {
+  // Cache só vale se a foto já é um espelho permanente — URL de CDN viva
+  // hoje morre amanhã; tratar como expirada força re-coleta + espelho.
+  if (hit?.perfil && Date.now() - Date.parse(String(hit.perfil_at)) < CACHE_MS
+      && !deadCdn((hit.perfil as IgProfile).foto)) {
     return hit.perfil as IgProfile;
   }
   const d = await scFetch(`/v1/instagram/profile?handle=${encodeURIComponent(h)}`);
@@ -124,7 +130,8 @@ export async function igMedia(handle: string): Promise<IgMedia | null> {
       .eq("handle", h).maybeSingle();
     hit = r.data;
   } catch { /* cache miss */ }
-  if (hit?.media && Date.now() - Date.parse(String(hit.media_at)) < CACHE_MS) {
+  if (hit?.media && Date.now() - Date.parse(String(hit.media_at)) < CACHE_MS
+      && !(hit.media as IgMedia).images?.some(deadCdn)) {
     return hit.media as IgMedia;
   }
   const d = await scFetch(`/v1/instagram/user/posts?handle=${encodeURIComponent(h)}`);

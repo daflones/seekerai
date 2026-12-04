@@ -3,7 +3,7 @@ import sharp from "sharp";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { chatText, visionDescribe } from "./ai";
 import { genArtImage } from "./artgen";
-import { resolveEvalConfig, runGenArt } from "./pipeline";
+import { resolveEvalConfig, runGenArt, wsSettingLocal } from "./pipeline";
 
 vi.mock("./ai", async (load) => ({
   ...await load<typeof import("./ai")>(),
@@ -114,5 +114,18 @@ describe("resolveEvalConfig — controle independente (§2)", () => {
     const c = resolveEvalConfig({ maxRefines: 1, reEval: "nao" });
     expect(c.maxRefines).toBe(1);
     expect(c.reEval).toBe(false);
+  });
+});
+
+describe("wsSettingLocal — settings com escopo de workspace", () => {
+  it("lê preferencias.settings quando presente", () => {
+    const ws = { preferencias: { settings: { social_prompt_v: "v4" } } };
+    expect(wsSettingLocal(ws, "social_prompt_v")).toBe("v4");
+  });
+  it("undefined sem override → cai no app_settings", () => {
+    const ws = { preferencias: { usar_logo: true } };
+    expect(wsSettingLocal(ws, "social_prompt_v")).toBeUndefined();
+    expect(wsSettingLocal(null, "social_prompt_v")).toBeUndefined();
+    expect(wsSettingLocal({ preferencias: { settings: "x" } }, "k")).toBeUndefined();
   });
 });
