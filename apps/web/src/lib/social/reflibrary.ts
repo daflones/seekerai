@@ -63,12 +63,9 @@ export interface DesignSelection {
   evitarDigest: string;        // anti-exemplos aprovados (texto)
 }
 
-type Admin = { from(t: string): any };
+type Admin = Pick<import("@supabase/supabase-js").SupabaseClient, "from">;
 
-const ROW = "id,nome,arquivo,polaridade,status,nichos,linguagem,personalidade," +
-  "tipo_conteudo,formato,composicao,densidade_texto,tipografia,fotografia," +
-  "elementos,intensidade_grafica,cromatica,humanizacao,cta,pontos_fortes," +
-  "principios,evitar,uso_count,ultimo_uso,nota_interna";
+const ROW = "id,nome,arquivo,polaridade,status,nichos,linguagem,personalidade,tipo_conteudo,formato,composicao,densidade_texto,tipografia,fotografia,elementos,intensidade_grafica,cromatica,humanizacao,cta,pontos_fortes,principios,evitar,uso_count,ultimo_uso,nota_interna" as const;
 
 function toRef(r: Record<string, unknown>): DesignRef {
   return {

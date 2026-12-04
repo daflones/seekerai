@@ -1,46 +1,39 @@
 "use client";
 
+import * as Dialog from "@radix-ui/react-dialog";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Sparkles, X } from "lucide-react";
 import { getMessages } from "@/lib/i18n/messages";
+import { getBillingUiMessages } from "@/lib/i18n/billing-ui-messages";
 import type { Locale } from "@/lib/i18n/shared";
 import { SearchPaywall } from "./search-paywall";
 
-// Modal de upgrade/créditos — o mesmo painel da busca (título + 3 passos
-// + planos e pacotes enfileirados com Cartão/PIX no próprio card). Abre
-// quando qualquer ação falha por saldo: buscar de novo, gerar site,
-// mensagem, imagem ou post. Pagou (PIX confirmado ou volta do checkout
-// hospedado) → onPaid fecha e o chamador decide o que reexecutar.
 export function UpgradeModal({ loc, title, sub, initialOpen = null, onClose, onPaid, beforeCheckout }: {
   loc: Locale;
-  /** Título/sub do topo — padrão é a copy da busca ("falta o plano"). */
   title?: string;
   sub?: string;
-  /** Card que já abre expandido — "plan:pro" quando veio da landing. */
   initialOpen?: string | null;
   onClose: () => void;
   onPaid: () => void;
-  /** Roda antes de ir pro checkout hospedado — ex.: salvar a busca
-      pendente pra retomar ao voltar do Stripe. */
   beforeCheckout?: () => void;
 }) {
+  const router = useRouter();
   const ts = getMessages(loc.lang).seek;
-  return <div className="pix-overlay" role="dialog" aria-modal="true" aria-label={ts.tutT}
-    onClick={onClose}>
-    <section className="pix-panel pix-modal seek-upgrade" onClick={(e) => e.stopPropagation()}>
-      <button type="button" className="pix-close" aria-label={ts.tutClose} onClick={onClose}>×</button>
-      <div className="seek-tut seek-tut-offer">
-        <p className="seek-tut-title">{title ?? ts.upT}</p>
-        <p className="seek-tut-sub">{sub ?? ts.upS}</p>
-        <p className="seek-tut-steps">{ts.tutT}</p>
-        <ol>
-          <li><span className="seek-tut-num">1</span><span>{ts.tutS1}</span></li>
-          <li><span className="seek-tut-num">2</span><span>{ts.tutS2}</span></li>
-          <li><span className="seek-tut-num">3</span><span>{ts.tutS3}</span></li>
-        </ol>
-        <SearchPaywall loc={loc} t={{ payHow: ts.payHow, buyNow: ts.buyNow }}
-          initialOpen={initialOpen}
-          beforeCheckout={() => beforeCheckout?.()}
-          onPaid={() => { onClose(); onPaid(); }} />
-      </div>
-    </section>
-  </div>;
+  const b = getBillingUiMessages(loc.lang);
+  return <Dialog.Root open onOpenChange={open => { if (!open) onClose(); }}>
+    <Dialog.Portal>
+      <Dialog.Overlay className="billing-overlay" />
+      <Dialog.Content className="billing-dialog">
+        <header className="billing-dialog-header">
+          <span className="billing-symbol" aria-hidden="true"><Sparkles size={23} /></span>
+          <div><span className="billing-eyebrow">{b.offerReady}</span><Dialog.Title>{title ?? b.modalTitle}</Dialog.Title><Dialog.Description>{sub ?? b.modalBody}</Dialog.Description></div>
+          <Dialog.Close className="billing-close" aria-label={ts.tutClose}><X size={20} /></Dialog.Close>
+        </header>
+        <SearchPaywall loc={loc} t={{ payHow: ts.payHow, buyNow: ts.buyNow }} initialOpen={initialOpen}
+          beforeCheckout={() => beforeCheckout?.()} onPaid={() => { onClose(); router.refresh(); onPaid(); }} />
+        <footer className="billing-dialog-footer"><Link href="/app/planos">{b.learnMore}</Link></footer>
+      </Dialog.Content>
+    </Dialog.Portal>
+  </Dialog.Root>;
 }

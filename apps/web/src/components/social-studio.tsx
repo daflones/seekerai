@@ -984,7 +984,7 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
             </div>
 
             {runningBar}
-            {error === "__credits" && <OutOfCredits lang={lang} trial={trial} expired={trial && !dailyActive} />}
+            {error === "__credits" && <OutOfCredits onPaid={() => setError("")} loc={loc} lang={lang} trial={trial} expired={trial && !dailyActive} />}
             {error && error !== "__credits" && <p className="form-error">{error}</p>}
 
             {/* ── VISÃO GERAL ── */}
@@ -2488,7 +2488,7 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
 
       {paywallOpen && <UpgradeModal loc={loc}
         onClose={() => setPaywallOpen(false)}
-        onPaid={() => setPaywallOpen(false)} />}
+        onPaid={() => { setError(""); setPaywallOpen(false); }} />}
     </div>
   );
 }

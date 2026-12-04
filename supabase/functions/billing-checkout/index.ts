@@ -1,7 +1,8 @@
 // Cria cobrança de assinatura (cartão ou PIX via Stripe Checkout).
 // PIX padrão = Stripe: planos usam Pix Automático (mandato autorizado no
 // app do banco → renovação automática); packs/domínios são PIX avulso.
-// MercosulPay continua como fallback configurável (pix_provider).
+// Créditos e planos por PIX usam exclusivamente Stripe Checkout.
+// Domínios preservam o provedor configurável (pix_provider).
 // Requer JWT do usuário. O plano precisa estar ativo (admin ativa o billing).
 // Secrets do provedor ficam no Supabase — nunca no servidor web.
 
@@ -593,7 +594,7 @@ Deno.serve(async (req) => {
       const { error } = await db.from("payments").insert({
         user_id: user.id,
         plan_id: null,
-        provider: method === "card" ? cardProvider : pixProvider,
+        provider: method === "card" ? cardProvider : "stripe",
         provider_ref: internalRef,
         method,
         amount_cents: currency === "brl" ? pack.amountCents : pack.intlCents,
@@ -645,35 +646,17 @@ Deno.serve(async (req) => {
           }
         }
       }
-      if (pixProvider === "stripe") {
-        try {
-          const customerId = await ensureStripeCustomer(db, user.id, user.email);
-          const session = await createStripePackSession(user.id, customerId, currency, pack, true);
-          await db.from("payments")
-            .update({ provider_ref: session.id })
-            .eq("provider", "stripe").eq("provider_ref", internalRef);
-          return json({ provider: "stripe", method, checkoutUrl: session.url });
-        } catch (stripeErr) {
-          // Pix ainda não habilitado na conta Stripe? MercosulPay segura o QR.
-          console.error("[checkout] stripe pix falhou — fallback mercosulpay:", stripeErr);
-          await db.from("payments").update({
-            provider: "mercosulpay",
-            metadata: { kind: "credit_pack", credits: pack.credits, currency, ...fbMeta,
-              stripe_pix_error: stripeErr instanceof Error ? stripeErr.message : String(stripeErr) },
-          }).eq("provider", "stripe").eq("provider_ref", internalRef);
-        }
-      }
+      // One-off credit PIX is always hosted by Stripe. Do not silently
+      // switch the provider or expose a legacy copy/paste QR in the app.
       try {
-        const charge = await createMercosulPackPix(internalRef, pack, user.email ?? null);
-        return json({
-          provider: "mercosulpay", method, reference: internalRef,
-          qrCode: pickDeep(charge, ["qr_code", "qrCode", "emv", "pix_copy_paste"]),
-          qrCodeImage: pickDeep(charge, ["qr_code_image", "qrCodeBase64"]),
-          expiresAt: pickDeep(charge, ["expires_at", "expiration", "expiresAt"]),
-        });
+        const customerId = await ensureStripeCustomer(db, user.id, user.email);
+        const session = await createStripePackSession(user.id, customerId, currency, pack, true);
+        await db.from("payments").update({ provider_ref: session.id })
+          .eq("provider", "stripe").eq("provider_ref", internalRef);
+        return json({ provider: "stripe", method, checkoutUrl: session.url });
       } catch (err) {
         await db.from("payments").update({ status: "failed" })
-          .eq("provider", "mercosulpay").eq("provider_ref", internalRef);
+          .eq("provider", "stripe").eq("provider_ref", internalRef);
         throw err;
       }
     }
@@ -978,84 +961,46 @@ Deno.serve(async (req) => {
     // mandato no app do banco e o plano renova sozinho a cada ciclo (aviso
     // de pré-débito 3 dias antes, enviado pelo banco). checkout.session
     // chega "unpaid"; a confirmação real vem em async_payment_succeeded.
-    let planPixError: string | null = null;
-    if (pixProvider === "stripe") {
-      try {
-        const customerId = await ensureStripeCustomer(db, user.id, user.email);
-        // Toggle do checkout: recorrência ON (padrão) → assinatura com Pix
-        // Automático (mandato autorizado no banco, renova sozinho a cada
-        // ciclo); OFF → cobrança PIX única pelo período — renovar depois
-        // é um novo checkout. O desconto já vem embutido no amount.
-        const pixRecurring = body.recurring !== false;
-        const session = pixRecurring
-          ? await createStripeSession(
-              plan, user.id, customerId, "brl", amountCents, periodDef.months,
-              periodDef.label,
-              effPct > 0
-                ? await ensureStripeCoupon(effPct, upgradePct > 0 ? "upgrade" : "first-purchase")
-                : undefined,
-              true,
-            )
-          : await createStripePlanPayment(
-              plan, user.id, customerId, chargedCents, periodDef.months, periodDef.label,
-            );
-        const { error: pixErr } = await db.from("payments").insert({
-          user_id: user.id,
-          plan_id: plan.id,
-          provider: "stripe",
-          provider_ref: session.id,
-          method: "pix",
-          amount_cents: chargedCents,
-          currency: "brl",
-          status: "pending",
-          metadata: { currency: "brl", period, months: periodDef.months,
-            pix_automatico: pixRecurring, ...discMeta, ...changeMeta, ...fbMeta },
-        });
-        if (pixErr) throw httpError(500, `Falha ao registrar pagamento: ${pixErr.message}`);
-        return json({ provider: "stripe", method, checkoutUrl: session.url });
-      } catch (stripeErr) {
-        // Pix não habilitado na conta Stripe (ou API fora) → MercosulPay
-        // mantém a cobrança avulsa funcionando em vez de perder a venda.
-        console.error("[checkout] stripe pix falhou — fallback mercosulpay:", stripeErr);
-        planPixError = stripeErr instanceof Error ? stripeErr.message : String(stripeErr);
-      }
-    }
-
-    // PIX MercosulPay — cobrança avulsa por ciclo; provider_ref é a nossa
-    // referência interna, ecoada pelo webhook.
-    const internalRef = crypto.randomUUID();
-    const { error } = await db.from("payments").insert({
-      user_id: user.id,
-      plan_id: plan.id,
-      provider: "mercosulpay",
-      provider_ref: internalRef,
-      method: "pix",
-      amount_cents: chargedCents,
-      currency: "brl",
-      status: "pending",
-      metadata: { period, months: periodDef.months, ...discMeta, ...changeMeta, ...fbMeta,
-        ...(planPixError ? { stripe_pix_error: planPixError } : {}) },
-    });
-    if (error) throw httpError(500, `Falha ao registrar pagamento: ${error.message}`);
-
+    // Plans also stay on Stripe: a recurring mandate must never silently
+    // become a one-off payment with a different provider.
     try {
-      const charge = await createMercosulPix(
-        plan, internalRef, chargedCents, periodDef.label, user.email ?? null);
-      return json({
-        provider: "mercosulpay",
-        method,
-        reference: internalRef,
-        qrCode: pickDeep(charge, ["qr_code", "qrCode", "emv", "pix_copy_paste"]),
-        qrCodeImage: pickDeep(charge, ["qr_code_image", "qrCodeBase64"]),
-        expiresAt: pickDeep(charge, ["expires_at", "expiration", "expiresAt"]),
+      const customerId = await ensureStripeCustomer(db, user.id, user.email);
+      // Toggle do checkout: recorrência ON (padrão) → assinatura com Pix
+      // Automático (mandato autorizado no banco, renova sozinho a cada
+      // ciclo); OFF → cobrança PIX única pelo período — renovar depois
+      // é um novo checkout. O desconto já vem embutido no amount.
+      const pixRecurring = body.recurring !== false;
+      const session = pixRecurring
+        ? await createStripeSession(
+            plan, user.id, customerId, "brl", amountCents, periodDef.months,
+            periodDef.label,
+            effPct > 0
+              ? await ensureStripeCoupon(effPct, upgradePct > 0 ? "upgrade" : "first-purchase")
+              : undefined,
+            true,
+          )
+        : await createStripePlanPayment(
+            plan, user.id, customerId, chargedCents, periodDef.months, periodDef.label,
+          );
+      const { error: pixErr } = await db.from("payments").insert({
+        user_id: user.id,
+        plan_id: plan.id,
+        provider: "stripe",
+        provider_ref: session.id,
+        method: "pix",
+        amount_cents: chargedCents,
+        currency: "brl",
+        status: "pending",
+        metadata: { currency: "brl", period, months: periodDef.months,
+          pix_automatico: pixRecurring, ...discMeta, ...changeMeta, ...fbMeta },
       });
-    } catch (err) {
-      await db.from("payments")
-        .update({ status: "failed" })
-        .eq("provider", "mercosulpay")
-        .eq("provider_ref", internalRef);
-      throw err;
+      if (pixErr) throw httpError(500, `Falha ao registrar pagamento: ${pixErr.message}`);
+      return json({ provider: "stripe", method, checkoutUrl: session.url });
+    } catch (stripeErr) {
+      console.error("[checkout] stripe pix checkout falhou:", stripeErr);
+      throw stripeErr;
     }
+
   } catch (err) {
     return fail(err);
   }

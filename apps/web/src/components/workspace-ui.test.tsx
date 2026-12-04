@@ -5,7 +5,7 @@ import { getMessages } from "@/lib/i18n/messages";
 import { getWorkspaceMessages } from "@/lib/i18n/workspace-messages";
 import { WorkspaceShell } from "./workspace-shell";
 
-vi.mock("next/navigation", () => ({ usePathname: () => "/app/criar", useSearchParams: () => new URLSearchParams("tab=posts") }));
+vi.mock("next/navigation", () => ({ usePathname: () => "/app/criar", useSearchParams: () => new URLSearchParams("tab=social") }));
 
 describe("customer workspace presentation", () => {
   it("keeps every supported language translated", () => {
@@ -18,7 +18,7 @@ describe("customer workspace presentation", () => {
   });
   it("links the studio submenu to real existing tabs and selects the current tab", () => {
     const html = renderToStaticMarkup(<WorkspaceShell name="Eduardo" email="user@example.test" admin={false} credits={87} theme="dark" t={getMessages("pt").shell}><p>content</p></WorkspaceShell>);
-    expect(html.match(/<a\b[^>]*href="\/app\/criar\?tab=posts"[^>]*>/)?.[0]).toContain('aria-current="page"');
+    expect(html.match(/<a\b[^>]*href="\/app\/criar\?tab=social"[^>]*>/)?.[0]).toContain('aria-current="page"');
     expect(html).toContain('href="/app/criar?tab=creations"');
     expect(html).toContain('href="/app/planos#creditos"');
     expect(html).not.toContain('href="/admin"');

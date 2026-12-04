@@ -292,11 +292,11 @@ export function LeadsBoard({ initialLeads, serviceNames, serviceActions, costs, 
           {statusLabel(value)} ({counts[value]})</button> : null)}
     </div>
     {error && (isCreditsError(error)
-      ? <OutOfCredits lang={lang} trial={trial} expired={trial && !dailyActive} />
+      ? <OutOfCredits onPaid={() => setError("")} loc={loc} lang={lang} trial={trial} expired={trial && !dailyActive} />
       : <p role="alert" className="auth-error">{error}</p>)}
     {paywallOpen && <UpgradeModal loc={loc}
       onClose={() => setPaywallOpen(false)}
-      onPaid={() => setPaywallOpen(false)} />}
+      onPaid={() => { setError(""); setPaywallOpen(false); }} />}
     {visible.length === 0 && <p className="seek-empty">{t.noneHere}</p>}
 
     <div className="lead-grid">

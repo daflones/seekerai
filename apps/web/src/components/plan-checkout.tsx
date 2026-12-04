@@ -4,13 +4,14 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CalendarClock, CheckCircle2, ChevronDown, Copy, CreditCard, Loader2, QrCode, Zap } from "lucide-react";
+import { CalendarClock, CheckCircle2, ChevronDown, Copy, CreditCard, Loader2, QrCode, Zap, Coins, Crown, Layers3, Sparkles } from "lucide-react";
 import type { BillingStatus } from "./checkout-success";
 import { callAction } from "@/lib/app-client";
 import { metaCookies, trackMeta } from "@/lib/meta";
 import { CREDIT_PACKS, CUR_SYMBOL, formatMoney, formatMoneyNumber, planIntlCents, type CreditPack, type Locale } from "@/lib/i18n/shared";
 import { BILLING_PERIODS, periodDef, periodMonthlyCents, periodTotalCents, type BillingPeriod } from "@/lib/plans/periods";
 import { getMessages, type Messages } from "@/lib/i18n/messages";
+import { getBillingUiMessages } from "@/lib/i18n/billing-ui-messages";
 import { planText } from "@/lib/catalog-i18n";
 
 interface PlanItemContent {
@@ -60,6 +61,7 @@ export function PlanCheckout({ plans, allPlans, hasSubscription, currentPlanSlug
   packs?: CreditPack[];
 }) {
   const router = useRouter();
+  const b = getBillingUiMessages(locale.lang);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [pix, setPix] = useState<{ plan: string; pack?: CreditPack } & PixResult | null>(null);
@@ -191,6 +193,10 @@ export function PlanCheckout({ plans, allPlans, hasSubscription, currentPlanSlug
     });
     // Cartão e PIX Stripe usam a página hospedada (o QR do PIX aparece
     // lá); QR inline só no fallback MercosulPay.
+    if (method === "pix" && (res.data.provider !== "stripe" || !res.data.checkoutUrl)) {
+      setError(b.hostedError);
+      return;
+    }
     if (res.data.checkoutUrl) {
       window.location.href = res.data.checkoutUrl;
       return;
@@ -239,32 +245,33 @@ export function PlanCheckout({ plans, allPlans, hasSubscription, currentPlanSlug
     const off = (cents: number) => pct > 0 ? Math.max(100, Math.round(cents * (100 - pct) / 100)) : cents;
     return <article key={plan.slug} className={`plan-card-checkout${plan.featured ? " featured" : ""}`}>
       {flag && <span className="plan-flag">{flag}</span>}
-      <h3>{planText(plan.name, locale.lang)}</h3>
-      <p className="plan-price">
-        <span>{sym}</span>
+      <div className="billing-plan-name"><span className="billing-plan-icon" aria-hidden="true">{plan.slug === "king" ? <Crown size={21} /> : plan.featured ? <Sparkles size={21} /> : <Zap size={21} />}</span><h3>{planText(plan.name, locale.lang)}</h3></div>
+      <div className="plan-price billing-plan-price">
         {!isFree && pct > 0 && <s className="plan-price-was">{money(priceFor(plan))}</s>}
-        {isFree ? num(0) : num(off(priceFor(plan)))}
-        {!isFree && <small>{t.perMonth}</small>}
-      </p>
+        <p className="billing-price-main"><span>{sym}</span><strong>{isFree ? num(0) : num(off(priceFor(plan)))}</strong>{!isFree && <small>{t.perMonth}</small>}</p>
+      </div>
       {!isFree && pct > 0 && <span className="plan-off-tag">{pct}% {offLabel || t.firstBuy}</span>}
       {!isFree && def.months > 1 && (
         <p className="plan-billed-caption">
           {money(off(totalFor(plan)))} {period === "trimestral" ? t.billedTri : t.billedYear}
         </p>
       )}
+      {planCredits[plan.slug] > 0 && <div className="billing-plan-credits"><Zap size={15} aria-hidden="true" /><strong>{planCredits[plan.slug]}</strong> {b.monthlyCredits}</div>}
       {content.description && <p className="plan-tagline">{content.description}</p>}
       {content.features && <details className="plan-more" open
           ref={(el) => { moreRefs.current[plans.indexOf(plan)] = el; }}>
         <summary>{t.seeBenefits}<ChevronDown size={13} /></summary>
         <ul className="plan-features">
-          {content.features.filter((f) => f.visible).slice(0, 6).map((f) => <li key={f.id}>{f.text}</li>)}
+          {content.features.filter((f) => f.visible).map((f) => <li key={f.id}><CheckCircle2 size={15} aria-hidden="true" /><span>{f.text}</span></li>)}
         </ul>
       </details>}
       {isFree ? <p className="plan-current-note">{t.freeNote}</p> : planActions(plan)}
     </article>;
   }
 
-  return <>
+  return <div className="billing-checkout">
+    {(plans.length > 0 || current) && <section id="assinaturas" className="billing-subscriptions">
+    <div className="billing-section-heading"><span className="billing-section-icon" aria-hidden="true"><Layers3 size={21} /></span><div><h2>{b.plans}</h2><p>{b.plansHint}</p></div></div>
     {hasSubscription && current && <section className="plan-now">
       <div className="plan-now-info">
         <small>{t.yourPlan}</small>
@@ -319,11 +326,13 @@ export function PlanCheckout({ plans, allPlans, hasSubscription, currentPlanSlug
       </div>
     </>}
 
+    </section>}
+
     {packs.length > 0 && <section id="creditos" className={`pack-section${hasSubscription ? "" : " pack-section-nosub"}`}>
-      <h3 className="pack-section-title">{hasSubscription ? t.packTitle : t.packNoSubT}</h3>
-      <p className="pack-section-sub">{hasSubscription ? t.packSub : t.packNoSubP}</p>
+<div className="billing-section-heading"><span className="billing-section-icon" aria-hidden="true"><Coins size={21} /></span><div><h2>{b.packs}</h2><p>{b.packsHint}</p></div></div>
       <div className="pack-rows">
         {packs.map((pack) => <article key={pack.id} className="pack-row">
+          <span className="billing-pack-label">{b.oneOff}</span>
           <div className="pack-amount"><strong>+{pack.credits}</strong><small>{t.packCredits}</small></div>
           <div className="pack-price">
             <strong>{money(packCents(pack))}</strong>
@@ -399,11 +408,11 @@ export function PlanCheckout({ plans, allPlans, hasSubscription, currentPlanSlug
           <p className="seek-meta">
             {t.pixHint}
             {pix.expiresAt && ` ${t.pixValid} ${new Date(pix.expiresAt).toLocaleString()}.`}
-            {" "}{t.pixAuto}
+            {" "}{pix.pack ? b.packsHint : t.pixAuto}
           </p>
           <p className="pix-waiting"><Loader2 size={13} className="spin" /> {tc.paidChecking}</p>
         </>}
       </section>
     </div>}
-  </>;
+  </div>;
 }

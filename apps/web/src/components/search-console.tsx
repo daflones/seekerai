@@ -662,7 +662,7 @@ export function SearchConsole({
     </div>}
 
     {error && (isCreditsError(error)
-      ? <OutOfCredits lang={locale.lang} trial={!subscribed} expired={!subscribed && !dailyActive} />
+      ? <OutOfCredits onPaid={() => void doSearch()} beforeCheckout={() => writePendingSearch({ service, niche, city, refine })} loc={locale} lang={locale.lang} trial={!subscribed} expired={!subscribed && !dailyActive} />
       : <p role="alert" className="auth-error">{error}</p>)}
 
     {results === null && !busy && !error && <SearchEmptyState lang={lang} />}

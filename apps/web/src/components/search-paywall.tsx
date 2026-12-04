@@ -2,11 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import { ArrowUpRight, CheckCircle2, Copy, CreditCard, Loader2, QrCode, Zap } from "lucide-react";
+import { CheckCircle2, Copy, CreditCard, Loader2, QrCode, Zap } from "lucide-react";
 
 import { callAction } from "@/lib/app-client";
 import { metaCookies, trackMeta } from "@/lib/meta";
 import { formatMoney, type Currency, type Locale } from "@/lib/i18n/shared";
+import { getBillingUiMessages } from "@/lib/i18n/billing-ui-messages";
 import { getMessages } from "@/lib/i18n/messages";
 import type { BillingStatus } from "./checkout-success";
 
@@ -54,6 +55,8 @@ export function SearchPaywall({ loc, t, initialOpen = null, onPaid, beforeChecko
   onPaid: () => void;
   beforeCheckout: () => void;
 }) {
+  const [offerLoad, setOfferLoad] = useState<"loading" | "ready" | "error">("loading");
+  const [attempt, setAttempt] = useState(0);
   const [offers, setOffers] = useState<Offers | null>(null);
   const [open, setOpen] = useState<string | null>(initialOpen);
   const [busy, setBusy] = useState<string | null>(null);
@@ -68,6 +71,7 @@ export function SearchPaywall({ loc, t, initialOpen = null, onPaid, beforeChecko
 
   const lang = loc.lang;
   const tm = getMessages(lang);
+  const b = getBillingUiMessages(lang);
   const tp = tm.plansPage;
   const tc = tm.common;
   const isIntl = !loc.isBrazil;
@@ -75,12 +79,18 @@ export function SearchPaywall({ loc, t, initialOpen = null, onPaid, beforeChecko
 
   useEffect(() => {
     let stop = false;
+    setOfferLoad("loading");
     fetch("/api/plans-public", { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data: Offers | null) => { if (!stop && data?.plans?.length) setOffers(data); })
-      .catch(() => {});
+      .then(r => { if (!r.ok) throw new Error("offers"); return r.json(); })
+      .then((data: Offers) => {
+        if (stop) return;
+        if (!Array.isArray(data?.plans) || (data.packs !== undefined && !Array.isArray(data.packs))) throw new Error("offers");
+        setOffers(data);
+        setOfferLoad("ready");
+      })
+      .catch(() => { if (!stop) setOfferLoad("error"); });
     return () => { stop = true; };
-  }, []);
+  }, [attempt, lang]);
 
   // Polling da confirmação PIX — mesmo contrato do checkout de planos.
   useEffect(() => {
@@ -142,6 +152,10 @@ export function SearchPaywall({ loc, t, initialOpen = null, onPaid, beforeChecko
     // Cartão e PIX Stripe: o QR do PIX é exibido na página hospedada —
     // ao voltar pro /app a busca salva retoma sozinha. QR inline só no
     // fallback MercosulPay (pix_provider=mercosulpay).
+    if (method === "pix" && (res.data.provider !== "stripe" || !res.data.checkoutUrl)) {
+      setError(b.hostedError);
+      return;
+    }
     if (res.data.checkoutUrl) {
       window.location.href = res.data.checkoutUrl;
       return;
@@ -182,11 +196,19 @@ export function SearchPaywall({ loc, t, initialOpen = null, onPaid, beforeChecko
     </div>;
   }
 
-  if (!offers) return null;
+  if (offerLoad === "loading") return <p className="billing-loading" role="status"><Loader2 size={20} className="spin" />{b.loading}</p>;
+  if (offerLoad === "error" || !offers) return <div className="billing-load-error" role="alert"><p>{b.loadError}</p><button type="button" className="button button-glass button-small" onClick={() => setAttempt(value => value + 1)}>{b.retry}</button></div>;
   const packs = offers.packs ?? [];
+  const showPacks = (packs.length > 0 && (open === "credits" || open?.startsWith("pack:"))) || offers.plans.length === 0;
+  if (!packs.length && !offers.plans.length) return <p className="billing-loading" role="status">{b.empty}</p>;
 
-  return <>
-    <div className="upsell-plans">
+  return <div className="billing-offers">
+    <div className="billing-offer-switch" role="group" aria-label={b.offerReady}>
+      {offers.plans.length > 0 && <button type="button" aria-pressed={!showPacks} onClick={() => setOpen("plans")}>{b.plans}</button>}
+      {packs.length > 0 && <button type="button" aria-pressed={Boolean(showPacks)} onClick={() => setOpen("credits")}>{b.packs}</button>}
+    </div>
+    <p className="billing-offer-hint">{showPacks ? b.packsHint : b.plansHint}</p>
+    {!showPacks && <div className="upsell-plans">
       {offers.plans.map((p) => {
         const key = `plan:${p.slug}`;
         const isOpen = open === key;
@@ -200,16 +222,15 @@ export function SearchPaywall({ loc, t, initialOpen = null, onPaid, beforeChecko
               {money(p.priceCents)}<small>{tp.perMonth}</small>
             </span>
             {offers.discountPct > 0 && <em className="upsell-off">{offers.discountPct}% {tp.firstBuy}</em>}
-            <em className="upsell-cta">{p.cta} <ArrowUpRight size={12} /></em>
+            <em className="upsell-cta">{p.cta} {isOpen && <CheckCircle2 size={15} />}</em>
           </button>
-          {isOpen && methods(p.slug, "plan")}
+
         </div>;
       })}
-    </div>
+    </div>}
+    {!showPacks && (() => { const selected = offers.plans.find(plan => open === `plan:${plan.slug}`); return selected ? <section className="billing-selected-payment"><h3>{selected.name} <span>{money(selected.priceCents)}{tp.perMonth}</span></h3>{methods(selected.slug, "plan")}</section> : null; })()}
 
-    {packs.length > 0 && <section className="seek-packs">
-      <p className="seek-tut-steps">{tp.packNoSubT}</p>
-      <p className="seek-tut-sub seek-packs-sub">{tp.packNoSubP}</p>
+    {showPacks && packs.length > 0 && <section className="seek-packs">
       <div className="upsell-plans">
         {packs.map((pk) => {
           const key = `pack:${pk.id}`;
@@ -222,12 +243,13 @@ export function SearchPaywall({ loc, t, initialOpen = null, onPaid, beforeChecko
                 {money(pk.priceCents)}
                 <small>· {money(Math.round(pk.priceCents / pk.credits))}{tp.perCredit}</small>
               </span>
-              <em className="upsell-cta">{t.buyNow} <ArrowUpRight size={12} /></em>
+              <em className="upsell-cta">{t.buyNow} {isOpen && <CheckCircle2 size={15} />}</em>
             </button>
-            {isOpen && methods(pk.id, "pack", pk.credits)}
+
           </div>;
         })}
       </div>
+      {(() => { const selected = packs.find(pack => open === `pack:${pack.id}`); return selected ? <section className="billing-selected-payment"><h3>+{selected.credits} {tp.packCredits} <span>{money(selected.priceCents)}</span></h3>{methods(selected.id, "pack", selected.credits)}</section> : null; })()}
     </section>}
 
     {error && <p role="alert" className="auth-error">{error}</p>}
@@ -260,11 +282,11 @@ export function SearchPaywall({ loc, t, initialOpen = null, onPaid, beforeChecko
           <p className="seek-meta">
             {tp.pixHint}
             {pix.expiresAt && ` ${tp.pixValid} ${new Date(pix.expiresAt).toLocaleString()}.`}
-            {" "}{tp.pixAuto}
+            {" "}{pix.kind === "pack" ? b.packsHint : tp.pixAuto}
           </p>
           <p className="pix-waiting"><Loader2 size={13} className="spin" /> {tc.paidChecking}</p>
         </>}
       </section>
     </div>}
-  </>;
+  </div>;
 }

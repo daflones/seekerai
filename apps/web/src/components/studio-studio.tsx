@@ -416,11 +416,11 @@ export function StudioStudio({ t, lang = "pt", loc, trial = false, dailyActive =
       {uploading && <p className="st-note"><Loader2 size={13} className="spin" /> {t.uploading}</p>}
       {running && <GenActivity events={live?.eventos ?? []} running lang={lang} />}
       {error && (isCreditsError(error)
-        ? <OutOfCredits lang={lang} trial={trial} expired={trial && !dailyActive} />
+        ? <OutOfCredits onPaid={() => setError("")} loc={loc} lang={lang} trial={trial} expired={trial && !dailyActive} />
         : <p className="auth-error" role="alert">{error}</p>)}
       {paywallOpen && <UpgradeModal loc={loc}
         onClose={() => setPaywallOpen(false)}
-        onPaid={() => setPaywallOpen(false)} />}
+        onPaid={() => { setError(""); setPaywallOpen(false); }} />}
     </div>
 
     {/* Resultado: toolbar + moldura de dispositivo */}

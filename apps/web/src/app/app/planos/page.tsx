@@ -5,6 +5,7 @@ import { publicPlanCards } from "@/lib/plans/server";
 import { cardContentSchema, parseCardI18n, parseIntlPrices, planSlug, type PlanCard } from "@/lib/plans/model";
 import { defaultCardContent } from "@/lib/plans/preview";
 import { CREDIT_PACKS, parseCreditPacks } from "@/lib/i18n/shared";
+import { BillingPageHeading } from "@/components/billing-page-heading";
 import { PlanCheckout } from "@/components/plan-checkout";
 import { PayFailBanner } from "@/components/pay-fail-banner";
 import { lastDeclineDetail } from "@/lib/payments/decline";
@@ -23,7 +24,7 @@ export default async function PlanosPage({ searchParams }: { searchParams: Promi
   const decline = params.checkout === "cancelado"
     ? await lastDeclineDetail(supabase, user.id) : null;
   const admin = createSupabaseAdminClient();
-  const [{ plans }, { data: subscriptions }, { data: discRow }, { data: prevPaid }, { data: planRows }, { data: packsRow }, { data: hiddenRow }, { data: upgRow }] = await Promise.all([
+  const [{ plans }, { data: subscriptions }, { data: discRow }, { data: prevPaid }, { data: planRows }, { data: packsRow }, { data: hiddenRow }, { data: upgRow }, { data: wallet }] = await Promise.all([
     publicPlanCards(),
     supabase.from("subscriptions").select("id,status,plan_id,billing_months,current_period_end,plans:plan_id(slug)")
       .eq("user_id", user.id).in("status", ["pending", "active", "past_due"]).limit(1),
@@ -33,6 +34,7 @@ export default async function PlanosPage({ searchParams }: { searchParams: Promi
     admin.from("app_settings").select("value").eq("key", "credit_packs").maybeSingle(),
     admin.from("app_settings").select("value").eq("key", "checkout_hidden").maybeSingle(),
     admin.from("app_settings").select("value").eq("key", "upgrade_discounts").maybeSingle(),
+    supabase.from("credit_wallets").select("saldo").eq("user_id", user.id).maybeSingle(),
   ]);
   const allPacks = parseCreditPacks(packsRow?.value).length
     ? parseCreditPacks(packsRow?.value)
@@ -75,16 +77,14 @@ export default async function PlanosPage({ searchParams }: { searchParams: Promi
   // Desconto de upgrade por transição "de:para" → % (configurável no admin).
   const upgradeDisc = (upgRow?.value ?? {}) as Record<string, number>;
 
-  return <>
+  return <div className="billing-page">
     {params.checkout === "cancelado" && <PayFailBanner detail={decline} t={tDash} />}
-    <span className="eyebrow">{t.eyebrow}</span>
-    <h1>{t.title}<span className="gradient-text">.</span></h1>
-    <p className="private-intro">{loc.isBrazil ? t.intro : t.introIntl}</p>
-    {visiblePlans.length === 0 && !(subscriptions ?? []).length
+    <BillingPageHeading lang={loc.lang} balance={wallet?.saldo ?? null} />
+    {visiblePlans.length === 0 && packs.length === 0 && !(subscriptions ?? []).length
       ? <p className="private-intro">{t.empty}</p>
       : <PlanCheckout plans={visiblePlans} allPlans={lookupPlans} hasSubscription={(subscriptions ?? []).length > 0}
           currentPlanSlug={currentPlanSlug} discountPct={discountPct} locale={loc} t={t}
           subEnd={sub?.current_period_end ?? null} subMonths={sub?.billing_months ?? 1}
           planCredits={planCredits} packs={packs} upgradeDisc={upgradeDisc} />}
-  </>;
+  </div>;
 }

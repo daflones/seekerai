@@ -615,11 +615,11 @@ export function LeadWorkspace({ lead: initialLead, outputs: initialOutputs, serv
     </header>
 
     {error && (isCreditsError(error)
-      ? <OutOfCredits lang={lang} trial={trial} expired={trial && !dailyActive} />
+      ? <OutOfCredits onPaid={() => setError("")} loc={loc} lang={lang} trial={trial} expired={trial && !dailyActive} />
       : <p role="alert" className="auth-error">{error}</p>)}
     {paywallOpen && <UpgradeModal loc={loc}
       onClose={() => setPaywallOpen(false)}
-      onPaid={() => router.refresh()} />}
+      onPaid={() => { setError(""); router.refresh(); }} />}
     {notice && <p role="status" className="notice-ok"><Sparkles size={14} />{notice}</p>}
     {siteActivity && <GenActivity events={siteActivity.eventos} running lang={lang} />}
 
@@ -769,7 +769,7 @@ export function LeadWorkspace({ lead: initialLead, outputs: initialOutputs, serv
             </div>}
         </li>
 
-        {canImage && <li className={`lead-step ${!latestReply ? "is-locked" : latestImage ? "is-done" : "is-active"}`}>
+        {canImage && <li hidden data-support-image-step className={`lead-step ${!latestReply ? "is-locked" : latestImage ? "is-done" : "is-active"}`}>
           <div className="lead-step-head">
             <span className="lead-step-num">
               {!latestReply ? <Lock size={12} /> : latestImage ? <Check size={13} /> : canSite ? 3 : 2}

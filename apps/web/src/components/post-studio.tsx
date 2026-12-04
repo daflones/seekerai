@@ -234,10 +234,10 @@ export function PostStudio({ t, lt, lang, loc, trial = false, dailyActive = true
         <button className="button button-primary" disabled={!canGenerate} onClick={() => void generate()}>
           {busy ? <><Loader2 size={15} className="spin" /> {t.postGenning}</> : <><Sparkles size={15} /> {t.postGen} · {t.postCost}</>}
         </button>
-        {error === "__credits" ? <OutOfCredits lang={lang} trial={trial} expired={trial && !dailyActive} /> : error && <p className="form-error">{error}</p>}
+        {error === "__credits" ? <OutOfCredits onPaid={() => setError("")} loc={loc} lang={lang} trial={trial} expired={trial && !dailyActive} /> : error && <p className="form-error">{error}</p>}
         {paywallOpen && <UpgradeModal loc={loc}
           onClose={() => setPaywallOpen(false)}
-          onPaid={() => setPaywallOpen(false)} />}
+          onPaid={() => { setError(""); setPaywallOpen(false); }} />}
       </div>
 
       {/* Editor + resultado */}
