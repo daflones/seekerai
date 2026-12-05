@@ -8,7 +8,7 @@ import { chatText, getSecret, parseJson, visionDescribe } from "@/lib/social/ai"
 import { editArtImage, genArtImage, layerProvidersStatus, parseReviewV3, reviewPromptV3, type ArtMode } from "@/lib/social/artgen";
 import { runArtLab, runUcfGenerate, runUcfPreview, uploadDataUrl } from "@/lib/social/pipeline";
 import { findUcfSnapshot, markUcfSnapshotConsumed, type UcfPreviewEntry } from "@/lib/social/ucf-engine";
-import { igHandle, igMedia } from "@/lib/social/instagram";
+import { igHandle } from "@/lib/social/instagram";
 import { loadDesignLibrary } from "@/lib/social/reflibrary";
 
 // Painel "Social Studio — Inteligência Artificial": configurações do motor
@@ -24,7 +24,7 @@ const SETTING_KEYS = [
   "social_modelo_edicao", "social_ad_prompt_extra", "social_negative_prompt",
   "social_review_prompt_extra", "social_lab_max_usd",
   "social_layer_provider", "social_reflib", "social_reflib_max", "social_design_refs",
-  "social_ucf_accounts",
+  "social_ucf_enabled",
 ] as const;
 
 const KNOWN_IMG_MODELS = [
@@ -130,7 +130,7 @@ const postSchema = z.discriminatedUnion("acao", [
   }),
   z.object({ acao: z.literal("posts"), workspaceId: z.string().uuid() }),
   // Motor de produção por espaço (preferencias.settings.social_engine) —
-  // autorização do UCF é por lead; exige conta em social_ucf_accounts.
+  // override explícito respeitado para qualquer conta (UCF é o padrão).
   z.object({
     acao: z.literal("ws_engine"),
     workspaceId: z.string().uuid(),
@@ -228,7 +228,7 @@ export async function GET() {
     modelos: KNOWN_IMG_MODELS,
     workspaces: (wsRows.data ?? []).map((w: Record<string, unknown>) => ({
       id: w.id, nome: w.nome, status: w.status, user_id: w.user_id,
-      engine: ((w.preferencias as Record<string, unknown> | null)?.settings as Record<string, unknown> | undefined)?.social_engine ?? "v4",
+      engine: ((w.preferencias as Record<string, unknown> | null)?.settings as Record<string, unknown> | undefined)?.social_engine ?? "ucf",
     })),
     lab_runs: Array.isArray(labRuns) ? labRuns : [],
   }, { headers: { "Cache-Control": "no-store" } });
@@ -385,11 +385,10 @@ export async function POST(request: NextRequest) {
 
   if (body.acao === "ws_engine") {
     // Motor de produção por espaço — merge em preferencias.settings.
-    // "ucf" só tem efeito quando o dono do espaço está autorizado em
-    // social_ucf_accounts (verificada no pipeline); demais contas caem
-    // para V4 mesmo com o flag marcado.
+    // Override explícito respeitado para qualquer conta (sem allowlist);
+    // UCF só cai para V4 se o kill-switch global social_ucf_enabled = "0".
     const { data: cur } = await admin.from("social_workspaces")
-      .select("preferencias,user_id").eq("id", body.workspaceId).maybeSingle();
+      .select("preferencias").eq("id", body.workspaceId).maybeSingle();
     if (!cur) return NextResponse.json({ error: "Espaço não encontrado." }, { status: 404 });
     const prefs = (cur.preferencias ?? {}) as Record<string, unknown>;
     const settings = ((prefs.settings ?? {}) as Record<string, unknown>);
@@ -397,14 +396,13 @@ export async function POST(request: NextRequest) {
       preferencias: { ...prefs, settings: { ...settings, social_engine: body.engine } },
     }).eq("id", body.workspaceId);
     if (upErr) return NextResponse.json({ error: "Falha ao gravar o motor." }, { status: 500 });
-    const contas = String(await settingGet(admin, "social_ucf_accounts") ?? "");
-    const autorizada = body.engine !== "ucf" || contas.split(/[,\s]+/)
-      .map((x) => x.trim()).filter(Boolean).includes(String(cur.user_id));
+    const ucfOff = body.engine === "ucf"
+      && String(await settingGet(admin, "social_ucf_enabled") ?? "1") === "0";
     return NextResponse.json({
-      message: autorizada
-        ? `Motor de produção definido: ${body.engine}.`
-        : `Motor definido como ucf, MAS o dono deste espaço não está em social_ucf_accounts — em produção o engine continuará V4.`,
-      engine: autorizada ? body.engine : "v4",
+      message: ucfOff
+        ? "Motor definido como ucf, MAS o UCF está desligado globalmente (social_ucf_enabled=0) — em produção o engine continuará V4."
+        : `Motor de produção definido: ${body.engine}.`,
+      engine: ucfOff ? "v4" : body.engine,
     }, { headers: { "Cache-Control": "no-store" } });
   }
 

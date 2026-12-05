@@ -77,16 +77,15 @@ async function cfgGet<T>(ws: unknown, key: string, def: T): Promise<T> {
   return v !== undefined ? (v as T) : getSetting(key, def);
 }
 
-/** UCF em produção é exclusivo de contas autorizadas: o flag por
- * workspace (preferencias.settings.social_engine = "ucf") só é honrado
- * quando o dono do espaço consta em app_settings.social_ucf_accounts
- * (CSV de user_ids). Fora da lista, o engine cai para "v4" — outros
- * clientes nunca recebem o UCF, mesmo editando preferencias. */
-export function ucfEnginePermitido(engine: string, contasAutorizadas: string, userId: string): string {
-  if (engine !== "ucf") return engine;
-  const ok = contasAutorizadas.split(/[,\s]+/).map((x) => x.trim())
-    .filter(Boolean).includes(userId);
-  return ok ? "ucf" : "v4";
+/** Motor de geração em produção. UCF é o motor padrão (ausente ou
+ * desconhecido → "ucf"); o override por workspace
+ * (preferencias.settings.social_engine = "v4"|"intent") é respeitado
+ * para qualquer conta — sem allowlist. app_settings.social_ucf_enabled
+ * = "0" é o kill-switch global: toda resolução "ucf" cai para "v4"
+ * (rollback emergencial sem perder a escolha explícita do espaço). */
+export function resolveEngine(cfg: string, ucfEnabled: boolean): string {
+  const e = cfg === "v4" || cfg === "intent" ? cfg : "ucf";
+  return e === "ucf" && !ucfEnabled ? "v4" : e;
 }
 
 async function jobDone(admin: Admin, jobId: string, result: unknown, modelo?: string) {
@@ -138,12 +137,21 @@ async function finishJob(
   }
 }
 
-async function jobError(admin: Admin, jobId: string, erro: string, diag?: unknown) {
+async function jobError(admin: Admin, jobId: string, e: unknown, fallback = "Falha no processamento.") {
   // Diagnóstico da falha vai em `result` (jsonb): versões avaliadas, notas,
-  // críticas e trilha de modelos — jobs que falham ficam auditáveis.
+  // críticas, trilha de modelos e o STACK — a mensagem sozinha não identifica
+  // o frame (ex.: "Maximum call stack size exceeded" sem stack é cego).
+  const err = e instanceof Error ? e : null;
+  const diag = (e as { diag?: unknown } | null)?.diag;
+  const falha = {
+    ...(err?.stack ? { stack: err.stack.slice(0, 2000) } : {}),
+    ...(diag && typeof diag === "object" ? diag as Record<string, unknown>
+      : diag != null ? { detalhe: diag } : {}),
+  };
   const { data } = await admin.from("social_jobs").update({
-    status: "error", erro: erro.slice(0, 800), updated_at: new Date().toISOString(),
-    ...(diag ? { result: { falha: diag } } : {}),
+    status: "error", erro: (err?.message ?? fallback).slice(0, 800),
+    updated_at: new Date().toISOString(),
+    ...(Object.keys(falha).length ? { result: { falha } } : {}),
   }).eq("id", jobId).eq("status", "running").select("user_id,input").maybeSingle();
   await finishJob(admin, data, "refunded");
 }
@@ -497,7 +505,7 @@ export async function runAnalyzeJob(jobId: string): Promise<void> {
     if (error || !diag) throw new Error("Falha ao salvar o diagnóstico.");
     await jobDone(admin, jobId, { diagnosticId: diag.id, fontes, confianca }, res!.modelo);
   } catch (e) {
-    await jobError(admin, jobId, e instanceof Error ? e.message : "Falha na análise.");
+    await jobError(admin, jobId, e, "Falha na análise.");
   }
 }
 
@@ -655,7 +663,7 @@ export async function runBrandKitJob(jobId: string): Promise<void> {
     if (error || !row) throw new Error("Falha ao salvar o Brand Kit.");
     await jobDone(admin, jobId, { brandKitId: row.id, versao: row.versao }, res!.modelo);
   } catch (e) {
-    await jobError(admin, jobId, e instanceof Error ? e.message : "Falha ao gerar a identidade.");
+    await jobError(admin, jobId, e, "Falha ao gerar a identidade.");
   }
 }
 
@@ -713,7 +721,7 @@ export async function runTypoJob(jobId: string): Promise<void> {
     if (error) throw new Error("Falha ao salvar as alternativas.");
     await jobDone(admin, jobId, { kitId: row.id }, res!.modelo);
   } catch (e) {
-    await jobError(admin, jobId, e instanceof Error ? e.message : "Falha ao gerar alternativas.");
+    await jobError(admin, jobId, e, "Falha ao gerar alternativas.");
   }
 }
 
@@ -803,7 +811,7 @@ export async function runColorJob(jobId: string): Promise<void> {
     if (error) throw new Error("Falha ao salvar as alternativas.");
     await jobDone(admin, jobId, { kitId: row.id }, res!.modelo);
   } catch (e) {
-    await jobError(admin, jobId, e instanceof Error ? e.message : "Falha ao gerar alternativas cromáticas.");
+    await jobError(admin, jobId, e, "Falha ao gerar alternativas cromáticas.");
   }
 }
 
@@ -2561,7 +2569,7 @@ export async function runArtLab(params: {
     })
     : (refImages ?? []).map((u, i) => `REF${i + 1}: fotografia da marca — usar como referência de produto/estilo`);
   if (labDesignSel?.urls.length) {
-    labDesignSel.urls.forEach((u: string, i: number) => {
+    labDesignSel.urls.forEach((u: string) => {
       const idx = refUrls.indexOf(u);
       if (idx >= 0) refDescs[idx] = `REF${idx + 1}: guia artístico de design — emule o nível de acabamento, nunca copie sujeitos/textos/layouts`;
     });
@@ -3050,10 +3058,9 @@ export async function runPostsJob(jobId: string): Promise<void> {
     // Creative Intent Engine (experimental, por workspace): quando
     // ativa e o post é de 1 slide no modo gen, a inteligência produz
     // prompt+legenda numa chamada — sem copywriter/AD/brief da V4.
-    const engineV4Cfg = ucfEnginePermitido(
-      s(await cfgGet(ws, "social_engine", "v4"), 12) || "v4",
-      String(await getSetting("social_ucf_accounts", "")),
-      ws.user_id,
+    const engineV4Cfg = resolveEngine(
+      s(await cfgGet(ws, "social_engine", ""), 12),
+      String(await getSetting("social_ucf_enabled", "1")) !== "0",
     );
     const refEntries = await prepareRefs(admin, input.refs, String(job.user_id), `j${jobId.slice(0, 6)}`, maxRefs, modo === "layers");
     for (const e of refEntries) {
@@ -3439,8 +3446,7 @@ export async function runPostsJob(jobId: string): Promise<void> {
     await report(admin, jobId, 98, "Finalizando");
     await jobDone(admin, jobId, { postIds }, modeloTrail.join(", "));
   } catch (e) {
-    await jobError(admin, jobId, e instanceof Error ? e.message : "Falha na geração.",
-      (e as { diag?: unknown }).diag);
+    await jobError(admin, jobId, e, "Falha na geração.");
   }
 }
 
@@ -3854,7 +3860,7 @@ export async function runPlanJob(jobId: string): Promise<void> {
     await admin.from("social_plan_items").insert(rows);
     await jobDone(admin, jobId, { planId: plan.id, items: rows.length }, res?.modelo);
   } catch (e) {
-    await jobError(admin, jobId, e instanceof Error ? e.message : "Falha no planejamento.");
+    await jobError(admin, jobId, e, "Falha no planejamento.");
   }
 }
 

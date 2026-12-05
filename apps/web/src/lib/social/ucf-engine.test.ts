@@ -3,7 +3,7 @@ import {
   buildUniversalCreativePrompt, findUcfSnapshot, markUcfSnapshotConsumed,
   parseUcfResponse, ucfBenchmarkCreative, ucfPaletteIdentity,
   ucfPlannerUserPrompt, ucfRefRoleLine, ucfSnapshotDrift, ucfTechBlock,
-  ucfTypoIdentity, validateUcfPlan, type UcfCreative, type UcfPreviewEntry,
+  ucfTypoIdentity, validateUcfPlan, type UcfCreative,
 } from "./ucf-engine";
 
 // ── Fixtures de nichos (§22) — identidades DIVERSAS: a estrutura é
@@ -456,18 +456,72 @@ describe("comunicação criativa — dados comerciais e pedido livre", () => {
   });
 });
 
-describe("ucfEnginePermitido — UCF em produção por conta autorizada", () => {
-  it("ucf só vale para dono autorizado; demais caem em v4", async () => {
-    const { ucfEnginePermitido } = await import("./pipeline");
-    const contas = "a3becd5a-4477-4f95-af4d-17a4cf32698a, outro-id";
-    expect(ucfEnginePermitido("ucf", contas, "a3becd5a-4477-4f95-af4d-17a4cf32698a")).toBe("ucf");
-    expect(ucfEnginePermitido("ucf", contas, "cliente-qualquer")).toBe("v4");
-    expect(ucfEnginePermitido("ucf", "", "a3becd5a-4477-4f95-af4d-17a4cf32698a")).toBe("v4");
+describe("resolveEngine — UCF como motor padrão (universalização)", () => {
+  it("UCF é o padrão: vazio, 'ucf' e valores desconhecidos resolvem ucf", async () => {
+    const { resolveEngine } = await import("./pipeline");
+    expect(resolveEngine("", true)).toBe("ucf");
+    expect(resolveEngine("ucf", true)).toBe("ucf");
+    expect(resolveEngine("xyz", true)).toBe("ucf");
   });
 
-  it("outros engines passam sem verificação de conta", async () => {
-    const { ucfEnginePermitido } = await import("./pipeline");
-    expect(ucfEnginePermitido("v4", "", "qualquer")).toBe("v4");
-    expect(ucfEnginePermitido("intent", "", "qualquer")).toBe("intent");
+  it("override explícito por espaço vence o padrão — sem allowlist", async () => {
+    const { resolveEngine } = await import("./pipeline");
+    expect(resolveEngine("v4", true)).toBe("v4");
+    expect(resolveEngine("intent", true)).toBe("intent");
+  });
+
+  it("kill-switch global (social_ucf_enabled=0) derruba só o ucf", async () => {
+    const { resolveEngine } = await import("./pipeline");
+    expect(resolveEngine("ucf", false)).toBe("v4");
+    expect(resolveEngine("", false)).toBe("v4");
+    expect(resolveEngine("v4", false)).toBe("v4");
+    expect(resolveEngine("intent", false)).toBe("intent");
+  });
+});
+
+describe("robustez universal — leads novos e kits incompletos (§4/§8)", () => {
+  it("contexto mínimo (lead recém-criado) produz prompt válido", () => {
+    // ucfContext deriva pedido_livre=true de pedido vazio — replica o ctx real.
+    const u = ucfPlannerUserPrompt({ marca: "Barbearia Nova", pedido: "Publicação de marca", pedido_livre: true });
+    expect(u).toContain("MARCA: Barbearia Nova");
+    expect(u).toContain("Objetivo livre");
+    expect(u).toContain("Sem referências visuais");
+    expect(u).not.toContain("undefined");
+    expect(u).not.toContain("null");
+  });
+
+  it("sem pedido → pedido_livre ativa escolha de tema pelo planner", () => {
+    const u = ucfPlannerUserPrompt({ marca: "Clínica X", pedido: "", pedido_livre: true });
+    expect(u).toContain("VOCÊ escolhe o tema");
+  });
+
+  it("identidade com kit nulo/ausente não quebra nem inventa", () => {
+    expect(ucfTypoIdentity(null)).toBe("");
+    expect(ucfTypoIdentity(undefined)).toBe("");
+    expect(ucfPaletteIdentity(null)).toBe("");
+    expect(ucfPaletteIdentity({})).toBe("");
+  });
+
+  it("kit incompleto (só cores) gera identidade parcial sem fontes", () => {
+    const id = ucfPaletteIdentity({ primaria: "#123456" });
+    expect(id).toContain("#123456");
+    expect(ucfTypoIdentity({})).toBe("");
+  });
+});
+
+describe("parseUcfResponse — entradas patológicas do modelo", () => {
+  it("JSON profundamente aninhado não propaga RangeError — devolve null", () => {
+    // V8 estoura a pilha no JSON.parse de aninhamento extremo; o parser
+    // deve capturar qualquer erro de parse, inclusive RangeError.
+    const deep = `{"a":${"{".repeat(120000)}"x"${"}".repeat(120000)}}`;
+    expect(() => parseUcfResponse(deep)).not.toThrow();
+    expect(parseUcfResponse(deep)).toBeNull();
+  });
+
+  it("resposta não-JSON e truncada devolvem null sem exceção", () => {
+    expect(parseUcfResponse("desculpe, não consigo")).toBeNull();
+    expect(parseUcfResponse('{"objetivo_comunicativo":"abc","conceito_criativo":"x')).toBeNull();
+    expect(parseUcfResponse(null)).toBeNull();
+    expect(parseUcfResponse(42)).toBeNull();
   });
 });

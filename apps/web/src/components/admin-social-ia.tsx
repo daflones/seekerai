@@ -126,9 +126,12 @@ const SECTIONS: { title: string; desc?: string; fields: FieldDef[] }[] = [
   },
   {
     title: "Universal Creative Framework (UCF)",
-    desc: "UCF em produção é exclusivo das contas autorizadas — o flag por espaço (Motor em produção = UCF no laboratório) só vale para esses donos; demais clientes seguem na V4.",
+    desc: "UCF é o motor padrão do Social Studio para todos os usuários. O desligamento global é o rollback emergencial — derruba toda resolução UCF para a V4 sem perder o override por espaço.",
     fields: [
-      { key: "social_ucf_accounts", label: "Contas autorizadas ao UCF (user_ids, separados por vírgula)", placeholder: "uuid, uuid…" },
+      { key: "social_ucf_enabled", label: "UCF em produção", type: "select", def: "1", options: [
+        ["1", "Ativo — motor padrão (recomendado)"],
+        ["0", "Desligado globalmente — tudo cai na V4"],
+      ], desc: "Kill-switch emergencial. Overrides por espaço (Motor em produção abaixo) seguem respeitados." },
     ],
   },
   {
@@ -350,7 +353,7 @@ export function AdminSocialIa() {
 
       <DesignLib />
 
-      <Lab workspaces={workspaces} modelos={modelos} runs={runs} onDone={() => void load()} />
+      <Lab workspaces={workspaces} modelos={modelos} onDone={() => void load()} />
 
       {/* ── Avaliação sob demanda (artes já geradas — sem re-gerar) ── */}
       <h3 style={{ margin: "22px 0 10px" }}>Avaliação e refinamento sob demanda</h3>
@@ -419,9 +422,9 @@ export function AdminSocialIa() {
   );
 }
 
-function Lab({ workspaces, modelos, runs, onDone }: {
+function Lab({ workspaces, modelos, onDone }: {
   workspaces: { id: string; nome: string; engine?: string }[];
-  modelos: string[]; runs: LabRun[]; onDone: () => void;
+  modelos: string[]; onDone: () => void;
 }) {
   const [wsId, setWsId] = useState("");
   const [formato, setFormato] = useState("feed");
@@ -468,14 +471,14 @@ function Lab({ workspaces, modelos, runs, onDone }: {
     if (!j.error) setRefsData(j);
   };
 
-  // Motor de produção do espaço selecionado (v4/intent/ucf) — a troca de
-  // "ucf" só tem efeito se o dono do espaço estiver na allowlist
-  // social_ucf_accounts (o backend avisa quando não está).
+  // Motor de produção do espaço selecionado (v4/intent/ucf) — override
+  // vale para qualquer conta; "ucf" só cai para v4 se o kill-switch
+  // global social_ucf_enabled estiver desligado (o backend avisa).
   const wsEngine = workspaces.find((w) => w.id === wsId)?.engine ?? "v4";
   const setEngine = async (engine: string) => {
     if (!wsId) return;
     const j = await api({ acao: "ws_engine", workspaceId: wsId, engine });
-    if (j.message) setErr(j.autorizada === false ? j.message : "");
+    if (j.message) setErr(j.engine === "v4" && engine === "ucf" ? j.message : "");
     if (j.error) setErr(j.error);
     onDone();
   };
@@ -546,9 +549,9 @@ function Lab({ workspaces, modelos, runs, onDone }: {
         </label>
         <label className="lb-field"><span>Motor em produção</span>
           <select value={wsEngine} disabled={!wsId} onChange={(e) => void setEngine(e.target.value)}>
-            <option value="v4">V4 — padrão</option>
+            <option value="v4">V4 — compatibilidade/rollback</option>
             <option value="intent">Intent V1</option>
-            <option value="ucf">UCF V1 — contas autorizadas</option>
+            <option value="ucf">UCF V1 — motor padrão</option>
           </select>
         </label>
         <label className="lb-field"><span>Modo experimental</span>
