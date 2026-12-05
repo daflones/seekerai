@@ -81,13 +81,7 @@ it("compõe e avalia os PNGs finais do carrossel, com a foto protegida mesmo sem
   expect(vi.mocked(genArtImage).mock.lastCall?.[1]).toEqual([instagram[0].url]);
   expect(vi.mocked(visionDescribe).mock.lastCall?.[1]).toEqual([background]);
   vi.mocked(visionDescribe).mockResolvedValue({ modelo: "fixture", content: '{"total":9.9,"critical":["produto trocado"],"fixes":[]}' });
-  // Salvaguarda: nenhuma versão atinge os critérios (critical presente)
-  // → entrega a melhor avaliada com a nota, em vez de falhar o job.
-  const salvaged = await runGenArt(params);
-  expect(salvaged.images).toHaveLength(2);
-  // Continua falhando quando nem a geração produz arte.
-  vi.mocked(genArtImage).mockResolvedValue(null);
-  await expect(runGenArt(params)).rejects.toThrow(/indisponível/);
+  await expect(runGenArt(params)).rejects.toThrow(/revisão/);
 });
 
 

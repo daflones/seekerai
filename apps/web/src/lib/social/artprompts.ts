@@ -248,10 +248,6 @@ const COMPOSITION_V4 = [
   "elementos agrupados por relação, margens consistentes, espaço",
   "negativo intencional, um ponto focal claro. Foto como 'janela com",
   "textos pendurados' é a falha que este sistema existe para evitar.",
-  "ROTAÇÃO: estruturas usadas em artes recentes da marca (listadas na",
-  "MEMÓRIA CRIATIVA) ficam proibidas nesta peça — escolha outra",
-  "arquitetura do repertório. Banda/bloco de cor não é resposta padrão:",
-  "é uma opção entre dez, e só se o conceito pedir.",
 ].join("\n");
 
 const ELEMENTS_V4 = [
@@ -325,15 +321,8 @@ export function adSystemV4(p: {
     "",
     VERACITY_RULES,
     "",
-    "O QUE O CRÍTICO VISUAL PREMIA (a peça é revisada depois):",
-    "- contraste de famílias tipográficas (display vs apoio), tracking e escala deliberados — efeitos gratuitos (sombra pesada, contorno, glow, 3D) derrubam a nota;",
-    "- texto INTEGRADO à cena: assenta numa zona calma projetada ou dialoga com elementos — 'colado por cima' é falha;",
-    "- fotografia real: luz plausível, pessoas naturais, ambiente fiel ao estabelecimento;",
-    "- economia verbal + hierarquia de leitura clara + assinatura discreta da marca.",
-    "",
     "SAÍDA: primeiro idealize TRÊS conceitos distintos (nome/linguagem/",
-    "ideia/nota ponderada) — cada um com uma ARQUITETURA de composição",
-    "diferente do repertório. Escolha um e preencha o CREATIVE BRIEF —",
+    "ideia/nota ponderada), escolha um e preencha o CREATIVE BRIEF —",
     "decisões concretas, não adjetivos ('premium/elegante/criativo' não",
     "são decisão de design).",
     "",
@@ -366,25 +355,12 @@ export function adSystemV4(p: {
     "",
     `CANVAS: ${aspect}.`,
     composite
-      ? protectedIdx.length
-        ? `MODO: composite — as REFs ${protectedIdx.map((i) => i + 1).join(",")} NÃO podem ser`
-        + " alteradas: 'briefing_fundo' descreve a arte de fundo sem elas e"
-        + " sem texto; 'zonas' posiciona cada foto protegida; 'textos' são a"
-        + " tipografia overlay. briefing_fundo PEDE ZERO TEXTO. Zonas: logo"
-        + " → fit 'contain' sem radius/sombra; foto → fit 'cover', radius"
-        + " generoso, shadow, rotation até ±6°; molduras orgânicas bem-vindas."
-        : "MODO: composite — 'briefing_fundo' descreve a arte de fundo SEM"
-        + " NENHUM texto/letra; 'textos' é a tipografia overlay renderizada em"
-        + " camadas REAIS com as fontes do kit — então posições, escala,"
-        + " tracking e contraste de família saem exatos: explore-os como um"
-        + " designer (título display + apoio em sans, hierarquia deliberada)."
-        + " briefing_fundo PEDE ZERO TEXTO e deve projetar a zona de leitura"
-        + " (área calma) onde os 'textos' assentam. ATENÇÃO: 'color' de cada"
-        + " texto PRECISA contrastar com a zona projetada — sobre campo claro"
-        + " use a cor tipográfica escura da paleta, nunca branco/claro; sobre"
-        + " foto escura, claro. Zona de leitura NÃO é painel sólido: prefira"
-        + " área calma natural da cena (céu, mesa desfocada, sombra) — um"
-        + " bloco branco gigante vira slide de apresentação, não anúncio."
+      ? `MODO: composite — as REFs ${protectedIdx.map((i) => i + 1).join(",")} NÃO podem ser`
+      + " alteradas: 'briefing_fundo' descreve a arte de fundo sem elas e"
+      + " sem texto; 'zonas' posiciona cada foto protegida; 'textos' são a"
+      + " tipografia overlay. briefing_fundo PEDE ZERO TEXTO. Zonas: logo"
+      + " → fit 'contain' sem radius/sombra; foto → fit 'cover', radius"
+      + " generoso, shadow, rotation até ±6°; molduras orgânicas bem-vindas."
       : "MODO: gen — o creative_brief gera a arte COMPLETA com os textos.",
     "Em 'textos' inclua SOMENTE os blocos que a copy realmente tem — a",
     "quantidade é decisão do conceito, não preenchimento de schema.",

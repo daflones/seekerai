@@ -851,7 +851,7 @@ export interface AdBriefing {
   linguagem?: string; densidade?: string;
   tipografia?: string; fotografia?: string;
   zonas?: { ref?: number; x?: number; y?: number; w?: number; h?: number; radius?: number; rotation?: number; fit?: "cover" | "contain"; border?: string; borderWidth?: number; shadow?: boolean }[];
-  textos?: { role?: string; papel?: string; texto?: string; elemento_id?: string; x?: number; y?: number; w?: number; align?: string; size?: number; weight?: number; color?: string; uppercase?: boolean; lineHeight?: number; letterSpacing?: number; pill?: boolean }[];
+  textos?: { role?: string; elemento_id?: string; x?: number; y?: number; w?: number; align?: string; size?: number; weight?: number; color?: string; uppercase?: boolean; lineHeight?: number; letterSpacing?: number; pill?: boolean }[];
   logo_zona?: { x?: number; y?: number; w?: number };
   ponto_focal?: string; negativos?: string;
 }
@@ -1147,7 +1147,6 @@ async function creativeMemory(admin: Admin, workspaceId: string): Promise<Creati
   const temas: string[] = [];
   const linguagens = new Set<string>();
   const tipos = new Set<string>();
-  const estruturas = new Set<string>();
   const pilares = new Set<string>();
   const titulos: string[] = [];
   const phashes: string[] = [];
@@ -1160,9 +1159,6 @@ async function creativeMemory(admin: Admin, workspaceId: string): Promise<Creati
     if (tema) temas.push(tema);
     if (m.ad_linguagem) linguagens.add(s(m.ad_linguagem, 60));
     if (m.ad_tipografia) tipos.add(s(m.ad_tipografia, 60));
-    const cb = rec(m.creative_brief) ? m.creative_brief : {};
-    const estrutura = s(cb.composicao, 70) || s(cb.plano_grafico, 70);
-    if (estrutura) estruturas.add(estrutura.slice(0, 70));
     if (escolhido?.pilar) pilares.add(s(escolhido.pilar, 40));
     const copy = rec(p.copy) ? p.copy : {};
     if (copy.title) titulos.push(`"${s(copy.title, 70)}"`);
@@ -1199,7 +1195,6 @@ async function creativeMemory(admin: Admin, workspaceId: string): Promise<Creati
     temas.length ? `conceitos: ${[...new Set(temas)].slice(0, 8).join("; ")}` : "",
     linguagens.size ? `linguagens: ${[...linguagens].slice(0, 6).join(", ")}` : "",
     tipos.size ? `tipografias: ${[...tipos].slice(0, 5).join(" | ")}` : "",
-    estruturas.size ? `estruturas de layout recentes (escolha arquitetura DIFERENTE): ${[...estruturas].slice(0, 4).join(" | ")}` : "",
     titulos.length ? `títulos usados: ${titulos.slice(0, 8).join(", ")}` : "",
     pilares.size ? `pilares explorados: ${[...pilares].join(", ")}` : "",
     feedback.length
@@ -1346,11 +1341,7 @@ export async function runGenArt(params: {
   if (typoSpecUrl) {
     refDescs.push("TYPO-SPEC: espécime da identidade tipográfica aprovada — aparência das letras (contraste, peso, proporções). NÃO copie textos nem layout do espécime.");
   }
-  // Tipografia real: com social_text_composite ligado, artes COM texto usam o
-  // modo composite (fundo gerado + tipografia renderizada em camadas com as
-  // fontes do kit) — o modelo de imagem nunca desenha letras.
-  const textComposite = comTextos && String(await cfgGet(ws, "social_text_composite", "0")) !== "0";
-  const composite = protectedIdx.length > 0 || textComposite;
+  const composite = protectedIdx.length > 0;
   const primaryIdx = refEntries.findIndex(subjectRef);
   if (primaryIdx >= 0) {
     const observed = await visionDescribe("Observe a referência principal. Descreva em até 3 frases o assunto identificável, enquadramento, detalhes que não podem mudar e espaço livre para tipografia. Não deduza benefícios ou ofertas.", [refEntries[primaryIdx].original], 200);
@@ -1453,7 +1444,6 @@ export async function runGenArt(params: {
     config: {
       incluir_textos: comTextos, usar_logo: comLogo,
       ig_refs: Boolean(igRefs?.length), modo_teste: Boolean(skipReview || skipLayerize),
-      composite, text_composite: textComposite,
       humanizacao: humanizacao ?? "auto",
       // §5 — diferenças de configuração registradas p/ comparar versões
       avaliacao: evalCfg.evalMode, refinamento: evalCfg.refineOn ? evalCfg.maxRefines : "nao",
@@ -1626,33 +1616,16 @@ export async function runGenArt(params: {
         body: slCopy.body ?? "", cta: slCopy.cta ?? "",
         kicker: s(copy.badge, 40), brand: s(ws.nome, 60),
       };
-      // O AD às vezes emite o papel em pt-BR — normaliza antes do lookup.
-      const ROLE_CANON: Record<string, string> = {
-        titulo: "title", gancho: "title", headline: "title",
-        subtitulo: "subtitle", destaque: "subtitle",
-        corpo: "body", contexto: "body", paragrafo: "body",
-        chamada: "cta", badge: "kicker", selo: "kicker", preco: "kicker", data: "kicker",
-        assinatura: "brand", marca: "brand", micro: "brand",
-        apoio: "subtitle",
-      };
-      const VALID_ROLES = new Set(["brand", "kicker", "title", "subtitle", "body", "badge", "cta", "foot"]);
-      const canonRole = (r: unknown): string => {
-        const k = String(r ?? "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").trim();
-        const c = ROLE_CANON[k] ?? k;
-        return VALID_ROLES.has(c) ? c : "body";
-      };
       const elements = copyElementos(slCopy);
       for (const t of (comTextos ? (layout.textos ?? []) : [])) {
-        const role = canonRole(t.role ?? t.papel);
-        const txt = elements.find((e) => e.id === t.elemento_id)?.texto
-          ?? roleText[role] ?? s(t.texto, 200) ?? "";
+        const txt = elements.find((e) => e.id === t.elemento_id)?.texto ?? roleText[String(t.role ?? "")] ?? "";
         if (!txt.trim()) continue;
         layers.push({
-          id: `text${layers.length}`, type: "text", role: role as ArtLayer["role"],
+          id: `text${layers.length}`, type: "text", role: (t.role ?? "body") as ArtLayer["role"],
           text: txt, x: t.x ?? 7, y: t.y ?? 10, w: t.w ?? 50,
           size: t.size ?? 40, weight: t.weight ?? 700,
           color: t.color ?? palette.fg, align: (t.align as ArtLayer["align"]) ?? "left",
-          uppercase: t.uppercase, font: role === "title" ? fontTitle : fontBody,
+          uppercase: t.uppercase, font: t.role === "title" ? fontTitle : fontBody,
           lineHeight: typeof t.lineHeight === "number" ? Math.max(0.9, Math.min(2, t.lineHeight)) : undefined,
           letterSpacing: typeof t.letterSpacing === "number" ? Math.max(-3, Math.min(12, t.letterSpacing)) : undefined,
         });
@@ -1666,14 +1639,6 @@ export async function runGenArt(params: {
     let bestComposed: string | null = null; // arte com logo p/ a avaliação final
     let bestScore = -1;
     let bestLayers: ArtLayer[] = [];
-    // Salvaguarda: melhor tentativa avaliada mesmo reprovada — entrega
-    // com nota em vez de falhar quando nenhuma atinge o alvo.
-    let salvUrl: string | null = null;
-    let salvComposed: string | null = null;
-    let salvScore = -1;
-    let salvLayers: ArtLayer[] = [];
-    let salvZona = logoZona;
-    let salvNotes: string[] = [];
     let strategy: "detail" | "redesign" | "concept" = "detail";
     let bestZona = logoZona;
     const candidateReview = (promptV === "v3" ? reviewPromptV3 : reviewPrompt)([reviewExtra, comTextos && slTexts].filter(Boolean).join("\n"));
@@ -1717,10 +1682,8 @@ export async function runGenArt(params: {
           "NÃO inclua nenhum texto, letra, tipografia, número ou logotipo.",
           refRolesPrompt(refsManifest.filter((e) => e.destino === "modelo")
             .sort((a, b) => (a.provider_idx ?? 0) - (b.provider_idx ?? 0))),
-          zones.length
-            ? `Zonas para as fotos protegidas na ordem das referências: ${JSON.stringify(zones)} —`
-            + " mantenha essa área visualmente calma (fundo suave, sem elementos)."
-            : "",
+          `Zonas para as fotos protegidas na ordem das referências: ${JSON.stringify(zones)} —`,
+          "mantenha essa área visualmente calma (fundo suave, sem elementos).",
           ad.negativos ? `Não pode conter: ${ad.negativos}.` : "",
           globalNeg ? `Proibido: ${globalNeg}.` : "",
           fixes.length ? `CORREÇÕES da versão anterior: ${fixes.join("; ")}` : "",
@@ -1829,11 +1792,6 @@ export async function runGenArt(params: {
         }
       }
       versions.push({ slide: si + 1, attempt, image: reviewUrl, score: parsed?.total ?? null, critical: parsed?.critical ?? [], strategy: parsed?.strategy });
-      if (parsed && (parsed.total ?? 0) > salvScore) {
-        salvScore = parsed.total ?? 0; salvUrl = artUrl; salvComposed = reviewUrl;
-        salvLayers = layers; salvZona = logoZona;
-        salvNotes = [...parsed.critical, ...parsed.fixes];
-      }
       if (!parsed) { if (bestUrl) break; continue; }
       strategy = parsed.strategy ?? "detail";
       const reprovado = parsed.critical.length > 0;
@@ -1858,12 +1816,6 @@ export async function runGenArt(params: {
       if (!reprovado && strategy !== "concept" && parsed.total >= target) break;
     }
 
-    // Salvaguarda: nenhuma passou no alvo — entrega a melhor avaliada
-    // com a nota, em vez de abortar o job sem arte.
-    if (!bestUrl && salvUrl && salvComposed) {
-      bestUrl = salvUrl; bestComposed = salvComposed; bestLayers = salvLayers;
-      bestZona = salvZona; bestScore = salvScore; bestReviewNotes = salvNotes;
-    }
     if (!bestUrl || !bestComposed) throw withDiag(new Error("Nenhuma versão passou pela revisão da arte final. Revise as referências e a direção da peça."));
     artUrl = bestUrl;
     logoZona = bestZona;

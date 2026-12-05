@@ -144,9 +144,7 @@ export function scoreDesignRef(r: DesignRef, ctx: SelectContext): { score: numbe
   const motivo: string[] = [];
   let score = 0;
   const nicho = (ctx.nicho ?? "").toLowerCase();
-  // Nicho pesa menos que características de design — a mesma ref não
-  // deve dominar toda seleção de uma marca (transferência cross-nicho).
-  if (nicho && r.nichos.some((n) => nicho.includes(n) || n.includes(nicho))) { score += 2; motivo.push(`nicho "${nicho}"`); }
+  if (nicho && r.nichos.some((n) => nicho.includes(n) || n.includes(nicho))) { score += 4; motivo.push(`nicho "${nicho}"`); }
   const tipos = tipoConteudoAlvo(ctx.objetivo ?? "");
   const tm = overlap(r.tipo_conteudo, tipos);
   if (tm) { score += 3 * Math.min(2, tm); motivo.push("tipo de conteúdo"); }
@@ -196,25 +194,19 @@ export function selectDesignRefs(refs: DesignRef[], ctx: SelectContext): DesignR
     .sort((a, b) => b.score - a.score || a.ref.uso_count - b.ref.uso_count || a.ref.id.localeCompare(b.ref.id));
   const top = ranked[0];
   if (!top || top.score <= 0) return [];
-  // Rotação: entre os candidatos empatados no topo (score ≥ top − 1),
-  // vence o menos usado — a principal varia entre gerações em vez de
-  // fixar sempre a mesma referência da marca.
-  const topPick = ranked
-    .filter((c) => c.score >= top.score - 1)
-    .sort((a, b) => a.ref.uso_count - b.ref.uso_count || a.ref.id.localeCompare(b.ref.id))[0];
   const picks: DesignRefPick[] = [{
-    ref: topPick.ref, papel: "principal",
-    motivo: topPick.motivo.join(", ") || "maior aderência geral", score: topPick.score,
+    ref: top.ref, papel: "principal",
+    motivo: top.motivo.join(", ") || "maior aderência geral", score: top.score,
   }];
   if (max < 2) return picks;
-  for (const c of ranked.filter((x) => x.ref.id !== topPick.ref.id)) {
+  for (const c of ranked.slice(1)) {
     if (picks.length >= max) break;
-    if (c.score < Math.max(2, topPick.score * 0.5)) break;
+    if (c.score < Math.max(2, top.score * 0.5)) break;
     // Eixo complementar: traz força onde a principal é mais fraca —
     // tipografia/fotografia/elementos distintos, senão pula.
-    const dif = c.ref.tipografia !== topPick.ref.tipografia
-      || c.ref.fotografia !== topPick.ref.fotografia
-      || overlap(c.ref.elementos, topPick.ref.elementos) < c.ref.elementos.length;
+    const dif = c.ref.tipografia !== top.ref.tipografia
+      || c.ref.fotografia !== top.ref.fotografia
+      || overlap(c.ref.elementos, top.ref.elementos) < c.ref.elementos.length;
     if (!dif) continue;
     picks.push({
       ref: c.ref, papel: picks.length === 1 ? "complementar" : "complementar",
