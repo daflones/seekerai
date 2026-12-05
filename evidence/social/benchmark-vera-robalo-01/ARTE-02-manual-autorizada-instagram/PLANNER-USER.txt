@@ -1,0 +1,35 @@
+MARCA: Vera Robalo Barbearia — Barbearia
+NEGÓCIO (verificado — fatos; CONTEXTO para suas decisões, não conteúdo automático da arte): endereço: R. Safira, 77 - Aclimação, São Paulo - SP, 01532-010, Brasil
+CONTEXTO INFERIDO (hipótese de IA — NÃO afirme como fato): nicho=Barbearia premium / Grooming masculino de luxo, subnicho: ritual de slow beauty com técnicas italian público=Homens de 25 a 45 anos, classe média alta, que valorizam estilo, autocuidado e experiências premium; moradores da zona central de SP, profissionais liberais ou criativos. posicionamento atual=Marca posicionada como barbearia de luxo com foco em técnicas italianas, navalha fixa, skincare e experiência de autocuidado masculino. Barbearia boutique que aposta no estilo clássico italiano e no ritual de slow beauty, localizada na Aclimação (SP).
+POSICIONAMENTO: Referência em barbearia clássica italiana e slow beauty para homens que valorizam a experiência premium.
+PERSONALIDADE DA MARCA (interprete o conjunto): clássica, elegante, acolhedora, premium, sofisticada
+TOM DE VOZ: fazer: usar um tom encorajador nas comunicações., mencionar a expertise em grooming e tradição., incluir referências culturais que ressoem com o público.; emojis: moderado; estilo: experiente e amigável; evitar: não alimentar estigmas de gênero., não ser excessivamente formal ou militarizado.; formalidade: equilibrado; vocabulario: luxo, exclusividade, ritual, estilo, conhecimento; personalidade: Elegante e encorajadora, com um toque de proximidade e expertise.
+IDENTIDADE VISUAL APROVADA (contexto — você decide COMO usar, nunca substitui):
+Tipografia: Playfair Display para títulos e destaques, e Plus Jakarta Sans para textos complementares.
+Aparência aprovada: Conexão de influências clássicas com uma linguagem moderna e amiga.
+Personalidade tipográfica: contemporânea.
+Proposta leve e de fácil leitura, adequada para comunicações diretas.
+Trabalhe escala, pesos, estilos e hierarquia conforme a composição, utilizando somente essas famílias e variantes válidas — não substitua por outras fontes.
+Paleta:
+#D0A766 — Dourado Sutil, dominante.
+#674600 — dourado profundo, apoio.
+#5E92D1 — azul, destaque.
+#1C2D3E — azul profundo, fundo escuro.
+#ECF3F9 — branco frio levemente azulado, fundo claro.
+#1D2227 — grafite escuro levemente azulado, tipográfica.
+#D9C8AF — dourado solar suave, auxiliar.
+#96A0A9 — cinza claro levemente azulado, auxiliar.
+Caráter cromático aprovado: contemporanea.
+A paleta é repertório — não é necessário utilizar todas as cores.
+DIREÇÃO ARTÍSTICA APROVADA DO BRAND KIT: ctas: O nível de intensidade comercial da marca é médio, visando manter a exclusividade sem se tornar excessivamente chamativa.; fazer: criar composições harmônicas e elegantes que refletem a marca., usar texturas que remetam ao vintage e ao cuidado., trabalhar na coerência visual para atrair o público-alvo., explorar o ritmo nas postagens com a; evitar: evitar composições excessivamente saturadas., não usar elementos que quebrem a elegância desejada., não misturar elementos gráficos modernistas com o vintage.; densidade: média; fotografia: Prinicipalmente focada na autenticidade e naturalidade, com utilização de luz natural e texturas que evocam um ambiente de conforto e experiência.
+PÚBLICO: Homens de 25 a 45 anos, classe média alta, que valorizam estilo, autocuidado e experiências premium; moradores da zona central de SP, profissionais liberais ou criativos.
+PEDIDO DA PUBLICAÇÃO: conteúdo de marca
+REFERÊNCIAS QUE ACOMPANHAM O PEDIDO (chegam como imagens ao gerador):
+REF1: referência enviada pelo usuário — finalidade: decidir — transformação criativa AUTORIZADA — profissionalize: iluminação, enquadramento, ambientação publicitária, cena humanizada; preserve identidade e características essenciais do assunto. Se houver versão adaptada (primeira URL), prefira-a
+IG1: foto real do estabelecimento [servico, pessoa, ambiente_interno, equipamento] — referência de ambiente, produtos e identidade (inspire-se, não copie; NUNCA substitui referência manual)
+IG2: foto real do estabelecimento [ambiente_interno, servico, equipe, logo] — referência de ambiente, produtos e identidade (inspire-se, não copie; NUNCA substitui referência manual)
+IG3: foto real do estabelecimento [servico, produto] — referência de ambiente, produtos e identidade (inspire-se, não copie; NUNCA substitui referência manual)
+IG4: foto real do estabelecimento [ambiente_interno, servico, pessoa] — referência de ambiente, produtos e identidade (inspire-se, não copie; NUNCA substitui referência manual)
+REF1 — assunto principal observado: A imagem retrata uma mulher com cabelos longos e loiros, usando óculos e segurando um telefone vermelho. O enquadramento mostra seu rosto em close, com expressão confiante, e parte do corpo até os ombros. O fundo é desfocado, permitindo espaço livre para tipografia nas laterais.
+Textos na arte: permitidos — só o que a peça merece.
+FORMATO DA PEÇA: 1080×1350 px, proporção 4:5 vertical

@@ -1,0 +1,85 @@
+{
+  "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/ig/vera_robalo_barbearia/0.jpg": {
+    "q": 0.8,
+    "cats": [
+      "ambiente_interno",
+      "pessoa",
+      "equipamento"
+    ]
+  },
+  "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/ig/vera_robalo_barbearia/1.jpg": {
+    "q": 0.8,
+    "cats": [
+      "ambiente_interno",
+      "servico",
+      "pessoa"
+    ]
+  },
+  "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/ig/vera_robalo_barbearia/2.jpg": {
+    "q": 0.8,
+    "cats": [
+      "ambiente_interno",
+      "servico",
+      "pessoa"
+    ]
+  },
+  "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/ig/vera_robalo_barbearia/3.jpg": {
+    "q": 0.8,
+    "cats": [
+      "servico",
+      "pessoa",
+      "ambiente_interno",
+      "equipamento"
+    ]
+  },
+  "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/ig/vera_robalo_barbearia/4.jpg": {
+    "q": 0.8,
+    "cats": [
+      "ambiente_interno",
+      "servico",
+      "equipe",
+      "logo"
+    ]
+  },
+  "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/ig/vera_robalo_barbearia/5.jpg": {
+    "q": 0.7,
+    "cats": [
+      "servico",
+      "produto"
+    ]
+  },
+  "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/ig/vera_robalo_barbearia/6.jpg": {
+    "q": 0.8,
+    "cats": [
+      "produto",
+      "ambiente_interno",
+      "outro"
+    ],
+    "desc": "Conjunto de produtos para cuidados pessoais"
+  },
+  "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/ig/vera_robalo_barbearia/7.jpg": {
+    "q": 0.8,
+    "cats": [
+      "equipe"
+    ],
+    "desc": "Mulher sorrindo em ambiente interno."
+  },
+  "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/ig/vera_robalo_barbearia/8.jpg": {
+    "q": 0.8,
+    "cats": [
+      "ambiente_externo",
+      "pessoa",
+      "outro"
+    ],
+    "desc": "Interação com cavalos ao ar livre"
+  },
+  "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/ig/vera_robalo_barbearia/9.jpg": {
+    "q": 0.8,
+    "cats": [
+      "servico",
+      "ambiente_interno",
+      "pessoa"
+    ],
+    "desc": "Corte de cabelo em ambiente aconchegante"
+  }
+}

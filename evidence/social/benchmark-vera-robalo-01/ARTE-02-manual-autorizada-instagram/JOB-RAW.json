@@ -1,0 +1,64 @@
+{
+  "id": "1d5fe1dc-3c08-4e7b-b607-5b6586bd65e2",
+  "user_id": "a3becd5a-4477-4f95-af4d-17a4cf32698a",
+  "workspace_id": "fca2f18c-6567-48a9-85c6-3059a8232d13",
+  "tipo": "posts",
+  "status": "done",
+  "input": {
+    "modo": "premium",
+    "refs": [
+      {
+        "url": "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/studio-refs/a3becd5a-4477-4f95-af4d-17a4cf32698a/599f275f-5364-4b85-b7f1-cc5de8b687d1.png",
+        "permiteIA": true,
+        "finalidade": "decidir",
+        "obrigatoria": false
+      }
+    ],
+    "count": 1,
+    "formato": "portrait",
+    "ig_refs": true,
+    "refCount": 1,
+    "usar_logo": "nao",
+    "requestRef": "53a79622-a8be-4d4c-8e9c-2624352d39e2",
+    "humanizacao": "auto",
+    "incluir_textos": true
+  },
+  "result": {
+    "postIds": [
+      "0ce405d3-bf84-42b0-bdff-a155d440b50b"
+    ]
+  },
+  "progresso": 100,
+  "etapa": "Concluída",
+  "eventos": [
+    {
+      "p": 6,
+      "at": "2026-12-05T21:24:37Z",
+      "etapa": "Reunindo referências"
+    },
+    {
+      "p": 8,
+      "at": "2026-12-05T21:24:38Z",
+      "etapa": "Definindo a estratégia"
+    },
+    {
+      "p": 22,
+      "at": "2026-12-05T21:24:38Z",
+      "etapa": "Direção de arte"
+    },
+    {
+      "p": 92,
+      "at": "2026-12-05T21:25:36Z",
+      "etapa": "Post 1: salvando"
+    },
+    {
+      "p": 98,
+      "at": "2026-12-05T21:25:36Z",
+      "etapa": "Finalizando"
+    }
+  ],
+  "erro": null,
+  "modelo": "openai/gpt-4o-mini, openai/gpt-oss-120b",
+  "created_at": "2026-12-05T21:24:36.481369+00:00",
+  "updated_at": "2026-12-05T21:25:36.742219+00:00"
+}

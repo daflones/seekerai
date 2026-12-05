@@ -1,0 +1,71 @@
+[
+  {
+    "manifest_idx": 1,
+    "cats": [
+      "servico",
+      "pessoa",
+      "ambiente_interno",
+      "equipamento"
+    ],
+    "score": 7.6,
+    "url_inferida": "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/ig/vera_robalo_barbearia/3.jpg",
+    "candidatas": [
+      {
+        "url": "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/ig/vera_robalo_barbearia/3.jpg",
+        "score": 0.8
+      }
+    ]
+  },
+  {
+    "manifest_idx": 2,
+    "cats": [
+      "ambiente_interno",
+      "servico",
+      "equipe",
+      "logo"
+    ],
+    "score": 7.6,
+    "url_inferida": "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/ig/vera_robalo_barbearia/4.jpg",
+    "candidatas": [
+      {
+        "url": "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/ig/vera_robalo_barbearia/4.jpg",
+        "score": 0.8
+      }
+    ]
+  },
+  {
+    "manifest_idx": 3,
+    "cats": [
+      "servico",
+      "produto"
+    ],
+    "score": 7.4,
+    "url_inferida": "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/ig/vera_robalo_barbearia/5.jpg",
+    "candidatas": [
+      {
+        "url": "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/ig/vera_robalo_barbearia/5.jpg",
+        "score": 0.7
+      }
+    ]
+  },
+  {
+    "manifest_idx": 4,
+    "cats": [
+      "ambiente_interno",
+      "servico",
+      "pessoa"
+    ],
+    "score": 6.6,
+    "url_inferida": "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/ig/vera_robalo_barbearia/1.jpg",
+    "candidatas": [
+      {
+        "url": "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/ig/vera_robalo_barbearia/1.jpg",
+        "score": 0.8
+      },
+      {
+        "url": "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/ig/vera_robalo_barbearia/2.jpg",
+        "score": 0.8
+      }
+    ]
+  }
+]

@@ -1,0 +1,67 @@
+[
+  {
+    "idx": 1,
+    "cats": [
+      "servico",
+      "pessoa",
+      "ambiente_interno",
+      "equipamento"
+    ],
+    "fonte": "instagram",
+    "papel": "referencia_instagram",
+    "score": 7.6,
+    "motivo": "relevante para o objetivo (score 7.6)",
+    "destino": "modelo",
+    "permite_ia": null,
+    "obrigatoria": false,
+    "provider_idx": 0
+  },
+  {
+    "idx": 2,
+    "cats": [
+      "ambiente_interno",
+      "servico",
+      "equipe",
+      "logo"
+    ],
+    "fonte": "instagram",
+    "papel": "referencia_instagram",
+    "score": 7.6,
+    "motivo": "relevante para o objetivo (score 7.6)",
+    "destino": "modelo",
+    "permite_ia": null,
+    "obrigatoria": false,
+    "provider_idx": 1
+  },
+  {
+    "idx": 3,
+    "cats": [
+      "servico",
+      "produto"
+    ],
+    "fonte": "instagram",
+    "papel": "referencia_instagram",
+    "score": 7.4,
+    "motivo": "relevante para o objetivo (score 7.4)",
+    "destino": "modelo",
+    "permite_ia": null,
+    "obrigatoria": false,
+    "provider_idx": 2
+  },
+  {
+    "idx": 4,
+    "cats": [
+      "ambiente_interno",
+      "servico",
+      "pessoa"
+    ],
+    "fonte": "instagram",
+    "papel": "referencia_instagram",
+    "score": 6.6,
+    "motivo": "relevante para o objetivo (score 6.6)",
+    "destino": "modelo",
+    "permite_ia": null,
+    "obrigatoria": false,
+    "provider_idx": 3
+  }
+]
