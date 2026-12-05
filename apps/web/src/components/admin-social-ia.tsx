@@ -25,6 +25,7 @@ type LabRun = {
   ts: string; ws: string; wsId: string; formato: string;
   modo?: "pipeline" | "direct" | "benchmark" | "intent" | "ucf" | "ucf_fixture";
   briefing: string | null; resultados: LabResult[];
+  refs_enviadas?: { url: string; papel: string; permite_ia?: boolean | null }[];
 };
 
 type FieldDef = {
@@ -433,12 +434,39 @@ function Lab({ workspaces, modelos, runs, onDone }: {
   const [pinRefs, setPinRefs] = useState("");
   const [kitAviso, setKitAviso] = useState("");
   const pinUrls = pinRefs.split("\n").map((u) => u.trim()).filter(Boolean).slice(0, 6);
+  // §4/§6 — controles independentes de referências do lab UCF.
+  type RefsCtl = { ig: boolean; assets: boolean; spec: boolean; profs: "off" | "auto" | "pin"; zero: boolean };
+  const [refsCtl, setRefsCtl] = useState<RefsCtl>({ ig: true, assets: true, spec: false, profs: "off", zero: false });
+  const [refsOpen, setRefsOpen] = useState(false);
+  const [refsData, setRefsData] = useState<{
+    ig: { url: string; cats: string[]; score: number | null; desc: string | null; usada_recentemente: boolean }[];
+    design_lib: { id: string; url: string; nome: string; nichos: string[] }[];
+    assets: { url: string; tipo: string; finalidade: string | null; permite_ia: boolean; nome: string | null }[];
+  } | null>(null);
+  const [igPick, setIgPick] = useState(false);
+  const [manualRefs, setManualRefs] = useState<{ url: string; permite_ia: boolean }[]>([]);
+  const [profsSel, setProfsSel] = useState<string[]>([]);
+  const [refExp, setRefExp] = useState(false); // experimento: gerar snapshot com outras refs
+  const refsCfg = {
+    ig: (refsCtl.ig ? "auto" : "off") as "auto" | "off",
+    assets: refsCtl.assets,
+    typoSpec: refsCtl.spec,
+    profs: refsCtl.profs,
+    profUrls: refsCtl.profs === "pin" && profsSel.length ? profsSel : undefined,
+    manual: manualRefs.length ? manualRefs : undefined,
+    zero: refsCtl.zero,
+  };
+  const loadRefs = async (id: string) => {
+    const j = await api({ acao: "lab_refs", workspaceId: id });
+    if (!j.error) setRefsData(j);
+  };
 
   const estimate = async (confirmar = false) => {
     if (!wsId || !sel.length) { setErr("Escolha espaço e modelos."); return; }
     setErr(""); setBusy(true);
     const j = await api({ acao: "lab", workspaceId: wsId, formato, modelos: sel, prompt, modo,
-      ref_urls: pinUrls.length ? pinUrls : undefined, confirmar });
+      ref_urls: pinUrls.length ? pinUrls : undefined,
+      refs_cfg: (modo === "ucf" || modo === "ucf_fixture") ? refsCfg : undefined, confirmar });
     setBusy(false);
     if (j.error) { setErr(j.error); return; }
     if (j.run) { setRun(j.run); setEst(null); onDone(); return; }
@@ -452,7 +480,7 @@ function Lab({ workspaces, modelos, runs, onDone }: {
     const j = await api({
       acao: "ucf_preview", workspaceId: wsId, formato, prompt,
       fixture: modo === "ucf_fixture",
-      ref_urls: pinUrls.length ? pinUrls : undefined, confirmar,
+      ref_urls: pinUrls.length ? pinUrls : undefined, refs_cfg: refsCfg, confirmar,
     });
     setBusy(false);
     if (j.error) { setErr(j.error); return; }
@@ -468,6 +496,9 @@ function Lab({ workspaces, modelos, runs, onDone }: {
     const j = await api({
       acao: "ucf_gerar", workspaceId: wsId, snapshotId: snapId,
       modelo: sel[0], confirmar,
+      // §6 — experimento controlado: mesmo planejamento, outras refs.
+      ref_urls: refExp && pinUrls.length ? pinUrls : undefined,
+      refs_cfg: refExp ? refsCfg : undefined,
     });
     setBusy(false);
     if (j.error) { setErr(j.error); return; }
@@ -515,13 +546,141 @@ function Lab({ workspaces, modelos, runs, onDone }: {
                 placeholder="Ex.: divulgar o rodízio de frutos do mar" />}
         </label>
         {(modo === "ucf" || modo === "ucf_fixture") && (
-          <label className="lb-field" style={{ gridColumn: "1 / -1" }}><span>
-            Referências fixadas (opcional — URLs, uma por linha, ordem exata; vazio = seleção automática)
-          </span>
-            <textarea value={pinRefs} onChange={(e) => setPinRefs(e.target.value)} rows={2}
-              style={{ width: "100%", fontFamily: "monospace", fontSize: 11 }}
-              placeholder="https://…/ig-5.jpg&#10;https://…/ig-8.jpg" />
-          </label>
+          <div className="lb-field" style={{ gridColumn: "1 / -1" }}>
+            <button type="button" className="button button-glass button-small"
+              onClick={() => {
+                const open = !refsOpen;
+                setRefsOpen(open);
+                if (open && wsId && !refsData) void loadRefs(wsId);
+              }}>
+              {refsOpen ? "▾" : "▸"} Referências — controles de experimento
+              <span className="dash-hint" style={{ marginLeft: 8, fontSize: 11 }}>
+                {refsCtl.zero ? "nenhuma (zero)" :
+                  [refsCtl.ig && "IG", refsCtl.assets && "assets", refsCtl.spec && "espécime",
+                    refsCtl.profs === "auto" ? "profs auto" : refsCtl.profs === "pin" ? `profs ${profsSel.length}` : null,
+                    manualRefs.length ? `manuais ${manualRefs.length}` : null,
+                    pinUrls.length ? `fixadas ${pinUrls.length}` : null,
+                  ].filter(Boolean).join(" · ") || "automático"}
+              </span>
+            </button>
+          </div>
+        )}
+        {(modo === "ucf" || modo === "ucf_fixture") && refsOpen && (
+          <div className="ft-card" style={{ gridColumn: "1 / -1", padding: 12 }}>
+            <div style={{ display: "flex", gap: 14, flexWrap: "wrap", fontSize: 12, alignItems: "center" }}>
+              <label><input type="checkbox" checked={refsCtl.ig} disabled={refsCtl.zero}
+                onChange={(e) => setRefsCtl((c) => ({ ...c, ig: e.target.checked }))} /> Instagram</label>
+              <label><input type="checkbox" checked={refsCtl.assets} disabled={refsCtl.zero}
+                onChange={(e) => setRefsCtl((c) => ({ ...c, assets: e.target.checked }))} /> Assets da marca</label>
+              <label><input type="checkbox" checked={refsCtl.spec} disabled={refsCtl.zero}
+                onChange={(e) => setRefsCtl((c) => ({ ...c, spec: e.target.checked }))} /> Espécime tipográfico</label>
+              <label>Refs profissionais{" "}
+                <select value={refsCtl.profs} disabled={refsCtl.zero} style={{ marginLeft: 4 }}
+                  onChange={(e) => setRefsCtl((c) => ({ ...c, profs: e.target.value as RefsCtl["profs"] }))}>
+                  <option value="off">off</option><option value="auto">automático</option><option value="pin">selecionar</option>
+                </select></label>
+              <label><input type="checkbox" checked={refsCtl.zero}
+                onChange={(e) => setRefsCtl((c) => ({ ...c, zero: e.target.checked }))} /> <strong>Zero referências</strong> (explícito)</label>
+            </div>
+            {!refsCtl.zero && (
+              <div style={{ marginTop: 10, display: "grid", gap: 10 }}>
+                {refsCtl.ig && (
+                  <div>
+                    <div style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 12 }}>
+                      <label><input type="checkbox" checked={igPick}
+                        onChange={(e) => {
+                          setIgPick(e.target.checked);
+                          if (!e.target.checked) setPinRefs("");
+                          if (e.target.checked && wsId && !refsData) void loadRefs(wsId);
+                        }} /> Selecionar fotos do Instagram manualmente</label>
+                      <span className="dash-hint" style={{ fontSize: 11 }}>
+                        {pinUrls.length ? `${pinUrls.length} fixadas (ordem de clique)` : "vazio = seleção automática por relevância"}
+                      </span>
+                    </div>
+                    {igPick && refsData && (
+                      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
+                        {refsData.ig.map((g) => {
+                          const on = pinUrls.includes(g.url);
+                          const ord = pinUrls.indexOf(g.url);
+                          return (
+                            <button key={g.url} type="button" title={`${g.desc ?? ""}\n[${g.cats.join(", ") || "sem categoria"}]${g.usada_recentemente ? "\nusada recentemente" : ""}`}
+                              style={{ border: on ? "2px solid var(--accent, #7c5cff)" : "1px solid #333", borderRadius: 8, padding: 2, background: "none", cursor: "pointer", position: "relative" }}
+                              onClick={() => setPinRefs(pinUrls.includes(g.url)
+                                ? pinUrls.filter((u) => u !== g.url).join("\n")
+                                : [...pinUrls, g.url].join("\n"))}>
+                              <img src={g.url} alt="" style={{ width: 72, height: 72, objectFit: "cover", borderRadius: 6, display: "block" }} />
+                              {on && <span style={{ position: "absolute", top: 2, right: 4, fontSize: 10, fontWeight: 700, color: "#fff", textShadow: "0 0 4px #000" }}>{ord + 1}</span>}
+                              <span style={{ display: "block", fontSize: 9, color: "#999", maxWidth: 72, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                                {g.cats[0] ?? "—"}{g.score != null ? ` ${g.score.toFixed(2)}` : ""}{g.usada_recentemente ? " ↺" : ""}
+                              </span>
+                            </button>
+                          );
+                        })}
+                        {!refsData.ig.length && <span className="dash-hint" style={{ fontSize: 11 }}>Sem fotos cacheadas do Instagram — rode a análise do lead.</span>}
+                      </div>
+                    )}
+                  </div>
+                )}
+                <div style={{ fontSize: 12 }}>
+                  <span style={{ display: "block", marginBottom: 6 }}>Referências manuais (upload — assunto principal):</span>
+                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                    {manualRefs.map((m, i) => (
+                      <div key={m.url} style={{ border: "1px solid #333", borderRadius: 8, padding: 4, textAlign: "center" }}>
+                        <img src={m.url} alt="" style={{ width: 72, height: 72, objectFit: "cover", borderRadius: 6, display: "block" }} />
+                        <label style={{ fontSize: 10, display: "block", marginTop: 2 }}>
+                          <input type="checkbox" checked={m.permite_ia}
+                            onChange={(e) => setManualRefs((a) => a.map((x, j) => j === i ? { ...x, permite_ia: e.target.checked } : x))} />
+                          {" "}transformar
+                        </label>
+                        <button type="button" className="button button-glass button-small" style={{ fontSize: 9, padding: "0 4px" }}
+                          onClick={() => setManualRefs((a) => a.filter((_, j) => j !== i))}>remover</button>
+                      </div>
+                    ))}
+                    <label className="button button-glass button-small" style={{ cursor: "pointer" }}>
+                      + upload
+                      <input type="file" accept="image/*" multiple hidden
+                        onChange={async (e) => {
+                          const files = e.target.files; e.target.value = "";
+                          if (!files?.length || !wsId) return;
+                          const imagens = (await Promise.all([...files].slice(0, 4).map((f) => new Promise<string>((res) => {
+                            const r = new FileReader(); r.onload = () => res(String(r.result)); r.readAsDataURL(f);
+                          })))).filter((d) => d.startsWith("data:image"));
+                          const j = await api({ acao: "lab_upload", workspaceId: wsId, imagens });
+                          if (j.urls) setManualRefs((a) => [...a, ...j.urls.map((u: string) => ({ url: u, permite_ia: true }))].slice(0, 4));
+                          else setErr(j.error ?? "Falha no upload.");
+                        }} />
+                    </label>
+                  </div>
+                </div>
+                {refsCtl.profs === "pin" && refsData && (
+                  <div>
+                    <span style={{ display: "block", fontSize: 12, marginBottom: 6 }}>
+                      Creative Reference Library — selecionar ({profsSel.length}/3):
+                    </span>
+                    <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                      {refsData.design_lib.map((r) => {
+                        const on = profsSel.includes(r.url);
+                        return (
+                          <button key={r.id} type="button" title={r.nome}
+                            style={{ border: on ? "2px solid var(--accent, #7c5cff)" : "1px solid #333", borderRadius: 8, padding: 2, background: "none", cursor: "pointer" }}
+                            onClick={() => setProfsSel((a) => on ? a.filter((u) => u !== r.url) : [...a, r.url].slice(0, 3))}>
+                            <img src={r.url} alt={r.nome} style={{ width: 72, height: 72, objectFit: "cover", borderRadius: 6, display: "block" }} />
+                            <span style={{ display: "block", fontSize: 9, color: "#999", maxWidth: 72, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.nome}</span>
+                          </button>
+                        );
+                      })}
+                      {!refsData.design_lib.length && <span className="dash-hint" style={{ fontSize: 11 }}>Biblioteca vazia — aprove referências na seção abaixo.</span>}
+                    </div>
+                  </div>
+                )}
+                <label className="lb-field"><span>Fixadas por URL (avançado — sobrepõe a seleção automática de IG)</span>
+                  <textarea value={pinRefs} onChange={(e) => setPinRefs(e.target.value)} rows={2}
+                    style={{ width: "100%", fontFamily: "monospace", fontSize: 11 }}
+                    placeholder="https://…/ig/5.jpg&#10;https://…/ig/8.jpg" />
+                </label>
+              </div>
+            )}
+          </div>
         )}
       </div>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", margin: "12px 0" }}>
@@ -571,6 +730,18 @@ function Lab({ workspaces, modelos, runs, onDone }: {
           {Array.isArray(prev.validacoes) && prev.validacoes.length ? (
             <p className="dash-hint" style={{ fontSize: 12 }}>Validações: {(prev.validacoes as string[]).join("; ")}</p>
           ) : null}
+          {Array.isArray(prev.referencias) && prev.referencias.length ? (
+            <div style={{ display: "flex", gap: 6, flexWrap: "wrap", margin: "4px 0 8px" }}>
+              {(prev.referencias as { url: string; descricao: string }[]).map((r, i) => (
+                <span key={r.url} title={r.descricao}>
+                  <img src={r.url} alt={`REF${i + 1}`} style={{ width: 56, height: 56, objectFit: "cover", borderRadius: 6, display: "block" }} />
+                  <span className="dash-hint" style={{ fontSize: 9 }}>REF{i + 1}</span>
+                </span>
+              ))}
+            </div>
+          ) : (
+            <p className="dash-hint" style={{ fontSize: 11 }}>Zero referências encaminhadas — o gerador cria a cena do zero.</p>
+          )}
           <details open style={{ fontSize: 12 }}>
             <summary style={{ cursor: "pointer" }}>Prompt final (copiável)</summary>
             <pre style={{ whiteSpace: "pre-wrap", fontSize: 11, maxHeight: 320, overflow: "auto", margin: "6px 0" }}>
@@ -581,10 +752,16 @@ function Lab({ workspaces, modelos, runs, onDone }: {
               Copiar prompt
             </button>
             {snapId && !genImg && (
-              <button type="button" className="button button-primary button-small" disabled={busy}
-                style={{ marginLeft: 6 }} onClick={() => void gerarSnapshot(false)}>
-                Gerar com este prompt
-              </button>
+              <span style={{ marginLeft: 6, display: "inline-flex", alignItems: "center", gap: 6 }}>
+                <button type="button" className="button button-primary button-small" disabled={busy}
+                  onClick={() => void gerarSnapshot(false)}>
+                  Gerar com este prompt
+                </button>
+                <label className="dash-hint" style={{ fontSize: 10 }}>
+                  <input type="checkbox" checked={refExp} onChange={(e) => setRefExp(e.target.checked)} />
+                  {" "}experimento com as refs do painel (mesmo planejamento)
+                </label>
+              </span>
             )}
             {genEst != null && !genImg && (
               <button type="button" className="button button-primary button-small" disabled={busy}
@@ -800,6 +977,16 @@ function RunCard({ run, fresh = false }: { run: LabRun; fresh?: boolean }) {
         {run.modo && run.modo !== "pipeline" ? ` — ${run.modo === "direct" ? "Direct Creative" : run.modo === "intent" ? "Creative Intent Engine" : run.modo === "ucf" ? "UCF V1" : run.modo === "ucf_fixture" ? "UCF V1 Fixture (teste C)" : "Benchmark Brand Kit"}` : ""}
         {run.briefing ? ` — conceito: ${run.briefing}` : ""}
       </p>
+      {run.refs_enviadas?.length ? (
+        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", margin: "4px 0 8px" }}>
+          {run.refs_enviadas.map((r, i) => (
+            <span key={r.url} title={`${r.papel}${r.permite_ia === false ? " (preservar)" : r.permite_ia ? " (transformar)" : ""}`}>
+              <img src={r.url} alt={`REF${i + 1}`} style={{ width: 48, height: 48, objectFit: "cover", borderRadius: 6, display: "block" }} />
+              <span className="dash-hint" style={{ fontSize: 9 }}>{r.papel.replace(/referencia_|especime_/, "")}</span>
+            </span>
+          ))}
+        </div>
+      ) : null}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(220px,1fr))", gap: 12 }}>
         {run.resultados.map((r) => (
           <div key={r.modelo} className="ft-card" style={{ padding: 10 }}>

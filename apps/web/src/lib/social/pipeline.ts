@@ -1062,10 +1062,10 @@ async function selectIgReferences(
   admin: Admin, handle: string,
   media: { images?: string[] } | null, objetivo: unknown,
   workspaceId?: string,
-): Promise<{ url: string; cats: string[]; score: number }[]> {
+): Promise<{ url: string; cats: string[]; score: number; desc?: string; motivo?: string }[]> {
   const urls = (media?.images ?? []).slice(0, 12);
   if (!handle || !urls.length) return [];
-  type V = { cats: string[]; q: number };
+  type V = { cats: string[]; q: number; desc?: string };
   let cache: Record<string, V> = {};
   try {
     const { data } = await admin.from("ig_cache").select("refs").eq("handle", handle).maybeSingle();
@@ -1082,8 +1082,14 @@ async function selectIgReferences(
           "logo,identidade_visual,material_promocional,selfie,outro],",
           "\"q\":0.0-1.0 qualidade fotográfica,\"desc\":\"5-8 palavras\"}",
         ].join(" "), [u], 200).catch(() => null);
-      const v = r?.content ? parseJson<{ cats?: string[]; q?: number }>(r.content) : null;
-      return { u, v: v ? { cats: (v.cats ?? []).map((c) => s(c, 30)).slice(0, 4), q: Math.max(0, Math.min(1, v.q ?? 0.5)) } : null };
+      const v = r?.content ? parseJson<{ cats?: string[]; q?: number; desc?: string }>(r.content) : null;
+      return {
+        u, v: v ? {
+          cats: (v.cats ?? []).map((c) => s(c, 30)).slice(0, 4),
+          q: Math.max(0, Math.min(1, v.q ?? 0.5)),
+          desc: s(v.desc, 90) ?? undefined,
+        } : null,
+      };
     }));
     let dirty = false;
     for (const { u, v } of verdicts) if (v) { cache[u] = v; dirty = true; }
@@ -1100,6 +1106,7 @@ async function selectIgReferences(
   if (/instituc|marca|apresent|equipe|sobre/.test(obj)) Object.assign(want, { ambiente_interno: 3, fachada: 3, equipe: 3 });
   if (/fachada|local|visite|endereço/.test(obj)) Object.assign(want, { fachada: 4, ambiente_externo: 3 });
   if (/promo|oferta|produto|cardápio|menu|lançamento/.test(obj)) Object.assign(want, { produto: 4, prato: 4, bebida: 4 });
+  if (/bastid|equipe|gente|pessoas|humano|artes|processo/.test(obj)) Object.assign(want, { equipe: 4, pessoa: 3, servico: 2 });
   const scored = urls
     .filter((u) => cache[u])
     .map((u) => ({
@@ -1107,8 +1114,9 @@ async function selectIgReferences(
     }))
     .sort((a, b) => b.score - a.score);
 
-  // Antirrepetição (§24): penaliza imagens já enviadas ao modelo nas
-  // artes recentes deste workspace — varia o acervo sem proibir reúso.
+  // Antirrepetição (§24/§3): penaliza imagens já enviadas ao modelo nas
+  // artes recentes — produção (social_posts) E laboratório (lab_runs),
+  // que antes não contava. Varia o acervo sem proibir reúso.
   const recent = new Set<string>();
   if (workspaceId) {
     const { data: posts } = await admin.from("social_posts")
@@ -1120,11 +1128,31 @@ async function selectIgReferences(
         if (typeof u === "string") recent.add(u);
       }
     }
+    try {
+      const { data: runsRow } = await admin.from("app_settings")
+        .select("value").eq("key", "social_lab_runs").maybeSingle();
+      for (const r of (Array.isArray(runsRow?.value) ? runsRow.value : []).slice(0, 8) as Record<string, unknown>[]) {
+        if (r?.wsId !== workspaceId) continue;
+        for (const rr of Array.isArray(r?.refs_enviadas) ? r.refs_enviadas as { url?: string }[] : []) {
+          if (typeof rr?.url === "string") recent.add(rr.url);
+        }
+      }
+    } catch { /* sem app_settings */ }
   }
-  for (const x of scored) if (recent.has(x.u)) x.score -= 2;
 
+  // §3 — motivo explícito por seleção (visível na galeria do lab).
   return scored.sort((a, b) => b.score - a.score).slice(0, 4)
-    .map((x) => ({ url: x.u, cats: cache[x.u].cats ?? [], score: x.score }));
+    .map((x) => {
+      const cats = cache[x.u].cats ?? [];
+      const rel = cats.filter((c) => (want[c] ?? 1) > 1);
+      const motivo = [
+        rel.length ? `relevante ao objetivo [${rel.join(", ")}]` : "qualidade/repertório",
+        `q=${cache[x.u].q.toFixed(2)}`,
+        recent.has(x.u) ? "usada recentemente (−2)" : "não usada recentemente",
+      ].join(" · ");
+      return { url: x.u, cats, score: x.score - (recent.has(x.u) ? 2 : 0), desc: cache[x.u].desc, motivo };
+    })
+    .sort((a, b) => b.score - a.score);
 }
 
 // ── Memória criativa (antirrepetição por workspace) ──────────
@@ -1199,6 +1227,27 @@ async function creativeMemory(admin: Admin, workspaceId: string): Promise<Creati
     }
     if (ph) phashes.push(ph);
   }
+  // §7 — artes do LABORATÓRIO também são memória: runs UCF/intent do
+  // app_settings.social_lab_runs deste workspace alimentam a anti-
+  // repetição (antes só social_posts contava — o lab repetia conceitos
+  // porque nunca "lembrava" do que tinha acabado de criar).
+  try {
+    const { data: runsRow } = await admin.from("app_settings")
+      .select("value").eq("key", "social_lab_runs").maybeSingle();
+    const runs = Array.isArray(runsRow?.value) ? runsRow.value as unknown[] : [];
+    for (const r of runs.slice(0, 8)) {
+      const run = rec(r) ? r as Record<string, unknown> : {};
+      if (run.wsId !== workspaceId) continue;
+      const plan = typeof run.ucf_resposta === "string"
+        ? parseJson<Record<string, unknown>>(run.ucf_resposta) : null;
+      const conceito = s(plan?.conceito_criativo ?? run.briefing, 80);
+      if (conceito) temas.push(`lab: ${conceito}`);
+      const textos = Array.isArray(plan?.textos_da_arte) ? plan.textos_da_arte as unknown[] : [];
+      if (textos[0]) titulos.push(`"${s(textos[0], 70)}"`);
+      const cm = rec(run.copy) ? run.copy : {};
+      if (!textos[0] && cm.title) titulos.push(`"${s(cm.title, 70)}"`);
+    }
+  } catch { /* app_settings inacessível — memória só de produção */ }
   const linhas = [
     temas.length ? `conceitos: ${[...new Set(temas)].slice(0, 8).join("; ")}` : "",
     linguagens.size ? `linguagens: ${[...linguagens].slice(0, 6).join(", ")}` : "",
@@ -1294,7 +1343,10 @@ function ucfContext(p: {
     marca: p.marca,
     kit_aprovado: p.kitAprovado !== false,
     categoria: p.categoria,
-    pedido: p.pedido,
+    // §7 — pedido vazio = objetivo livre: o planner escolhe um tema
+    // variado e relevante (não repete "publicação comercial" padrão).
+    pedido: p.pedido || "Publicação de marca",
+    pedido_livre: !p.pedido?.trim(),
     // §12 — fatos do próprio negócio × hipóteses de IA, rotulados.
     negocio_verificado: [
       s(lead?.endereco, 140) && `endereço: ${s(lead?.endereco, 140)}`,
@@ -1385,6 +1437,8 @@ async function ucfPlanAndBuild(p: {
     fontes: [fontesObj?.titulo, fontesObj?.texto].map((f) => s(f, 60)).filter(Boolean),
     identidade: [identTipo, identCor].join("\n"),
     refsCount: p.aiRefCount,
+    negocio_verificado: p.ctx.negocio_verificado,
+    pedido: p.ctx.pedido,
   }, creative);
   if (!val.ok) throw new Error(`UCF: planejamento inválido — ${val.issues.join("; ")}`);
   const restricoes = [
@@ -1692,7 +1746,7 @@ export async function runGenArt(params: {
       ws, kit, kitAprovado,
       ctx: ucfContext({
         marca: s(ws.nome, 160), categoria: s(lead?.categoria, 80),
-        pedido: pedido || s(copy.objetivo, 500) || "Publicação de marca",
+        pedido: pedido || s(copy.objetivo, 500),
         lead, diag, kit, kitAprovado, refDescs, memoria: memoria?.texto ?? "",
         direcao, formato, comTextos,
         humanizacao: String(humanizacao ?? "auto"),
@@ -2362,11 +2416,13 @@ export async function runArtLab(params: {
   /** §9 — refs fixadas pelo admin na ordem exata (teste controlado);
    * substituem a seleção automática de IG. */
   pinIgUrls?: string[]; kitAprovado?: boolean;
+  /** §4/§6 — controles independentes de referências do lab (modo UCF). */
+  refsCfg?: UcfRefsCfg;
   /** pipeline = copy+AD (padrão) · direct = AD só intenção (Direct Creative)
    * benchmark = prompt natural do usuário direto ao modelo, sem reescrita. */
   modo?: "pipeline" | "direct" | "benchmark" | "intent" | "ucf" | "ucf_fixture";
-}): Promise<{ copy: Record<string, unknown>; briefing: AdBriefing | null; resultados: LabResult[]; intent_resposta?: string | null; intent_modelo?: string | null; ucf_resposta?: string | null; ucf_modelo?: string | null; ucf_user?: string | null; ucf_system?: string | null; ucf_validacoes?: string[]; prompt_universal?: string | null }> {
-  const { admin, ws, kit, diag, lead, formato, modelos, prompt, direcao, refImages, textos, modo, pinIgUrls, kitAprovado } = params;
+}): Promise<{ copy: Record<string, unknown>; briefing: AdBriefing | null; resultados: LabResult[]; intent_resposta?: string | null; intent_modelo?: string | null; ucf_resposta?: string | null; ucf_modelo?: string | null; ucf_user?: string | null; ucf_system?: string | null; ucf_validacoes?: string[]; prompt_universal?: string | null; refs_enviadas?: { url: string; papel: string; permite_ia?: boolean | null }[] }> {
+  const { admin, ws, kit, diag, lead, formato, modelos, prompt, direcao, refImages, textos, modo, pinIgUrls, refsCfg, kitAprovado } = params;
   const modoLab = modo ?? "pipeline";
   const ucfMode = modoLab === "ucf" || modoLab === "ucf_fixture";
   const aspect = ASPECT_TXT[formato] ?? ASPECT_TXT.feed;
@@ -2407,7 +2463,16 @@ export async function runArtLab(params: {
   let labDesignSel: DesignSelection | null = null;
   let typoSpecUrl: string | null = null;
   let igSel: { url: string; cats: string[]; score: number }[] = [];
-  if (modoLab !== "pipeline") {
+  // §4/§6 — modo UCF usa a seleção compartilhada com Preview/gerar
+  // (refsCfg: toggles independentes, manuais com permissão, zero refs).
+  let ucfSel: Awaited<ReturnType<typeof ucfLabRefSelection>> | null = null;
+  if (ucfMode) {
+    ucfSel = await ucfLabRefSelection({
+      admin, ws, kit, diag, lead, formato, prompt, pinIgUrls, refsCfg,
+    });
+    refUrls = ucfSel.refUrls;
+  }
+  if (modoLab !== "pipeline" && !ucfMode) {
     const specOn = modoLab === "intent"
       ? String(await cfgGet(ws, "social_intent_typo_spec", "0")) === "1"
       : ucfMode
@@ -2462,7 +2527,9 @@ export async function runArtLab(params: {
     }
   }
 
-  const refDescs = modoLab !== "pipeline"
+  const refDescs = ucfMode
+    ? (ucfSel?.refDescs ?? [])
+    : modoLab !== "pipeline"
     ? refUrls.map((u, i) => {
       if (typoSpecUrl && u === typoSpecUrl) return `REF${i + 1}: espécime tipográfico — imite exatamente fonte, peso e estilo`;
       if (igSel.some((g) => g.url === u)) {
@@ -2490,7 +2557,7 @@ export async function runArtLab(params: {
       system: INTENT_SYSTEM,
       user: intentUserPrompt({
         marca: s(ws.nome, 160), categoria: s(lead?.categoria, 80),
-        pedido: s(prompt, 900) || "Publicação de marca",
+        pedido: s(prompt, 900),
         negocio_inferido: diag ? [
           `nicho=${s(diag.nicho, 100)}`, `público=${s(diag.publico_alvo, 200)}`,
           `posicionamento=${s(diag.posicionamento_recomendado ?? diag.posicionamento_atual, 160)}`,
@@ -2529,7 +2596,7 @@ export async function runArtLab(params: {
       ws, kit, kitAprovado,
       ctx: ucfContext({
         marca: s(ws.nome, 160), categoria: s(lead?.categoria, 80),
-        pedido: s(prompt, 900) || "Publicação de marca",
+        pedido: s(prompt, 900),
         lead, diag, kit, kitAprovado, refDescs,
         memoria: memoria?.texto ?? "", direcao, formato,
         comTextos: true, humanizacao: "auto",
@@ -2537,13 +2604,7 @@ export async function runArtLab(params: {
           .map((t) => s(t, 200)).filter(Boolean),
       }),
       aspect, formato, comTextos: true, logoArquivo: false,
-      refEntries: refUrls.map((u) => u === typoSpecUrl
-        ? { papel: "especime_tipografico", fonte: "especime_tipografico" }
-        : labDesignSel?.urls.includes(u)
-          ? { papel: "referencia_design", fonte: "design_lib" }
-          : igSel.some((g) => g.url === u)
-            ? { papel: "referencia_instagram", fonte: "instagram" }
-            : { papel: "manual", fonte: "manual", permite_ia: true }),
+      refEntries: ucfSel?.refEntries ?? [],
       aiRefCount: refUrls.length,
       fixture: modoLab === "ucf_fixture",
     });
@@ -2642,11 +2703,34 @@ export async function runArtLab(params: {
         ? { conceito: ucf?.creative.conceito_criativo ?? "", briefing: ucf?.promptUniversal ?? "" }
         : ad,
     resultados,
+    // §6 — miniaturas + papéis do que foi EFETIVAMENTE encaminhado ao
+    // gerador (também alimenta a antirrepetição da seleção IG).
+    refs_enviadas: refUrls.map((u, i) => ({
+      url: u,
+      papel: (ucfMode ? ucfSel?.refEntries[i]?.papel : null)
+        ?? (typoSpecUrl === u ? "especime_tipografico"
+          : labDesignSel?.urls.includes(u) ? "referencia_design"
+          : igSel.some((g) => g.url === u) ? "referencia_instagram" : "manual"),
+      permite_ia: ucfMode ? (ucfSel?.refEntries[i]?.permite_ia ?? null) : null,
+    })),
   };
 }
 
+/** Controle de referências do laboratório UCF (§4/§6) — toggles
+ * independentes; `zero` é explícito (campo de fixadas vazio NÃO
+ * significa ausência de referências). */
+export interface UcfRefsCfg {
+  ig?: "auto" | "off";            // default "auto"
+  assets?: boolean;               // social_assets permite_ia — default true
+  manual?: { url: string; permite_ia?: boolean }[]; // refs manuais do lab (prioridade de assunto)
+  profs?: "auto" | "off" | "pin"; // default: flag social_ucf_profs
+  profUrls?: string[];            // refs profissionais escolhidas manualmente
+  typoSpec?: boolean;             // override da flag social_ucf_typo_spec
+  zero?: boolean;                 // explícito: nenhuma referência
+}
+
 /** Seleção de referências do caminho UCF no lab/preview — mesma
- * lógica usada por runArtLab (modo !== pipeline) e runUcfPreview, e
+ * lógica usada por runArtLab (modo ucf) e runUcfPreview, e
  * re-executada pelo `ucf_gerar` para validar que nada mudou (§10). */
 export async function ucfLabRefSelection(p: {
   admin: Admin; ws: WorkspaceRow; kit: Record<string, unknown> | null;
@@ -2656,11 +2740,13 @@ export async function ucfLabRefSelection(p: {
    * benchmark). Quando presentes, substituem a seleção automática —
    * espécime e design-lib continuam OFF salvo flags ligadas. */
   pinIgUrls?: string[];
+  refsCfg?: UcfRefsCfg;
 }): Promise<{
   refUrls: string[]; refDescs: string[];
   refEntries: { papel: string; fonte: string; permite_ia?: boolean | null }[];
 }> {
-  const { admin, ws, kit, diag, lead, formato, prompt, pinIgUrls } = p;
+  const { admin, ws, kit, diag, lead, formato, prompt, pinIgUrls, refsCfg } = p;
+  if (refsCfg?.zero) return { refUrls: [], refDescs: [], refEntries: [] };
   if (pinIgUrls?.length) {
     const refUrls = pinIgUrls.slice(0, 6);
     return {
@@ -2670,8 +2756,13 @@ export async function ucfLabRefSelection(p: {
       refEntries: refUrls.map(() => ({ papel: "referencia_instagram", fonte: "instagram" })),
     };
   }
+  // §4 — referências manuais do lab têm prioridade de assunto: vêm
+  // primeiro, IG/profs complementam o contexto, nunca substituem.
+  const manual = (refsCfg?.manual ?? [])
+    .filter((m) => typeof m.url === "string" && m.url.startsWith("http")).slice(0, 4);
   let typoSpecUrl: string | null = null;
-  const specOn = String(await cfgGet(ws, "social_ucf_typo_spec", "0")) === "1";
+  const specOn = refsCfg?.typoSpec !== undefined ? refsCfg.typoSpec
+    : String(await cfgGet(ws, "social_ucf_typo_spec", "0")) === "1";
   if (specOn && rec(kit?.fontes)) {
     const cores = rec(kit?.cores) ? kit!.cores as Record<string, unknown> : {};
     const spec = await renderTypoSpecimen(kit!.fontes as Record<string, unknown>, {
@@ -2685,18 +2776,26 @@ export async function ucfLabRefSelection(p: {
         `social/lab/${ws.id}/typo-spec.png`);
     }
   }
-  const { data: wsAssets } = await admin.from("social_assets")
-    .select("url,finalidade").eq("workspace_id", ws.id).eq("permite_ia", true).limit(12);
-  const photoAssets = (wsAssets ?? [])
-    .filter((a: { finalidade?: string | null }) => !/logo|identidade|marca|selo/i.test(String(a.finalidade ?? "")))
-    .map((a: { url: string }) => a.url);
+  let photoAssets: string[] = [];
+  if (refsCfg?.assets !== false) {
+    const { data: wsAssets } = await admin.from("social_assets")
+      .select("url,finalidade").eq("workspace_id", ws.id).eq("permite_ia", true).limit(12);
+    photoAssets = (wsAssets ?? [])
+      .filter((a: { finalidade?: string | null }) => !/logo|identidade|marca|selo/i.test(String(a.finalidade ?? "")))
+      .map((a: { url: string }) => a.url);
+  }
   const handle = igHandle(ws.instagram ?? s(lead?.instagram));
-  const media = handle ? await igMedia(handle).catch(() => null) : null;
-  const igSel = handle
+  const igOn = refsCfg?.ig !== "off";
+  const media = handle && igOn ? await igMedia(handle).catch(() => null) : null;
+  const igSel = handle && igOn
     ? await selectIgReferences(admin, handle, media, prompt, ws.id).catch(() => [])
     : [];
   let designUrls: string[] = [];
-  if (String(await cfgGet(ws, "social_ucf_profs", "0")) === "1") {
+  const profsMode = refsCfg?.profs
+    ?? (String(await cfgGet(ws, "social_ucf_profs", "0")) === "1" ? "auto" : "off");
+  if (profsMode === "pin" && refsCfg?.profUrls?.length) {
+    designUrls = refsCfg.profUrls.filter((u) => u.startsWith("http")).slice(0, 3);
+  } else if (profsMode === "auto") {
     const sel = buildDesignSelection(
       await loadDesignLibrary(admin).catch(() => ({ positivas: [], negativas: [] })),
       {
@@ -2707,13 +2806,23 @@ export async function ucfLabRefSelection(p: {
       });
     designUrls = sel?.urls ?? [];
   }
+  // §4 — manual primeiro (assunto protagonista); espécime/assets/IG
+  // complementam; design-lib orienta acabamento.
+  const manualUrls = manual.map((m) => m.url);
   const refUrls = [
+    ...manualUrls,
     ...(typoSpecUrl ? [typoSpecUrl] : []),
     ...photoAssets.slice(0, 2),
     ...igSel.map((g) => g.url),
     ...designUrls,
-  ].slice(0, 5);
+  ].slice(0, 6);
   const refDescs = refUrls.map((u, i) => {
+    if (manualUrls.includes(u)) {
+      const m = manual.find((x) => x.url === u)!;
+      return m.permite_ia === false
+        ? `REF${i + 1}: referência manual do usuário — ASSUNTO PRINCIPAL: preservar fidelidade, construir o design em torno dela (modificação NÃO autorizada)`
+        : `REF${i + 1}: referência manual do usuário — ASSUNTO PRINCIPAL: elevar a padrão publicitário mantendo as características essenciais (modificação autorizada)`;
+    }
     if (typoSpecUrl && u === typoSpecUrl) return `REF${i + 1}: espécime tipográfico — imite exatamente fonte, peso e estilo`;
     if (designUrls.includes(u)) return `REF${i + 1}: guia artístico de design — emule o nível de acabamento, nunca copie sujeitos/textos/layouts`;
     if (igSel.some((g) => g.url === u)) {
@@ -2722,13 +2831,19 @@ export async function ucfLabRefSelection(p: {
     }
     return `REF${i + 1}: fotografia da marca — usar como referência de produto/estilo`;
   });
-  const refEntries = refUrls.map((u) => u === typoSpecUrl
-    ? { papel: "especime_tipografico", fonte: "especime_tipografico" }
-    : designUrls.includes(u)
-      ? { papel: "referencia_design", fonte: "design_lib" }
-      : igSel.some((g) => g.url === u)
-        ? { papel: "referencia_instagram", fonte: "instagram" }
-        : { papel: "manual", fonte: "manual", permite_ia: true });
+  const refEntries = refUrls.map((u) => {
+    if (manualUrls.includes(u)) {
+      const m = manual.find((x) => x.url === u)!;
+      return { papel: "referencia_manual", fonte: "manual", permite_ia: m.permite_ia !== false };
+    }
+    return u === typoSpecUrl
+      ? { papel: "especime_tipografico", fonte: "especime_tipografico" }
+      : designUrls.includes(u)
+        ? { papel: "referencia_design", fonte: "design_lib" }
+        : igSel.some((g) => g.url === u)
+          ? { papel: "referencia_instagram", fonte: "instagram" }
+          : { papel: "manual", fonte: "manual", permite_ia: true };
+  });
   return { refUrls, refDescs, refEntries };
 }
 
@@ -2742,7 +2857,7 @@ export async function runUcfPreview(params: {
   admin: Admin; ws: WorkspaceRow; kit: Record<string, unknown> | null;
   diag: Record<string, unknown> | null; lead: Record<string, unknown> | null;
   formato: string; prompt?: string; direcao?: string; fixture?: boolean;
-  pinIgUrls?: string[]; kitAprovado?: boolean;
+  pinIgUrls?: string[]; refsCfg?: UcfRefsCfg; kitAprovado?: boolean;
 }): Promise<{
   contexto: UcfContext; user: string; system: string;
   resposta_bruta: string; parsed: Record<string, unknown> | null;
@@ -2754,15 +2869,15 @@ export async function runUcfPreview(params: {
   snapshot: Record<string, unknown>;
   payload_previsto: Record<string, unknown>;
 }> {
-  const { admin, ws, kit, diag, lead, formato, prompt, direcao, fixture, pinIgUrls, kitAprovado } = params;
+  const { admin, ws, kit, diag, lead, formato, prompt, direcao, fixture, pinIgUrls, refsCfg, kitAprovado } = params;
   const aspect = ASPECT_TXT[formato] ?? ASPECT_TXT.feed;
   const ratio = ASPECT_RATIO[formato] ?? "1:1";
 
-  const sel = await ucfLabRefSelection({ admin, ws, kit, diag, lead, formato, prompt, pinIgUrls });
+  const sel = await ucfLabRefSelection({ admin, ws, kit, diag, lead, formato, prompt, pinIgUrls, refsCfg });
   const memoria = await creativeMemory(admin, ws.id).catch(() => null);
   const ctx = ucfContext({
     marca: s(ws.nome, 160), categoria: s(lead?.categoria, 80),
-    pedido: s(prompt, 900) || "Publicação de marca",
+    pedido: s(prompt, 900),
     lead, diag, kit, kitAprovado, refDescs: sel.refDescs,
     memoria: memoria?.texto ?? "", direcao, formato,
     comTextos: true, humanizacao: "auto",
@@ -2796,6 +2911,7 @@ export async function runUcfPreview(params: {
       referencias: sel.refUrls.map((u, i) => ({ url: u, descricao: sel.refDescs[i] ?? "" })),
       ref_entries: sel.refEntries,
       pin_ig_urls: pinIgUrls ?? undefined,
+      refs_cfg: refsCfg ?? undefined,
       planner_modelo: built.modelo,
       fixture: Boolean(fixture),
       params: { aspect_ratio: ratio, quality: "high", output_format: "png" },
@@ -2820,17 +2936,21 @@ export async function runUcfGenerate(params: {
   diag: Record<string, unknown> | null; lead: Record<string, unknown> | null;
   snapshot: Record<string, unknown>;
   modelo?: string;
+  /** §6 — experimento controlado: mesmo planejamento, outro conjunto
+   * de referências. Override explícito — registrado no resultado. */
+  refsOverride?: { pinIgUrls?: string[]; refsCfg?: UcfRefsCfg };
 }): Promise<{
   url: string; modelo: string | null; costUsd: number | null;
   tempoMs: number; prompt_enviado: string; snapshot_reuso: true;
+  experimento_refs?: boolean;
 }> {
-  const { admin, ws, kit, diag, lead, snapshot, modelo } = params;
+  const { admin, ws, kit, diag, lead, snapshot, modelo, refsOverride } = params;
   const snap = snapshot as {
     formato: string; prompt_enviado: string; ratio: string;
     identidade: { tipografia: string; paleta: string };
     referencias: { url: string }[];
     params: { aspect_ratio: string; quality: string };
-    pin_ig_urls?: string[];
+    pin_ig_urls?: string[]; refs_cfg?: UcfRefsCfg;
   };
   if (!snap?.prompt_enviado || !snap.formato) {
     throw new Error("Snapshot de preview inválido — gere um novo preview.");
@@ -2843,10 +2963,14 @@ export async function runUcfGenerate(params: {
   const sel = await ucfLabRefSelection({
     admin, ws, kit, diag, lead, formato: snap.formato,
     prompt: s((snapshot as Record<string, unknown>).pedido, 900),
-    pinIgUrls: snap.pin_ig_urls,
+    pinIgUrls: refsOverride?.pinIgUrls ?? snap.pin_ig_urls,
+    refsCfg: refsOverride?.refsCfg ?? snap.refs_cfg,
   });
   const mudou = ucfSnapshotDrift(snap, {
-    tipografia: idNow.tipografia, paleta: idNow.paleta, refUrls: sel.refUrls,
+    tipografia: idNow.tipografia, paleta: idNow.paleta,
+    // §6 — override de refs: drift de referências é intencional no
+    // experimento; identidade e parâmetros continuam revalidados.
+    refUrls: refsOverride ? (snap.referencias ?? []).map((r) => r.url) : sel.refUrls,
   });
   if (mudou.length) {
     throw new Error(`Contexto mudou desde o preview (${mudou.join("; ")}) — atualize o Preview antes de gerar.`);
@@ -2865,6 +2989,7 @@ export async function runUcfGenerate(params: {
     url, modelo: gen.modelo ?? modelo ?? null, costUsd: gen.costUsd ?? null,
     tempoMs: Date.now() - t0, prompt_enviado: snap.prompt_enviado,
     snapshot_reuso: true,
+    ...(refsOverride ? { experimento_refs: true } : {}),
   };
 }
 

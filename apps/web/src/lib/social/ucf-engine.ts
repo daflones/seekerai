@@ -58,8 +58,25 @@ export const UCF_PLANNER_SYSTEM = [
   "  tipográfico e quando a peça pede construção gráfica mais",
   "  elaborada. Não gaste toda a direção descrevendo a foto e",
   "  deixando o design com uma frase genérica.",
+  "- Repertório disponível, a usar quando o conceito pedir:",
+  "  gradientes, texturas, recortes, sobreposições de imagem,",
+  "  elementos gráficos autorais, contrastes de escala e peso,",
+  "  diagramação não trivial, detalhes de acabamento. Minimalismo",
+  "  NÃO é ausência de direção — peça simples também tem composição",
+  "  intencional, e fotografia profissional não é design gráfico.",
   "- Também não force elementos gráficos complexos em toda peça,",
-  "  nem destaque cromático onde o conceito não pede.",
+  "  nem destaque cromático onde o conceito não pede — nenhuma",
+  "  técnica é obrigatória; todas são escolha.",
+  "",
+  "DADOS COMERCIAIS — CONTEXTO, NÃO CONTEÚDO AUTOMÁTICO:",
+  "- Endereço, telefone, WhatsApp, horário e dados verificados do",
+  "  negócio existem para INFORMAR suas decisões (ex.: tom local,",
+  "  assinatura quando fizer sentido). NÃO são conteúdo obrigatório:",
+  "  só aparecem na arte quando o objetivo comunicativo pedir",
+  "  (campanha de visitação, inauguracao, delivery) ou o usuário",
+  "  solicitar. Na legenda cabem livremente quando relevantes.",
+  "- Não force assinatura com endereço, nome da marca, slogan ou",
+  "  CTA em toda peça — presença de marca decorre do conceito.",
   "",
   "VERACIDADE:",
   "- Use como fato apenas o que estiver marcado como verificado.",
@@ -111,12 +128,15 @@ export interface UcfContext {
   referencias?: string[];        // descrições com papéis reais
   textos_autorizados?: string[]; // textos fornecidos pelo usuário (usar exatos)
   kit_aprovado?: boolean;        // §7 — fallback p/ kit não aprovado nunca é "identidade aprovada"
+  pedido_livre?: boolean;        // §7 — sem objetivo informado: planner escolhe o tema
 }
 
 export function ucfPlannerUserPrompt(i: UcfContext): string {
   return [
     `MARCA: ${s(i.marca, 160)}${i.categoria ? ` — ${s(i.categoria, 80)}` : ""}`,
-    i.negocio_verificado ? `NEGÓCIO (verificado — são fatos): ${i.negocio_verificado}` : "",
+    i.negocio_verificado
+      ? `NEGÓCIO (verificado — fatos; CONTEXTO para suas decisões, não conteúdo automático da arte): ${i.negocio_verificado}`
+      : "",
     i.negocio_inferido ? `CONTEXTO INFERIDO (hipótese de IA — NÃO afirme como fato): ${i.negocio_inferido}` : "",
     i.posicionamento ? `POSICIONAMENTO: ${i.posicionamento}` : "",
     i.personalidade ? `PERSONALIDADE DA MARCA (interprete o conjunto): ${i.personalidade}` : "",
@@ -130,6 +150,9 @@ export function ucfPlannerUserPrompt(i: UcfContext): string {
     i.publico ? `PÚBLICO: ${i.publico}` : "",
     i.produtos ? `PRODUTOS/SERVIÇOS: ${i.produtos}` : "",
     `PEDIDO DA PUBLICAÇÃO: ${s(i.pedido, 900)}`,
+    i.pedido_livre
+      ? "Objetivo livre: VOCÊ escolhe o tema — varie entre institucional, produto, educativo, bastidores, cultura da marca ou oferta, coerente com a marca e DIFERENTE das artes recentes."
+      : "",
     i.direcao ? `DIREÇÃO CRIATIVA DO USUÁRIO: ${s(i.direcao, 500)}` : "",
     i.preferencias ? `PREFERÊNCIAS CRIATIVAS: ${i.preferencias}` : "",
     i.textos_autorizados?.length
@@ -526,7 +549,7 @@ const colorWordIn = (v: string): string | undefined =>
   COLOR_WORDS.find((w) => new RegExp(`\\b${escRe(w)}\\b`, "i").test(v));
 
 export function validateUcfPlan(
-  ctx: { comTextos: boolean; hexes: string[]; fontes: string[]; refsCount: number; identidade?: string },
+  ctx: { comTextos: boolean; hexes: string[]; fontes: string[]; refsCount: number; identidade?: string; negocio_verificado?: string; pedido?: string },
   creative: UcfCreative,
 ): UcfValidation {
   const issues: string[] = [];
@@ -621,6 +644,21 @@ export function validateUcfPlan(
   if (!c.legenda) issues.push("aviso: legenda ausente");
   if (ctx.refsCount === 0 && c.orientacao_das_referencias) {
     issues.push("aviso: orientacao_das_referencias sem referências anexadas");
+  }
+  // §1 — dados comerciais são contexto, não conteúdo automático:
+  // texto da arte repetindo o endereço verificado (≥3 tokens) sem o
+  // pedido pedir localização → aviso (não bloqueia — assinatura com
+  // endereço curto pode ser escolha legítima).
+  const endM = String(ctx.negocio_verificado ?? "").match(/endereço:\s*([^;]+)/i);
+  const pedLoc = /(visite|endere[cç]o|local|inaugura|delivery|unidade|posto)/i.test(ctx.pedido ?? "");
+  if (endM && !pedLoc) {
+    const toks = endM[1].toLowerCase().split(/[^a-zà-ú0-9]+/).filter((t) => t.length >= 3);
+    if (c.textos_da_arte.some((t) => {
+      const tl = t.toLowerCase();
+      return toks.filter((tok) => tl.includes(tok)).length >= 3;
+    })) {
+      issues.push("aviso: texto da arte repete o endereço verificado sem pedido de localização — dados comerciais são contexto, não conteúdo automático");
+    }
   }
   return { ok: true, issues, creative: c };
 }

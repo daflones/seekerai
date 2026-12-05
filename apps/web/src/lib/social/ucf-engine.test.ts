@@ -237,7 +237,7 @@ describe("fixture do teste C + user prompt", () => {
       marca: "X", pedido: "post", negocio_verificado: "endereço: Rua A",
       negocio_inferido: "nicho=lifestyle carioca",
     });
-    expect(u).toContain("verificado — são fatos");
+    expect(u).toContain("verificado — fatos; CONTEXTO");
     expect(u).toContain("hipótese de IA — NÃO afirme como fato");
     expect(u).toContain("lifestyle carioca");
   });
@@ -410,5 +410,48 @@ describe("§8 — snapshot helpers (Gerar com este prompt)", () => {
     expect(ucfSnapshotDrift(snap, { tipografia: "T", paleta: "P", refUrls: ["u2", "u1"] })[0]).toContain("referências"); // ordem importa
     expect(ucfSnapshotDrift({ ...snap, params: { aspect_ratio: "1:1" } },
       { tipografia: "T", paleta: "P", refUrls: ["u1", "u2"] })[0]).toContain("divergem");
+  });
+});
+
+// ── §1 dados comerciais + §7 pedido livre ─────────────────────
+describe("comunicação criativa — dados comerciais e pedido livre", () => {
+  const baseCtx = { comTextos: true, hexes: [] as string[], fontes: [] as string[], refsCount: 0 };
+  const plan = (textos: string[]): import("./ucf-engine").UcfCreative => ({
+    objetivo_comunicativo: "convite", conceito_criativo: "cena de mesa", sensacao_desejada: "vontade",
+    direcao_artistica: "mesa à beira-mar", direcao_visual: "foto", textos_da_arte: textos,
+    orientacao_das_referencias: "", legenda: "leg", hashtags: [],
+  });
+
+  it("endereço verificado repetido na arte sem pedido de localização → aviso", () => {
+    const v = validateUcfPlan({
+      ...baseCtx,
+      negocio_verificado: "endereço: Posto 3 - Av. Atlântica - Copacabana, Rio de Janeiro",
+      pedido: "valorizar a experiência gastronômica",
+    }, plan(["Venha ao Posto 3 da Av. Atlântica em Copacabana"]));
+    expect(v.issues.some((i) => /dados comerciais/.test(i))).toBe(true);
+  });
+
+  it("pedido de visitação legitima endereço na arte", () => {
+    const v = validateUcfPlan({
+      ...baseCtx,
+      negocio_verificado: "endereço: Posto 3 - Av. Atlântica - Copacabana, Rio de Janeiro",
+      pedido: "campanha de visitação — venha conhecer o posto",
+    }, plan(["Venha ao Posto 3 da Av. Atlântica em Copacabana"]));
+    expect(v.issues.some((i) => /dados comerciais/.test(i))).toBe(false);
+  });
+
+  it("assinatura curta com 1-2 tokens do endereço não dispara aviso", () => {
+    const v = validateUcfPlan({
+      ...baseCtx,
+      negocio_verificado: "endereço: Posto 3 - Av. Atlântica - Copacabana, Rio de Janeiro",
+      pedido: "experiência gastronômica",
+    }, plan(["Quiosque Dumare · Posto 3"]));
+    expect(v.issues.some((i) => /dados comerciais/.test(i))).toBe(false);
+  });
+
+  it("pedido_livre orienta o planner a escolher tema variado", () => {
+    const u = ucfPlannerUserPrompt({ marca: "X", pedido: "Publicação de marca", pedido_livre: true });
+    expect(u).toContain("Objetivo livre");
+    expect(u).toContain("VOCÊ escolhe o tema");
   });
 });

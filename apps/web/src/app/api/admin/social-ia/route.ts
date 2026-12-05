@@ -8,6 +8,8 @@ import { chatText, getSecret, parseJson, visionDescribe } from "@/lib/social/ai"
 import { editArtImage, genArtImage, layerProvidersStatus, parseReviewV3, reviewPromptV3, type ArtMode } from "@/lib/social/artgen";
 import { runArtLab, runUcfGenerate, runUcfPreview, uploadDataUrl } from "@/lib/social/pipeline";
 import { findUcfSnapshot, markUcfSnapshotConsumed, type UcfPreviewEntry } from "@/lib/social/ucf-engine";
+import { igHandle, igMedia } from "@/lib/social/instagram";
+import { loadDesignLibrary } from "@/lib/social/reflibrary";
 
 // Painel "Social Studio — Inteligência Artificial": configurações do motor
 // visual (modelos, limites, prompts), testes de integração e laboratório
@@ -41,6 +43,19 @@ const COST_EST: [RegExp, number][] = [
 ];
 const estCost = (m: string) => COST_EST.find(([r]) => r.test(m))?.[1] ?? 0.05;
 
+// §4/§6 — controles independentes de referências do laboratório UCF.
+const refsCfgSchema = z.object({
+  ig: z.enum(["auto", "off"]).optional(),
+  assets: z.boolean().optional(),
+  manual: z.array(z.object({
+    url: z.string().max(1200), permite_ia: z.boolean().optional(),
+  })).max(4).optional(),
+  profs: z.enum(["auto", "off", "pin"]).optional(),
+  profUrls: z.array(z.string().max(1200)).max(3).optional(),
+  typoSpec: z.boolean().optional(),
+  zero: z.boolean().optional(),
+});
+
 const postSchema = z.discriminatedUnion("acao", [
   z.object({
     acao: z.literal("salvar"),
@@ -65,6 +80,7 @@ const postSchema = z.discriminatedUnion("acao", [
     modo: z.enum(["pipeline", "direct", "benchmark", "intent", "ucf", "ucf_fixture"]).default("pipeline"),
     // §9 — refs fixadas na ordem exata (teste controlado).
     ref_urls: z.array(z.string().max(1200)).max(6).optional(),
+    refs_cfg: refsCfgSchema.optional(),
     confirmar: z.boolean().optional(),
   }),
   z.object({
@@ -79,6 +95,7 @@ const postSchema = z.discriminatedUnion("acao", [
     // §9 — refs fixadas na ordem exata (teste controlado); sem elas,
     // a seleção automática decide.
     ref_urls: z.array(z.string().max(1200)).max(6).optional(),
+    refs_cfg: refsCfgSchema.optional(),
     confirmar: z.boolean().optional(),
   }),
   z.object({
@@ -88,7 +105,22 @@ const postSchema = z.discriminatedUnion("acao", [
     workspaceId: z.string().uuid(),
     snapshotId: z.string().max(80),
     modelo: z.string().max(120).optional(),
+    // §6 — experimento controlado: mesmo planejamento, outras refs.
+    ref_urls: z.array(z.string().max(1200)).max(6).optional(),
+    refs_cfg: refsCfgSchema.optional(),
     confirmar: z.boolean().optional(),
+  }),
+  // §3/§5 — galeria do laboratório: IG cacheado (cats/score/desc),
+  // Creative Reference Library aprovada e assets manuais do espaço.
+  z.object({
+    acao: z.literal("lab_refs"),
+    workspaceId: z.string().uuid(),
+  }),
+  // §4 — upload de referências manuais do lab (storage, não vira asset).
+  z.object({
+    acao: z.literal("lab_upload"),
+    workspaceId: z.string().uuid(),
+    imagens: z.array(z.string().max(7_000_000)).min(1).max(4),
   }),
   z.object({
     acao: z.literal("padrao"),
@@ -469,6 +501,78 @@ export async function POST(request: NextRequest) {
     }
   }
 
+  // lab_refs (§3/§5) — galeria para seleção manual: todas as fotos
+  // cacheadas do IG (com cats/score/descrição/motivo de uso recente),
+  // Creative Reference Library aprovada e assets manuais do espaço.
+  if (body.acao === "lab_refs") {
+    const { data: wsR } = await admin.from("social_workspaces")
+      .select("id,nome,instagram,lead_id").eq("id", body.workspaceId).maybeSingle();
+    if (!wsR) return NextResponse.json({ error: "Espaço não encontrado." }, { status: 404 });
+    const handle = igHandle(String(wsR.instagram ?? ""));
+    const [{ data: igRow }, { data: leadR }, { data: assetsR }, lib, { data: postsR }, { data: runsRow }] = await Promise.all([
+      handle ? admin.from("ig_cache").select("perfil,media,refs").eq("handle", handle).maybeSingle() : Promise.resolve({ data: null }),
+      wsR.lead_id ? admin.from("leads").select("instagram").eq("id", wsR.lead_id).maybeSingle() : Promise.resolve({ data: null }),
+      admin.from("social_assets").select("url,tipo,finalidade,permite_ia,nome").eq("workspace_id", wsR.id).limit(20),
+      loadDesignLibrary(admin).catch(() => ({ positivas: [], negativas: [] })),
+      admin.from("social_posts").select("meta").eq("workspace_id", wsR.id)
+        .order("created_at", { ascending: false }).limit(8),
+      admin.from("app_settings").select("value").eq("key", "social_lab_runs").maybeSingle(),
+    ]);
+    const recent = new Set<string>();
+    for (const p of postsR ?? []) {
+      const m = (p.meta && typeof p.meta === "object") ? p.meta as Record<string, unknown> : {};
+      for (const u of Array.isArray(m.refs_ig) ? m.refs_ig as unknown[] : []) {
+        if (typeof u === "string") recent.add(u);
+      }
+    }
+    for (const r of (Array.isArray(runsRow?.value) ? runsRow.value : []).slice(0, 8) as Record<string, unknown>[]) {
+      if (r?.wsId !== wsR.id) continue;
+      for (const rr of Array.isArray(r?.refs_enviadas) ? r.refs_enviadas as { url?: string }[] : []) {
+        if (typeof rr?.url === "string") recent.add(rr.url);
+      }
+    }
+    const dead = (u: unknown) => typeof u === "string" && /cdninstagram\.com|fbcdn\.net/.test(u);
+    const refsCache = ((igRow?.refs ?? {}) as Record<string, { cats?: string[]; q?: number; desc?: string }>);
+    const ig = (((igRow?.media as { images?: string[] } | null)?.images) ?? [])
+      .filter((u) => !dead(u))
+      .map((u) => ({
+        url: u,
+        cats: refsCache[u]?.cats ?? [],
+        score: refsCache[u]?.q ?? null,
+        desc: refsCache[u]?.desc ?? null,
+        usada_recentemente: recent.has(u),
+      }));
+    return NextResponse.json({
+      ig, ig_handle: handle || igHandle(String(leadR?.instagram ?? "")),
+      perfil_foto: igRow?.perfil && !dead((igRow.perfil as { foto?: string }).foto)
+        ? (igRow.perfil as { foto?: string }).foto : null,
+      design_lib: lib.positivas.map((r) => ({
+        id: r.id, url: r.arquivo, nome: r.nome, nichos: r.nichos,
+        intensidade: r.intensidade_grafica, uso_count: r.uso_count,
+      })),
+      assets: (assetsR ?? []).map((a) => ({
+        url: a.url, tipo: a.tipo, finalidade: a.finalidade,
+        permite_ia: a.permite_ia, nome: a.nome,
+      })),
+    }, { headers: { "Cache-Control": "no-store" } });
+  }
+
+  // lab_upload (§4) — referências manuais do lab: imagens enviadas vão
+  // ao storage em pasta do lab; não viram social_assets da marca.
+  if (body.acao === "lab_upload") {
+    const { data: wsU } = await admin.from("social_workspaces").select("id")
+      .eq("id", body.workspaceId).maybeSingle();
+    if (!wsU) return NextResponse.json({ error: "Espaço não encontrado." }, { status: 404 });
+    const urls: string[] = [];
+    for (const [i, img] of body.imagens.entries()) {
+      const u = await uploadDataUrl(admin, img,
+        `social/lab/${wsU.id}/manual-${Date.now()}-${i}.png`);
+      if (u) urls.push(u);
+    }
+    if (!urls.length) return NextResponse.json({ error: "Não foi possível salvar as imagens." }, { status: 500 });
+    return NextResponse.json({ urls }, { headers: { "Cache-Control": "no-store" } });
+  }
+
   // ucf_preview (§20 UCF) — visualiza o prompt ANTES de qualquer
   // geração de imagem. Sem confirmar: só a estimativa da chamada do
   // planner. fixture=true: criativo fixo, zero chamada paga.
@@ -495,7 +599,8 @@ export async function POST(request: NextRequest) {
       admin, ws: wsP, kit: kitP?.kit ?? null, diag: diagP?.conteudo ?? null,
       lead: leadP ?? null, formato: body.formato,
       prompt: body.prompt, direcao: body.direcao, fixture: body.fixture,
-      pinIgUrls: body.ref_urls, kitAprovado: kitP?.status === "aprovado",
+      pinIgUrls: body.ref_urls, refsCfg: body.refs_cfg,
+      kitAprovado: kitP?.status === "aprovado",
     });
     // §10 — snapshot persistido: "Gerar com este prompt" reutiliza
     // exatamente este planejamento, sem nova chamada ao planner.
@@ -552,6 +657,8 @@ export async function POST(request: NextRequest) {
       const gen = await runUcfGenerate({
         admin, ws: wsG, kit: kitG?.kit ?? null, diag: diagG?.conteudo ?? null,
         lead: leadG ?? null, snapshot: snap.snapshot, modelo: body.modelo,
+        refsOverride: (body.ref_urls?.length || body.refs_cfg)
+          ? { pinIgUrls: body.ref_urls, refsCfg: body.refs_cfg } : undefined,
       });
       // Consumo único — marca ANTES de responder: um segundo clique
       // encontra consumido:true e não dispara outra geração paga.
@@ -602,7 +709,7 @@ export async function POST(request: NextRequest) {
     lead: leadRow ?? null, formato: body.formato,
     modelos: body.modelos, prompt: body.prompt, direcao: body.direcao,
     refImages: (assets ?? []).map((a: { url: string }) => a.url),
-    modo: body.modo, pinIgUrls: body.ref_urls,
+    modo: body.modo, pinIgUrls: body.ref_urls, refsCfg: body.refs_cfg,
     kitAprovado: kitRow?.status === "aprovado",
   });
 
@@ -619,6 +726,7 @@ export async function POST(request: NextRequest) {
     ucf_system: lab.ucf_system ?? null,
     ucf_validacoes: lab.ucf_validacoes ?? [],
     prompt_universal: lab.prompt_universal ?? null,
+    refs_enviadas: lab.refs_enviadas ?? [],
     resultados: lab.resultados,
   };
   const runs = (Array.isArray(await settingGet(admin, "social_lab_runs"))
