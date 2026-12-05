@@ -230,11 +230,17 @@ const HEADLINE_DIRECTION = "Parta de um detalhe confirmado da marca para criar a
 interface RefEntry extends ManualRefInput { original: string }
 
 export async function uploadDataUrl(admin: Admin, data: string, path: string): Promise<string | null> {
-  const m = data.match(/^data:(image\/[a-z0-9+.-]+);base64,(.+)$/i);
-  if (!m) return null;
-  const buf = Buffer.from(m[2], "base64");
+  // Sem regex sobre strings gigantes: `String.match`/`(.+)` em data URLs de
+  // vários MB transborda a pilha interna do motor de regex do V8 — causa
+  // raiz real do "Maximum call stack size exceeded" (stack persistido em
+  // job.result.falha.stack). startsWith/indexOf são lineares e seguros.
+  if (data.slice(0, 11).toLowerCase() !== "data:image/") return null;
+  const sep = data.indexOf(";base64,", 11);
+  if (sep < 0) return null;
+  const mime = data.slice(5, sep); // "image/png" etc.
+  const buf = Buffer.from(data.slice(sep + 8), "base64");
   const { error } = await admin.storage.from(BUCKET)
-    .upload(path, buf, { contentType: sniffImageMime(buf) ?? m[1], upsert: true });
+    .upload(path, buf, { contentType: sniffImageMime(buf) ?? mime, upsert: true });
   if (error) return null;
   return admin.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
 }
@@ -2379,9 +2385,12 @@ export async function runGenArt(params: {
     const layers: ArtLayer[] = [];
     if (ideogramKey && url) {
       const data = await photoToDataUrl(url);
-      const m = data?.match(/^data:(image\/[a-z0-9+.-]+);base64,(.+)$/i);
-      if (m) {
-        const lz = await layerizeArt(Buffer.from(m[2], "base64"), m[1]);
+      // Idem uploadDataUrl: string ops — regex em data URL gigante estoura
+      // a pilha do motor de regex do V8 (RangeError observado em produção).
+      const sep = data && data.slice(0, 11).toLowerCase() === "data:image/"
+        ? data.indexOf(";base64,", 11) : -1;
+      if (data && sep > 0) {
+        const lz = await layerizeArt(Buffer.from(data.slice(sep + 8), "base64"), data.slice(5, sep));
         if (lz?.baseImageUrl || lz?.texts.length) {
           layerized = true;
           let baseUrl = lz.baseImageUrl ?? url;
