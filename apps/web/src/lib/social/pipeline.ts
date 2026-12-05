@@ -1701,9 +1701,12 @@ export async function runGenArt(params: {
     });
     const promptEnviado = [intent.image_prompt, tecnico].join("\n\n");
     const genT0 = Date.now();
+    const genDiag: string[] = [];
     const gen = await genArtImage(promptEnviado, aiRefUrls, tier,
-      { aspect: ratio, quality: imgQuality });
-    if (!gen) throw new Error("O modelo de imagem não retornou a arte — tente novamente.");
+      { aspect: ratio, quality: imgQuality }, genDiag);
+    if (!gen) throw Object.assign(
+      new Error("O modelo de imagem não retornou a arte — tente novamente."),
+      { diag: { gen_diag: genDiag.slice(0, 12) } });
     modelos.push(gen.modelo); custoUsd.push(gen.costUsd ?? 0);
     const artUrl = await uploadGen(gen.url, "intent-a1");
     if (!artUrl) throw new Error("Falha ao salvar a arte gerada.");
@@ -1798,9 +1801,12 @@ export async function runGenArt(params: {
     });
     if (ucf.modelo) modeloTrail.push(ucf.modelo);
     const genT0 = Date.now();
+    const genDiag: string[] = [];
     const gen = await genArtImage(ucf.promptEnviado, aiRefUrls, tier,
-      { aspect: ratio, quality: imgQuality });
-    if (!gen) throw new Error("O modelo de imagem não retornou a arte — tente novamente.");
+      { aspect: ratio, quality: imgQuality }, genDiag);
+    if (!gen) throw Object.assign(
+      new Error("O modelo de imagem não retornou a arte — tente novamente."),
+      { diag: { gen_diag: genDiag.slice(0, 12) } });
     modelos.push(gen.modelo); custoUsd.push(gen.costUsd ?? 0);
     const artUrl = await uploadGen(gen.url, "ucf-a1");
     if (!artUrl) throw new Error("Falha ao salvar a arte gerada.");
@@ -3017,10 +3023,13 @@ export async function runUcfGenerate(params: {
     throw new Error(`Contexto mudou desde o preview (${mudou.join("; ")}) — atualize o Preview antes de gerar.`);
   }
   const t0 = Date.now();
+  const genDiag: string[] = [];
   const gen = await genArtImage(snap.prompt_enviado, sel.refUrls, "premium",
     { aspect: snap.ratio ?? "1:1", quality: "high",
-      ...(modelo ? { candidates: [modelo] } : {}) });
-  if (!gen) throw new Error("O modelo de imagem não retornou a arte — tente novamente.");
+      ...(modelo ? { candidates: [modelo] } : {}) }, genDiag);
+  if (!gen) throw Object.assign(
+    new Error("O modelo de imagem não retornou a arte — tente novamente."),
+    { diag: { gen_diag: genDiag.slice(0, 12) } });
   let url = gen.url;
   if (url.startsWith("data:")) {
     url = (await uploadDataUrl(admin, url,
