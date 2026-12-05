@@ -2059,6 +2059,7 @@ export interface LabResult {
   url: string | null;
   review: { total: number; scores: Record<string, number>; critical: string[] } | null;
   erro?: string;
+  diag?: string[];                         // mensagens de erro do provedor por modelo
   prompt_enviado?: string;                 // prompt exato que foi ao modelo
   payload?: Record<string, unknown>;       // requisição sanitizada ao provedor
   prompt_inteligencia?: string;            // intent: image_prompt bruto do planner
@@ -2248,11 +2249,12 @@ export async function runArtLab(params: {
         "Peça publicitária final — nunca mockup, UI ou template. Ortografia perfeita em pt-BR.",
       ].join("\n");
     const payload = { endpoint: "POST https://openrouter.ai/api/v1/images", body: { model: modelo, prompt: promptEnviado, output_format: "png", aspect_ratio: ratio, quality: "high", input_references: refUrls.map((u) => ({ type: "image_url", image_url: { url: u } })) } };
+    const diagLog: string[] = [];
     try {
       const gen = await genArtImage(promptEnviado, refUrls, "premium",
-        { aspect: ratio, quality: "high", candidates: [modelo] });
+        { aspect: ratio, quality: "high", candidates: [modelo] }, diagLog);
       const tempoMs = Date.now() - t0;
-      if (!gen) { resultados.push({ modelo, provedor, tempoMs, costUsd: null, url: null, review: null, erro: "sem imagem", prompt_enviado: promptEnviado, payload }); continue; }
+      if (!gen) { resultados.push({ modelo, provedor, tempoMs, costUsd: null, url: null, review: null, erro: diagLog.join(" | ").slice(0, 300) || "sem imagem", diag: diagLog, prompt_enviado: promptEnviado, payload }); continue; }
       let url = gen.url;
       if (url.startsWith("data:")) {
         url = (await uploadDataUrl(admin, url, `social/lab/${ws.id}/${Date.now()}-${modelo.replaceAll("/", "_")}.png`)) ?? url;
@@ -2279,8 +2281,8 @@ export async function runArtLab(params: {
     } catch (e) {
       resultados.push({
         modelo, provedor, tempoMs: Date.now() - t0, costUsd: null, url: null,
-        review: null, erro: e instanceof Error ? e.message.slice(0, 140) : "falha",
-        prompt_enviado: promptEnviado, payload,
+        review: null, erro: (e instanceof Error ? e.message.slice(0, 140) : "falha") + (diagLog.length ? ` | ${diagLog.join(" | ").slice(0, 160)}` : ""),
+        diag: diagLog, prompt_enviado: promptEnviado, payload,
       });
     }
   }
