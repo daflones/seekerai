@@ -18,9 +18,12 @@ type LabResult = {
   modelo: string; provedor: string; url: string | null;
   tempoMs: number; costUsd: number | null; erro?: string;
   review: { total: number; scores: Record<string, number>; critical: string[] } | null;
+  prompt_enviado?: string;
+  payload?: Record<string, unknown>;
 };
 type LabRun = {
   ts: string; ws: string; wsId: string; formato: string;
+  modo?: "pipeline" | "direct" | "benchmark" | "intent";
   briefing: string | null; resultados: LabResult[];
 };
 
@@ -416,6 +419,7 @@ function Lab({ workspaces, modelos, runs, onDone }: {
   const [formato, setFormato] = useState("feed");
   const [sel, setSel] = useState<string[]>([]);
   const [prompt, setPrompt] = useState("");
+  const [modo, setModo] = useState<"pipeline" | "direct" | "benchmark" | "intent">("pipeline");
   const [est, setEst] = useState<{ usd: number; limite: number; precisa: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -424,7 +428,7 @@ function Lab({ workspaces, modelos, runs, onDone }: {
   const estimate = async (confirmar = false) => {
     if (!wsId || !sel.length) { setErr("Escolha espaço e modelos."); return; }
     setErr(""); setBusy(true);
-    const j = await api({ acao: "lab", workspaceId: wsId, formato, modelos: sel, prompt, confirmar });
+    const j = await api({ acao: "lab", workspaceId: wsId, formato, modelos: sel, prompt, modo, confirmar });
     setBusy(false);
     if (j.error) { setErr(j.error); return; }
     if (j.run) { setRun(j.run); setEst(null); onDone(); return; }
@@ -450,9 +454,23 @@ function Lab({ workspaces, modelos, runs, onDone }: {
             <option value="story">Story 9:16</option>
           </select>
         </label>
-        <label className="lb-field" style={{ gridColumn: "1 / -1" }}><span>Objetivo do post (opcional)</span>
-          <input value={prompt} onChange={(e) => setPrompt(e.target.value)}
-            placeholder="Ex.: divulgar o rodízio de frutos do mar" />
+        <label className="lb-field"><span>Modo experimental</span>
+          <select value={modo} onChange={(e) => setModo(e.target.value as typeof modo)}>
+            <option value="pipeline">Pipeline completo (copy + AD)</option>
+            <option value="direct">Direct Creative (AD só intenção)</option>
+            <option value="benchmark">Benchmark Brand Kit (prompt direto)</option>
+            <option value="intent">Creative Intent Engine (1 chamada)</option>
+          </select>
+        </label>
+        <label className="lb-field" style={{ gridColumn: "1 / -1" }}><span>
+          {modo === "benchmark" ? "Prompt natural — vai direto ao modelo, sem reescrita" : "Objetivo do post (opcional)"}
+        </span>
+          {modo === "benchmark"
+            ? <textarea value={prompt} onChange={(e) => setPrompt(e.target.value)} rows={10}
+                style={{ width: "100%", fontFamily: "inherit", fontSize: 13 }}
+                placeholder="Cole aqui o prompt completo — será enviado verbatim ao modelo com as referências" />
+            : <input value={prompt} onChange={(e) => setPrompt(e.target.value)}
+                placeholder="Ex.: divulgar o rodízio de frutos do mar" />}
         </label>
       </div>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", margin: "12px 0" }}>
@@ -660,6 +678,7 @@ function RunCard({ run, fresh = false }: { run: LabRun; fresh?: boolean }) {
     <div className="ft-card" style={{ padding: 16, marginTop: 14 }}>
       <p className="dash-hint" style={{ margin: "0 0 4px" }}>
         {new Date(run.ts).toLocaleString("pt-BR")} — <strong>{run.ws}</strong> — {run.formato}
+        {run.modo && run.modo !== "pipeline" ? ` — ${run.modo === "direct" ? "Direct Creative" : run.modo === "intent" ? "Creative Intent Engine" : "Benchmark Brand Kit"}` : ""}
         {run.briefing ? ` — conceito: ${run.briefing}` : ""}
       </p>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(220px,1fr))", gap: 12 }}>
@@ -684,6 +703,15 @@ function RunCard({ run, fresh = false }: { run: LabRun; fresh?: boolean }) {
                 {r.review.critical.join("; ")}
               </p>
             ) : null}
+            {r.prompt_enviado && (
+              <details style={{ marginTop: 6, fontSize: 11 }}>
+                <summary style={{ cursor: "pointer" }}>prompt enviado</summary>
+                <pre style={{ whiteSpace: "pre-wrap", fontSize: 10, maxHeight: 180, overflow: "auto", margin: "4px 0" }}>{r.prompt_enviado}</pre>
+                {r.payload && (
+                  <pre style={{ whiteSpace: "pre-wrap", fontSize: 10, maxHeight: 180, overflow: "auto", margin: "4px 0" }}>{JSON.stringify(r.payload, null, 1)}</pre>
+                )}
+              </details>
+            )}
             {r.url && (
               <div style={{ display: "flex", gap: 6, marginTop: 8, flexWrap: "wrap" }}>
                 <a className="button button-glass button-small" href={r.url} target="_blank" rel="noreferrer" download>

@@ -112,7 +112,10 @@ describe("planReferences — design refs ocupam só capacidade livre", () => {
     expect(fonts).toContain("design_lib");
   });
 
-  it("referência real do cliente sempre vence design (descarte com motivo)", () => {
+  it("design selecionada tem vagas garantidas — reais vencem na ordem, não no descarte", () => {
+    // §16: antes as design-refs eram SEMPRE descartadas quando manual+
+    // spec+IG esgotavam o cap — chegavam ao avaliador mas nunca ao
+    // gerador. Agora recebem até 2 vagas próprias, depois das reais.
     const p = planReferences({
       manual: [manual, { ...manual, urls: ["https://x.test/m2.png"] }],
       ig: [],
@@ -120,9 +123,10 @@ describe("planReferences — design refs ocupam só capacidade livre", () => {
       cap: 2,
     });
     const design = p.manifest.filter((m) => m.fonte === "design_lib");
-    expect(design.every((m) => m.destino === "descartada")).toBe(true);
-    expect(design[0].motivo).toContain("capacidade");
-    expect(p.aiUrls).not.toContain("https://x.test/p.png");
+    expect(design.every((m) => m.destino === "modelo")).toBe(true);
+    // Reais primeiro no payload; design ao final.
+    expect(p.aiUrls.slice(0, 2)).toEqual(["https://x.test/m.png", "https://x.test/m2.png"]);
+    expect(p.aiUrls.indexOf("https://x.test/p.png")).toBe(2);
   });
 
   it("ref de design nunca vai para composite", () => {

@@ -55,8 +55,11 @@ const postSchema = z.discriminatedUnion("acao", [
     workspaceId: z.string().uuid(),
     formato: z.enum(["feed", "portrait", "story", "carousel", "reels_cover"]).default("feed"),
     modelos: z.array(z.string().max(120)).min(1).max(6),
-    prompt: z.string().max(800).optional(),
+    prompt: z.string().max(4000).optional(),
     direcao: z.string().max(500).optional(),
+    // pipeline = fluxo normal (copy+AD) · direct = Direct Creative
+    // (AD só intenção) · benchmark = prompt natural direto ao modelo.
+    modo: z.enum(["pipeline", "direct", "benchmark", "intent"]).default("pipeline"),
     confirmar: z.boolean().optional(),
   }),
   z.object({
@@ -462,22 +465,33 @@ export async function POST(request: NextRequest) {
     ws.lead_id ? admin.from("leads").select("*").eq("id", ws.lead_id).maybeSingle() : Promise.resolve({ data: null }),
     admin.from("social_assets").select("url,finalidade,permite_ia").eq("workspace_id", ws.id).eq("permite_ia", true).limit(6),
   ]);
+  if (body.modo === "benchmark" && !(body.prompt ?? "").trim()) {
+    return NextResponse.json({ error: "Benchmark precisa do prompt natural do usuário." }, { status: 400 });
+  }
   const lab = await runArtLab({
     admin, ws, kit: kitRow?.kit ?? null, diag: diagRow?.conteudo ?? null,
     lead: leadRow ?? null, formato: body.formato,
     modelos: body.modelos, prompt: body.prompt, direcao: body.direcao,
     refImages: (assets ?? []).map((a: { url: string }) => a.url),
+    modo: body.modo,
   });
 
   // Persiste o run (máx 20) — evidência acessível e comparável.
   const run = {
     ts: new Date().toISOString(), ws: ws.nome, wsId: ws.id, formato: body.formato,
+    modo: body.modo,
     copy: lab.copy, briefing: lab.briefing?.conceito ?? null,
+    intent_resposta: lab.intent_resposta ?? null,
     resultados: lab.resultados,
   };
   const runs = (Array.isArray(await settingGet(admin, "social_lab_runs"))
     ? await settingGet(admin, "social_lab_runs") : []) as unknown[];
-  await settingPut(session, "social_lab_runs", [run, ...runs].slice(0, 20));
+  // Upsert direto (jsonb) — a RPC configure_app_setting falhava
+  // silenciosamente e os runs do lab não eram gravados (§16).
+  const { error: runsErr } = await admin.from("app_settings")
+    .upsert({ key: "social_lab_runs", value: [run, ...runs].slice(0, 20) },
+      { onConflict: "key" });
+  if (runsErr) console.error("[social-ia] lab run persist:", runsErr.message);
 
   return NextResponse.json({ run, estimativa_usd: estimativa }, { headers: { "Cache-Control": "no-store" } });
 }

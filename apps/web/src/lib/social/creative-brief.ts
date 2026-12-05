@@ -118,3 +118,41 @@ export function compileImagePrompt(
      brief.negativos ? `Não pode conter: ${brief.negativos}.` : ""].filter(Boolean).join(" "),
   ].filter(Boolean).join("\n\n");
 }
+
+
+/** Direct Creative (experimental) — compila o Creative Brief como
+ * INTENÇÃO artística em prosa: mesma ordem de leitura, mas sem o bloco
+ * rígido de restrições mecânicas. O modelo de imagem recebe conceito,
+ * atmosfera e textos exatos — e executa a composição com autonomia. */
+export function compileImagePromptDirect(
+  brief: CreativeBrief,
+  ctx: { marca: string; canvas: string; comTextos?: boolean },
+): string {
+  const textos = (brief.textos ?? []).filter((t) => t.texto);
+  const textosTxt = textos.map((t) => {
+    const label = PAPEL_LABEL[s(t.papel, 30).toLowerCase()] ?? (s(t.papel, 30) || "Texto");
+    return `${label}: "${t.texto}"${t.tratamento ? ` — ${t.tratamento}` : ""}`;
+  }).join("\n");
+  return [
+    `Peça publicitária ${s(ctx.canvas, 40)} para ${s(ctx.marca, 80)} — acabamento de agência profissional.`,
+    brief.conceito ? `CONCEITO: ${brief.conceito}${brief.mensagem ? ` — ${brief.mensagem}` : ""}` : "",
+    [brief.linguagem ? `LINGUAGEM: ${brief.linguagem}.` : "",
+     brief.fotografia ? `DIREÇÃO FOTOGRÁFICA: ${brief.fotografia}` : "",
+     brief.composicao ? `INTENÇÃO DE COMPOSIÇÃO: ${brief.composicao}` : "",
+     brief.ponto_focal ? `Foco: ${brief.ponto_focal}.` : "",
+     brief.hierarquia ? `Leitura: ${brief.hierarquia}.` : ""].filter(Boolean).join(" "),
+    [brief.cores ? `IDENTIDADE CROMÁTICA: ${brief.cores}` : "",
+     brief.elementos_graficos && !/^nenhum|^none/i.test(brief.elementos_graficos)
+       ? `Elementos gráficos: ${brief.elementos_graficos}.` : "",
+     brief.tipografia ? `TIPOGRAFIA: ${brief.tipografia}` : "",
+     brief.assinatura ? `Assinatura: ${brief.assinatura}.` : ""].filter(Boolean).join(" "),
+    brief.referencias ? `Referências: ${brief.referencias}` : "",
+    ctx.comTextos === false
+      ? "A arte NÃO contém texto publicitário."
+      : textosTxt ? `TEXTOS EXATOS (reproduzir com fidelidade):\n${textosTxt}` : "",
+    ["Fotografias e referências reais mantêm suas cores (produtos e",
+     "alimentos nunca são tonalizados). Ortografia perfeita. Sem mockup,",
+     "sem interface de app, sem marca d'água.",
+     brief.negativos ? `Não pode conter: ${brief.negativos}.` : ""].filter(Boolean).join(" "),
+  ].filter(Boolean).join("\n\n");
+}

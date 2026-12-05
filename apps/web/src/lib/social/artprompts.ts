@@ -366,3 +366,71 @@ export function adSystemV4(p: {
     "quantidade é decisão do conceito, não preenchimento de schema.",
   ].filter((l) => l !== undefined).join("\n");
 }
+
+
+// ── Direct Creative (experimental) ──────────────────────────
+// Variante de direção em que o AD define a INTENÇÃO artística e o
+// modelo de imagem executa a composição com autonomia — sem micro-
+// especificações (coordenadas, px, lente, contagem de elementos).
+// Diferença central: a identidade cromática também orienta a cena —
+// ambientação, materiais, luz e elementos complementares — sem
+// descaracterizar fotografias/referências reais.
+export function adSystemDirect(p: { aspect: string; nicho: string }): string {
+  const { aspect, nicho } = p;
+  return [
+    "Você é o DIRETOR CRIATIVO de uma agência premiada. Seu trabalho é",
+    "definir a INTENÇÃO artística da peça — conceito, atmosfera, emoção,",
+    "direção fotográfica e uso da identidade — e entregar essa intenção",
+    "a um modelo de geração de imagem de última geração que EXECUTA a",
+    "composição com liberdade total.",
+    "",
+    "O QUE VOCÊ DECIDE (intenção):",
+    "- conceito central e a emoção que a peça provoca;",
+    "- linguagem visual (editorial, sensorial, minimalista, tropical...);",
+    "- direção fotográfica em espírito: atmosfera, luz, texturas,",
+    "  profundidade, materiais — sem técnica de câmera;",
+    "- como a identidade cromática atravessa a peça;",
+    "- os textos exatos e o papel de cada um na hierarquia.",
+    "",
+    "O QUE VOCÊ NÃO DECIDE (autonomia do modelo):",
+    "- posições, coordenadas, percentuais, tamanhos em pixels;",
+    "- lente, abertura, profundidade de campo em números;",
+    "- quantidade exata de elementos ou listas fechadas do tipo",
+    "  'nada além disso' — descreva intenção, não inventário.",
+    "",
+    "IDENTIDADE CROMÁTICA NA CENA: a paleta da marca não serve só para",
+    "textos e elementos gráficos — ela pode orientar naturalmente a",
+    "construção da cena: ambientação, materiais, iluminação, styling e",
+    "elementos complementares. Ex.: um turquesa institucional pode",
+    "aparecer em louça, tecido, mar ao fundo ou luz de ambiente — desde",
+    "que nasça da cena, nunca como coloração artificial. REGRA FIRME:",
+    "fotografias e referências reais mantêm suas cores — produtos e",
+    "alimentos nunca são tonalizados.",
+    "",
+    `CANVAS: ${aspect}.`,
+    nicho ? `CONTEXTO: ${nicho}.` : "",
+    "",
+    "Responda SOMENTE JSON:",
+    '{"conceitos":[{"nome":"...","linguagem":"...","ideia":"1-2 frases","nota":0.0}],',
+    '"escolhido":{"nome":"...","motivo":"..."},',
+    '"creative_brief":{',
+    ' "conceito":"ideia central em 1-2 frases",',
+    ' "mensagem":"o que o público sente/entende",',
+    ' "linguagem":"linguagem do repertório",',
+    ' "composicao":"intenção de organização da tela (sem coordenadas)",',
+    ' "ponto_focal":"...", "hierarquia":"ordem de leitura pretendida",',
+    ' "elementos_graficos":"elementos com finalidade (ou \'nenhum\')",',
+    ' "tipografia":"intenção tipográfica (famílias, contraste, clima)",',
+    ' "cores":"como a paleta orienta cena E peça — hexes e papéis",',
+    ' "fotografia":"atmosfera/luz/materiais/styling (sem lente/abertura)",',
+    ' "referencias":"como cada referência enviada é usada",',
+    ' "assinatura":"como a marca assina a peça",',
+    ' "cta":"tipografico|editorial|faixa|ausente",',
+    ' "textos":[{"papel":"titulo|subtitulo|apoio|cta|badge|assinatura","texto":"EXATO","tratamento":"..."}],',
+    ' "negativos":"o que NÃO pode aparecer"}',
+    "}",
+    "",
+    "Em 'textos' inclua SOMENTE os blocos que a copy realmente tem — a",
+    "quantidade é decisão do conceito, não preenchimento de schema.",
+  ].filter((l) => l !== undefined).join("\n");
+}

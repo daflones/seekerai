@@ -12,6 +12,7 @@ export async function authRateLimit(action: string, account: string, headers: He
     : action === "admin-plan" ? 30
     : action === "app-action" ? 90
     : action === "admin-ai" ? 60
+    : action === "admin-social-ia" ? 300
     : 5;
   const ipLimit = ip === "shared" ? 120 : action === "app-action" ? 90 : 30;
   const rules = [

@@ -132,12 +132,15 @@ export function planReferences(input: {
   const igSel = ig.filter((g) => g.url).slice(0, capacidadeIg);
   const igOut = ig.filter((g) => g.url).slice(capacidadeIg);
 
-  // Biblioteca de design (§D) — ÚLTIMA prioridade: só entra na
-  // capacidade que sobrar depois de manual + espécime + IG. Referências
-  // reais do cliente sempre vencem guias de estilo.
+  // Biblioteca de design (§D) — prioridade baixa, mas refs SELECIONADAS
+  // chegam ao modelo: até 2 vagas garantidas além da sobra de
+  // capacidade (antes eram sempre descartadas quando manual+spec+IG
+  // esgotavam o cap — §16 auditoria). Referências reais do cliente
+  // continuam vencendo guias de estilo na ordem do payload.
   const capacidadeDesign = Math.max(0, cap - modelManual.length - (spec ? 1 : 0) - igSel.length);
-  const designSel = design.filter((d) => d.url).slice(0, capacidadeDesign);
-  const designOut = design.filter((d) => d.url).slice(capacidadeDesign);
+  const designSel = design.filter((d) => d.url)
+    .slice(0, Math.max(capacidadeDesign, Math.min(2, design.length)));
+  const designOut = design.filter((d) => d.url).slice(designSel.length);
 
   const aiUrls = [
     ...modelManual.map((m) => m.url),

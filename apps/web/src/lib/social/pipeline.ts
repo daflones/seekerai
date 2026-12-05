@@ -17,9 +17,11 @@ import { editArtImage, genArtImage, IMG_TIERS, layerizeArt, parseReview, parseRe
 import { ANTI_UI_RULES, DESIGN_DOCTRINE, HUMAN_DOCTRINE, languagesMenu, PALETTE_DOCTRINE, PHOTO_DIRECTION, PHOTO_REALISM, REF_PRIORITY_DOCTRINE, TEXT_DENSITY_DOCTRINE, TYPO_DIRECTION, VERACITY_RULES } from "./artstyles";
 import { humanizacaoInstr, planReferences, refRolesPrompt, subjectRef, type Humanizacao, type ManualRefInput } from "./refs";
 import { buildDesignSelection, loadDesignLibrary, recentDesignRefIds, recordDesignRefUsage } from "./reflibrary";
+import type { DesignSelection } from "./reflibrary";
 import { researchDesignRefs } from "./designrefs";
-import { adSystemV1, adSystemV3, adSystemV4, normalizePromptVersion } from "./artprompts";
-import { compileImagePrompt, parseCreativeBrief } from "./creative-brief";
+import { adSystemDirect, adSystemV1, adSystemV3, adSystemV4, normalizePromptVersion } from "./artprompts";
+import { INTENT_SYSTEM, intentTechBlock, intentUserPrompt, parseIntentResponse } from "./intent-engine";
+import { compileImagePrompt, compileImagePromptDirect, parseCreativeBrief } from "./creative-brief";
 import type { CreativeBrief } from "./creative-brief";
 import { BRANDKIT_SYSTEM_V1, BRANDKIT_SYSTEM_V2, BRANDKIT_SYSTEM_V3, BRANDKIT_SYSTEM_V4, COLOR_ALTS_SYSTEM, TYPO_ALTS_SYSTEM, normalizeBrandKitVersion, normalizeKitFonts, validateBrandKit } from "./brandkit-prompts";
 import { copyElementos, elementosPromptBlock, type CopyElemento } from "./copy-elementos";
@@ -841,6 +843,8 @@ const ASPECT_RATIO: Record<string, string> = {
 interface GenArtResult {
   spec: ArtSpec; images: string[]; quality: number;
   meta: Record<string, unknown>; reviewNotes: string[];
+  // Creative Intent Engine — copy produzida na mesma chamada criativa.
+  intentCopy?: { caption: string; hashtags: string; objetivo: string; conceito: string };
 }
 
 export interface AdBriefing {
@@ -867,13 +871,14 @@ async function callArtDirector(params: {
   slidesCopy: { title?: string; subtitle?: string; body?: string; cta?: string; elementos?: CopyElemento[] }[];
   refDescs: string[];
   direcao?: string; // direção criativa obrigatória (lab/testes/override)
+  directCreative?: boolean; // experimental: intenção artística, modelo executa
   hasLogo?: boolean; // logo real será aplicada como camada após a geração
   memoria?: string; // bloco da memória criativa antirrepetição (v3)
   humanizacao?: Humanizacao; // auto|priorizar|nunca (default auto)
   designDigest?: string; // digest das referências externas de design (§7)
 }): Promise<{ ad: AdBriefing | null; modelo: string | null; promptV: string; typoDigest: string; fontesIdx: number | null; colorDigest: string }> {
   const { ws, lead, diag, kit, aspect, composite, protectedIdx,
-    copy, slidesCopy, refDescs, direcao, hasLogo, memoria, humanizacao, designDigest } = params;
+    copy, slidesCopy, refDescs, direcao, directCreative, hasLogo, memoria, humanizacao, designDigest } = params;
   const slideCount = slidesCopy.length;
   const nicho = s(diag?.nicho ?? lead?.categoria, 120);
   // Identidade tipográfica aprovada — digest estruturado da proposta
@@ -908,7 +913,9 @@ async function callArtDirector(params: {
     maxTokens: 2200, prefer: "groq",
     model: (await cfgGet(ws, "social_modelo_ad", "")) || undefined,
   }) : promptV === "v3" || promptV === "v4" ? await chatText({
-    system: promptV === "v4"
+    system: directCreative
+      ? adSystemDirect({ aspect, nicho })
+      : promptV === "v4"
       ? adSystemV4({ aspect, composite, protectedIdx, nicho, hasLogo: Boolean(hasLogo) })
       : adSystemV3({ aspect, composite, protectedIdx, nicho, hasLogo: Boolean(hasLogo) }),
     user: [
@@ -1028,7 +1035,7 @@ async function callArtDirector(params: {
   const ad = parseJson<AdBriefing>(adRes?.content);
   // v4: o Creative Brief estruturado é compilado localmente no prompt de
   // imagem (§16) — a saída textual do AD vira decisão, não prompt solto.
-  if (promptV === "v4" && ad) {
+  if ((promptV === "v4" || directCreative) && ad) {
     const brief = parseCreativeBrief(ad.creative_brief ?? ad);
     if (brief) {
       ad.creative_brief = brief;
@@ -1036,13 +1043,13 @@ async function callArtDirector(params: {
       ad.negativos = ad.negativos ?? brief.negativos;
       ad.tipografia = ad.tipografia ?? brief.tipografia;
       ad.fotografia = ad.fotografia ?? brief.fotografia;
-      ad.briefing = compileImagePrompt(brief, {
+      ad.briefing = (directCreative ? compileImagePromptDirect : compileImagePrompt)(brief, {
         marca: s(ws.nome, 80), canvas: aspect,
         comTextos: Boolean((brief.textos ?? []).length),
       });
     }
   }
-  return { ad, modelo: adRes?.modelo ?? null, promptV, typoDigest, fontesIdx, colorDigest };
+  return { ad, modelo: adRes?.modelo ?? null, promptV: directCreative ? "direct" : promptV, typoDigest, fontesIdx, colorDigest };
 }
 
 /** Reference Intelligence — classifica as fotos reais do Instagram do
@@ -1142,7 +1149,7 @@ async function fetchBuf(url: string, ms = 12_000): Promise<Buffer | null> {
  * nosso storage, grátis) e persistido de volta no meta. */
 async function creativeMemory(admin: Admin, workspaceId: string): Promise<CreativeMemory> {
   const { data: posts } = await admin.from("social_posts")
-    .select("id,meta,copy").eq("workspace_id", workspaceId)
+    .select("id,meta").eq("workspace_id", workspaceId)
     .order("created_at", { ascending: false }).limit(10);
   const temas: string[] = [];
   const linguagens = new Set<string>();
@@ -1160,8 +1167,9 @@ async function creativeMemory(admin: Admin, workspaceId: string): Promise<Creati
     if (m.ad_linguagem) linguagens.add(s(m.ad_linguagem, 60));
     if (m.ad_tipografia) tipos.add(s(m.ad_tipografia, 60));
     if (escolhido?.pilar) pilares.add(s(escolhido.pilar, 40));
-    const copy = rec(p.copy) ? p.copy : {};
-    if (copy.title) titulos.push(`"${s(copy.title, 70)}"`);
+    const cmeta = rec(m.copy) ? m.copy : {};
+    if (cmeta.title) titulos.push(`"${s(cmeta.title, 70)}"`);
+    if (!cmeta.title && m.title) titulos.push(`"${s(m.title, 70)}"`);
     // §19 — avaliações humanas DESTA conta alimentam as próximas decisões:
     // reprovações viram sinais negativos; aprovações, o que manter.
     const ah = rec(m.avaliacao_humana) ? m.avaliacao_humana : null;
@@ -1252,11 +1260,14 @@ export async function runGenArt(params: {
   humanizacao?: Humanizacao;    // auto|priorizar|nunca
   skipLayerize?: boolean;       // modo teste — economia
   skipReview?: boolean;         // modo teste — arte sai "pendente de avaliação"
+  engine?: "v4" | "intent";     // intent = Creative Intent Engine V1
+  pedido?: string;              // solicitação original (modo intent)
 }): Promise<GenArtResult> {
   const { admin, ws, kit, diag, lead, formato, W, H, slideCount,
     slidesCopy, copy, palette, fontTitle, fontBody,
     refEntries, tier, target, maxAttempts, userId, renderRef, modeloTrail,
-    direcao, incluirTextos, usarLogo, igRefs, humanizacao, skipLayerize, skipReview } = params;
+    direcao, incluirTextos, usarLogo, igRefs, humanizacao, skipLayerize, skipReview,
+    engine = "v4", pedido } = params;
   const comTextos = incluirTextos !== false;
   const comLogo = usarLogo !== false;
 
@@ -1289,7 +1300,10 @@ export async function runGenArt(params: {
   // (app_settings.social_typo_specimens = "1"). Prioridade: depois das
   // refs manuais, antes das do Instagram — nunca desloca manual.
   let typoSpecUrl: string | null = null;
-  if (String(await cfgGet(ws, "social_typo_specimens", "")) === "1" && rec(kit?.fontes)) {
+  const specOn = engine === "intent"
+    ? String(await cfgGet(ws, "social_intent_typo_spec", "0")) === "1"
+    : String(await cfgGet(ws, "social_typo_specimens", "")) === "1";
+  if (specOn && rec(kit?.fontes)) {
     const cores = rec(kit?.cores) ? kit!.cores as Record<string, unknown> : {};
     const spec = await renderTypoSpecimen(kit!.fontes as Record<string, unknown>, {
       bg: s(cores.fundo_escuro) || "#171226",
@@ -1307,7 +1321,9 @@ export async function runGenArt(params: {
   // default desligado até validação (§21). Seleção determinística por
   // metadados + anti-repetição por marca — zero chamadas pagas. As
   // imagens ocupam SÓ a capacidade que sobrar das refs reais.
-  const reflibOn = String(await cfgGet(ws, "social_reflib", "0")) === "1";
+  const reflibOn = engine === "intent"
+    ? String(await cfgGet(ws, "social_intent_profs", "0")) === "1"
+    : String(await cfgGet(ws, "social_reflib", "0")) === "1";
   const designLib = reflibOn
     ? buildDesignSelection(
         await loadDesignLibrary(admin).catch(() => ({ positivas: [], negativas: [] })),
@@ -1358,6 +1374,123 @@ export async function runGenArt(params: {
 
   // ── Memória criativa antirrepetição (grátis — só DB + storage próprio)
   const memoria = await creativeMemory(admin, ws.id).catch(() => null);
+
+  // ── Creative Intent Engine V1 (§CIE) — caminho alternativo direto:
+  // UMA chamada de planejamento criativo produz prompt artístico +
+  // legenda; o prompt vai direto ao modelo — sem copywriter, AD V4,
+  // Creative Brief, compilador ou doutrinas. Avaliação/refinamento e
+  // espécime tipográfico ficam OFF por padrão (flags sociais).
+  // Refs protegidas (sem permissão de alteração) exigem composite —
+  // nesse caso o fluxo cai para a V4 normalmente.
+  if (engine === "intent" && protectedIdx.length === 0) {
+    const intT0 = Date.now();
+    if (designLib?.picks.length) {
+      designLib.picks.forEach((p, i) => refDescs.push(
+        `DESIGN${i + 1}: guia artístico de design — emule o nível de acabamento, nunca copie sujeitos/textos/layouts`));
+    }
+    const fontesObj = kit && rec(kit.fontes) ? kit.fontes as Record<string, unknown> : null;
+    const intRes = await chatText({
+      system: INTENT_SYSTEM,
+      user: intentUserPrompt({
+        marca: s(ws.nome, 160),
+        categoria: s(lead?.categoria, 80),
+        pedido: pedido || s(copy.objetivo, 500) || "Publicação de marca",
+        negocio_verificado: [
+          s(lead?.endereco, 120) && `endereço: ${s(lead?.endereco, 120)}`,
+          s(lead?.avaliacao, 20) && `avaliação ${s(lead?.avaliacao, 20)}`,
+        ].filter(Boolean).join("; "),
+        negocio_inferido: diag ? [
+          `nicho=${s(diag.nicho, 100)}`, `público=${s(diag.publico_alvo, 200)}`,
+          `posicionamento=${s(diag.posicionamento_recomendado ?? diag.posicionamento_atual, 160)}`,
+          `personalidade=${s(diag.personalidade, 160)}`,
+        ].filter((x) => !/=$/.test(x)).join(" ") : "",
+        tom_voz: kit ? JSON.stringify(kit.tom_voz ?? {}).slice(0, 300) : "",
+        tipografia: fontesObj ? typoDigestForAD(fontesObj) : "",
+        paleta: kit ? colorDigestForAD(kit) : "",
+        referencias: refDescs,
+        memoria: memoria?.texto ?? "",
+        direcao, formato, comTextos,
+        humanizacao: String(humanizacao ?? "auto"),
+      }),
+      maxTokens: 2600, prefer: "groq",
+      model: (await cfgGet(ws, "social_modelo_ad", "")) || undefined,
+    });
+    const intent = parseIntentResponse(intRes?.content);
+    if (intRes) modeloTrail.push(intRes.modelo);
+    if (!intent) throw new Error("A inteligência criativa não produziu o prompt — tente novamente.");
+    const tecnico = intentTechBlock({
+      aspect, comTextos, logo: Boolean(logoUrl),
+      papeis: aiRefPapeis,
+      igCount: (igRefs ?? []).length,
+      designCount: designLib?.picks.length ?? 0,
+    });
+    const promptEnviado = [intent.image_prompt, tecnico].join("\n\n");
+    const genT0 = Date.now();
+    const gen = await genArtImage(promptEnviado, aiRefUrls, tier,
+      { aspect: ratio, quality: imgQuality });
+    if (!gen) throw new Error("O modelo de imagem não retornou a arte — tente novamente.");
+    modelos.push(gen.modelo); custoUsd.push(gen.costUsd ?? 0);
+    const artUrl = await uploadGen(gen.url, "intent-a1");
+    if (!artUrl) throw new Error("Falha ao salvar a arte gerada.");
+
+    // pHash — antirrepetição visual idem ao fluxo V4.
+    let phash: string | null = null;
+    const intentNotes: string[] = [];
+    const buf = await fetchBuf(artUrl).catch(() => null);
+    phash = buf ? await aHashPng(buf) : null;
+    if (phash && memoria?.phashes.length) {
+      const dists = memoria.phashes.map((h) => hammingHex(h, phash!));
+      if (Number.isFinite(Math.min(...dists)) && Math.min(...dists) <= 24) {
+        intentNotes.push("arte visualmente semelhante a uma criação recente — varie conceito/enquadramento");
+      }
+    }
+
+    // Avaliação opcional (default OFF — flags sociais): uma revisão,
+    // sem loop e sem refinamento.
+    let quality = 0;
+    if (String(await cfgGet(ws, "social_intent_eval", "0")) === "1") {
+      const rev = await visionDescribe(reviewPromptV3(
+        `Textos que DEVEM constar: ${JSON.stringify(intent.visible_text)}.`), [artUrl], 3072, undefined, true);
+      if (rev) modeloTrail.push(rev.modelo);
+      const parsed = parseReviewV3(rev?.content ?? null);
+      if (parsed) quality = Math.min(10, Math.max(0, parsed.total));
+    }
+
+    const intentLayers: ArtLayer[] = [{ id: "art0", type: "image", src: artUrl, x: 0, y: 0, w: 100, h: 100, fit: "cover", locked: true, name: "Arte gerada" }];
+    if (logoUrl) {
+      intentLayers.push({ id: "logo0", type: "image", src: logoUrl, fit: "contain",
+        x: 82, y: 88, w: 12, name: "Logotipo", locked: false });
+    }
+    return {
+      spec: { v: 1, slides: [{ layers: intentLayers }], palette },
+      images: [artUrl], quality,
+      reviewNotes: intentNotes,
+      intentCopy: {
+        caption: intent.caption, hashtags: intent.hashtags.join(" "),
+        objetivo: intent.objetivo, conceito: intent.conceito,
+      },
+      meta: {
+        engine: "intent", intent_v: 1,
+        modelo: [...new Set(modelos)].join(","),
+        custo_usd: custoUsd.length ? +custoUsd.reduce((a, b) => a + b, 0).toFixed(4) : null,
+        avaliacao: quality > 0 ? quality : "desativada",
+        nota: quality > 0 ? quality : null, modo: tier,
+        prompt_inteligencia: intent.image_prompt,
+        prompt_tecnico: tecnico,
+        prompt_enviado: promptEnviado,
+        intent_objetivo: intent.objetivo, intent_conceito: intent.conceito,
+        intent_racional: intent.racional, intent_visible_text: intent.visible_text,
+        intent_modelo: intRes?.modelo ?? null,
+        intent_resposta: String(intRes?.content ?? "").slice(0, 16000),
+        refs_manifest: refsManifest,
+        refs_enviadas: aiRefUrls.map((u, i) => ({ url: u, papel: aiRefPapeis[i] ?? "ref" })),
+        memoria_usada: Boolean(memoria?.texto),
+        tempos_ms: { inteligencia: genT0 - intT0, imagem: Date.now() - genT0 },
+        phash,
+        ...(logo ? { logo: { asset_id: logo.id, url: logo.url } } : {}),
+      },
+    };
+  }
 
   // ── Pesquisa de referências externas de design (§7): repertório real
   // de publicidade/editorial, resumido por visão em atributos
@@ -1641,7 +1774,7 @@ export async function runGenArt(params: {
     let bestLayers: ArtLayer[] = [];
     let strategy: "detail" | "redesign" | "concept" = "detail";
     let bestZona = logoZona;
-    const candidateReview = (promptV === "v3" ? reviewPromptV3 : reviewPrompt)([reviewExtra, comTextos && slTexts].filter(Boolean).join("\n"));
+    const candidateReview = (promptV === "v3" || promptV === "v4" ? reviewPromptV3 : reviewPrompt)([reviewExtra, comTextos && slTexts].filter(Boolean).join("\n"));
     let fixes: string[] = [];
     const genDiag: string[] = [];
     // Pacote de auditoria anexado a erros — o caller grava em job.result.
@@ -1926,6 +2059,10 @@ export interface LabResult {
   url: string | null;
   review: { total: number; scores: Record<string, number>; critical: string[] } | null;
   erro?: string;
+  prompt_enviado?: string;                 // prompt exato que foi ao modelo
+  payload?: Record<string, unknown>;       // requisição sanitizada ao provedor
+  prompt_inteligencia?: string;            // intent: image_prompt bruto do planner
+  prompt_tecnico?: string;                 // intent: bloco técnico acrescentado
 }
 
 /** Mesma infra do motor (copy → AD → gen → review) porém gerando UMA arte
@@ -1936,13 +2073,17 @@ export async function runArtLab(params: {
   diag: Record<string, unknown> | null; lead: Record<string, unknown> | null;
   formato: string; modelos: string[]; prompt?: string; direcao?: string;
   refImages?: string[]; textos?: { title?: string; subtitle?: string; body?: string; cta?: string };
-}): Promise<{ copy: Record<string, unknown>; briefing: AdBriefing | null; resultados: LabResult[] }> {
-  const { admin, ws, kit, diag, lead, formato, modelos, prompt, direcao, refImages, textos } = params;
+  /** pipeline = copy+AD (padrão) · direct = AD só intenção (Direct Creative)
+   * benchmark = prompt natural do usuário direto ao modelo, sem reescrita. */
+  modo?: "pipeline" | "direct" | "benchmark" | "intent";
+}): Promise<{ copy: Record<string, unknown>; briefing: AdBriefing | null; resultados: LabResult[]; intent_resposta?: string | null }> {
+  const { admin, ws, kit, diag, lead, formato, modelos, prompt, direcao, refImages, textos, modo } = params;
+  const modoLab = modo ?? "pipeline";
   const aspect = ASPECT_TXT[formato] ?? ASPECT_TXT.feed;
   const ratio = ASPECT_RATIO[formato] ?? "1:1";
 
   // Copy única compartilhada por todos os modelos da bateria.
-  const copyRes = await chatText({
+  const copyRes = (modoLab === "benchmark" || modoLab === "intent") ? null : await chatText({
     system: [
       "Você é copywriter sênior. Escreva a copy de UM post publicitário real",
       "para a marca — textos destinados ao cliente final, pt-BR, sem emojis",
@@ -1968,44 +2109,189 @@ export async function runArtLab(params: {
     elementos: labEls.length ? labEls : undefined,
   }];
 
-  const refDescs = (refImages ?? []).map((u, i) => `REF${i + 1}: fotografia da marca — usar como referência de produto/estilo`);
-  const { ad } = await callArtDirector({
+  // Benchmark/Direct: referências como no pipeline real — espécime
+  // tipográfico + fotos do IG classificadas + assets que NÃO sejam
+  // logo/identidade (no Dumare os 6 assets são todos logo — sem isso
+  // eles deslocariam as fotos reais do estabelecimento).
+  let refUrls = (refImages ?? []).slice(0, 6);
+  let labDesignSel: DesignSelection | null = null;
+  let typoSpecUrl: string | null = null;
+  let igSel: { url: string; cats: string[]; score: number }[] = [];
+  if (modoLab !== "pipeline") {
+    const specOn = modoLab === "intent"
+      ? String(await cfgGet(ws, "social_intent_typo_spec", "0")) === "1"
+      : String(await cfgGet(ws, "social_typo_specimens", "")) === "1";
+    if (specOn && rec(kit?.fontes)) {
+      const cores = rec(kit?.cores) ? kit!.cores as Record<string, unknown> : {};
+      const spec = await renderTypoSpecimen(kit!.fontes as Record<string, unknown>, {
+        bg: s(cores.fundo_escuro) || "#171226",
+        fg: s(cores.texto) || "#f6f1ff",
+        accent: s(cores.destaque ?? cores.primaria) || "#ffc36b",
+      }).catch((e) => { console.warn("[social] typo specimen falhou:", (e as Error)?.message ?? e); return null; });
+      if (spec) {
+        typoSpecUrl = await uploadDataUrl(admin,
+          `data:image/png;base64,${spec.png.toString("base64")}`,
+          `social/lab/${ws.id}/typo-spec.png`);
+      }
+    }
+    const { data: wsAssets } = await admin.from("social_assets")
+      .select("url,finalidade").eq("workspace_id", ws.id).eq("permite_ia", true).limit(12);
+    const photoAssets = (wsAssets ?? [])
+      .filter((a: { finalidade?: string | null }) => !/logo|identidade|marca|selo/i.test(String(a.finalidade ?? "")))
+      .map((a: { url: string }) => a.url);
+    const handle = igHandle(ws.instagram ?? s(lead?.instagram));
+    const media = handle ? await igMedia(handle).catch(() => null) : null;
+    igSel = handle
+      ? await selectIgReferences(admin, handle, media, prompt, ws.id).catch(() => [])
+      : [];
+    refUrls = [
+      ...(typoSpecUrl ? [typoSpecUrl] : []),
+      ...photoAssets.slice(0, 2),
+      ...igSel.map((g) => g.url),
+    ].slice(0, 5);
+    // Intent + refs profissionais (opcional): até 2 vagas garantidas,
+    // nunca deslocam refs reais — espelha planReferences (§16).
+    if (modoLab === "intent"
+        && String(await cfgGet(ws, "social_intent_profs", "0")) === "1") {
+      labDesignSel = buildDesignSelection(
+        await loadDesignLibrary(admin).catch(() => ({ positivas: [], negativas: [] })),
+        {
+          nicho: s(diag?.nicho ?? lead?.categoria, 80),
+          objetivo: s(prompt, 220),
+          personalidade: s(diag?.posicionamento_recomendado, 140),
+          formato,
+          recentIds: await recentDesignRefIds(admin, ws.id).catch(() => new Set<string>()),
+          max: 2,
+        });
+      refUrls.push(...(labDesignSel?.urls ?? []));
+    }
+  }
+
+  const refDescs = modoLab !== "pipeline"
+    ? refUrls.map((u, i) => {
+      if (typoSpecUrl && u === typoSpecUrl) return `REF${i + 1}: espécime tipográfico — imite exatamente fonte, peso e estilo`;
+      if (igSel.some((g) => g.url === u)) {
+        const g = igSel.find((x) => x.url === u)!;
+        return `REF${i + 1}: foto real do estabelecimento [${g.cats.join(", ") || "outro"}] — referência de ambiente, produtos e identidade (inspire-se, não copie)`;
+      }
+      return `REF${i + 1}: fotografia da marca — usar como referência de produto/estilo`;
+    })
+    : (refImages ?? []).map((u, i) => `REF${i + 1}: fotografia da marca — usar como referência de produto/estilo`);
+  if (labDesignSel?.urls.length) {
+    labDesignSel.urls.forEach((u: string, i: number) => {
+      const idx = refUrls.indexOf(u);
+      if (idx >= 0) refDescs[idx] = `REF${idx + 1}: guia artístico de design — emule o nível de acabamento, nunca copie sujeitos/textos/layouts`;
+    });
+  }
+  // Intent: UMA chamada de inteligência criativa produz o prompt
+  // artístico + legenda — mesmo caminho do runGenArt (engine=intent).
+  let intentOut: ReturnType<typeof parseIntentResponse> = null;
+  let intentResposta: string | null = null;
+  let intentTecnico = "";
+  if (modoLab === "intent") {
+    const fontesObj = kit && rec(kit.fontes) ? kit.fontes as Record<string, unknown> : null;
+    const intRes = await chatText({
+      system: INTENT_SYSTEM,
+      user: intentUserPrompt({
+        marca: s(ws.nome, 160), categoria: s(lead?.categoria, 80),
+        pedido: s(prompt, 900) || "Publicação de marca",
+        negocio_inferido: diag ? [
+          `nicho=${s(diag.nicho, 100)}`, `público=${s(diag.publico_alvo, 200)}`,
+          `posicionamento=${s(diag.posicionamento_recomendado ?? diag.posicionamento_atual, 160)}`,
+        ].filter((x) => !/=$/.test(x)).join(" ") : "",
+        tipografia: fontesObj ? typoDigestForAD(fontesObj) : "",
+        paleta: kit ? colorDigestForAD(kit) : "",
+        referencias: refDescs, direcao,
+        formato, comTextos: true,
+      }),
+      maxTokens: 2600, prefer: "groq",
+      model: (await cfgGet(ws, "social_modelo_ad", "")) || undefined,
+    });
+    intentResposta = intRes?.content ?? null;
+    intentOut = parseIntentResponse(intRes?.content);
+    if (!intentOut) throw new Error("A inteligência criativa não produziu o prompt — tente novamente.");
+    intentTecnico = intentTechBlock({
+      aspect, comTextos: true, logo: false,
+      papeis: refUrls.map((u) => u === typoSpecUrl ? "especime_tipografico"
+        : labDesignSel?.urls.includes(u) ? "design"
+        : igSel.some((g) => g.url === u) ? "ig" : "manual"),
+      igCount: igSel.length,
+      designCount: labDesignSel?.urls.length ?? 0,
+    });
+  }
+
+  // Benchmark NÃO passa por copywriter nem diretor de arte — o prompt
+  // natural do usuário vai direto ao modelo de imagem.
+  const { ad } = (modoLab === "benchmark" || modoLab === "intent") ? { ad: null } : await callArtDirector({
     ws, lead, diag, kit, aspect, composite: false, protectedIdx: [],
     copy, slidesCopy, refDescs, direcao,
+    directCreative: modoLab === "direct",
   });
 
   const resultados: LabResult[] = [];
   for (const modelo of modelos.slice(0, 6)) {
     const t0 = Date.now();
     const provedor = modelo.split("/")[0] ?? modelo;
-    try {
-      const gen = await genArtImage([
+    // Benchmark: prompt natural verbatim + sufixo técnico mínimo.
+    const promptEnviado = modoLab === "benchmark"
+      ? [
+        s(prompt, 4000),
+        `CANVAS: ${aspect}.`,
+        "Peça publicitária final — nunca mockup, UI ou template. Ortografia perfeita em pt-BR.",
+      ].join("\n")
+      : [
         ad?.briefing ?? prompt ?? `Peça publicitária premium para ${s(ws.nome, 80)}.`,
         `CANVAS: ${aspect}.`,
         `Textos (exatos): ${JSON.stringify(slidesCopy[0])}`,
         "Peça publicitária final — nunca mockup, UI ou template. Ortografia perfeita em pt-BR.",
-      ].join("\n"), (refImages ?? []).slice(0, 6), "premium",
+      ].join("\n");
+    const payload = { endpoint: "POST https://openrouter.ai/api/v1/images", body: { model: modelo, prompt: promptEnviado, output_format: "png", aspect_ratio: ratio, quality: "high", input_references: refUrls.map((u) => ({ type: "image_url", image_url: { url: u } })) } };
+    try {
+      const gen = await genArtImage(promptEnviado, refUrls, "premium",
         { aspect: ratio, quality: "high", candidates: [modelo] });
       const tempoMs = Date.now() - t0;
-      if (!gen) { resultados.push({ modelo, provedor, tempoMs, costUsd: null, url: null, review: null, erro: "sem imagem" }); continue; }
+      if (!gen) { resultados.push({ modelo, provedor, tempoMs, costUsd: null, url: null, review: null, erro: "sem imagem", prompt_enviado: promptEnviado, payload }); continue; }
       let url = gen.url;
       if (url.startsWith("data:")) {
         url = (await uploadDataUrl(admin, url, `social/lab/${ws.id}/${Date.now()}-${modelo.replaceAll("/", "_")}.png`)) ?? url;
       }
-      const rev = await visionDescribe(reviewPrompt(`Textos que DEVEM constar: ${JSON.stringify(slidesCopy)}.`), [url], 3072, undefined, true);
+      const revExtra = modoLab === "benchmark"
+        ? `O pedido do usuário (verbatim) era: ${s(prompt, 600)}`
+        : modoLab === "intent"
+        ? `Textos que DEVEM constar: ${JSON.stringify(intentOut?.visible_text ?? [])}.`
+        : `Textos que DEVEM constar: ${JSON.stringify(slidesCopy)}.`;
+      const rev = (modoLab === "intent"
+        && String(await cfgGet(ws, "social_intent_eval", "0")) !== "1")
+        ? null
+        : await visionDescribe(reviewPrompt(revExtra), [url], 3072, undefined, true);
       const parsed = parseReview(rev?.content ?? null);
       resultados.push({
         modelo, provedor, tempoMs, costUsd: gen.costUsd, url,
         review: parsed ? { total: parsed.total, scores: parsed.scores, critical: parsed.critical } : null,
+        prompt_enviado: promptEnviado, payload,
+        ...(modoLab === "intent" ? {
+          prompt_inteligencia: intentOut!.image_prompt,
+          prompt_tecnico: intentTecnico,
+        } : {}),
       });
     } catch (e) {
       resultados.push({
         modelo, provedor, tempoMs: Date.now() - t0, costUsd: null, url: null,
         review: null, erro: e instanceof Error ? e.message.slice(0, 140) : "falha",
+        prompt_enviado: promptEnviado, payload,
       });
     }
   }
-  return { copy, briefing: ad, resultados };
+  return {
+    intent_resposta: intentResposta,
+    copy: modoLab === "intent"
+      ? { caption: intentOut?.caption ?? "", hashtags: intentOut?.hashtags ?? [] }
+      : copy,
+    briefing: modoLab === "intent"
+      ? { conceito: intentOut?.conceito ?? "", briefing: intentOut?.image_prompt ?? "" }
+      : ad,
+    resultados,
+  };
 }
 
 export async function runPostsJob(jobId: string): Promise<void> {
@@ -2041,6 +2327,10 @@ export async function runPostsJob(jobId: string): Promise<void> {
     const maxRefs = await cfgGet(ws, "social_max_refs", MAX_REFS);
     const modo: ArtMode = (["essencial", "premium", "avancado", "layers"].includes(String(input.modo))
       ? input.modo : (s(prefs.modo_qualidade, 20) as ArtMode)) || "premium";
+    // Creative Intent Engine (experimental, por workspace): quando
+    // ativa e o post é de 1 slide no modo gen, a inteligência produz
+    // prompt+legenda numa chamada — sem copywriter/AD/brief da V4.
+    const engineV4Cfg = s(await cfgGet(ws, "social_engine", "v4"), 12) || "v4";
     const refEntries = await prepareRefs(admin, input.refs, String(job.user_id), `j${jobId.slice(0, 6)}`, maxRefs, modo === "layers");
     for (const e of refEntries) {
       for (const u of e.urls) pool.push({ url: u, uso: e.uso, permite_ia: e.permite_ia });
@@ -2076,7 +2366,8 @@ export async function runPostsJob(jobId: string): Promise<void> {
       const recentes = await admin.from("social_posts").select("caption,objetivo")
         .eq("workspace_id", ws.id).order("created_at", { ascending: false }).limit(8)
         .then((r) => (r.data ?? []).map((p) => s(p.objetivo ?? p.caption, 120)).filter(Boolean));
-      const copyRes = await chatText({
+      const intentActive = engineV4Cfg === "intent" && !isCarousel && modo !== "layers";
+      const copyRes = intentActive ? null : await chatText({
         system: [
           "Você é estrategista de conteúdo e copywriter sênior de social media.",
           "Escreva a estratégia e a copy de UM post para esta marca. JSON puro:",
@@ -2140,9 +2431,10 @@ export async function runPostsJob(jobId: string): Promise<void> {
         maxTokens: 2200,
         model: (await cfgGet(ws, "social_modelo_copy", "")) || undefined,
       });
-      const copy = parseJson<Record<string, unknown>>(copyRes?.content);
+      const copy: Record<string, unknown> = intentActive ? {}
+        : (parseJson<Record<string, unknown>>(copyRes?.content) ?? {});
       if (copyRes) modeloTrail.push(copyRes.modelo);
-      if (!copy || !copyElementos(copy).length) throw new Error("A copy não saiu — tente novamente.");
+      if (!intentActive && (!copy || !copyElementos(copy).length)) throw new Error("A copy não saiu — tente novamente.");
 
       // Para carrossel: copy por slide. `elementos` (estrutura semântica
       // flexível) acompanha cada slide quando a copy o trouxe; legados
@@ -2246,9 +2538,12 @@ export async function runPostsJob(jobId: string): Promise<void> {
           direcao: s(input.direcao, 500) || undefined,
           incluirTextos, usarLogo, igRefs: igRefsSel, humanizacao,
           skipLayerize: modoTeste, skipReview: modoTeste,
+          engine: intentActive ? "intent" : "v4",
+          pedido: [tipoPost, s(input.prompt, 900)].filter(Boolean).join(" — "),
         });
         spec = gen.spec; images = gen.images; quality = gen.quality;
         genMeta = gen.meta; reviewNotes = gen.reviewNotes;
+        if (gen.intentCopy) Object.assign(copy, gen.intentCopy);
       } else for (let attempt = 1; attempt <= Math.max(1, maxAttempts); attempt++) {
         const artRes = await chatText({
           system: [
