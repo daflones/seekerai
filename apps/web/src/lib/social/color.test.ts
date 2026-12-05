@@ -282,7 +282,7 @@ describe("buildPalette — builder OKLCH (intenção → HEX)", () => {
   it("sem âncora válida → não constrói (preserva proposta)", async () => {
     const { materializeProposal } = await import("./color-builder");
     const p = { nome: "x", cores: { primaria: "#112233" } };
-    const { proposta, construida } = materializeProposal({ ...p });
+    const { construida } = materializeProposal({ ...p });
     expect(construida).toBe(true); // ancora cai p/ cores.primaria
     const bad = materializeProposal({ nome: "y" });
     expect(bad.construida).toBe(false);

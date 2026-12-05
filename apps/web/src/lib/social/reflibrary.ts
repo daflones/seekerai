@@ -58,7 +58,7 @@ export interface DesignRefPick {
 export interface DesignSelection {
   picks: DesignRefPick[];
   urls: string[];              // imagens na ordem do payload
-  audit: { id: string; nome: string; papel: string; motivo: string; score: number }[];
+  audit: { id: string; nome: string; papel: string; motivo: string; score: number; url: string }[];
   digest: string;              // bloco para o diretor de arte
   evitarDigest: string;        // anti-exemplos aprovados (texto)
 }
@@ -271,7 +271,7 @@ export function buildDesignSelection(
   const sel: DesignSelection = {
     picks,
     urls: picks.map((p) => p.ref.arquivo),
-    audit: picks.map((p) => ({ id: p.ref.id, nome: p.ref.nome, papel: p.papel, motivo: p.motivo, score: p.score })),
+    audit: picks.map((p) => ({ id: p.ref.id, nome: p.ref.nome, papel: p.papel, motivo: p.motivo, score: p.score, url: s(p.ref.arquivo, 300) })),
     digest: "",
     evitarDigest: ev,
   };

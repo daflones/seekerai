@@ -132,6 +132,14 @@ const SECTIONS: { title: string; desc?: string; fields: FieldDef[] }[] = [
         ["1", "Ativo — motor padrão (recomendado)"],
         ["0", "Desligado globalmente — tudo cai na V4"],
       ], desc: "Kill-switch emergencial. Overrides por espaço (Motor em produção abaixo) seguem respeitados." },
+      { key: "social_ucf_eval", label: "Avaliação UCF", type: "select", def: "0", options: [
+        ["0", "Desligada (padrão — 1 imagem por arte)"],
+        ["1", "Ativa — avaliação multimodal após a geração"],
+      ], desc: "Custo extra de avaliação quando ativa. Refinamento segue os limites acima." },
+      { key: "social_typo_specimens", label: "Espécime tipográfico", type: "select", def: "0", options: [
+        ["0", "Desligado"],
+        ["1", "Ativo — envia a amostra de fontes do kit ao modelo"],
+      ], desc: "Só entra quando o espaço tem kit tipográfico aprovado; sem custo extra." },
     ],
   },
   {

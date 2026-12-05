@@ -24,7 +24,7 @@ const SETTING_KEYS = [
   "social_modelo_edicao", "social_ad_prompt_extra", "social_negative_prompt",
   "social_review_prompt_extra", "social_lab_max_usd",
   "social_layer_provider", "social_reflib", "social_reflib_max", "social_design_refs",
-  "social_ucf_enabled",
+  "social_typo_specimens", "social_ucf_eval", "social_ucf_enabled",
 ] as const;
 
 const KNOWN_IMG_MODELS = [

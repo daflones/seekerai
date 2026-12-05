@@ -46,6 +46,11 @@ beforeAll(async () => {
     create role authenticated nologin;
     create role service_role nologin bypassrls;
     create table auth.users (id uuid primary key, raw_user_meta_data jsonb not null default '{}');
+    create schema storage;
+    create table storage.buckets (
+      id text primary key, name text not null, public boolean default false,
+      file_size_limit bigint, allowed_mime_types text[]
+    );
     create function auth.uid() returns uuid language sql stable as $$
       select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid;
     $$;
@@ -55,7 +60,16 @@ beforeAll(async () => {
   for (const file of (await readdir(directory)).filter((name) => name.endsWith(".sql")).sort()) {
     const sql = await readFile(path.join(directory, file), "utf8");
     // PGlite has core gen_random_uuid; pgcrypto installation is Supabase-specific.
-    await db.exec(sql.replace(/^create extension if not exists pgcrypto with schema extensions;$/m, ""));
+    // pg_cron/pg_net não existem no PGlite — o agendamento das rotas de
+    // cron é infra de produção fora do escopo desta suíte de créditos
+    // (limitação documentada no AGENTS.md; migrations intactas).
+    await db.exec(
+      sql
+        .replace(/^create extension if not exists pgcrypto with schema extensions;$/m, "")
+        .replace(/create extension if not exists (pg_cron|pg_net)\b[^;]*;/gi, "")
+        .replace(/select cron\.unschedule\([\s\S]*?;/gi, "")
+        .replace(/select cron\.schedule\([\s\S]*?\$job\$[\s\S]*?\$job\$\s*\);/gi, ""),
+    );
   }
 }, 60_000);
 
@@ -141,7 +155,18 @@ describe("migrations de créditos em PostgreSQL embarcado", () => {
     expect(rows.map((row) => row.slug).sort()).toEqual(services.map((service) => service.id).sort());
     for (const service of services) {
       expect(rows.find((row) => row.slug === service.id)?.enabled_actions.sort()).toEqual(
-        ["search", "deep_strategy", "sales_reply", "whatsapp_check", "lead_assist", "image_prompt", ...service.actions].sort(),
+        // A migration 202612010000_generate_post.sql habilita generate_post
+        // em todo serviço com generate_image — ação de cobrança do Social
+        // Studio, não uma "tool action" (ServiceAction não a modela).
+        ["search", "deep_strategy", "sales_reply", "whatsapp_check", "lead_assist", "image_prompt",
+          ...service.actions,
+          ...(service.actions.includes("generate_image") ? ["generate_post" as const] : []),
+          // Social Studio: 202612020000/140000/150000/180000 habilitam as
+          // ações social_* somente nos serviços social/design/branding.
+          ...(["social", "design", "branding"].includes(service.id)
+            ? ["social_analyze", "social_brandkit", "social_post", "social_plan",
+               "social_typo", "social_color", "social_text"] : []),
+        ].sort(),
       );
     }
   });

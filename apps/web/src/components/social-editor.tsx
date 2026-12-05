@@ -7,7 +7,7 @@
 import { useRef, useState, type ReactNode } from "react";
 import {
   AlignCenter, AlignLeft, AlignRight, ArrowDown, ArrowUp, Eye, EyeOff,
-  Image as ImageIcon, Loader2, Lock, LockOpen, Plus, Redo2, Shapes,
+  Image as ImageIcon, Loader2, Lock, LockOpen, Redo2, Shapes,
   Sparkles, Trash2, Type, Undo2, Send, ChevronLeft, ChevronRight,
 } from "lucide-react";
 import type { Messages } from "@/lib/i18n/messages";

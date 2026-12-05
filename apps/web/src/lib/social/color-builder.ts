@@ -30,7 +30,7 @@ function oklchToHex(L: number, C: number, h: number): string {
 function cromHex(L: number, C: number, h: number): string {
   for (let c = C; c >= 0; c -= 0.005) {
     const hex = oklchToHex(L, c, h);
-    const [l2, c2] = oklch(hex);
+    const [l2] = oklch(hex);
     if (Math.abs(l2 - L) < 0.02) return hex; // coube sem distorcer L
   }
   return oklchToHex(L, 0, h);

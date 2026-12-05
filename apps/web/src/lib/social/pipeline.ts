@@ -72,7 +72,10 @@ export function wsSettingLocal(ws: unknown, key: string): unknown {
   return map && typeof map === "object" ? (map as Record<string, unknown>)[key] : undefined;
 }
 
-async function cfgGet<T>(ws: unknown, key: string, def: T): Promise<T> {
+/** Precedência de configuração: preferencias.settings do espaço →
+ * app_settings (default global administrável) → def (constante de
+ * código). Exportado para a matriz de configuração efetiva (§9). */
+export async function cfgGet<T>(ws: unknown, key: string, def: T): Promise<T> {
   const v = wsSettingLocal(ws, key);
   return v !== undefined ? (v as T) : getSetting(key, def);
 }
@@ -1612,7 +1615,7 @@ export async function runGenArt(params: {
     typoSpecUrl,
     design: (designLib?.picks ?? []).map((p) => ({
       url: p.ref.arquivo, papel: `referencia_design_${p.papel}`,
-      id: p.ref.id, motivo: p.motivo,
+      id: p.ref.id, nome: p.ref.nome, motivo: p.motivo,
     })),
     cap: Math.max(REF_CAP, refEntries.length),
     // UCF não tem etapa de composite — refs manuais sem autorização de

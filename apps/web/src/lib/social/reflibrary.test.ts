@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  buildDesignSelection, negativosDigest, scoreDesignRef, selectDesignRefs,
+  buildDesignSelection, selectDesignRefs,
   tipoConteudoAlvo, type DesignRef,
 } from "./reflibrary";
 import { planReferences, type DesignRefInput } from "./refs";

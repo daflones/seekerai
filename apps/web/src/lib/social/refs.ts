@@ -28,6 +28,7 @@ export interface DesignRefInput {
   url: string;
   papel: string;           // referencia_design_principal | _complementar
   id: string;              // id na biblioteca (auditoria)
+  nome?: string;           // nome na biblioteca (auditoria)
   motivo: string;          // motivo da seleção
 }
 
@@ -42,6 +43,9 @@ export interface ManifestEntry {
   provider_idx: number | null; // posição no array enviado ao modelo
   score?: number;          // relevância calculada (IG)
   cats?: string[];         // categorias classificadas (IG)
+  ref_id?: string;         // id na biblioteca (design_lib — rastreabilidade §6)
+  nome?: string;           // nome na biblioteca (design_lib)
+  url?: string;            // URL/caminho persistente da referência (design_lib)
 }
 
 export interface RefPlan {
@@ -183,6 +187,7 @@ export function planReferences(input: {
       idx: i + 1, fonte: "design_lib", papel: d.papel,
       obrigatoria: false, permite_ia: null, destino: "modelo",
       provider_idx: mi++, motivo: `biblioteca de design: ${(d.motivo || "selecionada").slice(0, 140)}`,
+      ref_id: d.id, nome: d.nome, url: d.url?.slice(0, 300),
     });
   });
   designOut.forEach((d, i) => {
@@ -191,6 +196,7 @@ export function planReferences(input: {
       obrigatoria: false, permite_ia: null, destino: "descartada",
       provider_idx: null,
       motivo: "capacidade esgotada por referências reais do cliente (prioridade) — limitação registrada",
+      ref_id: d.id, nome: d.nome, url: d.url?.slice(0, 300),
     });
   });
   const descartadas = igOut.map((g, i) => ({
