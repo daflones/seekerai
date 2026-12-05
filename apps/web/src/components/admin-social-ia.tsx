@@ -426,6 +426,9 @@ function Lab({ workspaces, modelos, runs, onDone }: {
   const [run, setRun] = useState<LabRun | null>(null);
   const [prevEst, setPrevEst] = useState<number | null>(null);
   const [prev, setPrev] = useState<Record<string, unknown> | null>(null);
+  const [snapId, setSnapId] = useState("");
+  const [genEst, setGenEst] = useState<number | null>(null);
+  const [genImg, setGenImg] = useState<{ url: string; modelo: string | null; costUsd: number | null; tempoMs: number } | null>(null);
 
   const estimate = async (confirmar = false) => {
     if (!wsId || !sel.length) { setErr("Escolha espaço e modelos."); return; }
@@ -447,8 +450,22 @@ function Lab({ workspaces, modelos, runs, onDone }: {
     });
     setBusy(false);
     if (j.error) { setErr(j.error); return; }
-    if (j.preview) { setPrev(j.preview); setPrevEst(null); return; }
+    if (j.preview) { setPrev(j.preview); setSnapId(j.snapshot_id ?? ""); setPrevEst(null); return; }
     setPrevEst(j.estimativa_usd ?? 0);
+  };
+
+  // "Gerar com este prompt" (§10) — reuso exato do snapshot do preview.
+  const gerarSnapshot = async (confirmar = false) => {
+    if (!snapId) return;
+    setErr(""); setBusy(true); setGenImg(null);
+    const j = await api({
+      acao: "ucf_gerar", workspaceId: wsId, snapshotId: snapId,
+      modelo: sel[0], confirmar,
+    });
+    setBusy(false);
+    if (j.error) { setErr(j.error); return; }
+    if (j.gerado) { setGenImg(j.gerado); setGenEst(null); onDone(); return; }
+    setGenEst(j.estimativa_usd ?? 0);
   };
 
   return (
@@ -546,6 +563,27 @@ function Lab({ workspaces, modelos, runs, onDone }: {
               onClick={() => void navigator.clipboard.writeText(String(prev.prompt_enviado ?? ""))}>
               Copiar prompt
             </button>
+            {snapId && !genImg && (
+              <button type="button" className="button button-primary button-small" disabled={busy}
+                style={{ marginLeft: 6 }} onClick={() => void gerarSnapshot(false)}>
+                Gerar com este prompt
+              </button>
+            )}
+            {genEst != null && !genImg && (
+              <button type="button" className="button button-primary button-small" disabled={busy}
+                style={{ marginLeft: 6 }} onClick={() => void gerarSnapshot(true)}>
+                Confirmar geração — US$ {genEst}
+              </button>
+            )}
+            {genImg && (
+              <div style={{ marginTop: 10 }}>
+                <img src={genImg.url} alt="arte UCF" style={{ maxWidth: 320, width: "100%", borderRadius: 8 }} />
+                <p className="dash-hint" style={{ fontSize: 12, marginTop: 6 }}>
+                  {genImg.modelo} · {(genImg.tempoMs / 1000).toFixed(1)}s · US$ {genImg.costUsd?.toFixed(3) ?? "—"}
+                  {" · snapshot reutilizado (planner não reexecutado)"}
+                </p>
+              </div>
+            )}
           </details>
           <details style={{ fontSize: 12, marginTop: 8 }}>
             <summary style={{ cursor: "pointer" }}>Resposta do planner / decisões criativas</summary>

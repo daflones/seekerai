@@ -1,31 +1,51 @@
-// Universal Creative Framework V1 — UCF (§UCF).
+// Universal Creative Framework V1 — UCF (§UCF, refinamento técnico R1).
 // Arquitetura: o prompt manual do Benchmark SeekerAI 1 vira uma
 // ESTRUTURA UNIVERSAL de comunicação artística — identidade e contexto
 // oficial entram pelo CÓDIGO (não dependem do planner decidir
-// reproduzi-los); o planner só decide a parte criativa.
-// Caminho alternativo, gateado por workspace (social_engine="ucf").
-// V1–V4 e Creative Intent V1 permanecem intocados.
+// reproduzi-los); o planner só decide a parte criativa, CONHECENDO a
+// identidade aprovada como contexto (pode decidir COMO usar, jamais
+// substituir). Caminho alternativo, gateado por workspace
+// (social_engine="ucf"). V1–V4 e Creative Intent V1 intocados.
 
 const s = (v: unknown, max = 500): string =>
   String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 
-// ── Planner: produz APENAS as decisões criativas (§7) ────────
+// Textos exatos (arte/legenda) preservam quebras intencionais (§8) —
+// nunca cortamos no meio: só normalizamos pontas e mantemos o conteúdo.
+const sKeep = (v: unknown): string => String(v ?? "").trim();
+const sSoft = (v: unknown, max = 500): string => {
+  const t = String(v ?? "").replace(/\s+/g, " ").trim();
+  if (t.length <= max) return t;
+  // Corta no fim da última sentença antes do limite — nunca mid-frase.
+  const cut = t.slice(0, max);
+  const end = Math.max(cut.lastIndexOf(". "), cut.lastIndexOf("! "), cut.lastIndexOf("? "), cut.lastIndexOf("; "));
+  return (end > max * 0.5 ? cut.slice(0, end + 1) : cut).trim();
+};
+
+const HEX_RE = /#[0-9a-fA-F]{6}\b/g;
+const isHex = (v: unknown): v is string =>
+  typeof v === "string" && /^#[0-9A-Fa-f]{6}$/.test(v.trim());
+const upHex = (v: unknown): string => isHex(v) ? v.trim().toUpperCase() : "";
+
+// ── Planner: produz APENAS as decisões criativas (§7/§1) ─────
 export const UCF_PLANNER_SYSTEM = [
   "Você é o diretor criativo sênior de uma agência premiada —",
   "estrategista, copywriter e diretor de arte numa só pessoa.",
   "Recebe o contexto de um negócio real e um pedido de publicação;",
-  "devolve APENAS as decisões criativas em JSON. A identidade, os",
-  "dados técnicos e a montagem final do prompt são responsabilidade",
-  "do sistema — não suas.",
+  "devolve APENAS as decisões criativas em JSON. A montagem final do",
+  "prompt é responsabilidade do sistema — não sua.",
   "",
-  "VOCÊ NÃO CONTROLA A IDENTIDADE:",
-  "- Fontes, cores e fatos da marca já estão definidos e serão",
-  "  inseridos pelo sistema. Jamais proponha outras famílias",
-  "  tipográficas, outras cores, outro nome ou outra localização.",
-  "- Jamais descreva a tipografia como 'manuscrita', 'orgânica',",
-  "  'artesanal', 'brush' ou 'script' — a família aprovada vem do",
-  "  sistema; seu papel é decidir COMO ela aparece (hierarquia,",
-  "  contraste, ritmo), não QUAL ela é.",
+  "IDENTIDADE APROVADA — CONTEXTO OBRIGATÓRIO:",
+  "- O contexto traz as famílias tipográficas, a paleta (HEX + função)",
+  "  e a personalidade aprovadas. Você decide COMO usá-las — hierarquia,",
+  "  ênfase, integração à cena — mas JAMAIS as substitui: não proponha",
+  "  outras famílias, outros nomes de fonte, outros códigos de cor,",
+  "  outro nome de marca ou outra localização.",
+  "- Características tipográficas da identidade aprovada são legítimas:",
+  "  manuscrita, caligráfica, orgânica ou artesanal quando a identidade",
+  "  for assim — e ilustrativas quando forem elementos gráficos, não",
+  "  propostas de fonte. O que é proibido é propor uma identidade",
+  "  alternativa à aprovada.",
   "- A personalidade da marca vem pronta — interprete-a como um",
   "  conjunto (uma marca pode ser descontraída E refinada E",
   "  acolhedora), nunca reduza a uma palavra.",
@@ -38,7 +58,8 @@ export const UCF_PLANNER_SYSTEM = [
   "  tipográfico e quando a peça pede construção gráfica mais",
   "  elaborada. Não gaste toda a direção descrevendo a foto e",
   "  deixando o design com uma frase genérica.",
-  "- Também não force elementos gráficos complexos em toda peça.",
+  "- Também não force elementos gráficos complexos em toda peça,",
+  "  nem destaque cromático onde o conceito não pede.",
   "",
   "VERACIDADE:",
   "- Use como fato apenas o que estiver marcado como verificado.",
@@ -60,12 +81,13 @@ export const UCF_PLANNER_SYSTEM = [
   '  "direcao_artistica": "composição, cena, acabamento — a direção",',
   '  "direcao_visual": "fotografia | ilustração | grafismo | mista + linguagem",',
   '  "textos_da_arte": ["textos exatos que aparecem na arte"],',
-  '  "orientacao_das_referencias": "como as imagens anexadas orientam a peça",',
+  '  "orientacao_das_referencias": "como as imagens anexadas contribuem ao conceito",',
   '  "legenda": "legenda do post — infos comerciais cabem aqui",',
   '  "hashtags": ["#tag"] }',
 ].join("\n");
 
-// ── Contexto do planner (§11 — conjunto, não palavra isolada) ─
+// ── Contexto do planner (§11 — conjunto; §1 — identidade como
+// contexto para as decisões, não como autoridade do planner) ──
 export interface UcfContext {
   marca: string;
   categoria?: string;
@@ -79,6 +101,9 @@ export interface UcfContext {
   produtos?: string;
   preferencias?: string;         // preferências criativas do usuário
   direcao?: string;              // direção criativa do usuário
+  direcao_arte?: string;         // direção artística aprovada do kit
+  tipografia?: string;           // identidade tipográfica concisa (§1)
+  paleta?: string;               // identidade cromática concisa (§1)
   memoria?: string;              // anti-repetição
   humanizacao?: string;          // auto|priorizar|nunca
   formato?: string;
@@ -95,6 +120,10 @@ export function ucfPlannerUserPrompt(i: UcfContext): string {
     i.posicionamento ? `POSICIONAMENTO: ${i.posicionamento}` : "",
     i.personalidade ? `PERSONALIDADE DA MARCA (interprete o conjunto): ${i.personalidade}` : "",
     i.tom_voz ? `TOM DE VOZ: ${i.tom_voz}` : "",
+    (i.tipografia || i.paleta)
+      ? `IDENTIDADE VISUAL APROVADA (contexto — você decide COMO usar, nunca substitui):\n${[i.tipografia, i.paleta].filter(Boolean).join("\n")}`
+      : "",
+    i.direcao_arte ? `DIREÇÃO ARTÍSTICA APROVADA DO BRAND KIT: ${i.direcao_arte}` : "",
     i.publico ? `PÚBLICO: ${i.publico}` : "",
     i.produtos ? `PRODUTOS/SERVIÇOS: ${i.produtos}` : "",
     `PEDIDO DA PUBLICAÇÃO: ${s(i.pedido, 900)}`,
@@ -117,7 +146,8 @@ export function ucfPlannerUserPrompt(i: UcfContext): string {
   ].filter(Boolean).join("\n");
 }
 
-// ── Resposta do planner ─────────────────────────────────────
+// ── Resposta do planner (§8 — textos/legenda preservam quebras;
+// limites excessivos viram issue na validação, nunca corte mudo) ─
 export interface UcfCreative {
   objetivo_comunicativo: string;
   conceito_criativo: string;
@@ -145,64 +175,131 @@ export function parseUcfResponse(raw: unknown): UcfCreative | null {
   const inner = [src.resposta, src.result, src.data]
     .find((x) => x && typeof x === "object") as Record<string, unknown> | undefined;
   const b = inner ?? src;
-  const strArr = (v: unknown, max: number, cap: number): string[] =>
-    Array.isArray(v) ? v.map((t) => s(t, max)).filter(Boolean).slice(0, cap) : [];
+  const strArr = (v: unknown, cap: number): string[] =>
+    Array.isArray(v) ? v.map((t) => sKeep(t)).filter(Boolean).slice(0, cap) : [];
   const out: UcfCreative = {
-    objetivo_comunicativo: s(b.objetivo_comunicativo ?? b.objetivo, 400),
-    conceito_criativo: s(b.conceito_criativo ?? b.conceito, 500),
-    sensacao_desejada: s(b.sensacao_desejada ?? b.sensacao, 300),
-    direcao_artistica: s(b.direcao_artistica ?? b.direcao, 2500),
-    direcao_visual: s(b.direcao_visual, 400),
-    textos_da_arte: strArr(b.textos_da_arte ?? b.textos ?? b.visible_text, 200, 10),
-    orientacao_das_referencias: s(b.orientacao_das_referencias, 500),
-    legenda: s(b.legenda ?? b.caption, 4000),
-    hashtags: strArr(b.hashtags, 60, 15)
-      .concat(typeof b.hashtags === "string" ? s(b.hashtags, 600).split(/\s+/).filter(Boolean) : [])
+    objetivo_comunicativo: sSoft(b.objetivo_comunicativo ?? b.objetivo, 600),
+    conceito_criativo: sSoft(b.conceito_criativo ?? b.conceito, 800),
+    sensacao_desejada: sSoft(b.sensacao_desejada ?? b.sensacao, 400),
+    direcao_artistica: sSoft(b.direcao_artistica ?? b.direcao, 4000),
+    direcao_visual: sSoft(b.direcao_visual, 600),
+    textos_da_arte: strArr(b.textos_da_arte ?? b.textos ?? b.visible_text, 10),
+    orientacao_das_referencias: sSoft(b.orientacao_das_referencias, 800),
+    legenda: sKeep(b.legenda ?? b.caption),   // quebras intencionais valem
+    hashtags: strArr(b.hashtags, 15)
+      .concat(typeof b.hashtags === "string" ? sKeep(b.hashtags).split(/\s+/).filter(Boolean) : [])
       .slice(0, 15),
   };
   // Precisa de direção OU conceito — sem nenhum, não há criatividade.
   return (out.direcao_artistica || out.conceito_criativo) ? out : null;
 }
 
-// ── Identidade oficial — inserida pelo CÓDIGO (§4A, §9, §10) ─
+// ── Descrição cromática local e conservadora (§2) — usada APENAS
+// quando o kit não traz nome confiável para aquele HEX exato. ──
+const HUES: [number, string][] = [
+  [15, "vermelho"], [30, "laranja"], [45, "âmbar dourado"], [62, "amarelo"],
+  [85, "verde-lima"], [140, "verde"], [165, "verde-água"], [185, "turquesa"],
+  [200, "ciano"], [215, "azul-petróleo"], [235, "azul"], [260, "azul-violeta"],
+  [290, "violeta"], [315, "magenta"], [340, "rosa"], [360, "vermelho"],
+];
+function describeHex(hex: string): string {
+  const h = parseInt(hex.slice(1), 16);
+  const r = (h >> 16) / 255, g = ((h >> 8) & 255) / 255, b = (h & 255) / 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+  const l = (mx + mn) / 2, d = mx - mn;
+  const sat = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
+  if (sat < 0.12) return l > 0.88 ? "neutro claro" : l < 0.14 ? "grafite" : "cinza neutro";
+  let hue = 0;
+  if (d > 0) {
+    const seg = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    hue = seg * 60; if (hue < 0) hue += 360;
+  }
+  const base = HUES.find(([lim]) => hue < lim)?.[1] ?? "cor";
+  const qual = l < 0.22 ? "profundo" : l > 0.82 ? "claro" : sat > 0.65 ? "vibrante" : sat < 0.3 ? "suave" : "";
+  return qual ? `${base} ${qual}` : base;
+}
+
+// ── Identidade oficial — inserida pelo CÓDIGO (§4A/§9/§10/§2/§3) ─
 export function ucfTypoIdentity(fontes: Record<string, unknown> | null | undefined): string {
   if (!fontes) return "";
   const titulo = s(fontes.titulo, 60), texto = s(fontes.texto, 60);
   if (!titulo && !texto) return "";
-  const analise = s(fontes.analise, 220);
-  const aparencia = s(fontes.aparencia_tipografica ?? fontes.aparencia, 160);
+  // Aparência da proposta SELECIONADA (§3): campos do nível vigente —
+  // aparencia_imagem/personalidade/hierarquia — com fallback à proposta
+  // casada por famílias e, por último, à análise genérica (nunca às
+  // propostas alternativas não escolhidas).
+  const sel = Array.isArray(fontes.propostas)
+    ? (fontes.propostas as Record<string, unknown>[]).find(
+        (p) => s(p.titulo, 60) === titulo && s(p.texto, 60) === texto)
+    : undefined;
+  const aparencia = s(fontes.aparencia_imagem, 200) || s(sel?.aparencia_imagem, 200);
+  const pers = s(fontes.personalidade, 120) || s(sel?.personalidade, 120);
+  const hierarquia = s(fontes.hierarquia, 220) || s(sel?.hierarquia, 220);
+  const analise = s(fontes.analise, 200); // genérica — último recurso
   return [
-    `Tipografia: ${titulo || texto} para títulos e destaques${texto && titulo ? `, e ${texto} para textos complementares` : ""}.`,
-    analise ? `Aparência aprovada: ${analise}` : "",
-    aparencia && aparencia !== analise ? aparencia : "",
+    `Tipografia: ${titulo || texto} para títulos e destaques${texto && titulo && texto !== titulo ? `, e ${texto} para textos complementares` : ""}.`,
+    aparencia ? `Aparência aprovada: ${aparencia}` : "",
+    pers ? `Personalidade tipográfica: ${pers}.` : "",
+    hierarquia || (!aparencia && !pers ? analise : "") || "",
     "Trabalhe escala, pesos, estilos e hierarquia conforme a composição, utilizando somente essas famílias e variantes válidas — não substitua por outras fontes.",
   ].filter(Boolean).join("\n");
 }
 
 export function ucfPaletteIdentity(cores: Record<string, unknown> | null | undefined): string {
   if (!cores) return "";
+  // Nomes só valem para o HEX EXATO declarado (§2 — nomes de outras
+  // cores nunca são reaproveitados); funções vêm do mapa da proposta
+  // selecionada quando casa com a paleta vigente; sem nome confiável,
+  // usa descrição cromática local conservadora.
   const nomes = (cores.nomes && typeof cores.nomes === "object"
     ? cores.nomes as Record<string, string> : {});
-  const item = (hex: unknown, papel: string): string => {
-    const h = s(hex, 9).toUpperCase();
-    return /^#[0-9A-F]{6}$/.test(h)
-      ? `${h} — ${nomes[h.toLowerCase()] ?? nomes[h] ?? papel}`
-      : "";
+  const funcoes = (cores.funcoes && typeof cores.funcoes === "object"
+    ? cores.funcoes as Record<string, string> : {});
+  const sel = Array.isArray(cores.propostas)
+    ? (cores.propostas as Record<string, unknown>[]).find((p) => {
+        const pc = p.cores as Record<string, unknown> | undefined;
+        return pc && upHex(pc.primaria) === upHex(cores.primaria)
+          && upHex(pc.secundaria) === upHex(cores.secundaria);
+      })
+    : undefined;
+  const selFuncoes = (sel?.funcoes && typeof sel.funcoes === "object"
+    ? sel.funcoes as Record<string, string> : {});
+  const papelDe = (hex: string, papel: string): string => {
+    const raw = s(selFuncoes[hex.toLowerCase()] ?? selFuncoes[hex]
+      ?? funcoes[hex.toLowerCase()] ?? funcoes[hex], 60);
+    // funções do kit podem vir "fundo_escuro"/"tipografica" — normaliza
+    const norm = raw.replace(/_/g, " ")
+      .replace(/\btipografica\b/i, "tipográfica");
+    return norm || papel;
+  };
+  const linha = (hex: unknown, papel: string): string => {
+    const h = upHex(hex);
+    if (!h) return "";
+    const nome = s(nomes[h] ?? nomes[h.toLowerCase()], 60) || describeHex(h);
+    return `${h} — ${nome}, ${papelDe(h, papel)}.`;
   };
   const linhas = [
-    item(cores.primaria, "primária"), item(cores.secundaria, "secundária"),
-    item(cores.destaque, "destaque"), item(cores.fundo_escuro, "fundo escuro"),
-    item(cores.fundo_claro, "fundo claro"), item(cores.texto, "texto"),
+    linha(cores.primaria, "cor primária"), linha(cores.secundaria, "cor secundária"),
+    linha(cores.destaque, "cor de destaque"), linha(cores.fundo_escuro, "fundo escuro"),
+    linha(cores.fundo_claro, "fundo claro"), linha(cores.texto, "cor de texto"),
   ].filter(Boolean);
-  const aux = Array.isArray(cores.auxiliares)
-    ? (cores.auxiliares as unknown[]).map((a) => s(a, 9).toUpperCase())
-        .filter((a) => /^#[0-9A-F]{6}$/.test(a))
-    : [];
-  if (aux.length) linhas.push(`auxiliares: ${aux.join(", ")}`);
-  return linhas.length ? `Paleta:\n${linhas.join("\n")}` : "";
+  const auxSel = (sel?.auxiliares as unknown[]) ?? [];
+  const aux = [...new Set([
+    ...(Array.isArray(cores.auxiliares) ? cores.auxiliares : []),
+    ...auxSel,
+  ].map(upHex).filter(Boolean))] as string[];
+  for (const a of aux.slice(0, 4)) {
+    linhas.push(`${a} — ${s(nomes[a] ?? nomes[a.toLowerCase()], 60) || describeHex(a)}, auxiliar.`);
+  }
+  const pers = s(cores.personalidade_cromatica, 120);
+  if (!linhas.length) return "";
+  return [
+    `Paleta:\n${linhas.join("\n")}`,
+    pers ? `Caráter cromático aprovado: ${pers}.` : "",
+  ].filter(Boolean).join("\n");
 }
 
-// ── Builder universal — §5/§17 (montagem condicional) ───────
+// ── Builder universal — §5/§17 + refinamento §6/§7/§9/§8 ───────
 export interface UcfBuildInput {
   marca: string;
   contexto: string;              // descrição relevante (verificado > inferido)
@@ -211,8 +308,9 @@ export interface UcfBuildInput {
   identidade_tipografica: string;
   paleta: string;
   creative: UcfCreative;
-  orientacao_refs?: string;      // código: papéis/orientação das refs
+  orientacao_refs_codigo?: string; // código: função/permissões das refs
   comTextos: boolean;
+  temReferencias?: boolean;
   textos_autorizados?: string[];
   restricoes?: string[];         // restrições essenciais (veracidade etc.)
 }
@@ -222,9 +320,16 @@ export function buildUniversalCreativePrompt(p: UcfBuildInput): string {
   const textos = (p.textos_autorizados?.length
     ? p.textos_autorizados : c.textos_da_arte).filter(Boolean);
   const temTextos = p.comTextos && textos.length > 0;
+  const temKit = Boolean(p.identidade_tipografica || p.paleta);
+  // Direção: o criativo fala por si — direcao_visual entra na mesma
+  // linha, sem bloco separado (§6: menos redundância).
+  const direcao = [c.direcao_artistica,
+    c.direcao_visual && !c.direcao_artistica.includes(c.direcao_visual)
+      ? `Linguagem: ${c.direcao_visual}` : ""]
+    .filter(Boolean).join(" ");
   const blocos: string[] = [
     `Crie uma arte profissional de social media para ${p.marca}${p.contexto ? `, ${p.contexto}` : ""}${p.personalidade ? `, com personalidade ${p.personalidade}` : ""}.`,
-    `Desenvolva uma publicação no formato ${p.formato}, com acabamento de agência profissional, integrando direção artística, composição gráfica intencional${temTextos ? " e tratamento tipográfico coerente com a identidade e o posicionamento da marca" : " e tratamento visual coerente com a identidade e o posicionamento da marca"}.`,
+    `Desenvolva uma publicação no formato ${p.formato}, com acabamento de agência profissional, integrando direção artística e composição gráfica intencional${temTextos ? ", com tratamento tipográfico coerente com a identidade da marca" : ", coerente com a identidade e o posicionamento da marca"}.`,
     c.objetivo_comunicativo || c.conceito_criativo || c.sensacao_desejada
       ? `A composição deve transmitir ${[
           c.objetivo_comunicativo,
@@ -232,16 +337,15 @@ export function buildUniversalCreativePrompt(p: UcfBuildInput): string {
           c.sensacao_desejada && `despertando ${c.sensacao_desejada}`,
         ].filter(Boolean).join(", ")}.`
       : "",
-    (p.identidade_tipografica || p.paleta)
-      ? "Utilize a identidade visual do Brand Kit aprovado:"
-      : "",
-    p.identidade_tipografica || "",
+    temKit ? "Utilize a identidade visual do Brand Kit aprovado:" : "",
+    // Tipografia só entra quando há texto na arte (§7) — arte sem
+    // texto não precisa de instrução tipográfica.
+    temTextos ? p.identidade_tipografica : "",
     p.paleta || "",
     p.paleta
-      ? "Integre naturalmente essas cores à direção visual, ao ambiente, aos materiais, à fotografia, à tipografia e aos elementos gráficos, conforme apropriado ao conceito. Não é necessário utilizar todas as cores. Preserve as características reais dos produtos, pessoas e ambientes que precisam permanecer fiéis às referências."
+      ? "Integre naturalmente essas cores à direção visual, ao ambiente, aos materiais, à fotografia, à tipografia e aos elementos gráficos, conforme apropriado ao conceito. Preserve as características reais dos produtos, pessoas e ambientes que precisam permanecer fiéis às referências."
       : "",
-    c.direcao_artistica || "",
-    c.direcao_visual ? `Linguagem visual: ${c.direcao_visual}.` : "",
+    direcao,
     temTextos
       ? `Textos da publicação (exatos):\n${textos.map((t) => `"${t}"`).join("\n")}`
       : "",
@@ -250,7 +354,13 @@ export function buildUniversalCreativePrompt(p: UcfBuildInput): string {
       : "",
     "Permita elementos gráficos, gradientes, texturas, recortes, sobreposições, formas e detalhes de acabamento quando contribuírem para a identidade e o conceito da peça.",
     "A direção de arte deverá ser coerente com a personalidade da marca, com composição profissional, naturalidade e excelente acabamento, sem aparência de template genérico.",
-    p.orientacao_refs || c.orientacao_das_referencias || "",
+    // §9: planner diz COMO as refs contribuem ao conceito; o código
+    // garante a fidelidade dos assuntos (sem repetir papéis aqui).
+    p.temReferencias
+      ? [c.orientacao_das_referencias,
+         "Preserve a fidelidade dos assuntos reais e respeite as permissões indicadas para cada imagem."]
+        .filter(Boolean).join(" ")
+      : "",
     "Tenha liberdade para definir composição, iluminação, enquadramento, hierarquia tipográfica, distribuição e integração dos elementos.",
     ...(p.restricoes ?? []),
     "Entregue a arte finalizada, com excelente qualidade visual e acabamento profissional.",
@@ -258,41 +368,87 @@ export function buildUniversalCreativePrompt(p: UcfBuildInput): string {
   return blocos.filter(Boolean).join("\n\n");
 }
 
-// ── Bloco técnico UCF (§16 — logo OFF gera guarda explícita) ─
+// ── Papéis explícitos das referências (§15/§9) — função e
+// permissão decididas pelo código, nunca pelo planner. ──────────
+export function ucfRefLine(idx: number, papel: string, extra?: string): string {
+  const map: Record<string, string> = {
+    especime_tipografico: "espécime tipográfico — imite fonte/peso/estilo, não copie o conteúdo",
+    referencia_instagram: "foto real do estabelecimento — complementa ambiente, produto e contexto; não substitui a referência principal",
+    design_lib: "guia artístico de design — emule o nível de acabamento, nunca copie sujeitos/textos/layouts",
+  };
+  const base = map[papel] ?? `referência ${papel} — respeite sua função específica`;
+  return `REF${idx}: ${base}${extra ? ` — ${s(extra, 160)}` : ""}`;
+}
+
+/** Linha de papel por entrada do manifesto (fonte+permissão). */
+export function ucfRefRoleLine(
+  idx: number,
+  e: { papel: string; fonte?: string; permite_ia?: boolean | null },
+): string {
+  const role =
+    e.papel === "especime_tipografico" || e.fonte === "especime_tipografico"
+      ? "espécime tipográfico — imite aparência das letras, não copie textos nem layout"
+      : e.fonte === "design_lib" || e.papel.startsWith("referencia_design")
+        ? "guia artístico — emule o acabamento, nunca copie assunto/texto/layout"
+        : e.fonte === "instagram" || e.papel === "referencia_instagram"
+          ? "foto real do estabelecimento — complementa ambiente/produto/contexto; não substitui a referência principal"
+          : e.permite_ia
+            ? "foto real da marca — transformação autorizada: eleve a padrão publicitário preservando a identidade do assunto"
+            : "foto real da marca — preserve a fidelidade do assunto real";
+  return `REF${idx}: ${role}`;
+}
+
+// ── Bloco técnico UCF (§16 — guards explícitas; §7 — linguagem
+// de peça de social media, não obrigatoriamente "anúncio") ──────
 export function ucfTechBlock(p: {
   aspect: string;
   comTextos: boolean;
   logo: "off" | "arquivo";
-  refRoles: string[];      // descrições de papel ("foto real", "guia de design", "espécime")
-  comLogo?: string;        // descrição opcional de onde o logo irá (arquivo)
+  refRoles: string[];      // linhas já formatadas (ucfRefRoleLine/ucfRefLine)
 }): string {
   const roles = p.refRoles.filter(Boolean);
   return [
     `CANVAS: ${p.aspect}.`,
     roles.length ? `Referências anexadas (${roles.length}): ${roles.join("; ")}.` : "",
     p.comTextos
-      ? "Textos publicitários: somente os textos exatos indicados na direção — ortografia perfeita em pt-BR."
+      ? "Textos na arte: somente os textos exatos indicados na direção — ortografia perfeita em pt-BR."
       : "A arte NÃO contém títulos, legendas, CTAs ou textos publicitários.",
     p.logo === "arquivo"
       ? "Não desenhe logotipo — a marca oficial será aplicada depois como arquivo."
       : "Não invente logotipo, símbolos como se fossem oficiais, marca-d'água ou assinatura — o nome da marca só aparece como texto normal quando fizer parte dos textos autorizados.",
-    "Peça publicitária final — nunca mockup, interface de app ou template. Fotografias e produtos reais mantêm suas cores.",
+    "Peça final de social media — nunca mockup, interface de app ou template. Fotografias e produtos reais mantêm suas cores.",
   ].filter(Boolean).join("\n");
 }
 
-// ── Validação local pré-geração (§18) — zero chamadas pagas ──
-// Detecta conflitos estruturais; correção determinística quando segura,
-// erro de planejamento identificado quando não — nunca gera em silêncio.
+// ── Validação local pré-geração (§18 + refinamento §5) — zero
+// chamadas pagas. Detecta conflitos estruturais; correção
+// determinística quando segura, erro identificado quando não. ────
 export interface UcfValidation {
   ok: boolean;
   issues: string[];
   creative: UcfCreative;          // possivelmente corrigida
 }
 
-const FOREIGN_STYLE_RE = /\b(manuscrit[ao]s?|manuscript|script\b|brush|handwritten|caligr[aá]fic[ao]|lettering manual|pincel)/i;
+// Famílias populares — detectar proposta explícita de fonte estranha
+// às aprovadas. Crescer a lista não é necessário: só famílias NOMEADAS
+// contam como conflito (não há como fazer lista exaustiva semântica).
+const KNOWN_FONTS = [
+  "arial", "helvetica", "roboto", "montserrat", "poppins", "inter", "lato",
+  "open sans", "raleway", "oswald", "bebas neue", "playfair display",
+  "cormorant", "cormorant garamond", "manrope", "fraunces", "karla",
+  "lora", "merriweather", "source sans", "work sans", "sora", "jost",
+  "space grotesk", "ibm plex", "archivo", "archivo black", "dm sans",
+  "dm serif", "nunito", "quicksand", "outfit", "urbanist", "lexend",
+  "libre baskerville", "crimson text", "eb garamond", "garamond",
+  "bodoni", "didot", "futura", "gotham", "proxima nova", "avenir",
+  "georgia", "times new roman", "comic sans", "pacifico", "dancing script",
+  "great vibes", "alex brush", "lobster", "satisfy", "caveat",
+];
+const TYPO_BOUND_RE =
+  /(tipografia|fonte|fam[ií]lia tipogr[aá]fica|letras?|t[ií]tulo)\s+(manuscrit[ao]s?|script|brush|caligr[aá]fic[ao]s?|handwritten|g[oó]tic[ao]s?|blackletter|monospace)/i;
 
 export function validateUcfPlan(
-  ctx: { comTextos: boolean; hexes: string[]; fontes: string[]; refsCount: number },
+  ctx: { comTextos: boolean; hexes: string[]; fontes: string[]; refsCount: number; identidade?: string },
   creative: UcfCreative,
 ): UcfValidation {
   const issues: string[] = [];
@@ -303,60 +459,79 @@ export function validateUcfPlan(
     return { ok: false, issues, creative: c };
   }
 
-  // Conflito texto × configuração
   if (!ctx.comTextos && c.textos_da_arte.length) {
     c.textos_da_arte = [];
     issues.push("corrigido: textos_da_arte descartados — arte configurada sem texto");
   }
 
-  // Conflito de identidade: proposta tipográfica estranha às famílias
-  // aprovadas → correção determinística = remover a sentença conflitante;
-  // se o campo esvaziar, erro de planejamento identificado.
+  // Fontes aprovadas (§5): detecta apenas famílias NOMEADAS e
+  // incompatíveis — características de estilo pertencentes à
+  // identidade aprovada são legítimas (§4). Pinceladas ilustrativas
+  // não são propostas tipográficas.
+  const fontesOk = ctx.fontes.map((f) => f.toLowerCase());
+  const identidade = (ctx.identidade ?? "").toLowerCase();
+  // Radical do estilo — "manuscrita"/"manuscrito" são a mesma
+  // característica; a identidade aprovada legitima seus próprios termos.
+  const stem = (w: string): string => w.toLowerCase().replace(/(a|o|os|as)$/, "");
+  const styleBadIn = (v: string): boolean => {
+    const m = v.match(TYPO_BOUND_RE);
+    return m ? !identidade.includes(stem(m[2])) : false;
+  };
+  const stripSentences = (v: string, pred: (sent: string) => boolean): string =>
+    v.split(/(?<=[.!?])\s+/).filter((sent) => !pred(sent)).join(" ").trim();
+
   for (const key of ["direcao_artistica", "direcao_visual", "conceito_criativo"] as const) {
     const v = c[key];
     if (!v) continue;
-    if (FOREIGN_STYLE_RE.test(v)) {
-      const fixed = v.split(/(?<=[.!?])\s+/)
-        .filter((sent) => !FOREIGN_STYLE_RE.test(sent)).join(" ").trim();
+
+    // a) Família nomeada diferente das aprovadas
+    const foreign = KNOWN_FONTS.find((f) =>
+      v.toLowerCase().includes(f) && !fontesOk.some((ok) => ok.includes(f) || f.includes(ok)));
+    // b) Estilo tipográfico explícito não presente na identidade
+    const styleBad = styleBadIn(v);
+    if (foreign || styleBad) {
+      const fixed = stripSentences(v, (sent) => {
+        const sl = sent.toLowerCase();
+        return Boolean((foreign && sl.includes(foreign)) || styleBadIn(sent));
+      });
       if (!fixed) {
-        issues.push(`erro: ${key} propõe tipografia/estilo fora da identidade aprovada — planejamento inválido (ucf_identity_conflict)`);
+        issues.push(`erro: ${key} propõe identidade tipográfica fora da aprovada — planejamento inválido (ucf_identity_conflict)`);
         return { ok: false, issues, creative: c };
       }
       c[key] = fixed;
-      issues.push(`corrigido: sentença com estilo tipográfico não aprovado removida de ${key}`);
+      issues.push(`corrigido: sentença com identidade tipográfica não aprovada removida de ${key}`);
     }
-  }
 
-  // HEX estranho à paleta aprovada → não pode surgir instrução cromática
-  // inventada (a identidade cromática vem do builder).
-  for (const key of ["direcao_artistica", "direcao_visual"] as const) {
-    const v = c[key];
-    if (!v) continue;
-    const foreignHex = (v.match(/#[0-9a-fA-F]{6}\b/g) ?? [])
+    // c) HEX fora da paleta — remove SÓ o código estranho, preserva os válidos (§5)
+    const foreignHex = (v.match(HEX_RE) ?? [])
       .filter((h) => !ctx.hexes.includes(h.toUpperCase()));
     if (foreignHex.length) {
-      c[key] = v.replace(/#[0-9a-fA-F]{6}\b/g, "").replace(/\s{2,}/g, " ");
+      c[key] = c[key].replace(HEX_RE, (h) =>
+        ctx.hexes.includes(h.toUpperCase()) ? h : "").replace(/\s{2,}/g, " ").trim();
+      if (!c[key]) {
+        issues.push(`erro: ${key} esvaziou após remover HEX não aprovado — planejamento inválido`);
+        return { ok: false, issues, creative: c };
+      }
       issues.push(`corrigido: HEX fora da paleta removido de ${key} (${foreignHex.join(",")})`);
     }
   }
 
-  // Avisos não-bloqueantes
+  // Re-validação pós-correção: campos essenciais não podem esvaziar.
+  if (!c.direcao_artistica && !c.conceito_criativo) {
+    issues.push("erro: correções esvaziaram a direção criativa — planejamento inválido");
+    return { ok: false, issues, creative: c };
+  }
+  if (c.textos_da_arte.some((t) => t.length > 240)) {
+    issues.push("aviso: texto de arte acima de ~240 caracteres — verifique legibilidade");
+  }
+  if (c.legenda.length > 2200) {
+    issues.push("aviso: legenda muito longa");
+  }
   if (!c.legenda) issues.push("aviso: legenda ausente");
   if (ctx.refsCount === 0 && c.orientacao_das_referencias) {
     issues.push("aviso: orientacao_das_referencias sem referências anexadas");
   }
   return { ok: true, issues, creative: c };
-}
-
-// ── Orientação de referências com papéis explícitos (§15) ────
-export function ucfRefLine(idx: number, papel: string, extra?: string): string {
-  const map: Record<string, string> = {
-    especime_tipografico: "espécime tipográfico — imite fonte/peso/estilo, não copie o conteúdo",
-    referencia_instagram: "foto real do estabelecimento — referência de ambiente, produtos e identidade (inspire-se, não copie)",
-    design_lib: "guia artístico de design — emule o nível de acabamento, nunca copie sujeitos/textos/layouts",
-  };
-  const base = map[papel] ?? `referência ${papel} — respeite sua função específica`;
-  return `REF${idx}: ${base}${extra ? ` — ${s(extra, 160)}` : ""}`;
 }
 
 // ── Fixture do teste C (§21) — dados criativos fixos do benchmark ──
@@ -377,7 +552,7 @@ export function ucfBenchmarkCreative(): UcfCreative {
       "Conheça a casa",
       "DUMARE · GASTRÔ PRAIANA",
     ],
-    orientacao_das_referencias: "As fotos reais orientam ambiente, produtos e identidade do estabelecimento — preserve características essenciais, inspire-se sem copiar.",
+    orientacao_das_referencias: "As fotos reais orientam ambiente, produtos e identidade do estabelecimento.",
     legenda: "",
     hashtags: [],
   };

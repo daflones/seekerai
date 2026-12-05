@@ -6,7 +6,7 @@ import { authRateLimit } from "@/lib/auth/rate-limit";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { chatText, getSecret, parseJson, visionDescribe } from "@/lib/social/ai";
 import { editArtImage, genArtImage, layerProvidersStatus, parseReviewV3, reviewPromptV3, type ArtMode } from "@/lib/social/artgen";
-import { runArtLab, runUcfPreview, uploadDataUrl } from "@/lib/social/pipeline";
+import { runArtLab, runUcfGenerate, runUcfPreview, uploadDataUrl } from "@/lib/social/pipeline";
 
 // Painel "Social Studio — Inteligência Artificial": configurações do motor
 // visual (modelos, limites, prompts), testes de integração e laboratório
@@ -73,6 +73,15 @@ const postSchema = z.discriminatedUnion("acao", [
     prompt: z.string().max(4000).optional(),
     direcao: z.string().max(500).optional(),
     fixture: z.boolean().optional(),   // criativo fixo do benchmark — zero chamada paga
+    confirmar: z.boolean().optional(),
+  }),
+  z.object({
+    // "Gerar com este prompt" (§10) — reutiliza o snapshot do preview
+    // sem executar o planner novamente. Revalida contexto antes.
+    acao: z.literal("ucf_gerar"),
+    workspaceId: z.string().uuid(),
+    snapshotId: z.string().max(80),
+    modelo: z.string().max(120).optional(),
     confirmar: z.boolean().optional(),
   }),
   z.object({
@@ -470,7 +479,9 @@ export async function POST(request: NextRequest) {
       }, { headers: { "Cache-Control": "no-store" } });
     }
     const [{ data: kitP }, { data: diagP }, { data: leadP }] = await Promise.all([
-      admin.from("social_brandkits").select("kit").eq("workspace_id", wsP.id).eq("status", "ativo").maybeSingle(),
+      admin.from("brand_kits").select("kit,status,versao").eq("workspace_id", wsP.id)
+        .order("versao", { ascending: false }).limit(8)
+        .then((r) => ({ data: ((r.data ?? []).find((k) => k.status === "aprovado") ?? r.data?.[0] ?? null) })),
       admin.from("social_diagnostics").select("conteudo").eq("workspace_id", wsP.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
       wsP.lead_id ? admin.from("leads").select("*").eq("id", wsP.lead_id).maybeSingle() : Promise.resolve({ data: null }),
     ]);
@@ -479,8 +490,54 @@ export async function POST(request: NextRequest) {
       lead: leadP ?? null, formato: body.formato,
       prompt: body.prompt, direcao: body.direcao, fixture: body.fixture,
     });
-    return NextResponse.json({ preview: prev, estimativa_usd: estimativaP },
+    // §10 — snapshot persistido: "Gerar com este prompt" reutiliza
+    // exatamente este planejamento, sem nova chamada ao planner.
+    const snapshotId = `ucf-${Date.now().toString(36)}`;
+    const previews = (Array.isArray(await settingGet(admin, "social_ucf_previews"))
+      ? await settingGet(admin, "social_ucf_previews") : []) as unknown[];
+    await admin.from("app_settings").upsert({
+      key: "social_ucf_previews",
+      value: [{ id: snapshotId, ts: new Date().toISOString(), wsId: wsP.id,
+        fixture: Boolean(body.fixture), snapshot: prev.snapshot },
+        ...previews].slice(0, 10),
+    }, { onConflict: "key" }).then((r) => {
+      if (r.error) console.error("[social-ia] ucf preview persist:", r.error.message);
+    });
+    return NextResponse.json({ preview: prev, snapshot_id: snapshotId, estimativa_usd: estimativaP },
       { headers: { "Cache-Control": "no-store" } });
+  }
+
+  // ucf_gerar (§10) — gera imagem com o snapshot EXATO do preview.
+  if (body.acao === "ucf_gerar") {
+    const previews = (Array.isArray(await settingGet(admin, "social_ucf_previews"))
+      ? await settingGet(admin, "social_ucf_previews") : []) as { id: string; wsId: string; snapshot: Record<string, unknown> }[];
+    const snap = previews.find((p) => p.id === body.snapshotId && p.wsId === body.workspaceId);
+    if (!snap) return NextResponse.json({ error: "Preview não encontrado ou expirado — gere um novo preview." }, { status: 404 });
+    const { data: wsG } = await admin.from("social_workspaces").select("*")
+      .eq("id", body.workspaceId).maybeSingle();
+    if (!wsG) return NextResponse.json({ error: "Espaço não encontrado." }, { status: 404 });
+    const estimativaG = body.modelo ? estCost(body.modelo) : 0.085;
+    if (!body.confirmar) {
+      return NextResponse.json({ estimativa_usd: estimativaG },
+        { headers: { "Cache-Control": "no-store" } });
+    }
+    const [{ data: kitG }, { data: diagG }, { data: leadG }] = await Promise.all([
+      admin.from("brand_kits").select("kit,status,versao").eq("workspace_id", wsG.id)
+        .order("versao", { ascending: false }).limit(8)
+        .then((r) => ({ data: ((r.data ?? []).find((k) => k.status === "aprovado") ?? r.data?.[0] ?? null) })),
+      admin.from("social_diagnostics").select("conteudo").eq("workspace_id", wsG.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+      wsG.lead_id ? admin.from("leads").select("*").eq("id", wsG.lead_id).maybeSingle() : Promise.resolve({ data: null }),
+    ]);
+    try {
+      const gen = await runUcfGenerate({
+        admin, ws: wsG, kit: kitG?.kit ?? null, diag: diagG?.conteudo ?? null,
+        lead: leadG ?? null, snapshot: snap.snapshot, modelo: body.modelo,
+      });
+      return NextResponse.json({ gerado: gen, estimativa_usd: estimativaG },
+        { headers: { "Cache-Control": "no-store" } });
+    } catch (e) {
+      return NextResponse.json({ error: (e as Error).message }, { status: 409 });
+    }
   }
 
   // lab — estimativa obrigatória antes de gastar.
@@ -502,7 +559,9 @@ export async function POST(request: NextRequest) {
     .eq("id", body.workspaceId).maybeSingle();
   if (!ws) return NextResponse.json({ error: "Espaço não encontrado." }, { status: 404 });
   const [{ data: kitRow }, { data: diagRow }, { data: leadRow }, { data: assets }] = await Promise.all([
-    admin.from("social_brandkits").select("kit").eq("workspace_id", ws.id).eq("status", "ativo").maybeSingle(),
+    admin.from("brand_kits").select("kit,status,versao").eq("workspace_id", ws.id)
+      .order("versao", { ascending: false }).limit(8)
+      .then((r) => ({ data: ((r.data ?? []).find((k) => k.status === "aprovado") ?? r.data?.[0] ?? null) })),
     admin.from("social_diagnostics").select("conteudo").eq("workspace_id", ws.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
     ws.lead_id ? admin.from("leads").select("*").eq("id", ws.lead_id).maybeSingle() : Promise.resolve({ data: null }),
     admin.from("social_assets").select("url,finalidade,permite_ia").eq("workspace_id", ws.id).eq("permite_ia", true).limit(6),

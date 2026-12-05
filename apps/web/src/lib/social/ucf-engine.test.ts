@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   buildUniversalCreativePrompt, parseUcfResponse, ucfBenchmarkCreative,
-  ucfPaletteIdentity, ucfPlannerUserPrompt, ucfTechBlock, ucfTypoIdentity,
-  validateUcfPlan, type UcfCreative,
+  ucfPaletteIdentity, ucfPlannerUserPrompt, ucfRefRoleLine, ucfTechBlock,
+  ucfTypoIdentity, validateUcfPlan, type UcfCreative,
 } from "./ucf-engine";
 
 // ── Fixtures de nichos (§22) — identidades DIVERSAS: a estrutura é
@@ -108,11 +108,13 @@ describe("builder universal — montagem condicional (§5/§17)", () => {
     formato: "1:1", identidade_tipografica: "Tipografia: Poppins.",
     paleta: "Paleta:\n#FF0000 — primária",
   };
-  it("arte sem texto omite bloco tipográfico de hierarquia e textos", () => {
+  it("arte sem texto omite bloco tipográfico de hierarquia e textos (§7)", () => {
     const p = buildUniversalCreativePrompt({ ...base, creative: creative(), comTextos: false });
     expect(p).not.toContain("Textos da publicação");
     expect(p).not.toContain("hierarquia visual com contraste de escala");
-    expect(p).toContain("tratamento visual coerente");
+    // §7 — sem texto, a identidade TIPOGRÁFICA não entra (a paleta sim)
+    expect(p).not.toContain("Tipografia: Poppins.");
+    expect(p).toContain("#FF0000");
   });
   it("sem paleta/kit não imprime bloco de identidade", () => {
     const p = buildUniversalCreativePrompt({ ...base, identidade_tipografica: "", paleta: "", creative: creative(), comTextos: true });
@@ -148,14 +150,35 @@ describe("ucfTechBlock — guards de texto e logo (§16)", () => {
   });
 });
 
-describe("validateUcfPlan — validação local (§18)", () => {
-  const ctx = { comTextos: true, hexes: ["#00AC88", "#EFB970"], fontes: ["Cormorant Garamond", "Manrope"], refsCount: 3 };
-  it("planner que propõe tipografia manuscrita → sentença removida ou erro", () => {
+describe("validateUcfPlan — validação local (§18 + refinamento §5)", () => {
+  const ctx = { comTextos: true, hexes: ["#00AC88", "#EFB970"], fontes: ["Cormorant Garamond", "Manrope"], refsCount: 3,
+    identidade: "Tipografia: Cormorant Garamond para títulos e destaques, e Manrope para textos complementares. Aparência aprovada: refinada." };
+  it("planner que propõe tipografia manuscrita fora da identidade → sentença removida", () => {
     const v = validateUcfPlan(ctx, creative({
       direcao_artistica: "Composição editorial. Título manuscrito com traço orgânico." }));
     expect(v.ok).toBe(true);
     expect(v.creative.direcao_artistica).not.toMatch(/manuscrito|orgânico/i);
     expect(v.issues.some((i) => i.startsWith("corrigido"))).toBe(true);
+  });
+  it("§4 — estilo manuscrito LEGÍTIMO quando pertence à identidade aprovada", () => {
+    const confete = { ...ctx, fontes: ["Dancing Script", "Nunito"],
+      identidade: "Tipografia: Dancing Script manuscrita para títulos, e Nunito para textos complementares." };
+    const v = validateUcfPlan(confete, creative({
+      direcao_artistica: "Título manuscrito delicado sobre fundo claro." }));
+    expect(v.ok).toBe(true);
+    expect(v.creative.direcao_artistica).toContain("manuscrito");
+  });
+  it("§4 — 'pincelada' ilustrativa NÃO é proposta tipográfica", () => {
+    const v = validateUcfPlan(ctx, creative({
+      direcao_artistica: "Pinceladas de tinta turquesa ao fundo da composição." }));
+    expect(v.ok).toBe(true);
+    expect(v.creative.direcao_artistica).toContain("Pinceladas");
+  });
+  it("§5 — família NOMEADA incompatível é detectada e removida", () => {
+    const v = validateUcfPlan(ctx, creative({
+      direcao_artistica: "Composição editorial. Título em Bebas Neue condensada." }));
+    expect(v.ok).toBe(true);
+    expect(v.creative.direcao_artistica).not.toContain("Bebas");
   });
   it("campo inteiramente conflitante → erro de planejamento identificado", () => {
     const v = validateUcfPlan(ctx, creative({
@@ -163,10 +186,11 @@ describe("validateUcfPlan — validação local (§18)", () => {
     expect(v.ok).toBe(false);
     expect(v.issues[0]).toContain("ucf_identity_conflict");
   });
-  it("HEX fora da paleta é removido da direção", () => {
+  it("§5 — remove SÓ o HEX estranho; aprovado é preservado", () => {
     const v = validateUcfPlan(ctx, creative({
-      direcao_artistica: "Fundo #FF5500 intenso. Composição limpa." }));
+      direcao_artistica: "Fundo #00AC88 com detalhe #FF5500 intenso." }));
     expect(v.ok).toBe(true);
+    expect(v.creative.direcao_artistica).toContain("#00AC88");
     expect(v.creative.direcao_artistica).not.toContain("#FF5500");
   });
   it("artes sem texto: textos do planner são descartados", () => {
@@ -177,6 +201,12 @@ describe("validateUcfPlan — validação local (§18)", () => {
   it("sem direção nem conceito → inválido", () => {
     const v = validateUcfPlan(ctx, creative({ direcao_artistica: "", conceito_criativo: "" }));
     expect(v.ok).toBe(false);
+  });
+  it("§8 — aviso explícito para texto longo, sem truncar", () => {
+    const v = validateUcfPlan(ctx, creative({ textos_da_arte: ["x".repeat(300)] }));
+    expect(v.ok).toBe(true);
+    expect(v.creative.textos_da_arte[0]).toHaveLength(300); // nunca corte mudo
+    expect(v.issues.some((i) => i.includes("240"))).toBe(true);
   });
 });
 
@@ -209,5 +239,59 @@ describe("fixture do teste C + user prompt", () => {
     expect(u).toContain("verificado — são fatos");
     expect(u).toContain("hipótese de IA — NÃO afirme como fato");
     expect(u).toContain("lifestyle carioca");
+  });
+});
+
+describe("schema real do Brand Kit (§2/§3)", () => {
+  const fontesV24 = {
+    titulo: "Cormorant Garamond", texto: "Manrope",
+    aparencia_imagem: "A tipografia parece refinada, com um contraste suave que comunica sofisticação.",
+    personalidade: "sensível e elegante",
+    hierarquia: "Cormorant Garamond traz um ar clássico e refinado para os títulos, enquanto Manrope oferece leveza ao texto.",
+    propostas: [{ titulo: "Manrope", texto: "Lora", aparencia_imagem: "limpa e moderna — ALTERNATIVA não escolhida" }],
+  };
+  const coresV24 = {
+    primaria: "#00ac88", secundaria: "#00737e", destaque: "#efb970",
+    fundo_escuro: "#172d43", fundo_claro: "#ecf3f9", texto: "#1d2227",
+    auxiliares: ["#a8d6c8", "#96a0a9"],
+    personalidade_cromatica: "expressiva e refrescante",
+    nomes: { "#009688": "Turquesa", "#1abc9c": "Turquesa Claro" }, // hexes de OUTRAS cores
+    propostas: [{
+      cores: { primaria: "#00ac88", secundaria: "#00737e" },
+      funcoes: { "#00ac88": "dominante", "#efb970": "destaque" },
+    }],
+  };
+  it("§3 — aparencia_imagem do nível selecionado vence campos errados", () => {
+    const t = ucfTypoIdentity(fontesV24);
+    expect(t).toContain("Cormorant Garamond");
+    expect(t).toContain("Manrope");
+    expect(t).toContain("contraste suave que comunica sofisticação");
+    expect(t).toContain("sensível e elegante");
+    expect(t).not.toContain("ALTERNATIVA não escolhida"); // nunca a proposta não selecionada
+  });
+  it("§2 — nome só vale para o HEX exato; demais usam descrição local", () => {
+    const p = ucfPaletteIdentity(coresV24);
+    expect(p).toContain("#00AC88");
+    expect(p).toContain("dominante");      // função da proposta selecionada
+    expect(p).not.toContain("Turquesa Claro"); // nome de outro HEX não vaza
+    expect(p).toContain("#A8D6C8");        // auxiliar aprovada preservada
+    expect(p).toContain("expressiva e refrescante");
+  });
+  it("§2 — fallback conservador: HEX sem nome confiável ganha descrição local", () => {
+    const p = ucfPaletteIdentity({ primaria: "#00ac88" });
+    expect(p).toMatch(/#00AC88 — \S.*cor primária|#00AC88 — \S.*dominante/);
+  });
+});
+
+describe("ucfRefRoleLine — papéis e permissões (§9/§15)", () => {
+  it("manual sem permissão → fidelidade; com permissão → transformação", () => {
+    expect(ucfRefRoleLine(1, { papel: "produto", fonte: "manual", permite_ia: false }))
+      .toContain("preserve a fidelidade");
+    expect(ucfRefRoleLine(1, { papel: "produto", fonte: "manual", permite_ia: true }))
+      .toContain("transformação autorizada");
+  });
+  it("IG complementa — nunca substitui a principal", () => {
+    expect(ucfRefRoleLine(2, { papel: "referencia_instagram", fonte: "instagram" }))
+      .toContain("não substitui a referência principal");
   });
 });

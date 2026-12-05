@@ -24,7 +24,7 @@ import { INTENT_SYSTEM, intentTechBlock, intentUserPrompt, parseIntentResponse }
 import {
   UCF_PLANNER_SYSTEM, buildUniversalCreativePrompt, parseUcfResponse,
   ucfBenchmarkCreative, ucfPaletteIdentity, ucfPlannerUserPrompt,
-  ucfRefLine, ucfTechBlock, ucfTypoIdentity, validateUcfPlan,
+  ucfRefLine, ucfRefRoleLine, ucfTechBlock, ucfTypoIdentity, validateUcfPlan,
   type UcfContext,
 } from "./ucf-engine";
 import { compileImagePrompt, compileImagePromptDirect, parseCreativeBrief } from "./creative-brief";
@@ -1262,6 +1262,11 @@ function ucfContext(p: {
   const lead = p.lead ?? null;
   const personalidadeKit = Array.isArray(kit?.personalidade)
     ? (kit!.personalidade as unknown[]).map(String).filter(Boolean).join(", ") : "";
+  // §1 — o planner CONHECE a identidade aprovada como contexto (decide
+  // COMO usar; jamais substitui): mesma representação concisa que o
+  // builder injeta no prompt final — sem o digest completo da V4.
+  const fontesObj = kit && rec(kit.fontes) ? kit.fontes as Record<string, unknown> : null;
+  const coresObj = kit && rec(kit.cores) ? kit.cores as Record<string, unknown> : null;
   return {
     marca: p.marca,
     categoria: p.categoria,
@@ -1283,6 +1288,9 @@ function ucfContext(p: {
       || s(diag?.posicionamento_recomendado, 220),
     personalidade: personalidadeKit || s(diag?.personalidade, 200),
     tom_voz: kit ? JSON.stringify(kit.tom_voz ?? {}).slice(0, 400) : "",
+    direcao_arte: kit ? JSON.stringify(kit.direcao_arte ?? {}).slice(0, 600) : "",
+    tipografia: ucfTypoIdentity(fontesObj),
+    paleta: ucfPaletteIdentity(coresObj),
     publico: s(diag?.publico_alvo, 220),
     produtos: s(lead?.produtos ?? diag?.produtos_servicos, 300),
     preferencias: s(diag?.preferencias_criativas, 240),
@@ -1307,7 +1315,11 @@ async function ucfPlanAndBuild(p: {
   kit: Record<string, unknown> | null;
   aspect: string; formato: string;
   comTextos: boolean; logoArquivo: boolean;
-  aiRefPapeis: string[]; aiRefCount: number;
+  aiRefCount: number;
+  // §9/§15 — papéis+permissões por entrada (manifesto); fallback
+  // genérico quando só o papel está disponível.
+  refEntries?: { papel: string; fonte?: string; permite_ia?: boolean | null }[];
+  aiRefPapeis?: string[];
   humanizacao?: string;
   fixture?: boolean;               // teste C — criativo fixo (§21)
 }): Promise<{
@@ -1315,9 +1327,12 @@ async function ucfPlanAndBuild(p: {
   promptUniversal: string; tecnico: string; promptEnviado: string;
   user: string; respostaBruta: string; modelo: string | null;
   validacoes: string[]; parsedJson: string;
+  identidade: { tipografia: string; paleta: string };
 }> {
   const fontesObj = p.kit && rec(p.kit.fontes) ? p.kit.fontes as Record<string, unknown> : null;
   const coresObj = p.kit && rec(p.kit.cores) ? p.kit.cores as Record<string, unknown> : null;
+  const identTipo = ucfTypoIdentity(fontesObj);
+  const identCor = ucfPaletteIdentity(coresObj);
   const user = ucfPlannerUserPrompt(p.ctx);
   let respostaBruta = "";
   let modelo: string | null = null;
@@ -1340,15 +1355,10 @@ async function ucfPlanAndBuild(p: {
   const val = validateUcfPlan({
     comTextos: p.comTextos, hexes,
     fontes: [fontesObj?.titulo, fontesObj?.texto].map((f) => s(f, 60)).filter(Boolean),
+    identidade: [identTipo, identCor].join("\n"),
     refsCount: p.aiRefCount,
   }, creative);
   if (!val.ok) throw new Error(`UCF: planejamento inválido — ${val.issues.join("; ")}`);
-  const orientacaoRefs = [
-    p.aiRefCount
-      ? "As imagens anexadas são referências reais do negócio e/ou guias aprovados — preserve as características essenciais dos assuntos reais e inspire-se sem copiar literalmente."
-      : "",
-    val.creative.orientacao_das_referencias,
-  ].filter(Boolean).join(" ");
   const restricoes = [
     "Baseie-se apenas em informações verificadas — não afirme endereço, produtos, preços, serviços, eventos, garantias ou resultados não confirmados.",
     humanizacaoInstr(p.humanizacao as Humanizacao),
@@ -1358,10 +1368,10 @@ async function ucfPlanAndBuild(p: {
     contexto: p.ctx.negocio_verificado || p.ctx.categoria || "",
     personalidade: p.ctx.personalidade ?? "",
     formato: p.formato,
-    identidade_tipografica: ucfTypoIdentity(fontesObj),
-    paleta: ucfPaletteIdentity(coresObj),
+    identidade_tipografica: identTipo,
+    paleta: identCor,
     creative: val.creative,
-    orientacao_refs: orientacaoRefs,
+    temReferencias: p.aiRefCount > 0,
     comTextos: p.comTextos,
     textos_autorizados: p.ctx.textos_autorizados,
     restricoes,
@@ -1369,13 +1379,16 @@ async function ucfPlanAndBuild(p: {
   const tecnico = ucfTechBlock({
     aspect: p.aspect, comTextos: p.comTextos,
     logo: p.logoArquivo ? "arquivo" : "off",
-    refRoles: p.aiRefPapeis.map((papel, i) => ucfRefLine(i + 1, papel)),
+    refRoles: p.refEntries?.length
+      ? p.refEntries.map((e, i) => ucfRefRoleLine(i + 1, e))
+      : (p.aiRefPapeis ?? []).map((papel, i) => ucfRefLine(i + 1, papel)),
   });
   return {
     creative: val.creative, promptUniversal, tecnico,
     promptEnviado: [promptUniversal, tecnico].filter(Boolean).join("\n\n"),
     user, respostaBruta, modelo, validacoes: val.issues,
     parsedJson: JSON.stringify(val.creative),
+    identidade: { tipografia: identTipo, paleta: identCor },
   };
 }
 
@@ -1651,7 +1664,12 @@ export async function runGenArt(params: {
         humanizacao: String(humanizacao ?? "auto"),
       }),
       aspect, formato, comTextos, logoArquivo: Boolean(logoUrl),
-      aiRefPapeis, aiRefCount: aiRefUrls.length,
+      aiRefCount: aiRefUrls.length,
+      // §9/§15 — papéis+permissões reais do manifesto, na ordem do payload.
+      refEntries: refsManifest
+        .filter((e) => e.destino === "modelo")
+        .sort((a, b) => (a.provider_idx ?? 0) - (b.provider_idx ?? 0))
+        .map((e) => ({ papel: e.papel, fonte: e.fonte, permite_ia: e.permite_ia })),
       humanizacao: String(humanizacao ?? "auto"),
     });
     if (ucf.modelo) modeloTrail.push(ucf.modelo);
@@ -2479,9 +2497,13 @@ export async function runArtLab(params: {
           .map((t) => s(t, 200)).filter(Boolean),
       }),
       aspect, formato, comTextos: true, logoArquivo: false,
-      aiRefPapeis: refUrls.map((u) => u === typoSpecUrl ? "especime_tipografico"
-        : labDesignSel?.urls.includes(u) ? "design_lib"
-        : igSel.some((g) => g.url === u) ? "referencia_instagram" : "manual"),
+      refEntries: refUrls.map((u) => u === typoSpecUrl
+        ? { papel: "especime_tipografico", fonte: "especime_tipografico" }
+        : labDesignSel?.urls.includes(u)
+          ? { papel: "referencia_design", fonte: "design_lib" }
+          : igSel.some((g) => g.url === u)
+            ? { papel: "referencia_instagram", fonte: "instagram" }
+            : { papel: "manual", fonte: "manual", permite_ia: true }),
       aiRefCount: refUrls.length,
       fixture: modoLab === "ucf_fixture",
     });
@@ -2583,29 +2605,18 @@ export async function runArtLab(params: {
   };
 }
 
-/** Preview Creative Prompt (§20 UCF) — executa a mesma preparação do
- * lab UCF (contexto, refs, planner, builder, validações) SEM gerar
- * imagem. Diagnóstico: devolve todos os artefatos + payload previsto.
- * `fixture` usa o criativo fixo do benchmark — zero chamada paga. */
-export async function runUcfPreview(params: {
+/** Seleção de referências do caminho UCF no lab/preview — mesma
+ * lógica usada por runArtLab (modo !== pipeline) e runUcfPreview, e
+ * re-executada pelo `ucf_gerar` para validar que nada mudou (§10). */
+export async function ucfLabRefSelection(p: {
   admin: Admin; ws: WorkspaceRow; kit: Record<string, unknown> | null;
   diag: Record<string, unknown> | null; lead: Record<string, unknown> | null;
-  formato: string; prompt?: string; direcao?: string; fixture?: boolean;
+  formato: string; prompt?: string;
 }): Promise<{
-  contexto: UcfContext; user: string; system: string;
-  resposta_bruta: string; parsed: Record<string, unknown> | null;
-  validacoes: string[]; prompt_universal: string; prompt_tecnico: string;
-  prompt_enviado: string; creative: Record<string, unknown>;
-  modelo: string | null; fixture: boolean;
-  referencias: { url: string; descricao: string }[];
-  payload_previsto: Record<string, unknown>;
+  refUrls: string[]; refDescs: string[];
+  refEntries: { papel: string; fonte: string; permite_ia?: boolean | null }[];
 }> {
-  const { admin, ws, kit, diag, lead, formato, prompt, direcao, fixture } = params;
-  const aspect = ASPECT_TXT[formato] ?? ASPECT_TXT.feed;
-  const ratio = ASPECT_RATIO[formato] ?? "1:1";
-
-  // Mesma seleção de referências do lab (modo !== pipeline): assets
-  // fotográficos + IG classificado + espécime (flag) + design lib (flag).
+  const { admin, ws, kit, diag, lead, formato, prompt } = p;
   let typoSpecUrl: string | null = null;
   const specOn = String(await cfgGet(ws, "social_ucf_typo_spec", "0")) === "1";
   if (specOn && rec(kit?.fontes)) {
@@ -2658,21 +2669,53 @@ export async function runUcfPreview(params: {
     }
     return `REF${i + 1}: fotografia da marca — usar como referência de produto/estilo`;
   });
-  const aiRefPapeis = refUrls.map((u) => u === typoSpecUrl ? "especime_tipografico"
-    : designUrls.includes(u) ? "design_lib"
-    : igSel.some((g) => g.url === u) ? "referencia_instagram" : "manual");
+  const refEntries = refUrls.map((u) => u === typoSpecUrl
+    ? { papel: "especime_tipografico", fonte: "especime_tipografico" }
+    : designUrls.includes(u)
+      ? { papel: "referencia_design", fonte: "design_lib" }
+      : igSel.some((g) => g.url === u)
+        ? { papel: "referencia_instagram", fonte: "instagram" }
+        : { papel: "manual", fonte: "manual", permite_ia: true });
+  return { refUrls, refDescs, refEntries };
+}
 
+/** Preview Creative Prompt (§20 UCF) — executa a mesma preparação do
+ * lab UCF (contexto, refs, planner, builder, validações) SEM gerar
+ * imagem. Diagnóstico: devolve todos os artefatos + payload previsto.
+ * `fixture` usa o criativo fixo do benchmark — zero chamada paga.
+ * Inclui `snapshot` (§10): tudo que `ucf_gerar` precisa para reutilizar
+ * EXATAMENTE este planejamento sem chamar o planner de novo. */
+export async function runUcfPreview(params: {
+  admin: Admin; ws: WorkspaceRow; kit: Record<string, unknown> | null;
+  diag: Record<string, unknown> | null; lead: Record<string, unknown> | null;
+  formato: string; prompt?: string; direcao?: string; fixture?: boolean;
+}): Promise<{
+  contexto: UcfContext; user: string; system: string;
+  resposta_bruta: string; parsed: Record<string, unknown> | null;
+  validacoes: string[]; prompt_universal: string; prompt_tecnico: string;
+  prompt_enviado: string; creative: Record<string, unknown>;
+  modelo: string | null; fixture: boolean;
+  referencias: { url: string; descricao: string }[];
+  identidade: { tipografia: string; paleta: string };
+  snapshot: Record<string, unknown>;
+  payload_previsto: Record<string, unknown>;
+}> {
+  const { admin, ws, kit, diag, lead, formato, prompt, direcao, fixture } = params;
+  const aspect = ASPECT_TXT[formato] ?? ASPECT_TXT.feed;
+  const ratio = ASPECT_RATIO[formato] ?? "1:1";
+
+  const sel = await ucfLabRefSelection({ admin, ws, kit, diag, lead, formato, prompt });
   const memoria = await creativeMemory(admin, ws.id).catch(() => null);
   const ctx = ucfContext({
     marca: s(ws.nome, 160), categoria: s(lead?.categoria, 80),
     pedido: s(prompt, 900) || "Publicação de marca",
-    lead, diag, kit, refDescs,
+    lead, diag, kit, refDescs: sel.refDescs,
     memoria: memoria?.texto ?? "", direcao, formato,
     comTextos: true, humanizacao: "auto",
   });
   const built = await ucfPlanAndBuild({
     ws, kit, ctx, aspect, formato, comTextos: true, logoArquivo: false,
-    aiRefPapeis, aiRefCount: refUrls.length, fixture,
+    refEntries: sel.refEntries, aiRefCount: sel.refUrls.length, fixture,
   });
   return {
     contexto: ctx, user: built.user, system: UCF_PLANNER_SYSTEM,
@@ -2683,15 +2726,89 @@ export async function runUcfPreview(params: {
     prompt_enviado: built.promptEnviado,
     creative: built.creative as unknown as Record<string, unknown>,
     modelo: built.modelo, fixture: Boolean(fixture),
-    referencias: refUrls.map((u, i) => ({ url: u, descricao: refDescs[i] ?? "" })),
+    identidade: built.identidade,
+    referencias: sel.refUrls.map((u, i) => ({ url: u, descricao: sel.refDescs[i] ?? "" })),
+    snapshot: {
+      formato, aspect, ratio, pedido: s(prompt, 900),
+      contexto: ctx,
+      creative: built.creative,
+      identidade: built.identidade,
+      prompt_universal: built.promptUniversal,
+      prompt_tecnico: built.tecnico,
+      prompt_enviado: built.promptEnviado,
+      textos_da_arte: built.creative.textos_da_arte,
+      legenda: built.creative.legenda,
+      hashtags: built.creative.hashtags,
+      referencias: sel.refUrls.map((u, i) => ({ url: u, descricao: sel.refDescs[i] ?? "" })),
+      ref_entries: sel.refEntries,
+      planner_modelo: built.modelo,
+      fixture: Boolean(fixture),
+      params: { aspect_ratio: ratio, quality: "high", output_format: "png" },
+    },
     payload_previsto: {
       endpoint: "POST https://openrouter.ai/api/v1/images",
       body: {
         prompt: built.promptEnviado,
         output_format: "png", aspect_ratio: ratio, quality: "high",
-        input_references: refUrls.map((u) => ({ type: "image_url", image_url: { url: u } })),
+        input_references: sel.refUrls.map((u) => ({ type: "image_url", image_url: { url: u } })),
       },
     },
+  };
+}
+
+/** "Gerar com este prompt" (§10 UCF) — usa EXATAMENTE o planejamento
+ * aprovado no preview (sem nova chamada ao planner). Revalida que
+ * identidade, referências e parâmetros seguem iguais; se algo mudou,
+ * exige atualizar o preview em vez de gerar com contexto obsoleto. */
+export async function runUcfGenerate(params: {
+  admin: Admin; ws: WorkspaceRow; kit: Record<string, unknown> | null;
+  diag: Record<string, unknown> | null; lead: Record<string, unknown> | null;
+  snapshot: Record<string, unknown>;
+  modelo?: string;
+}): Promise<{
+  url: string; modelo: string | null; costUsd: number | null;
+  tempoMs: number; prompt_enviado: string; snapshot_reuso: true;
+}> {
+  const { admin, ws, kit, diag, lead, snapshot, modelo } = params;
+  const snap = snapshot as {
+    formato: string; prompt_enviado: string; ratio: string;
+    identidade: { tipografia: string; paleta: string };
+    referencias: { url: string }[];
+    params: { aspect_ratio: string; quality: string };
+  };
+  if (!snap?.prompt_enviado || !snap.formato) {
+    throw new Error("Snapshot de preview inválido — gere um novo preview.");
+  }
+  // Revalidação (§10): identidade e referências não podem ter mudado.
+  const fontesObj = kit && rec(kit.fontes) ? kit.fontes as Record<string, unknown> : null;
+  const coresObj = kit && rec(kit.cores) ? kit.cores as Record<string, unknown> : null;
+  const idNow = { tipografia: ucfTypoIdentity(fontesObj), paleta: ucfPaletteIdentity(coresObj) };
+  const mudou: string[] = [];
+  if (idNow.tipografia !== (snap.identidade?.tipografia ?? "")) mudou.push("tipografia do Brand Kit");
+  if (idNow.paleta !== (snap.identidade?.paleta ?? "")) mudou.push("paleta do Brand Kit");
+  const sel = await ucfLabRefSelection({
+    admin, ws, kit, diag, lead, formato: snap.formato,
+    prompt: s((snapshot as Record<string, unknown>).pedido, 900),
+  });
+  const snapUrls = (snap.referencias ?? []).map((r) => r.url).join("|");
+  if (sel.refUrls.join("|") !== snapUrls) mudou.push("referências selecionadas");
+  if (mudou.length) {
+    throw new Error(`Contexto mudou desde o preview (${mudou.join("; ")}) — atualize o Preview antes de gerar.`);
+  }
+  const t0 = Date.now();
+  const gen = await genArtImage(snap.prompt_enviado, sel.refUrls, "premium",
+    { aspect: snap.ratio ?? "1:1", quality: "high",
+      ...(modelo ? { candidates: [modelo] } : {}) });
+  if (!gen) throw new Error("O modelo de imagem não retornou a arte — tente novamente.");
+  let url = gen.url;
+  if (url.startsWith("data:")) {
+    url = (await uploadDataUrl(admin, url,
+      `social/lab/${ws.id}/${Date.now()}-ucf-preview.png`)) ?? url;
+  }
+  return {
+    url, modelo: gen.modelo ?? modelo ?? null, costUsd: gen.costUsd ?? null,
+    tempoMs: Date.now() - t0, prompt_enviado: snap.prompt_enviado,
+    snapshot_reuso: true,
   };
 }
 
