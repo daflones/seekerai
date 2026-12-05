@@ -96,8 +96,11 @@ export async function POST(request: NextRequest) {
     // Base sem textos (data: → sobe pro bucket).
     let baseUrl = lz.baseImageUrl ?? artUrl;
     if (baseUrl.startsWith("data:")) {
-      const m = baseUrl.match(/^data:(image\/[a-z0-9+.-]+);base64,(.+)$/i);
-      if (m) baseUrl = (await uploadB64(m[2], "base")) ?? baseUrl;
+      // Idem: startsWith/indexOf/slice — regex em data URL multi-MB
+      // estoura a pilha do motor de regex do V8 (RangeError real).
+      const sep = baseUrl.slice(0, 11).toLowerCase() === "data:image/"
+        ? baseUrl.indexOf(";base64,", 11) : -1;
+      if (sep > 0) baseUrl = (await uploadB64(baseUrl.slice(sep + 8), "base")) ?? baseUrl;
     }
 
     // Modo completo (Qwen-Image-Layered): camadas RGBA rasterizadas entram

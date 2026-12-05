@@ -24,15 +24,20 @@ export async function GET(request: NextRequest) {
     } catch { /* formato inesperado */ }
     return NextResponse.json({ error: "Formato de imagem desconhecido." }, { status: 404 });
   }
-  const dataUrl = /^data:(image\/[a-z0-9.+-]+);base64,([\s\S]+)$/i.exec(conteudo);
-  if (dataUrl) {
-    const bytes = Buffer.from(dataUrl[2].replace(/\s/g, ""), "base64");
-    return new NextResponse(new Uint8Array(bytes), {
-      headers: {
-        "Content-Type": dataUrl[1],
-        "Cache-Control": "private, max-age=3600",
-      },
-    });
+  // Sem regex sobre o data URL inteiro: String.match/exec com captura
+  // gigante em strings multi-MB transborda a pilha do motor de regex do
+  // V8 (causa raiz do "Maximum call stack size exceeded" no Social).
+  if (conteudo.slice(0, 11).toLowerCase() === "data:image/") {
+    const sep = conteudo.indexOf(";base64,", 11);
+    if (sep > 0) {
+      const bytes = Buffer.from(conteudo.slice(sep + 8).replace(/\s/g, ""), "base64");
+      return new NextResponse(new Uint8Array(bytes), {
+        headers: {
+          "Content-Type": conteudo.slice(5, sep),
+          "Cache-Control": "private, max-age=3600",
+        },
+      });
+    }
   }
   if (/^https?:\/\//i.test(conteudo)) {
     return NextResponse.redirect(conteudo);
