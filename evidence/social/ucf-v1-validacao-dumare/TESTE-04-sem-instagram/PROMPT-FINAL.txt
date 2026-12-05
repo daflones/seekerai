@@ -1,0 +1,55 @@
+Crie uma arte profissional de social media para Quiosque Dumare, endereço: Posto 3 - Av. Atlântica - Copacabana, Rio de Janeiro - RJ, 22021-001, Brasil, com personalidade acolhedora, descontraída, sofisticada, vibrante.
+
+Desenvolva uma publicação no formato 1080×1350 px, proporção 4:5 vertical, com acabamento de agência profissional, integrando direção artística e composição gráfica intencional, com tratamento tipográfico coerente com a identidade da marca.
+
+A composição deve transmitir Comunicar a identidade do Dumare pelo ritual humano do brinde — o momento em que estranhos e amigos se encontram à mesa de frente para o mar, elevando frutos do mar a ocasião de celebração descontraída., explorando Brinde na Baía — o gesto universal do brinde como assinatura emocional da marca. Enquanto a memória recente explorou o mar que chega à mesa, aqui o foco inverte: são as pessoas que celebram diante do mar. O calor humano como pilar, não o produto isolado., despertando Vontade de estar ali — pertencimento, leveza, a alegria contagiante de um fim de tarde que vira noite com boa companhia..
+
+Utilize a identidade visual do Brand Kit aprovado:
+
+Tipografia: Cormorant Garamond para títulos e destaques, e Manrope para textos complementares.
+Aparência aprovada: A tipografia parece refinada, com um contraste suave que comunica sofisticação.
+Personalidade tipográfica: sensível e elegante.
+Cormorant Garamond traz um ar clássico e refinado para os títulos, enquanto Manrope oferece leveza ao texto.
+Trabalhe escala, pesos, estilos e hierarquia conforme a composição, utilizando somente essas famílias e variantes válidas — não substitua por outras fontes.
+
+Paleta:
+#00AC88 — turquesa vibrante, dominante.
+#00737E — azul-petróleo fechado, apoio.
+#EFB970 — dourado solar suave, destaque.
+#172D43 — azul profundo, fundo escuro.
+#ECF3F9 — branco frio levemente azulado, fundo claro.
+#1D2227 — grafite escuro levemente azulado, tipográfica.
+#A8D6C8 — verde-água, auxiliar.
+#96A0A9 — cinza claro levemente azulado, auxiliar.
+Caráter cromático aprovado: expressiva e refrescante.
+A paleta é repertório — não é necessário utilizar todas as cores.
+
+Integre naturalmente essas cores à direção visual, ao ambiente, aos materiais, à fotografia, à tipografia e aos elementos gráficos, conforme apropriado ao conceito. Preserve as características reais dos produtos, pessoas e ambientes que precisam permanecer fiéis às referências.
+
+Fotografia protagonista ocupando a maior parte do quadro vertical: enquadramento médio-aberto de duas taças de vinho branco (ou drinks cítricos) erguidas em primeiro plano, levemente desfocado o fundo onde se insinua a mesa com frutos do mar e, ao longe, o mar de Copacabana em luz dourada de golden hour. Mãos reais, gesto natural, sem pose publicitária. Composição deixa a terça superior respirando como espaço negativo para a tipografia. Acabamento editorial premium: grão sutil, luz natural rasante, cores quentes autênticas sem edição exagerada. Título em Cormorant Garamond itálico elegante, escala display média (~62px), posicionado no topo com muito ar — ruptura deliberada com os pesos display grandes já usados. Apoio em Manrope light, caixa alta espaçada, discreto abaixo do título. Pequeno detalhe gráfico: um filete fino turquesa (#00AC88) separando título e apoio, sugestão de linha d'água, usado com parcimônia. Linguagem: Fotografia autoral com tratamento editorial premium — luz natural de fim de tarde, foco no gesto humano, mar como cenário atmosférico ao fundo.
+
+Textos da publicação (exatos):
+"Um brinde ao frescor"
+"COPACABANA · POSTO 3"
+
+Trabalhe a hierarquia visual com contraste de escala, pesos, estilos, cores e organização espacial, conforme a necessidade da publicação.
+
+Permita elementos gráficos, gradientes, texturas, recortes, sobreposições, formas e detalhes de acabamento quando contribuírem para a identidade e o conceito da peça.
+
+Evite aplicar estética de interfaces digitais à composição gráfica. Não transforme automaticamente assinaturas de marca, informações complementares ou chamadas em botões, cápsulas, badges ou componentes de aplicativo. Prefira soluções tipográficas e gráficas integradas à composição. Utilize esses recursos somente quando forem artisticamente intencionais e coerentes com o objetivo da publicação.
+
+A direção de arte deverá ser coerente com a personalidade da marca, com composição profissional, naturalidade e excelente acabamento, sem aparência de template genérico.
+
+TYPO-SPEC define o desenho exato das letras — respeite o contraste suave e a elegância do Cormorant e a leveza do Manrope. DESIGN1 e DESIGN2 orientam o nível de acabamento editorial, tratamento de luz e sofisticação da composição — nunca copie sujeitos, mesas ou layouts; emule apenas o padrão de qualidade. Preserve a fidelidade dos assuntos reais e respeite as permissões indicadas para cada imagem.
+
+Tenha liberdade para definir composição, iluminação, enquadramento, hierarquia tipográfica, distribuição e integração dos elementos.
+
+Baseie-se apenas em informações verificadas — não afirme endereço, produtos, preços, serviços, eventos, garantias ou resultados não confirmados.
+
+Entregue a arte finalizada, com excelente qualidade visual e acabamento profissional.
+
+CANVAS: 1080×1350 px, proporção 4:5 vertical.
+Referências anexadas (3): REF1: espécime tipográfico — imite aparência das letras, não copie textos nem layout; REF2: guia artístico — emule o acabamento, nunca copie assunto/texto/layout; REF3: guia artístico — emule o acabamento, nunca copie assunto/texto/layout.
+Textos na arte: somente os textos exatos indicados na direção — ortografia perfeita em pt-BR.
+Não invente logotipo, símbolos como se fossem oficiais, marca-d'água ou assinatura — o nome da marca só aparece como texto normal quando fizer parte dos textos autorizados.
+Peça final de social media — nunca mockup, interface de app ou template. Fotografias e produtos reais mantêm suas cores.

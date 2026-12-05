@@ -1,0 +1,23 @@
+{
+  "objetivo_comunicativo": "Comunicar a identidade do Dumare pelo ritual humano do brinde — o momento em que estranhos e amigos se encontram à mesa de frente para o mar, elevando frutos do mar a ocasião de celebração descontraída.",
+  "conceito_criativo": "Brinde na Baía — o gesto universal do brinde como assinatura emocional da marca. Enquanto a memória recente explorou o mar que chega à mesa, aqui o foco inverte: são as pessoas que celebram diante do mar. O calor humano como pilar, não o produto isolado.",
+  "sensacao_desejada": "Vontade de estar ali — pertencimento, leveza, a alegria contagiante de um fim de tarde que vira noite com boa companhia.",
+  "direcao_artistica": "Fotografia protagonista ocupando a maior parte do quadro vertical: enquadramento médio-aberto de duas taças de vinho branco (ou drinks cítricos) erguidas em primeiro plano, levemente desfocado o fundo onde se insinua a mesa com frutos do mar e, ao longe, o mar de Copacabana em luz dourada de golden hour. Mãos reais, gesto natural, sem pose publicitária. Composição deixa a terça superior respirando como espaço negativo para a tipografia. Acabamento editorial premium: grão sutil, luz natural rasante, cores quentes autênticas sem edição exagerada. Título em Cormorant Garamond itálico elegante, escala display média (~62px), posicionado no topo com muito ar — ruptura deliberada com os pesos display grandes já usados. Apoio em Manrope light, caixa alta espaçada, discreto abaixo do título. Pequeno detalhe gráfico: um filete fino turquesa (#00AC88) separando título e apoio, sugestão de linha d'água, usado com parcimônia.",
+  "direcao_visual": "Fotografia autoral com tratamento editorial premium — luz natural de fim de tarde, foco no gesto humano, mar como cenário atmosférico ao fundo.",
+  "textos_da_arte": [
+    "Um brinde ao frescor",
+    "COPACABANA · POSTO 3"
+  ],
+  "orientacao_das_referencias": "TYPO-SPEC define o desenho exato das letras — respeite o contraste suave e a elegância do Cormorant e a leveza do Manrope. DESIGN1 e DESIGN2 orientam o nível de acabamento editorial, tratamento de luz e sofisticação da composição — nunca copie sujeitos, mesas ou layouts; emule apenas o padrão de qualidade.",
+  "legenda": "Tem hora em que o sol cai sobre a orla, as taças se erguem e o dia inteiro faz sentido. No Dumare, cada brinde é feito de frescor, boa companhia e a vista que só Copacabana tem. 🥂 Chega mais — a melhor mesa é a de frente pro mar. 📍 Posto 3, Av. Atlântica, Copacabana.",
+  "hashtags": [
+    "#QuiosqueDumare",
+    "#Copacabana",
+    "#FrutosDoMar",
+    "#GoldenHourNaOrla",
+    "#BeachBarRio",
+    "#RioDeJaneiro",
+    "#ExperienciaGastronomica",
+    "#Posto3"
+  ]
+}

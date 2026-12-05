@@ -1,0 +1,76 @@
+{
+ "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/ig/quiosquedumare/0.jpg": {
+  "q": 0.9,
+  "cats": [
+   "prato"
+  ]
+ },
+ "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/ig/quiosquedumare/1.jpg": {
+  "q": 0.8,
+  "cats": [
+   "serviço",
+   "pessoa",
+   "ambiente_externo",
+   "outro"
+  ]
+ },
+ "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/ig/quiosquedumare/2.jpg": {
+  "q": 0.9,
+  "cats": [
+   "prato",
+   "produto"
+  ]
+ },
+ "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/ig/quiosquedumare/3.jpg": {
+  "q": 0.8,
+  "cats": [
+   "ambiente_externo",
+   "pessoa",
+   "outro"
+  ]
+ },
+ "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/ig/quiosquedumare/4.jpg": {
+  "q": 0.8,
+  "cats": [
+   "bebida",
+   "ambiente_externo"
+  ]
+ },
+ "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/ig/quiosquedumare/5.jpg": {
+  "q": 0.9,
+  "cats": [
+   "prato",
+   "bebida",
+   "ambiente_externo"
+  ]
+ },
+ "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/ig/quiosquedumare/6.jpg": {
+  "q": 0.8,
+  "cats": [
+   "pessoa",
+   "ambiente_externo"
+  ]
+ },
+ "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/ig/quiosquedumare/7.jpg": {
+  "q": 0.8,
+  "cats": [
+   "ambiente_interno",
+   "pessoa"
+  ]
+ },
+ "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/ig/quiosquedumare/8.jpg": {
+  "q": 0.8,
+  "cats": [
+   "produto",
+   "prato",
+   "ambiente_externo"
+  ]
+ },
+ "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/ig/quiosquedumare/9.jpg": {
+  "q": 0.8,
+  "cats": [
+   "ambiente_interno",
+   "ambiente_externo"
+  ]
+ }
+}

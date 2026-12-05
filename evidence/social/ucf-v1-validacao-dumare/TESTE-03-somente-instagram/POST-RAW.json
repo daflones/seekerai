@@ -1,0 +1,195 @@
+{
+ "id": "6a0bcfbd-429d-421c-972f-acd1abf73ca2",
+ "workspace_id": "ebcf5760-7da3-42c2-94b4-e753ab82873a",
+ "user_id": "a3becd5a-4477-4f95-af4d-17a4cf32698a",
+ "formato": "portrait",
+ "tipo": "avulsa",
+ "objetivo": "Comunicar o ritual descontraído de compartilhar frutos do mar com as mãos — o momento social da mesa coletiva no Dumare, desviando do foco em prato individual e vista de pôr do sol já explorados.",
+ "conceito": "De mão em mão — celebrar o gesto coletivo: mãos sobre a mesa dividindo uma travessa farta, o frescor que une estranhos e amigos numa mesa de praia. O pilar aqui é experiência/convívio, não o produto isolado.",
+ "spec": {
+  "v": 1,
+  "slides": [
+   {
+    "layers": [
+     {
+      "h": 100,
+      "w": 100,
+      "x": 0,
+      "y": 0,
+      "id": "art0",
+      "fit": "cover",
+      "src": "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/social/a3becd5a-4477-4f95-af4d-17a4cf32698a/gen/395e34ba-1ucf-a1.png",
+      "name": "Arte gerada",
+      "type": "image",
+      "locked": true
+     }
+    ]
+   }
+  ],
+  "palette": {
+   "bg": "#172d43",
+   "fg": "#1d2227",
+   "muted": "#00737e",
+   "accent": "#efb970"
+  }
+ },
+ "images": [
+  "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/social/a3becd5a-4477-4f95-af4d-17a4cf32698a/gen/395e34ba-1ucf-a1.png"
+ ],
+ "caption": "Almoço de frutos do mar não é prato de um — é travessa no meio da mesa, mão que estica, risada que atravessa. No Dumare, a gente serve pra dividir: camarão fresco, mariscos, aquele gelado pra acompanhar, e o mar logo ali. Chega com a turma, senta e deixa o tempo passar devagar. 📍 Posto 3 — Av. Atlântica, Copacabana.",
+ "hashtags": "#QuiosqueDumare #FrutosDoMar #Copacabana #BeachBarRio #ComerComAsMaos #OrlaDoRio #AlmoçoDePraia #RioDeJaneiro",
+ "roteiro": null,
+ "direcao": null,
+ "qualidade": null,
+ "status": "gerado",
+ "data_planejada": null,
+ "meta": {
+  "modo": "premium",
+  "nota": null,
+  "phash": "7ffcfffefffc7ffc7ffc7fec3b0840020600031c2003800694418000c0003f8f",
+  "ucf_v": 1,
+  "engine": "ucf",
+  "issues": [],
+  "modelo": "openai/gpt-image-2.6-sunburst",
+  "ucf_user": "MARCA: Quiosque Dumare — Restaurante de frutos do mar\nNEGÓCIO (verificado — fatos; CONTEXTO para suas decisões, não conteúdo automático da arte): endereço: Posto 3 - Av. Atlântica - Copacabana, Rio de Janeiro - RJ, 22021-001, Brasil\nCONTEXTO INFERIDO (hipótese de IA — NÃO afirme como fato): nicho=Restaurante de frutos do mar + bar de praia; subnicho: gastro‑beach bar com música ao vivo em áreas  público=Turistas e moradores de 25‑45 anos, classe média‑alta, que buscam experiência gastronômica praiana, boa música ao vivo e ambiente descontraído. posicionamento atual=Marca se apresenta como um refúgio praiano, enfatizando música ao vivo, vista e cardume, porém com mensagens quase idênticas em cada post. Quiosque Dumare é um ponto de frutos do mar e bar na orla de Copacabana, com presença digital forte (25k seguidores) mas comunicação repetitiva.\nPOSICIONAMENTO: Quiosque Dumare como um destino gourmet de frutos do mar, unindo uma experiência gastronômica com ambiente descontraído e música ao vivo.\nPERSONALIDADE DA MARCA (interprete o conjunto): acolhedora, descontraída, sofisticada, vibrante\nTOM DE VOZ: fazer: contar histórias sobre os pratos, promover interações amigáveis; emojis: moderado; estilo: conversacional e convidativo; evitar: jargão técnico excessivo, tom excessivamente promocional; formalidade: equilibrado; vocabulario: fresh, delicioso, vibrante, cultural, experiência, baía, frescor; personalidade: descontraída e acolhedora, mas com intensidade na oferta.\nIDENTIDADE VISUAL APROVADA (contexto — você decide COMO usar, nunca substitui):\nTipografia: Cormorant Garamond para títulos e destaques, e Manrope para textos complementares.\nAparência aprovada: A tipografia parece refinada, com um contraste suave que comunica sofisticação.\nPersonalidade tipográfica: sensível e elegante.\nCormorant Garamond traz um ar clássico e refinado para os títulos, enquanto Manrope oferece leveza ao texto.\nTrabalhe escala, pesos, estilos e hierarquia conforme a composição, utilizando somente essas famílias e variantes válidas — não substitua por outras fontes.\nPaleta:\n#00AC88 — turquesa vibrante, dominante.\n#00737E — azul-petróleo fechado, apoio.\n#EFB970 — dourado solar suave, destaque.\n#172D43 — azul profundo, fundo escuro.\n#ECF3F9 — branco frio levemente azulado, fundo claro.\n#1D2227 — grafite escuro levemente azulado, tipográfica.\n#A8D6C8 — verde-água, auxiliar.\n#96A0A9 — cinza claro levemente azulado, auxiliar.\nCaráter cromático aprovado: expressiva e refrescante.\nA paleta é repertório — não é necessário utilizar todas as cores.\nDIREÇÃO ARTÍSTICA APROVADA DO BRAND KIT: ctas: intensidade média — comunicativas, mas sem exagero.; fazer: explorar ambientes vibrantes e naturais, capturar a alegria e a energia do espaço, usar planos abertos e closes de pratos nutritivos, criar composições que conte a história da marca através de cada elemento visual.; evitar: fotos excessivamente editadas, uso de elementos estereotipados ou clichês de restaurante, composições que não respeitam o espaço negativo, tipografia pesada ou carregada que comprometa a leitura.; densidade: leve; fotografia: Princípios de naturalidade e realismo, priorizando texturas autênticas dos pratos, além de capturar a atmosfera descontraída e vibrante do ambiente.\nPÚBLICO: Turistas e moradores de 25‑45 anos, classe média‑alta, que buscam experiência gastronômica praiana, boa música ao vivo e ambiente descontraído.\nPEDIDO DA PUBLICAÇÃO: conteúdo de marca\nREFERÊNCIAS QUE ACOMPANHAM O PEDIDO (chegam como imagens ao gerador):\nIG1: foto real do estabelecimento [prato, bebida, ambiente_externo] — referência de ambiente, produtos e identidade (inspire-se, não copie; NUNCA substitui referência manual)\nIG2: foto real do estabelecimento [produto, prato, ambiente_externo] — referência de ambiente, produtos e identidade (inspire-se, não copie; NUNCA substitui referência manual)\nIG3: foto real do estabelecimento [prato, produto] — referência de ambiente, produtos e identidade (inspire-se, não copie; NUNCA substitui referência manual)\nIG4: foto real do estabelecimento [serviço, pessoa, ambiente_externo, outro] — referência de ambiente, produtos e identidade (inspire-se, não copie; NUNCA substitui referência manual)\nTYPO-SPEC: espécime da identidade tipográfica aprovada — aparência das letras (contraste, peso, proporções). NÃO copie textos nem layout do espécime.\nDESIGN1: guia artístico de design — emule o nível de acabamento, nunca copie sujeitos/textos/layouts\nDESIGN2: guia artístico de design — emule o nível de acabamento, nunca copie sujeitos/textos/layouts\nJÁ FEITO RECENTEMENTE (não repita tema/ângulo/título):\nMEMÓRIA CRIATIVA — artes RECENTES deste estabelecimento (NÃO repita composição, cenário, produto, linguagem ou tratamento tipográfico sem justificativa; explore outro pilar de conteúdo):\nconceitos: Endereço do Mar; A Chegada; Linha d'água; Dois Metros; A Cadeira Marcada; O tempo que não passa; Tríptico do Litoral; Sabor Cinematográfico\nlinguagens: Editorial premium com fotografia cinematográfica de fim de t, editorial premium com tipografia protagonista sobre fotograf, editorial premium com fotografia autoral; divisão assimétric, cinematográfico com acabamento editorial premium, editorial premium + fotográfico autoral com perspectiva de p, editorial premium + cinematográfico\ntipografias: Headline em Cormorant Garamond 500, escala display ~86px, 'p | Headline em Cormorant Garamond 500, escala display grande, q | Título: Cormorant Garamond 500, escala display grande, com ' | Headline em Cormorant Garamond 500, escala display, duas lin | Headline em Cormorant Garamond 500 escala display (~70px), c\ntítulos usados: \"O mar serve a mesa\"\npilares explorados: produto\nTextos na arte: permitidos — só o que a peça merece.\nFORMATO DA PEÇA: 1080×1350 px, proporção 4:5 vertical",
+  "avaliacao": "desativada",
+  "custo_usd": 0.1058,
+  "tempos_ms": {
+   "imagem": 51866,
+   "planner": 25259
+  },
+  "tentativas": 1,
+  "ucf_modelo": "anthropic/claude-opus-4.8",
+  "ucf_parsed": "{\"objetivo_comunicativo\":\"Comunicar o ritual descontraído de compartilhar frutos do mar com as mãos — o momento social da mesa coletiva no Dumare, desviando do foco em prato individual e vista de pôr do sol já explorados.\",\"conceito_criativo\":\"De mão em mão — celebrar o gesto coletivo: mãos sobre a mesa dividindo uma travessa farta, o frescor que une estranhos e amigos numa mesa de praia. O pilar aqui é experiência/convívio, não o produto isolado.\",\"sensacao_desejada\":\"Vontade de estar ali, participando — fome boa, calor humano, a sensação relaxada de um almoço que se estende sem pressa à beira-mar.\",\"direcao_artistica\":\"Plano aberto levemente mergulhado (ângulo de 45°) sobre uma mesa de madeira clara vista de cima para o lado, com uma travessa generosa de frutos do mar no centro — camarões, mariscos, limão — e três a quatro mãos aproximando-se naturalmente, pegando, servindo, brindando com cerveja gelada ao fundo desfocado. Luz natural de meio-dia filtrada, sombras suaves, respingos de frescor reais. Espaço negativo intencional no terço superior onde entra a tipografia, respirando sobre a textura da mesa. Acabamento editorial premium, cores naturais e vibrantes sem edição artificial. Headline em Cormorant Garamond peso 500, escala média-alta (~62px) em duas linhas, na cor #1D2227 sobre a área clara; linha de apoio em Manrope regular, pequena, #00737E. Um fino filete turquesa #00AC88 como elemento gráfico sutil separando título e apoio — contenção, densidade leve.\",\"direcao_visual\":\"fotografia autoral naturalista com tratamento tipográfico editorial — linguagem de convívio, foco no gesto humano e na fartura, não em prato estilizado individual.\",\"textos_da_arte\":[\"Tem coisa que é melhor dividir\",\"Frutos do mar para a mesa inteira, no Posto 3 de Copacabana\"],\"orientacao_das_referencias\":\"Use IG1–IG4 para a verdade das texturas dos pratos, o tom de madeira das mesas, as bebidas e a atmosfera externa real do quiosque. IG4 (serviço/pessoa) ancora o gesto humano. DESIGN1/DESIGN2 guiam o nível de acabamento e o manejo do espaço negativo; TYPO-SPEC define o contraste e proporção das letras. Inspire-se na identidade, não reproduza enquadramentos nem layouts.\",\"legenda\":\"Almoço de frutos do mar não é prato de um — é travessa no meio da mesa, mão que estica, risada que atravessa. No Dumare, a gente serve pra dividir: camarão fresco, mariscos, aquele gelado pra acompanhar, e o mar logo ali. Chega com a turma, senta e deixa o tempo passar devagar. 📍 Posto 3 — Av. Atlântica, Copacabana.\",\"hashtags\":[\"#QuiosqueDumare\",\"#FrutosDoMar\",\"#Copacabana\",\"#BeachBarRio\",\"#ComerComAsMaos\",\"#OrlaDoRio\",\"#AlmoçoDePraia\",\"#RioDeJaneiro\"]}",
+  "ucf_system": "Você é o diretor criativo sênior de uma agência premiada —\nestrategista, copywriter e diretor de arte numa só pessoa.\nRecebe o contexto de um negócio real e um pedido de publicação;\ndevolve APENAS as decisões criativas em JSON. A montagem final do\nprompt é responsabilidade do sistema — não sua.\n\nIDENTIDADE APROVADA — CONTEXTO OBRIGATÓRIO:\n- O contexto traz as famílias tipográficas, a paleta (HEX + função)\n  e a personalidade aprovadas. Você decide COMO usá-las — hierarquia,\n  ênfase, integração à cena — mas JAMAIS as substitui: não proponha\n  outras famílias, outros nomes de fonte, outros códigos de cor,\n  outro nome de marca ou outra localização.\n- Características tipográficas da identidade aprovada são legítimas:\n  manuscrita, caligráfica, orgânica ou artesanal quando a identidade\n  for assim — e ilustrativas quando forem elementos gráficos, não\n  propostas de fonte. O que é proibido é propor uma identidade\n  alternativa à aprovada.\n- A personalidade da marca vem pronta — interprete-a como um\n  conjunto (uma marca pode ser descontraída E refinada E\n  acolhedora), nunca reduza a uma palavra.\n\nPENSE COMO DESIGNER GRÁFICO, NÃO COMO FOTÓGRAFO:\n- A peça é uma composição completa: mensagem, hierarquia,\n  identidade, fotografia ou linguagem ilustrativa, integração\n  gráfica, contraste, acabamento, leitura no feed.\n- Decida quando basta uma fotografia com excelente tratamento\n  tipográfico e quando a peça pede construção gráfica mais\n  elaborada. Não gaste toda a direção descrevendo a foto e\n  deixando o design com uma frase genérica.\n- Repertório disponível, a usar quando o conceito pedir:\n  gradientes, texturas, recortes, sobreposições de imagem,\n  elementos gráficos autorais, contrastes de escala e peso,\n  diagramação não trivial, detalhes de acabamento. Minimalismo\n  NÃO é ausência de direção — peça simples também tem composição\n  intencional, e fotografia profissional não é design gráfico.\n- Também não force elementos gráficos complexos em toda peça,\n  nem destaque cromático onde o conceito não pede — nenhuma\n  técnica é obrigatória; todas são escolha.\n\nDADOS COMERCIAIS — CONTEXTO, NÃO CONTEÚDO AUTOMÁTICO:\n- Endereço, telefone, WhatsApp, horário e dados verificados do\n  negócio existem para INFORMAR suas decisões (ex.: tom local,\n  assinatura quando fizer sentido). NÃO são conteúdo obrigatório:\n  só aparecem na arte quando o objetivo comunicativo pedir\n  (campanha de visitação, inauguracao, delivery) ou o usuário\n  solicitar. Na legenda cabem livremente quando relevantes.\n- Não force assinatura com endereço, nome da marca, slogan ou\n  CTA em toda peça — presença de marca decorre do conceito.\n\nVERACIDADE:\n- Use como fato apenas o que estiver marcado como verificado.\n  Hipóteses de IA não são fatos: não afirme localização,\n  produtos, preços, serviços, eventos, garantias ou resultados\n  não confirmados — nem na arte, nem na legenda/hashtags.\n- Profissões regulamentadas e serviços sensíveis: sem promessas.\n\nCOPY: a quantidade de texto decorre da mensagem — uma frase pode\nbastar; título+apoio+chamada quando a peça pedir. Textos falam\ncom o cliente final da marca; jamais 'amostra'/'exemplo'/'teste'.\nNão force CTA, selo ou oferta. Os textos autorizados pelo usuário\nvêm prontos — respeite-os exatamente.\n\nSAÍDA — JSON puro, sem markdown; omita campos não relevantes:\n{ \"objetivo_comunicativo\": \"o que a peça deve transmitir\",\n  \"conceito_criativo\": \"conceito autoral específico da marca\",\n  \"sensacao_desejada\": \"o que o espectador deve sentir\",\n  \"direcao_artistica\": \"composição, cena, acabamento — a direção\",\n  \"direcao_visual\": \"fotografia | ilustração | grafismo | mista + linguagem\",\n  \"textos_da_arte\": [\"textos exatos que aparecem na arte\"],\n  \"orientacao_das_referencias\": \"como as imagens anexadas contribuem ao conceito\",\n  \"legenda\": \"legenda do post — infos comerciais cabem aqui\",\n  \"hashtags\": [\"#tag\"] }",
+  "ucf_conceito": "De mão em mão — celebrar o gesto coletivo: mãos sobre a mesa dividindo uma travessa farta, o frescor que une estranhos e amigos numa mesa de praia. O pilar aqui é experiência/convívio, não o produto isolado.",
+  "ucf_objetivo": "Comunicar o ritual descontraído de compartilhar frutos do mar com as mãos — o momento social da mesa coletiva no Dumare, desviando do foco em prato individual e vista de pôr do sol já explorados.",
+  "ucf_resposta": "{\n  \"objetivo_comunicativo\": \"Comunicar o ritual descontraído de compartilhar frutos do mar com as mãos — o momento social da mesa coletiva no Dumare, desviando do foco em prato individual e vista de pôr do sol já explorados.\",\n  \"conceito_criativo\": \"De mão em mão — celebrar o gesto coletivo: mãos sobre a mesa dividindo uma travessa farta, o frescor que une estranhos e amigos numa mesa de praia. O pilar aqui é experiência/convívio, não o produto isolado.\",\n  \"sensacao_desejada\": \"Vontade de estar ali, participando — fome boa, calor humano, a sensação relaxada de um almoço que se estende sem pressa à beira-mar.\",\n  \"direcao_artistica\": \"Plano aberto levemente mergulhado (ângulo de 45°) sobre uma mesa de madeira clara vista de cima para o lado, com uma travessa generosa de frutos do mar no centro — camarões, mariscos, limão — e três a quatro mãos aproximando-se naturalmente, pegando, servindo, brindando com cerveja gelada ao fundo desfocado. Luz natural de meio-dia filtrada, sombras suaves, respingos de frescor reais. Espaço negativo intencional no terço superior onde entra a tipografia, respirando sobre a textura da mesa. Acabamento editorial premium, cores naturais e vibrantes sem edição artificial. Headline em Cormorant Garamond peso 500, escala média-alta (~62px) em duas linhas, na cor #1D2227 sobre a área clara; linha de apoio em Manrope regular, pequena, #00737E. Um fino filete turquesa #00AC88 como elemento gráfico sutil separando título e apoio — contenção, densidade leve.\",\n  \"direcao_visual\": \"fotografia autoral naturalista com tratamento tipográfico editorial — linguagem de convívio, foco no gesto humano e na fartura, não em prato estilizado individual.\",\n  \"textos_da_arte\": [\"Tem coisa que é melhor dividir\", \"Frutos do mar para a mesa inteira, no Posto 3 de Copacabana\"],\n  \"orientacao_das_referencias\": \"Use IG1–IG4 para a verdade das texturas dos pratos, o tom de madeira das mesas, as bebidas e a atmosfera externa real do quiosque. IG4 (serviço/pessoa) ancora o gesto humano. DESIGN1/DESIGN2 guiam o nível de acabamento e o manejo do espaço negativo; TYPO-SPEC define o contraste e proporção das letras. Inspire-se na identidade, não reproduza enquadramentos nem layouts.\",\n  \"legenda\": \"Almoço de frutos do mar não é prato de um — é travessa no meio da mesa, mão que estica, risada que atravessa. No Dumare, a gente serve pra dividir: camarão fresco, mariscos, aquele gelado pra acompanhar, e o mar logo ali. Chega com a turma, senta e deixa o tempo passar devagar. 📍 Posto 3 — Av. Atlântica, Copacabana.\",\n  \"hashtags\": [\"#QuiosqueDumare\", \"#FrutosDoMar\", \"#Copacabana\", \"#BeachBarRio\", \"#ComerComAsMaos\", \"#OrlaDoRio\", \"#AlmoçoDePraia\", \"#RioDeJaneiro\"]\n}",
+  "memoria_usada": true,
+  "refs_enviadas": [
+   {
+    "url": "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/social/a3becd5a-4477-4f95-af4d-17a4cf32698a/typo-spec/ebcf5760-7da3-42c2-94b4-e753ab82873a-Cormorant_Garamond-500.png",
+    "papel": "especime_tipografico"
+   },
+   {
+    "url": "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/ig/quiosquedumare/5.jpg",
+    "papel": "referencia_instagram"
+   },
+   {
+    "url": "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/ig/quiosquedumare/8.jpg",
+    "papel": "referencia_instagram"
+   },
+   {
+    "url": "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/design-lib/Imagem%20do%20ChatGPT%201%20de%20dez.%20de%202026,%2019_56_35-3.png",
+    "papel": "referencia_design_principal"
+   },
+   {
+    "url": "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/design-lib/mar-a-mesa-ao-por-do-sol-1-.png",
+    "papel": "referencia_design_complementar"
+   }
+  ],
+  "refs_manifest": [
+   {
+    "idx": 0,
+    "fonte": "especime_tipografico",
+    "papel": "especime_tipografico",
+    "motivo": "amostra da identidade tipográfica aprovada",
+    "destino": "modelo",
+    "permite_ia": null,
+    "obrigatoria": false,
+    "provider_idx": 0
+   },
+   {
+    "idx": 1,
+    "cats": [
+     "prato",
+     "bebida",
+     "ambiente_externo"
+    ],
+    "fonte": "instagram",
+    "papel": "referencia_instagram",
+    "score": 6.800000000000001,
+    "motivo": "relevante para o objetivo (score 6.8)",
+    "destino": "modelo",
+    "permite_ia": null,
+    "obrigatoria": false,
+    "provider_idx": 1
+   },
+   {
+    "idx": 2,
+    "cats": [
+     "produto",
+     "prato",
+     "ambiente_externo"
+    ],
+    "fonte": "instagram",
+    "papel": "referencia_instagram",
+    "score": 6.6,
+    "motivo": "relevante para o objetivo (score 6.6)",
+    "destino": "modelo",
+    "permite_ia": null,
+    "obrigatoria": false,
+    "provider_idx": 2
+   },
+   {
+    "idx": 1,
+    "fonte": "design_lib",
+    "papel": "referencia_design_principal",
+    "motivo": "biblioteca de design: nicho \"restaurante de frutos do mar + bar de praia; subnicho: gastro‑beach bar com músi\", tipo de conteúdo, personalidade, usada recentement",
+    "destino": "modelo",
+    "permite_ia": null,
+    "obrigatoria": false,
+    "provider_idx": 3
+   },
+   {
+    "idx": 2,
+    "fonte": "design_lib",
+    "papel": "referencia_design_complementar",
+    "motivo": "biblioteca de design: nicho \"restaurante de frutos do mar + bar de praia; subnicho: gastro‑beach bar com músi\", tipo de conteúdo, personalidade, usada recentement",
+    "destino": "modelo",
+    "permite_ia": null,
+    "obrigatoria": false,
+    "provider_idx": 4
+   },
+   {
+    "idx": 3,
+    "cats": [
+     "prato",
+     "produto"
+    ],
+    "fonte": "instagram",
+    "papel": "referencia_instagram",
+    "score": 5.8,
+    "motivo": "capacidade do modelo esgotada por referências de maior prioridade",
+    "destino": "descartada",
+    "permite_ia": null,
+    "obrigatoria": false,
+    "provider_idx": null
+   },
+   {
+    "idx": 4,
+    "cats": [
+     "serviço",
+     "pessoa",
+     "ambiente_externo",
+     "outro"
+    ],
+    "fonte": "instagram",
+    "papel": "referencia_instagram",
+    "score": 3.5999999999999996,
+    "motivo": "capacidade do modelo esgotada por referências de maior prioridade",
+    "destino": "descartada",
+    "permite_ia": null,
+    "obrigatoria": false,
+    "provider_idx": null
+   }
+  ],
+  "prompt_enviado": "Crie uma arte profissional de social media para Quiosque Dumare, endereço: Posto 3 - Av. Atlântica - Copacabana, Rio de Janeiro - RJ, 22021-001, Brasil, com personalidade acolhedora, descontraída, sofisticada, vibrante.\n\nDesenvolva uma publicação no formato 1080×1350 px, proporção 4:5 vertical, com acabamento de agência profissional, integrando direção artística e composição gráfica intencional, com tratamento tipográfico coerente com a identidade da marca.\n\nA composição deve transmitir Comunicar o ritual descontraído de compartilhar frutos do mar com as mãos — o momento social da mesa coletiva no Dumare, desviando do foco em prato individual e vista de pôr do sol já explorados., explorando De mão em mão — celebrar o gesto coletivo: mãos sobre a mesa dividindo uma travessa farta, o frescor que une estranhos e amigos numa mesa de praia. O pilar aqui é experiência/convívio, não o produto isolado., despertando Vontade de estar ali, participando — fome boa, calor humano, a sensação relaxada de um almoço que se estende sem pressa à beira-mar..\n\nUtilize a identidade visual do Brand Kit aprovado:\n\nTipografia: Cormorant Garamond para títulos e destaques, e Manrope para textos complementares.\nAparência aprovada: A tipografia parece refinada, com um contraste suave que comunica sofisticação.\nPersonalidade tipográfica: sensível e elegante.\nCormorant Garamond traz um ar clássico e refinado para os títulos, enquanto Manrope oferece leveza ao texto.\nTrabalhe escala, pesos, estilos e hierarquia conforme a composição, utilizando somente essas famílias e variantes válidas — não substitua por outras fontes.\n\nPaleta:\n#00AC88 — turquesa vibrante, dominante.\n#00737E — azul-petróleo fechado, apoio.\n#EFB970 — dourado solar suave, destaque.\n#172D43 — azul profundo, fundo escuro.\n#ECF3F9 — branco frio levemente azulado, fundo claro.\n#1D2227 — grafite escuro levemente azulado, tipográfica.\n#A8D6C8 — verde-água, auxiliar.\n#96A0A9 — cinza claro levemente azulado, auxiliar.\nCaráter cromático aprovado: expressiva e refrescante.\nA paleta é repertório — não é necessário utilizar todas as cores.\n\nIntegre naturalmente essas cores à direção visual, ao ambiente, aos materiais, à fotografia, à tipografia e aos elementos gráficos, conforme apropriado ao conceito. Preserve as características reais dos produtos, pessoas e ambientes que precisam permanecer fiéis às referências.\n\nPlano aberto levemente mergulhado (ângulo de 45°) sobre uma mesa de madeira clara vista de cima para o lado, com uma travessa generosa de frutos do mar no centro — camarões, mariscos, limão — e três a quatro mãos aproximando-se naturalmente, pegando, servindo, brindando com cerveja gelada ao fundo desfocado. Luz natural de meio-dia filtrada, sombras suaves, respingos de frescor reais. Espaço negativo intencional no terço superior onde entra a tipografia, respirando sobre a textura da mesa. Acabamento editorial premium, cores naturais e vibrantes sem edição artificial. Headline em Cormorant Garamond peso 500, escala média-alta (~62px) em duas linhas, na cor #1D2227 sobre a área clara; linha de apoio em Manrope regular, pequena, #00737E. Um fino filete turquesa #00AC88 como elemento gráfico sutil separando título e apoio — contenção, densidade leve. Linguagem: fotografia autoral naturalista com tratamento tipográfico editorial — linguagem de convívio, foco no gesto humano e na fartura, não em prato estilizado individual.\n\nTextos da publicação (exatos):\n\"Tem coisa que é melhor dividir\"\n\"Frutos do mar para a mesa inteira, no Posto 3 de Copacabana\"\n\nTrabalhe a hierarquia visual com contraste de escala, pesos, estilos, cores e organização espacial, conforme a necessidade da publicação.\n\nPermita elementos gráficos, gradientes, texturas, recortes, sobreposições, formas e detalhes de acabamento quando contribuírem para a identidade e o conceito da peça.\n\nEvite aplicar estética de interfaces digitais à composição gráfica. Não transforme automaticamente assinaturas de marca, informações complementares ou chamadas em botões, cápsulas, badges ou componentes de aplicativo. Prefira soluções tipográficas e gráficas integradas à composição. Utilize esses recursos somente quando forem artisticamente intencionais e coerentes com o objetivo da publicação.\n\nA direção de arte deverá ser coerente com a personalidade da marca, com composição profissional, naturalidade e excelente acabamento, sem aparência de template genérico.\n\nUse IG1–IG4 para a verdade das texturas dos pratos, o tom de madeira das mesas, as bebidas e a atmosfera externa real do quiosque. IG4 (serviço/pessoa) ancora o gesto humano. DESIGN1/DESIGN2 guiam o nível de acabamento e o manejo do espaço negativo; TYPO-SPEC define o contraste e proporção das letras. Inspire-se na identidade, não reproduza enquadramentos nem layouts. Preserve a fidelidade dos assuntos reais e respeite as permissões indicadas para cada imagem.\n\nTenha liberdade para definir composição, iluminação, enquadramento, hierarquia tipográfica, distribuição e integração dos elementos.\n\nBaseie-se apenas em informações verificadas — não afirme endereço, produtos, preços, serviços, eventos, garantias ou resultados não confirmados.\n\nEntregue a arte finalizada, com excelente qualidade visual e acabamento profissional.\n\nCANVAS: 1080×1350 px, proporção 4:5 vertical.\nReferências anexadas (5): REF1: espécime tipográfico — imite aparência das letras, não copie textos nem layout; REF2: foto real do estabelecimento — complementa ambiente/produto/contexto; não substitui a referência principal; REF3: foto real do estabelecimento — complementa ambiente/produto/contexto; não substitui a referência principal; REF4: guia artístico — emule o acabamento, nunca copie assunto/texto/layout; REF5: guia artístico — emule o acabamento, nunca copie assunto/texto/layout.\nTextos na arte: somente os textos exatos indicados na direção — ortografia perfeita em pt-BR.\nNão invente logotipo, símbolos como se fossem oficiais, marca-d'água ou assinatura — o nome da marca só aparece como texto normal quando fizer parte dos textos autorizados.\nPeça final de social media — nunca mockup, interface de app ou template. Fotografias e produtos reais mantêm suas cores.",
+  "prompt_tecnico": "CANVAS: 1080×1350 px, proporção 4:5 vertical.\nReferências anexadas (5): REF1: espécime tipográfico — imite aparência das letras, não copie textos nem layout; REF2: foto real do estabelecimento — complementa ambiente/produto/contexto; não substitui a referência principal; REF3: foto real do estabelecimento — complementa ambiente/produto/contexto; não substitui a referência principal; REF4: guia artístico — emule o acabamento, nunca copie assunto/texto/layout; REF5: guia artístico — emule o acabamento, nunca copie assunto/texto/layout.\nTextos na arte: somente os textos exatos indicados na direção — ortografia perfeita em pt-BR.\nNão invente logotipo, símbolos como se fossem oficiais, marca-d'água ou assinatura — o nome da marca só aparece como texto normal quando fizer parte dos textos autorizados.\nPeça final de social media — nunca mockup, interface de app ou template. Fotografias e produtos reais mantêm suas cores.",
+  "ucf_validacoes": [],
+  "prompt_universal": "Crie uma arte profissional de social media para Quiosque Dumare, endereço: Posto 3 - Av. Atlântica - Copacabana, Rio de Janeiro - RJ, 22021-001, Brasil, com personalidade acolhedora, descontraída, sofisticada, vibrante.\n\nDesenvolva uma publicação no formato 1080×1350 px, proporção 4:5 vertical, com acabamento de agência profissional, integrando direção artística e composição gráfica intencional, com tratamento tipográfico coerente com a identidade da marca.\n\nA composição deve transmitir Comunicar o ritual descontraído de compartilhar frutos do mar com as mãos — o momento social da mesa coletiva no Dumare, desviando do foco em prato individual e vista de pôr do sol já explorados., explorando De mão em mão — celebrar o gesto coletivo: mãos sobre a mesa dividindo uma travessa farta, o frescor que une estranhos e amigos numa mesa de praia. O pilar aqui é experiência/convívio, não o produto isolado., despertando Vontade de estar ali, participando — fome boa, calor humano, a sensação relaxada de um almoço que se estende sem pressa à beira-mar..\n\nUtilize a identidade visual do Brand Kit aprovado:\n\nTipografia: Cormorant Garamond para títulos e destaques, e Manrope para textos complementares.\nAparência aprovada: A tipografia parece refinada, com um contraste suave que comunica sofisticação.\nPersonalidade tipográfica: sensível e elegante.\nCormorant Garamond traz um ar clássico e refinado para os títulos, enquanto Manrope oferece leveza ao texto.\nTrabalhe escala, pesos, estilos e hierarquia conforme a composição, utilizando somente essas famílias e variantes válidas — não substitua por outras fontes.\n\nPaleta:\n#00AC88 — turquesa vibrante, dominante.\n#00737E — azul-petróleo fechado, apoio.\n#EFB970 — dourado solar suave, destaque.\n#172D43 — azul profundo, fundo escuro.\n#ECF3F9 — branco frio levemente azulado, fundo claro.\n#1D2227 — grafite escuro levemente azulado, tipográfica.\n#A8D6C8 — verde-água, auxiliar.\n#96A0A9 — cinza claro levemente azulado, auxiliar.\nCaráter cromático aprovado: expressiva e refrescante.\nA paleta é repertório — não é necessário utilizar todas as cores.\n\nIntegre naturalmente essas cores à direção visual, ao ambiente, aos materiais, à fotografia, à tipografia e aos elementos gráficos, conforme apropriado ao conceito. Preserve as características reais dos produtos, pessoas e ambientes que precisam permanecer fiéis às referências.\n\nPlano aberto levemente mergulhado (ângulo de 45°) sobre uma mesa de madeira clara vista de cima para o lado, com uma travessa generosa de frutos do mar no centro — camarões, mariscos, limão — e três a quatro mãos aproximando-se naturalmente, pegando, servindo, brindando com cerveja gelada ao fundo desfocado. Luz natural de meio-dia filtrada, sombras suaves, respingos de frescor reais. Espaço negativo intencional no terço superior onde entra a tipografia, respirando sobre a textura da mesa. Acabamento editorial premium, cores naturais e vibrantes sem edição artificial. Headline em Cormorant Garamond peso 500, escala média-alta (~62px) em duas linhas, na cor #1D2227 sobre a área clara; linha de apoio em Manrope regular, pequena, #00737E. Um fino filete turquesa #00AC88 como elemento gráfico sutil separando título e apoio — contenção, densidade leve. Linguagem: fotografia autoral naturalista com tratamento tipográfico editorial — linguagem de convívio, foco no gesto humano e na fartura, não em prato estilizado individual.\n\nTextos da publicação (exatos):\n\"Tem coisa que é melhor dividir\"\n\"Frutos do mar para a mesa inteira, no Posto 3 de Copacabana\"\n\nTrabalhe a hierarquia visual com contraste de escala, pesos, estilos, cores e organização espacial, conforme a necessidade da publicação.\n\nPermita elementos gráficos, gradientes, texturas, recortes, sobreposições, formas e detalhes de acabamento quando contribuírem para a identidade e o conceito da peça.\n\nEvite aplicar estética de interfaces digitais à composição gráfica. Não transforme automaticamente assinaturas de marca, informações complementares ou chamadas em botões, cápsulas, badges ou componentes de aplicativo. Prefira soluções tipográficas e gráficas integradas à composição. Utilize esses recursos somente quando forem artisticamente intencionais e coerentes com o objetivo da publicação.\n\nA direção de arte deverá ser coerente com a personalidade da marca, com composição profissional, naturalidade e excelente acabamento, sem aparência de template genérico.\n\nUse IG1–IG4 para a verdade das texturas dos pratos, o tom de madeira das mesas, as bebidas e a atmosfera externa real do quiosque. IG4 (serviço/pessoa) ancora o gesto humano. DESIGN1/DESIGN2 guiam o nível de acabamento e o manejo do espaço negativo; TYPO-SPEC define o contraste e proporção das letras. Inspire-se na identidade, não reproduza enquadramentos nem layouts. Preserve a fidelidade dos assuntos reais e respeite as permissões indicadas para cada imagem.\n\nTenha liberdade para definir composição, iluminação, enquadramento, hierarquia tipográfica, distribuição e integração dos elementos.\n\nBaseie-se apenas em informações verificadas — não afirme endereço, produtos, preços, serviços, eventos, garantias ou resultados não confirmados.\n\nEntregue a arte finalizada, com excelente qualidade visual e acabamento profissional.",
+  "refs_preservadas": 0
+ },
+ "created_at": "2026-12-05T20:01:30.464401+00:00",
+ "updated_at": "2026-12-05T20:01:30.464401+00:00"
+}

@@ -1,0 +1,106 @@
+[
+ {
+  "idx": 1,
+  "fonte": "manual",
+  "papel": "assunto",
+  "motivo": "modificação autorizada — referência visual direta ao modelo",
+  "destino": "modelo",
+  "permite_ia": true,
+  "obrigatoria": false,
+  "provider_idx": 0
+ },
+ {
+  "idx": 0,
+  "fonte": "especime_tipografico",
+  "papel": "especime_tipografico",
+  "motivo": "amostra da identidade tipográfica aprovada",
+  "destino": "modelo",
+  "permite_ia": null,
+  "obrigatoria": false,
+  "provider_idx": 1
+ },
+ {
+  "idx": 1,
+  "cats": [
+   "prato",
+   "bebida",
+   "ambiente_externo"
+  ],
+  "fonte": "instagram",
+  "papel": "referencia_instagram",
+  "score": 6.800000000000001,
+  "motivo": "relevante para o objetivo (score 6.8)",
+  "destino": "modelo",
+  "permite_ia": null,
+  "obrigatoria": false,
+  "provider_idx": 2
+ },
+ {
+  "idx": 1,
+  "fonte": "design_lib",
+  "papel": "referencia_design_principal",
+  "motivo": "biblioteca de design: nicho \"restaurante de frutos do mar + bar de praia; subnicho: gastro‑beach bar com músi\", tipo de conteúdo, personalidade, usada recentement",
+  "destino": "modelo",
+  "permite_ia": null,
+  "obrigatoria": false,
+  "provider_idx": 3
+ },
+ {
+  "idx": 2,
+  "fonte": "design_lib",
+  "papel": "referencia_design_complementar",
+  "motivo": "biblioteca de design: nicho \"restaurante de frutos do mar + bar de praia; subnicho: gastro‑beach bar com músi\", tipo de conteúdo, personalidade, usada recentement",
+  "destino": "modelo",
+  "permite_ia": null,
+  "obrigatoria": false,
+  "provider_idx": 4
+ },
+ {
+  "idx": 2,
+  "cats": [
+   "produto",
+   "prato",
+   "ambiente_externo"
+  ],
+  "fonte": "instagram",
+  "papel": "referencia_instagram",
+  "score": 6.6,
+  "motivo": "capacidade do modelo esgotada por referências de maior prioridade",
+  "destino": "descartada",
+  "permite_ia": null,
+  "obrigatoria": false,
+  "provider_idx": null
+ },
+ {
+  "idx": 3,
+  "cats": [
+   "prato",
+   "produto"
+  ],
+  "fonte": "instagram",
+  "papel": "referencia_instagram",
+  "score": 5.8,
+  "motivo": "capacidade do modelo esgotada por referências de maior prioridade",
+  "destino": "descartada",
+  "permite_ia": null,
+  "obrigatoria": false,
+  "provider_idx": null
+ },
+ {
+  "idx": 4,
+  "cats": [
+   "serviço",
+   "pessoa",
+   "ambiente_externo",
+   "outro"
+  ],
+  "fonte": "instagram",
+  "papel": "referencia_instagram",
+  "score": 3.5999999999999996,
+  "motivo": "capacidade do modelo esgotada por referências de maior prioridade",
+  "destino": "descartada",
+  "permite_ia": null,
+  "obrigatoria": false,
+  "provider_idx": null
+ }
+]

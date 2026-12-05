@@ -1,0 +1,50 @@
+[
+ {
+  "provider_idx": 2,
+  "destino": "modelo",
+  "cats": [
+   "prato",
+   "bebida",
+   "ambiente_externo"
+  ],
+  "score": 6.800000000000001,
+  "url_inferida": "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/ig/quiosquedumare/5.jpg",
+  "candidatas": 1
+ },
+ {
+  "provider_idx": null,
+  "destino": "descartada",
+  "cats": [
+   "produto",
+   "prato",
+   "ambiente_externo"
+  ],
+  "score": 6.6,
+  "url_inferida": "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/ig/quiosquedumare/8.jpg",
+  "candidatas": 1
+ },
+ {
+  "provider_idx": null,
+  "destino": "descartada",
+  "cats": [
+   "prato",
+   "produto"
+  ],
+  "score": 5.8,
+  "url_inferida": "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/ig/quiosquedumare/2.jpg",
+  "candidatas": 1
+ },
+ {
+  "provider_idx": null,
+  "destino": "descartada",
+  "cats": [
+   "serviço",
+   "pessoa",
+   "ambiente_externo",
+   "outro"
+  ],
+  "score": 3.5999999999999996,
+  "url_inferida": "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/ig/quiosquedumare/1.jpg",
+  "candidatas": 1
+ }
+]

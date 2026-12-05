@@ -1,0 +1,44 @@
+MARCA: Quiosque Dumare — Restaurante de frutos do mar
+NEGÓCIO (verificado — fatos; CONTEXTO para suas decisões, não conteúdo automático da arte): endereço: Posto 3 - Av. Atlântica - Copacabana, Rio de Janeiro - RJ, 22021-001, Brasil
+CONTEXTO INFERIDO (hipótese de IA — NÃO afirme como fato): nicho=Restaurante de frutos do mar + bar de praia; subnicho: gastro‑beach bar com música ao vivo em áreas  público=Turistas e moradores de 25‑45 anos, classe média‑alta, que buscam experiência gastronômica praiana, boa música ao vivo e ambiente descontraído. posicionamento atual=Marca se apresenta como um refúgio praiano, enfatizando música ao vivo, vista e cardume, porém com mensagens quase idênticas em cada post. Quiosque Dumare é um ponto de frutos do mar e bar na orla de Copacabana, com presença digital forte (25k seguidores) mas comunicação repetitiva.
+POSICIONAMENTO: Quiosque Dumare como um destino gourmet de frutos do mar, unindo uma experiência gastronômica com ambiente descontraído e música ao vivo.
+PERSONALIDADE DA MARCA (interprete o conjunto): acolhedora, descontraída, sofisticada, vibrante
+TOM DE VOZ: fazer: contar histórias sobre os pratos, promover interações amigáveis; emojis: moderado; estilo: conversacional e convidativo; evitar: jargão técnico excessivo, tom excessivamente promocional; formalidade: equilibrado; vocabulario: fresh, delicioso, vibrante, cultural, experiência, baía, frescor; personalidade: descontraída e acolhedora, mas com intensidade na oferta.
+IDENTIDADE VISUAL APROVADA (contexto — você decide COMO usar, nunca substitui):
+Tipografia: Cormorant Garamond para títulos e destaques, e Manrope para textos complementares.
+Aparência aprovada: A tipografia parece refinada, com um contraste suave que comunica sofisticação.
+Personalidade tipográfica: sensível e elegante.
+Cormorant Garamond traz um ar clássico e refinado para os títulos, enquanto Manrope oferece leveza ao texto.
+Trabalhe escala, pesos, estilos e hierarquia conforme a composição, utilizando somente essas famílias e variantes válidas — não substitua por outras fontes.
+Paleta:
+#00AC88 — turquesa vibrante, dominante.
+#00737E — azul-petróleo fechado, apoio.
+#EFB970 — dourado solar suave, destaque.
+#172D43 — azul profundo, fundo escuro.
+#ECF3F9 — branco frio levemente azulado, fundo claro.
+#1D2227 — grafite escuro levemente azulado, tipográfica.
+#A8D6C8 — verde-água, auxiliar.
+#96A0A9 — cinza claro levemente azulado, auxiliar.
+Caráter cromático aprovado: expressiva e refrescante.
+A paleta é repertório — não é necessário utilizar todas as cores.
+DIREÇÃO ARTÍSTICA APROVADA DO BRAND KIT: ctas: intensidade média — comunicativas, mas sem exagero.; fazer: explorar ambientes vibrantes e naturais, capturar a alegria e a energia do espaço, usar planos abertos e closes de pratos nutritivos, criar composições que conte a história da marca através de cada elemento visual.; evitar: fotos excessivamente editadas, uso de elementos estereotipados ou clichês de restaurante, composições que não respeitam o espaço negativo, tipografia pesada ou carregada que comprometa a leitura.; densidade: leve; fotografia: Princípios de naturalidade e realismo, priorizando texturas autênticas dos pratos, além de capturar a atmosfera descontraída e vibrante do ambiente.
+PÚBLICO: Turistas e moradores de 25‑45 anos, classe média‑alta, que buscam experiência gastronômica praiana, boa música ao vivo e ambiente descontraído.
+PEDIDO DA PUBLICAÇÃO: conteúdo de marca — Post anunciando que tambem temos prato executivo de picanha
+REFERÊNCIAS QUE ACOMPANHAM O PEDIDO (chegam como imagens ao gerador):
+REF1: referência enviada pelo usuário — finalidade: decidir — transformação criativa AUTORIZADA — profissionalize: iluminação, enquadramento, ambientação publicitária, cena humanizada; preserve identidade e características essenciais do assunto. Se houver versão adaptada (primeira URL), prefira-a
+IG1: foto real do estabelecimento [prato, bebida, ambiente_externo] — referência de ambiente, produtos e identidade (inspire-se, não copie; NUNCA substitui referência manual)
+IG2: foto real do estabelecimento [produto, prato, ambiente_externo] — referência de ambiente, produtos e identidade (inspire-se, não copie; NUNCA substitui referência manual)
+IG3: foto real do estabelecimento [prato, produto] — referência de ambiente, produtos e identidade (inspire-se, não copie; NUNCA substitui referência manual)
+IG4: foto real do estabelecimento [serviço, pessoa, ambiente_externo, outro] — referência de ambiente, produtos e identidade (inspire-se, não copie; NUNCA substitui referência manual)
+TYPO-SPEC: espécime da identidade tipográfica aprovada — aparência das letras (contraste, peso, proporções). NÃO copie textos nem layout do espécime.
+REF1 — assunto principal observado: O prato apresenta um bife grelhado posicionado à esquerda, acompanhado de arroz branco, batatas fritas, uma salada de tomate e cebola, e uma mistura de feijão com farofa à direita. O fundo da imagem é de uma toalha de mesa escura, criando um contraste com a comida. O espaço livre para tipografia está disponível na parte superior ou inferior da imagem, sem obstruir os itens alimentares.
+DESIGN1: guia artístico de design — emule o nível de acabamento, nunca copie sujeitos/textos/layouts
+DESIGN2: guia artístico de design — emule o nível de acabamento, nunca copie sujeitos/textos/layouts
+JÁ FEITO RECENTEMENTE (não repita tema/ângulo/título):
+MEMÓRIA CRIATIVA — artes RECENTES deste estabelecimento (NÃO repita composição, cenário, produto, linguagem ou tratamento tipográfico sem justificativa; explore outro pilar de conteúdo):
+conceitos: Endereço do Mar; A Chegada; Linha d'água; Dois Metros; A Cadeira Marcada; O tempo que não passa; lab: 'Maré de Sabor' — a ideia de que o melhor dos frutos do mar chega como a maré: n; lab: A experiência Dumare é o encontro de sabor, pôr do sol e música na beira da prai
+linguagens: Editorial premium com fotografia cinematográfica de fim de t, editorial premium com tipografia protagonista sobre fotograf, editorial premium com fotografia autoral; divisão assimétric, cinematográfico com acabamento editorial premium, editorial premium + fotográfico autoral com perspectiva de p, editorial premium + cinematográfico
+tipografias: Headline em Cormorant Garamond 500, escala display ~86px, 'p | Headline em Cormorant Garamond 500, escala display grande, q | Título: Cormorant Garamond 500, escala display grande, com ' | Headline em Cormorant Garamond 500, escala display, duas lin | Headline em Cormorant Garamond 500 escala display (~70px), c
+títulos usados: "O mar serve a mesa"
+Textos na arte: permitidos — só o que a peça merece.
+FORMATO DA PEÇA: 1080×1350 px, proporção 4:5 vertical

@@ -1,0 +1,19 @@
+{
+ "modo": "premium",
+ "engine": "ucf",
+ "modelo": "openai/gpt-image-2.6-sunburst",
+ "ucf_modelo": "anthropic/claude-opus-4.8",
+ "custo_usd": 0.1094,
+ "tempos_ms": {
+  "imagem": 44152,
+  "planner": 24258
+ },
+ "tentativas": 1,
+ "nota": null,
+ "avaliacao": "desativada",
+ "issues": [],
+ "phash": "00000001004b003900f9fff9ffb8dff9f19ee0bf83ff83ffc7fee780e00f383f",
+ "ucf_v": 1,
+ "memoria_usada": true,
+ "requestRef": "e3d4e88d-e07b-42ca-9ff3-c6306732dc2f"
+}

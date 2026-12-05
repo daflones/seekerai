@@ -1,0 +1,25 @@
+{
+  "objetivo_comunicativo": "Valorizar o prato de tiras de frango empanado da imagem como uma opção saborosa e descontraída do cardápio do Dumare, posicionando-o como comida de boteco de praia feita com capricho — sem vendê-lo como protagonista gourmet do mar, mas como o petisco perfeito para acompanhar a música e a vista.",
+  "conceito_criativo": "Petisco de Beira-Mar — a celebração do prato que pede para ser compartilhado na mesa, aquele que acompanha a conversa, a cerveja gelada e o som ao vivo. Em vez do registro editorial-contemplativo recorrente da marca, aqui a energia é mais quente, próxima e apetitosa: a mão que alcança, o vapor, a textura crocante em primeiro plano.",
+  "sensacao_desejada": "Fome imediata e vontade de estar ali — vontade de pedir, dividir, relaxar com os pés na areia. Calor, apetite, descontração.",
+  "direcao_artistica": "A fotografia REF1 ocupa dominância da composição, preservada exatamente como está — tiras de frango empanado crocante sobre a tábua de madeira, com o espaço negativo ao fundo trabalhado para a tipografia. Composição vertical 4:5 com a comida ancorada na porção inferior/central, deixando o terço superior respirar sobre a área mais clara/desfocada do fundo. Tratamento gráfico leve e refinado: título em Cormorant Garamond 500 escala display, posicionado no espaço livre, com uma palavra em itálico dourado (#EFB970) para criar o contraste de ênfase elegante que a identidade pede. Linha de apoio curta em Manrope regular, peso leve, em tom claro (#ECF3F9). Um fino filete ou pequeno elemento gráfico de acento em turquesa (#00AC88) apenas para pontuar — nada carregado. Acabamento editorial premium, densidade leve, espaço negativo respeitado conforme o brand kit. Evitar sobre-edição: manter a textura autêntica e apetitosa do frango.",
+  "direcao_visual": "Fotografia (REF1 preservada, uso exato) com tratamento tipográfico editorial premium — grafismo mínimo de acento.",
+  "textos_da_arte": [
+    "Para dividir. Ou não.",
+    "Iscas crocantes, do jeito que a praia pede"
+  ],
+  "orientacao_das_referencias": "REF1 é a foto do prato — usar exatamente como está, sem recriar, sem alterar comida, tábua ou fundo; apenas enquadrar em 4:5 e compor a tipografia sobre o espaço livre. DESIGN1 e DESIGN2 orientam o nível de acabamento editorial e o refinamento tipográfico — não copiar seus sujeitos, textos ou layouts. TYPO-SPEC define a aparência das letras Cormorant Garamond e Manrope.",
+  "legenda": "Tem prato que não precisa de cerimônia — só de companhia boa e um bom motivo pra ficar. Nossas iscas crocantes chegam fumegando na tábua, do jeito que combina com o som ao vivo e a brisa do Posto 3. Pede uma, pede duas, divide (ou não). 🌊\n\nDumare — Posto 3, Av. Atlântica, Copacabana. Vem pro nosso cantinho na orla.",
+  "hashtags": [
+    "#QuiosqueDumare",
+    "#Copacabana",
+    "#PraiaCariocа",
+    "#BeachBarRio",
+    "#PetiscosDePraia",
+    "#RioDeJaneiro",
+    "#OrlaDeCopacabana",
+    "#ComidaDePraia",
+    "#MusicaAoVivo",
+    "#Posto3"
+  ]
+}

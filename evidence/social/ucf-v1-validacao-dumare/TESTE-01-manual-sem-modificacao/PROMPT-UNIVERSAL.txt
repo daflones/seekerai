@@ -1,0 +1,49 @@
+Crie uma arte profissional de social media para Quiosque Dumare, endereço: Posto 3 - Av. Atlântica - Copacabana, Rio de Janeiro - RJ, 22021-001, Brasil, com personalidade acolhedora, descontraída, sofisticada, vibrante.
+
+Desenvolva uma publicação no formato 1080×1350 px, proporção 4:5 vertical, com acabamento de agência profissional, integrando direção artística e composição gráfica intencional, com tratamento tipográfico coerente com a identidade da marca.
+
+A composição deve transmitir Valorizar o prato de tiras de frango empanado da imagem como uma opção saborosa e descontraída do cardápio do Dumare, posicionando-o como comida de boteco de praia feita com capricho — sem vendê-lo como protagonista gourmet do mar, mas como o petisco perfeito para acompanhar a música e a vista., explorando Petisco de Beira-Mar — a celebração do prato que pede para ser compartilhado na mesa, aquele que acompanha a conversa, a cerveja gelada e o som ao vivo. Em vez do registro editorial-contemplativo recorrente da marca, aqui a energia é mais quente, próxima e apetitosa: a mão que alcança, o vapor, a textura crocante em primeiro plano., despertando Fome imediata e vontade de estar ali — vontade de pedir, dividir, relaxar com os pés na areia. Calor, apetite, descontração..
+
+Utilize a identidade visual do Brand Kit aprovado:
+
+Tipografia: Cormorant Garamond para títulos e destaques, e Manrope para textos complementares.
+Aparência aprovada: A tipografia parece refinada, com um contraste suave que comunica sofisticação.
+Personalidade tipográfica: sensível e elegante.
+Cormorant Garamond traz um ar clássico e refinado para os títulos, enquanto Manrope oferece leveza ao texto.
+Trabalhe escala, pesos, estilos e hierarquia conforme a composição, utilizando somente essas famílias e variantes válidas — não substitua por outras fontes.
+
+Paleta:
+#00AC88 — turquesa vibrante, dominante.
+#00737E — azul-petróleo fechado, apoio.
+#EFB970 — dourado solar suave, destaque.
+#172D43 — azul profundo, fundo escuro.
+#ECF3F9 — branco frio levemente azulado, fundo claro.
+#1D2227 — grafite escuro levemente azulado, tipográfica.
+#A8D6C8 — verde-água, auxiliar.
+#96A0A9 — cinza claro levemente azulado, auxiliar.
+Caráter cromático aprovado: expressiva e refrescante.
+A paleta é repertório — não é necessário utilizar todas as cores.
+
+Integre naturalmente essas cores à direção visual, ao ambiente, aos materiais, à fotografia, à tipografia e aos elementos gráficos, conforme apropriado ao conceito. Preserve as características reais dos produtos, pessoas e ambientes que precisam permanecer fiéis às referências.
+
+A fotografia REF1 ocupa dominância da composição, preservada exatamente como está — tiras de frango empanado crocante sobre a tábua de madeira, com o espaço negativo ao fundo trabalhado para a tipografia. Composição vertical 4:5 com a comida ancorada na porção inferior/central, deixando o terço superior respirar sobre a área mais clara/desfocada do fundo. Tratamento gráfico leve e refinado: título em Cormorant Garamond 500 escala display, posicionado no espaço livre, com uma palavra em itálico dourado (#EFB970) para criar o contraste de ênfase elegante que a identidade pede. Linha de apoio curta em Manrope regular, peso leve, em tom claro (#ECF3F9). Um fino filete ou pequeno elemento gráfico de acento em turquesa (#00AC88) apenas para pontuar — nada carregado. Acabamento editorial premium, densidade leve, espaço negativo respeitado conforme o brand kit. Evitar sobre-edição: manter a textura autêntica e apetitosa do frango. Linguagem: Fotografia (REF1 preservada, uso exato) com tratamento tipográfico editorial premium — grafismo mínimo de acento.
+
+Textos da publicação (exatos):
+"Para dividir. Ou não."
+"Iscas crocantes, do jeito que a praia pede"
+
+Trabalhe a hierarquia visual com contraste de escala, pesos, estilos, cores e organização espacial, conforme a necessidade da publicação.
+
+Permita elementos gráficos, gradientes, texturas, recortes, sobreposições, formas e detalhes de acabamento quando contribuírem para a identidade e o conceito da peça.
+
+Evite aplicar estética de interfaces digitais à composição gráfica. Não transforme automaticamente assinaturas de marca, informações complementares ou chamadas em botões, cápsulas, badges ou componentes de aplicativo. Prefira soluções tipográficas e gráficas integradas à composição. Utilize esses recursos somente quando forem artisticamente intencionais e coerentes com o objetivo da publicação.
+
+A direção de arte deverá ser coerente com a personalidade da marca, com composição profissional, naturalidade e excelente acabamento, sem aparência de template genérico.
+
+REF1 é a foto do prato — usar exatamente como está, sem recriar, sem alterar comida, tábua ou fundo; apenas enquadrar em 4:5 e compor a tipografia sobre o espaço livre. DESIGN1 e DESIGN2 orientam o nível de acabamento editorial e o refinamento tipográfico — não copiar seus sujeitos, textos ou layouts. TYPO-SPEC define a aparência das letras Cormorant Garamond e Manrope. Preserve a fidelidade dos assuntos reais e respeite as permissões indicadas para cada imagem.
+
+Tenha liberdade para definir composição, iluminação, enquadramento, hierarquia tipográfica, distribuição e integração dos elementos.
+
+Baseie-se apenas em informações verificadas — não afirme endereço, produtos, preços, serviços, eventos, garantias ou resultados não confirmados.
+
+Entregue a arte finalizada, com excelente qualidade visual e acabamento profissional.
