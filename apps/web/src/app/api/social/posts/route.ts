@@ -58,6 +58,9 @@ const patchSchema = z.object({
   // Avaliação humana da arte (calibra revisão automática) — vai em meta.avaliacao.
   avaliacao: z.enum(["aprovado", "rejeitado", "excelente"]).optional(),
   avaliacao_motivos: z.array(z.string().max(80)).max(10).optional(),
+  // Comentário livre do cliente ("Não gostei — o que melhorar?") —
+  // alimenta a memória criativa junto com os motivos selecionados.
+  avaliacao_comentario: z.string().max(400).optional(),
 });
 
 export async function GET(request: NextRequest) {
@@ -237,6 +240,9 @@ export async function PATCH(request: NextRequest) {
       avaliacao_humana: {
         nota: parsed.data.avaliacao,
         motivos: parsed.data.avaliacao_motivos ?? [],
+        ...(parsed.data.avaliacao_comentario?.trim()
+          ? { comentario: parsed.data.avaliacao_comentario.trim().slice(0, 400) }
+          : {}),
         em: new Date().toISOString(),
       },
     };

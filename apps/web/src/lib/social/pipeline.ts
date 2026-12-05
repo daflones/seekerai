@@ -1217,6 +1217,8 @@ async function creativeMemory(admin: Admin, workspaceId: string): Promise<Creati
       const nota = s(ah.nota, 20).toLowerCase();
       const motivos = Array.isArray(ah.motivos)
         ? (ah.motivos as unknown[]).map((x) => s(x, 60)).filter(Boolean) : [];
+      // Comentário livre do cliente também vira sinal para a memória.
+      if (s(ah.comentario, 200)) motivos.push(`"${s(ah.comentario, 160)}"`);
       if (nota === "rejeitado" || motivos.length) {
         feedback.push(`${nota || "avaliada"}${motivos.length ? `: ${motivos.join(", ")}` : ""}`);
       } else if (nota === "excelente" || nota === "aprovado") {

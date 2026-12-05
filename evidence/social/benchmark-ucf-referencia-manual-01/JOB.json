@@ -1,0 +1,65 @@
+{
+  "id": "90711337-d830-4ed3-8d1a-d760cca3d74c",
+  "user_id": "a3becd5a-4477-4f95-af4d-17a4cf32698a",
+  "workspace_id": "ebcf5760-7da3-42c2-94b4-e753ab82873a",
+  "tipo": "posts",
+  "status": "done",
+  "input": {
+    "modo": "premium",
+    "refs": [
+      {
+        "url": "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/studio-refs/a3becd5a-4477-4f95-af4d-17a4cf32698a/b8e9a7aa-6347-428b-8733-5a356c2a966a.png",
+        "permiteIA": false,
+        "finalidade": "decidir",
+        "obrigatoria": false
+      }
+    ],
+    "count": 1,
+    "prompt": "Crie uma publicação profissional valorizando o prato da imagem enviada.",
+    "formato": "portrait",
+    "ig_refs": false,
+    "refCount": 1,
+    "usar_logo": "kit",
+    "requestRef": "fc061977-69fd-4d4f-978f-7ebf4cd97a86",
+    "humanizacao": "auto",
+    "incluir_textos": true
+  },
+  "result": {
+    "postIds": [
+      "07f7b6f2-7a93-4012-a175-c35f800d6415"
+    ]
+  },
+  "progresso": 100,
+  "etapa": "Concluída",
+  "eventos": [
+    {
+      "p": 6,
+      "at": "2026-12-05T19:47:57Z",
+      "etapa": "Reunindo referências"
+    },
+    {
+      "p": 8,
+      "at": "2026-12-05T19:47:58Z",
+      "etapa": "Definindo a estratégia"
+    },
+    {
+      "p": 22,
+      "at": "2026-12-05T19:47:58Z",
+      "etapa": "Direção de arte"
+    },
+    {
+      "p": 92,
+      "at": "2026-12-05T19:49:17Z",
+      "etapa": "Post 1: salvando"
+    },
+    {
+      "p": 98,
+      "at": "2026-12-05T19:49:17Z",
+      "etapa": "Finalizando"
+    }
+  ],
+  "erro": null,
+  "modelo": "openai/gpt-4o-mini, anthropic/claude-opus-4.8",
+  "created_at": "2026-12-05T19:47:56.821813+00:00",
+  "updated_at": "2026-12-05T19:49:18.155517+00:00"
+}

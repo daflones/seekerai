@@ -69,6 +69,7 @@ export async function GET(request: NextRequest) {
     }
     return NextResponse.json({
       workspace: ws,
+      is_admin: session.profile?.role === "admin",
       diagnostic: diag.data ?? null,
       kits: kit.data ?? [],
       assets: assets.data ?? [],

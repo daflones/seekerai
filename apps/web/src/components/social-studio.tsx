@@ -63,7 +63,7 @@ interface IgData {
 interface Detail {
   workspace: WsRow; diagnostic: DiagRow | null; kits: KitRow[];
   assets: AssetRow[]; posts: PostRow[]; planItems: PlanItemRow[];
-  ig: IgData | null; ig_stale?: boolean;
+  ig: IgData | null; ig_stale?: boolean; is_admin?: boolean;
 }
 
 type Section = "overview" | "analise" | "identidade" | "posts" | "criar" | "planejamento" | "biblioteca" | "historico";
@@ -175,6 +175,7 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
   const [zoomUrl, setZoomUrl] = useState<string | null>(null);
   const [layerizing, setLayerizing] = useState(false);
   const [rateSel, setRateSel] = useState<string[]>([]);
+  const [rateComment, setRateComment] = useState("");
   const [copied, setCopied] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const [assetPerm, setAssetPerm] = useState<AssetRow["finalidade"]>("decidir");
@@ -483,10 +484,14 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
     return r;
   }
 
-  async function ratePost(id: string, nota: string) {
-    const r = await patchPost(id, { avaliacao: nota, avaliacao_motivos: rateSel });
+  async function ratePost(id: string, nota: string, comentario?: string) {
+    const r = await patchPost(id, { avaliacao: nota, avaliacao_motivos: rateSel,
+      ...(comentario?.trim() ? { avaliacao_comentario: comentario.trim().slice(0, 400) } : {}) });
     if (r.ok) setViewPost((p) => p && p.id === id
-      ? { ...p, meta: { ...(p.meta ?? {}), avaliacao_humana: { nota, motivos: rateSel } } } : p);
+      ? { ...p, meta: { ...(p.meta ?? {}), avaliacao_humana: {
+          nota, motivos: rateSel,
+          ...(comentario?.trim() ? { comentario: comentario.trim().slice(0, 400) } : {}),
+        } } } : p);
   }
 
   // "Tornar editável" — Ideogram Layerize separa os textos da arte
@@ -1702,8 +1707,9 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
                             <Field label={t.hashLbl} v={p.hashtags} />
                           </dl>
                           {/* Referências efetivamente enviadas ao modelo
-                              (manifesto do job) — rastreabilidade visual. */}
-                          {Array.isArray(p.meta?.refs_enviadas) && (p.meta.refs_enviadas as { url?: string; papel?: string }[]).length > 0 && (
+                              (manifesto do job) — rastreabilidade visual.
+                              Diagnóstico interno: só no ambiente admin. */}
+                          {d?.is_admin === true && Array.isArray(p.meta?.refs_enviadas) && (p.meta.refs_enviadas as { url?: string; papel?: string }[]).length > 0 && (
                             <div className="so-refsstrip">
                               <em>{t.refsUsed ?? "Refs usadas"}</em>
                               {(p.meta.refs_enviadas as { url?: string; papel?: string }[]).map((r, i) => (
@@ -2365,22 +2371,28 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
         const custo = typeof meta.custo_usd === "number" ? meta.custo_usd : null;
         const nota = typeof meta.nota === "number" ? meta.nota
           : typeof meta.quality === "number" ? meta.quality : null;
-        const avaliacao = meta.avaliacao_humana as { nota?: string; motivos?: string[] } | undefined;
+        const avaliacao = meta.avaliacao_humana as { nota?: string; motivos?: string[]; comentario?: string } | undefined;
         const editable = Boolean(meta.spec_editavel);
         const canLayerize = engine === "gen" && !editable;
         const motivos = (t.artMotivos ?? []) as string[];
+        // Indicadores internos (motor, modelo, pipeline, custo, nota
+        // automática) e as tags de diagnóstico ficam restritos ao
+        // administrador — o cliente vê produto final, não laboratório.
+        const isAdmin = d?.is_admin === true;
         return (
-          <div className="so-modal" onClick={() => { setViewPost(null); setRateSel([]); }}>
+          <div className="so-modal" onClick={() => { setViewPost(null); setRateSel([]); setRateComment(""); }}>
             <div className="so-modal-box" onClick={(e) => e.stopPropagation()}>
-              <button className="pe-reset so-modal-x" onClick={() => { setViewPost(null); setRateSel([]); }}><X size={14} /></button>
+              <button className="pe-reset so-modal-x" onClick={() => { setViewPost(null); setRateSel([]); setRateComment(""); }}><X size={14} /></button>
               {/* badges do motor: modelo real, modo, nota da revisão, custo */}
-              <div className="so-vbadges">
-                <span className="so-vbadge"><Sparkles size={11} /> {engine}</span>
-                {modo && <span className="so-vbadge">{modo}</span>}
-                {modelo && <span className="so-vbadge" title={`${t.artModel}: ${modelo}`}>{modelo.split("/")[1] ?? modelo}</span>}
-                {nota != null && <span className="so-vbadge"><Star size={11} /> {t.artScore} {nota.toFixed(1)}</span>}
-                {custo != null && <span className="so-vbadge">{t.artCost} US$ {custo.toFixed(3)}</span>}
-              </div>
+              {isAdmin && (
+                <div className="so-vbadges">
+                  <span className="so-vbadge"><Sparkles size={11} /> {engine}</span>
+                  {modo && <span className="so-vbadge">{modo}</span>}
+                  {modelo && <span className="so-vbadge" title={`${t.artModel}: ${modelo}`}>{modelo.split("/")[1] ?? modelo}</span>}
+                  {nota != null && <span className="so-vbadge"><Star size={11} /> {t.artScore} {nota.toFixed(1)}</span>}
+                  {custo != null && <span className="so-vbadge">{t.artCost} US$ {custo.toFixed(3)}</span>}
+                </div>
+              )}
               {viewPost.images.map((u) => (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img key={u} src={u} alt="" className="so-modal-img"
@@ -2426,24 +2438,57 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
                 )}
                 {editable && <span className="dash-hint"><Layers size={12} /> {t.artEditableHave}</span>}
               </div>
-              {/* avaliação humana — calibra a revisão automática */}
+              {/* avaliação humana — calibra a memória criativa.
+                  Cliente: Gostei / Não gostei (+ comentário opcional).
+                  Admin: notas detalhadas + tags de diagnóstico. */}
               <div className="so-vrate">
                 <span className="dash-hint">{t.artRate}:</span>
-                {(["excelente", "aprovado", "rejeitado"] as const).map((n) => (
-                  <button key={n} type="button"
-                    className={`button button-small ${avaliacao?.nota === n ? "button-primary" : "button-glass"}`}
-                    onClick={() => void ratePost(viewPost.id, n)}>
-                    {n === "excelente" ? <Star size={12} /> : n === "aprovado" ? <ThumbsUp size={12} /> : <ThumbsDown size={12} />}
-                    {t.artRateOpts?.[n] ?? n}
-                  </button>
-                ))}
-                {motivos.map((m) => (
-                  <button key={m} type="button"
-                    className={`button button-small ${rateSel.includes(m) ? "button-primary" : "button-glass"}`}
-                    onClick={() => setRateSel((s) => s.includes(m) ? s.filter((x) => x !== m) : [...s, m])}>
-                    {m}
-                  </button>
-                ))}
+                {isAdmin ? (
+                  <>
+                    {(["excelente", "aprovado", "rejeitado"] as const).map((n) => (
+                      <button key={n} type="button"
+                        className={`button button-small ${avaliacao?.nota === n ? "button-primary" : "button-glass"}`}
+                        onClick={() => void ratePost(viewPost.id, n)}>
+                        {n === "excelente" ? <Star size={12} /> : n === "aprovado" ? <ThumbsUp size={12} /> : <ThumbsDown size={12} />}
+                        {t.artRateOpts?.[n] ?? n}
+                      </button>
+                    ))}
+                    {motivos.map((m) => (
+                      <button key={m} type="button"
+                        className={`button button-small ${rateSel.includes(m) ? "button-primary" : "button-glass"}`}
+                        onClick={() => setRateSel((s) => s.includes(m) ? s.filter((x) => x !== m) : [...s, m])}>
+                        {m}
+                      </button>
+                    ))}
+                  </>
+                ) : (
+                  <>
+                    <button type="button"
+                      className={`button button-small ${avaliacao?.nota === "aprovado" || avaliacao?.nota === "excelente" ? "button-primary" : "button-glass"}`}
+                      onClick={() => void ratePost(viewPost.id, "aprovado")}>
+                      <ThumbsUp size={12} /> {t.artLike}
+                    </button>
+                    <button type="button"
+                      className={`button button-small ${avaliacao?.nota === "rejeitado" ? "button-primary" : "button-glass"}`}
+                      onClick={() => void ratePost(viewPost.id, "rejeitado")}>
+                      <ThumbsDown size={12} /> {t.artDislike}
+                    </button>
+                    {avaliacao?.nota === "rejeitado" && !avaliacao?.comentario && (
+                      <span className="so-vrate-comment">
+                        <input value={rateComment} maxLength={400} placeholder={t.artDislikePh}
+                          onChange={(e) => setRateComment(e.target.value)} />
+                        <button type="button" className="button button-glass button-small"
+                          disabled={!rateComment.trim()}
+                          onClick={() => void ratePost(viewPost.id, "rejeitado", rateComment)}>
+                          {t.artDislikeSend}
+                        </button>
+                      </span>
+                    )}
+                    {avaliacao?.nota === "rejeitado" && avaliacao?.comentario && (
+                      <em className="so-muted">“{avaliacao.comentario}”</em>
+                    )}
+                  </>
+                )}
               </div>
               {viewPost.caption && (
                 <div className="ps-caption">

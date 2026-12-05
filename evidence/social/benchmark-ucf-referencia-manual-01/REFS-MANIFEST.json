@@ -1,0 +1,42 @@
+[
+  {
+    "idx": 1,
+    "fonte": "manual",
+    "papel": "assunto",
+    "motivo": "modificação não autorizada — entra ao modelo com instrução de preservação (sem camada composite no UCF)",
+    "destino": "modelo",
+    "permite_ia": false,
+    "obrigatoria": false,
+    "provider_idx": 0
+  },
+  {
+    "idx": 0,
+    "fonte": "especime_tipografico",
+    "papel": "especime_tipografico",
+    "motivo": "amostra da identidade tipográfica aprovada",
+    "destino": "modelo",
+    "permite_ia": null,
+    "obrigatoria": false,
+    "provider_idx": 1
+  },
+  {
+    "idx": 1,
+    "fonte": "design_lib",
+    "papel": "referencia_design_principal",
+    "motivo": "biblioteca de design: nicho \"restaurante de frutos do mar + bar de praia; subnicho: gastro‑beach bar com músi\", tipo de conteúdo, personalidade, usada recentement",
+    "destino": "modelo",
+    "permite_ia": null,
+    "obrigatoria": false,
+    "provider_idx": 2
+  },
+  {
+    "idx": 2,
+    "fonte": "design_lib",
+    "papel": "referencia_design_complementar",
+    "motivo": "biblioteca de design: nicho \"restaurante de frutos do mar + bar de praia; subnicho: gastro‑beach bar com músi\", tipo de conteúdo, personalidade, usada recentement",
+    "destino": "modelo",
+    "permite_ia": null,
+    "obrigatoria": false,
+    "provider_idx": 3
+  }
+]

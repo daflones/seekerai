@@ -1,0 +1,34 @@
+{
+  "nome": "Quiosque Dumare",
+  "preferencias": {
+    "settings": {
+      "social_engine": "ucf",
+      "social_reflib": "1",
+      "social_prompt_v": "v4",
+      "social_ucf_eval": "0",
+      "social_diag_logs": "1",
+      "social_eval_mode": "nunca",
+      "social_modelo_ad": "anthropic/claude-opus-4.8",
+      "social_ucf_profs": "0",
+      "social_modo_teste": "0",
+      "social_reflib_max": "2",
+      "social_design_refs": "1",
+      "social_img_premium": "openai/gpt-image-2.6-sunburst,google/gemini-3-pro-image",
+      "social_intent_eval": "0",
+      "social_max_refines": "0",
+      "social_modelo_copy": "anthropic/claude-sonnet-4.6",
+      "social_refine_mode": "auto",
+      "social_intent_profs": "0",
+      "social_max_attempts": "1",
+      "social_modelo_edicao": "openai/gpt-image-2.6-sunburst",
+      "social_modelo_review": "google/gemini-3.1-pro-preview",
+      "social_ucf_typo_spec": "0",
+      "social_quality_target": "9",
+      "social_typo_specimens": "1",
+      "social_eval_pos_refino": "sim",
+      "social_intent_typo_spec": "0"
+    },
+    "usar_logo": false,
+    "modo_qualidade": "premium"
+  }
+}

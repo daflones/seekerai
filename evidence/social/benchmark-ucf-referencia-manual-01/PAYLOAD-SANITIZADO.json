@@ -1,0 +1,42 @@
+{
+  "_nota": "RECONSTRUÇÃO do corpo da requisição — o HTTP body literal não é persistido. Campos derivados de prompt_enviado + refs_enviadas + params do meta.",
+  "endpoint": "POST https://openrouter.ai/api/v1/images",
+  "body": {
+    "prompt_chars": 6240,
+    "aspect_ratio": "4:5",
+    "quality": "high",
+    "output_format": "png",
+    "input_references": [
+      {
+        "type": "image_url",
+        "image_url": {
+          "url": "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/studio-refs/a3becd5a-4477-4f95-af4d-17a4cf32698a/b8e9a7aa-6347-428b-8733-5a356c2a966a.png"
+        }
+      },
+      {
+        "type": "image_url",
+        "image_url": {
+          "url": "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/social/a3becd5a-4477-4f95-af4d-17a4cf32698a/typo-spec/ebcf5760-7da3-42c2-94b4-e753ab82873a-Cormorant_Garamond-500.png"
+        }
+      },
+      {
+        "type": "image_url",
+        "image_url": {
+          "url": "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/design-lib/Imagem%20do%20ChatGPT%201%20de%20dez.%20de%202026,%2019_56_35-3.png"
+        }
+      },
+      {
+        "type": "image_url",
+        "image_url": {
+          "url": "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/design-lib/mar-a-mesa-ao-por-do-sol-1-.png"
+        }
+      }
+    ]
+  },
+  "modelo": "openai/gpt-image-2.6-sunburst",
+  "custo_usd": 0.0979,
+  "tempos_ms": {
+    "imagem": 38904,
+    "planner": 24444
+  }
+}

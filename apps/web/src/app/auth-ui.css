@@ -1763,6 +1763,8 @@ a.lead-action { text-decoration: none; }
 }
 .so-vactions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 4px 0 12px; }
 .so-vrate { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 12px; }
+.so-vrate-comment { display: flex; gap: 6px; align-items: center; flex: 1; min-width: 220px; }
+.so-vrate-comment input { flex: 1; }
 .so-zoom { z-index: 95; cursor: zoom-out; }
 .so-zoom-img { max-width: 94vw; max-height: 94vh; border-radius: 12px; object-fit: contain; }
 .so-confirm { max-width: 380px; padding: 22px; }

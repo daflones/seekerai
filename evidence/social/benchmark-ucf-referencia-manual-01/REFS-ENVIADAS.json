@@ -1,0 +1,18 @@
+[
+  {
+    "url": "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/studio-refs/a3becd5a-4477-4f95-af4d-17a4cf32698a/b8e9a7aa-6347-428b-8733-5a356c2a966a.png",
+    "papel": "assunto"
+  },
+  {
+    "url": "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/social/a3becd5a-4477-4f95-af4d-17a4cf32698a/typo-spec/ebcf5760-7da3-42c2-94b4-e753ab82873a-Cormorant_Garamond-500.png",
+    "papel": "especime_tipografico"
+  },
+  {
+    "url": "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/design-lib/Imagem%20do%20ChatGPT%201%20de%20dez.%20de%202026,%2019_56_35-3.png",
+    "papel": "referencia_design_principal"
+  },
+  {
+    "url": "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/design-lib/mar-a-mesa-ao-por-do-sol-1-.png",
+    "papel": "referencia_design_complementar"
+  }
+]
