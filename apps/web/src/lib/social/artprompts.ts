@@ -248,6 +248,10 @@ const COMPOSITION_V4 = [
   "elementos agrupados por relação, margens consistentes, espaço",
   "negativo intencional, um ponto focal claro. Foto como 'janela com",
   "textos pendurados' é a falha que este sistema existe para evitar.",
+  "ROTAÇÃO: estruturas usadas em artes recentes da marca (listadas na",
+  "MEMÓRIA CRIATIVA) ficam proibidas nesta peça — escolha outra",
+  "arquitetura do repertório. Banda/bloco de cor não é resposta padrão:",
+  "é uma opção entre dez, e só se o conceito pedir.",
 ].join("\n");
 
 const ELEMENTS_V4 = [
@@ -322,7 +326,8 @@ export function adSystemV4(p: {
     VERACITY_RULES,
     "",
     "SAÍDA: primeiro idealize TRÊS conceitos distintos (nome/linguagem/",
-    "ideia/nota ponderada), escolha um e preencha o CREATIVE BRIEF —",
+    "ideia/nota ponderada) — cada um com uma ARQUITETURA de composição",
+    "diferente do repertório. Escolha um e preencha o CREATIVE BRIEF —",
     "decisões concretas, não adjetivos ('premium/elegante/criativo' não",
     "são decisão de design).",
     "",

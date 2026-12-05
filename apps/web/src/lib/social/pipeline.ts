@@ -1147,6 +1147,7 @@ async function creativeMemory(admin: Admin, workspaceId: string): Promise<Creati
   const temas: string[] = [];
   const linguagens = new Set<string>();
   const tipos = new Set<string>();
+  const estruturas = new Set<string>();
   const pilares = new Set<string>();
   const titulos: string[] = [];
   const phashes: string[] = [];
@@ -1159,6 +1160,9 @@ async function creativeMemory(admin: Admin, workspaceId: string): Promise<Creati
     if (tema) temas.push(tema);
     if (m.ad_linguagem) linguagens.add(s(m.ad_linguagem, 60));
     if (m.ad_tipografia) tipos.add(s(m.ad_tipografia, 60));
+    const cb = rec(m.creative_brief) ? m.creative_brief : {};
+    const estrutura = s(cb.composicao, 70) || s(cb.plano_grafico, 70);
+    if (estrutura) estruturas.add(estrutura.slice(0, 70));
     if (escolhido?.pilar) pilares.add(s(escolhido.pilar, 40));
     const copy = rec(p.copy) ? p.copy : {};
     if (copy.title) titulos.push(`"${s(copy.title, 70)}"`);
@@ -1195,6 +1199,7 @@ async function creativeMemory(admin: Admin, workspaceId: string): Promise<Creati
     temas.length ? `conceitos: ${[...new Set(temas)].slice(0, 8).join("; ")}` : "",
     linguagens.size ? `linguagens: ${[...linguagens].slice(0, 6).join(", ")}` : "",
     tipos.size ? `tipografias: ${[...tipos].slice(0, 5).join(" | ")}` : "",
+    estruturas.size ? `estruturas de layout recentes (escolha arquitetura DIFERENTE): ${[...estruturas].slice(0, 4).join(" | ")}` : "",
     titulos.length ? `títulos usados: ${titulos.slice(0, 8).join(", ")}` : "",
     pilares.size ? `pilares explorados: ${[...pilares].join(", ")}` : "",
     feedback.length
@@ -1639,6 +1644,14 @@ export async function runGenArt(params: {
     let bestComposed: string | null = null; // arte com logo p/ a avaliação final
     let bestScore = -1;
     let bestLayers: ArtLayer[] = [];
+    // Salvaguarda: melhor tentativa avaliada mesmo reprovada — entrega
+    // com nota em vez de falhar quando nenhuma atinge o alvo.
+    let salvUrl: string | null = null;
+    let salvComposed: string | null = null;
+    let salvScore = -1;
+    let salvLayers: ArtLayer[] = [];
+    let salvZona = logoZona;
+    let salvNotes: string[] = [];
     let strategy: "detail" | "redesign" | "concept" = "detail";
     let bestZona = logoZona;
     const candidateReview = (promptV === "v3" ? reviewPromptV3 : reviewPrompt)([reviewExtra, comTextos && slTexts].filter(Boolean).join("\n"));
@@ -1792,6 +1805,11 @@ export async function runGenArt(params: {
         }
       }
       versions.push({ slide: si + 1, attempt, image: reviewUrl, score: parsed?.total ?? null, critical: parsed?.critical ?? [], strategy: parsed?.strategy });
+      if (parsed && (parsed.total ?? 0) > salvScore) {
+        salvScore = parsed.total ?? 0; salvUrl = artUrl; salvComposed = reviewUrl;
+        salvLayers = layers; salvZona = logoZona;
+        salvNotes = [...parsed.critical, ...parsed.fixes];
+      }
       if (!parsed) { if (bestUrl) break; continue; }
       strategy = parsed.strategy ?? "detail";
       const reprovado = parsed.critical.length > 0;
@@ -1816,6 +1834,12 @@ export async function runGenArt(params: {
       if (!reprovado && strategy !== "concept" && parsed.total >= target) break;
     }
 
+    // Salvaguarda: nenhuma passou no alvo — entrega a melhor avaliada
+    // com a nota, em vez de abortar o job sem arte.
+    if (!bestUrl && salvUrl && salvComposed) {
+      bestUrl = salvUrl; bestComposed = salvComposed; bestLayers = salvLayers;
+      bestZona = salvZona; bestScore = salvScore; bestReviewNotes = salvNotes;
+    }
     if (!bestUrl || !bestComposed) throw withDiag(new Error("Nenhuma versão passou pela revisão da arte final. Revise as referências e a direção da peça."));
     artUrl = bestUrl;
     logoZona = bestZona;
