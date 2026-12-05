@@ -482,6 +482,7 @@ export async function POST(request: NextRequest) {
     modo: body.modo,
     copy: lab.copy, briefing: lab.briefing?.conceito ?? null,
     intent_resposta: lab.intent_resposta ?? null,
+    intent_modelo: lab.intent_modelo ?? null,
     resultados: lab.resultados,
   };
   const runs = (Array.isArray(await settingGet(admin, "social_lab_runs"))

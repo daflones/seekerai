@@ -2077,7 +2077,7 @@ export async function runArtLab(params: {
   /** pipeline = copy+AD (padrão) · direct = AD só intenção (Direct Creative)
    * benchmark = prompt natural do usuário direto ao modelo, sem reescrita. */
   modo?: "pipeline" | "direct" | "benchmark" | "intent";
-}): Promise<{ copy: Record<string, unknown>; briefing: AdBriefing | null; resultados: LabResult[]; intent_resposta?: string | null }> {
+}): Promise<{ copy: Record<string, unknown>; briefing: AdBriefing | null; resultados: LabResult[]; intent_resposta?: string | null; intent_modelo?: string | null }> {
   const { admin, ws, kit, diag, lead, formato, modelos, prompt, direcao, refImages, textos, modo } = params;
   const modoLab = modo ?? "pipeline";
   const aspect = ASPECT_TXT[formato] ?? ASPECT_TXT.feed;
@@ -2188,6 +2188,7 @@ export async function runArtLab(params: {
   // artístico + legenda — mesmo caminho do runGenArt (engine=intent).
   let intentOut: ReturnType<typeof parseIntentResponse> = null;
   let intentResposta: string | null = null;
+  let intentModelo: string | null = null;
   let intentTecnico = "";
   if (modoLab === "intent") {
     const fontesObj = kit && rec(kit.fontes) ? kit.fontes as Record<string, unknown> : null;
@@ -2209,6 +2210,7 @@ export async function runArtLab(params: {
       model: (await cfgGet(ws, "social_modelo_ad", "")) || undefined,
     });
     intentResposta = intRes?.content ?? null;
+    intentModelo = intRes?.modelo ?? null;
     intentOut = parseIntentResponse(intRes?.content);
     if (!intentOut) throw new Error("A inteligência criativa não produziu o prompt — tente novamente.");
     intentTecnico = intentTechBlock({
@@ -2287,7 +2289,7 @@ export async function runArtLab(params: {
     }
   }
   return {
-    intent_resposta: intentResposta,
+    intent_resposta: intentResposta, intent_modelo: intentModelo,
     copy: modoLab === "intent"
       ? { caption: intentOut?.caption ?? "", hashtags: intentOut?.hashtags ?? [] }
       : copy,
