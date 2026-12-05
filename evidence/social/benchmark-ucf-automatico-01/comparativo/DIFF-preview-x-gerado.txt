@@ -1,0 +1,30 @@
+--- preview
++++ gerado
+@@ -3,5 +3,5 @@
+ Desenvolva uma publicação no formato 1080×1350 px, proporção 4:5 vertical, com acabamento de agência profissional, integrando direção artística e composição gráfica intencional, com tratamento tipográfico coerente com a identidade da marca.
+ 
+-A composição deve transmitir Transmitir que o Quiosque Dumare é um destino gourmet de frutos do mar onde o prazer de comer bem acontece na mesma batida da brisa, da música e do mar de Copacabana — a experiência completa, não só o prato., explorando A Mesa Compartilhada — o momento humano da refeição à beira-mar: o gesto de dividir, brindar, servir. Em vez do prato isolado ou da vista icônica já explorados, o foco é o ritual coletivo em torno da comida fresca, com o mar como coadjuvante vivo ao fundo. O título celebra o ato de reunir pessoas sobre o frescor., despertando Vontade de estar ali agora — a sensação morna e descontraída de uma tarde entre amigos, com sal na pele, taça gelada e frutos do mar fresquíssimos chegando à mesa..
++A composição deve transmitir Traduzir a experiência de comer frutos do mar frescos à beira-mar em Copacabana como um ritual sensorial — não apenas uma refeição, mas um momento em que o sabor e o mar se encontram., explorando 'Maré de Sabor' — a ideia de que o melhor dos frutos do mar chega como a maré: no seu tempo, no seu frescor, generosa. A peça celebra o gesto de partilhar uma travessa fumegante com a brisa salgada por perto, deslocando o foco do 'lugar' (já muito explorado) para o encontro humano ao redor da mesa., despertando Água na boca somada a um relaxamento afetivo — vontade de sentar, dividir e deixar a tarde render à beira-mar..
+ 
+ Utilize a identidade visual do Brand Kit aprovado:
+@@ -27,10 +27,9 @@
+ Integre naturalmente essas cores à direção visual, ao ambiente, aos materiais, à fotografia, à tipografia e aos elementos gráficos, conforme apropriado ao conceito. Preserve as características reais dos produtos, pessoas e ambientes que precisam permanecer fiéis às referências.
+ 
+-Plano médio-aberto de uma mesa real do quiosque em ângulo levemente mergulhado (três quartos), mãos em movimento genuíno — alguém servindo, taças se tocando, pinça abrindo um crustáceo. Mesa posta com frutos do mar frescos, gelo, limão, ervas; texturas autênticas sem superedição. Ao fundo, desfocado mas presente, a faixa de areia e o azul do mar de Copacabana em luz de fim de tarde dourada. Espaço negativo generoso no terço superior para a tipografia respirar — densidade leve, nada carregado. Acabamento editorial premium com cor natural e quente, grão fotográfico sutil. Headline em Cormorant Garamond peso 500 em escala display, assentada no céu/mar desfocado; apoio em Manrope leve e espaçado. Um fino traço ou detalhe em dourado solar (#EFB970) apenas para pontuar a hierarquia, sem moldura pesada. Linguagem: Fotográfica autoral com tratamento editorial premium — cena documental de convívio, luz natural dourada, foco seletivo; tipografia integrada ao espaço aéreo da imagem.
++Composição vertical com divisão orgânica: dois terços superiores dedicados a um plano fechado e quente de uma travessa farta de frutos do mar (vapor sutil, limão, ervas frescas, textura real da casca e do caldo), em ângulo levemente mergulhado que convida o olhar. Ao fundo, desfocado e luminoso, a presença do mar e a luz natural de final de tarde insinuando a orla — sem recorrer ao clichê de guarda-sol ou placa de quiosque. No terço inferior, uma faixa respirada em azul profundo (#172D43) ancora a tipografia, criando contraste editorial com o calor da comida. Destaque cromático pontual em dourado solar (#EFB970) numa palavra-chave do título e num fio fino que separa os blocos. Acabamento natural, densidade leve, muito espaço negativo respirando. Luz quente e autêntica, nada superprocessado. Linguagem: Fotografia autoral gastronômica + integração gráfica editorial. Linguagem: realismo sensorial de alimento com atmosfera praiana ao fundo, tratamento natural e tipografia refinada integrada em faixa inferior.
+ 
+ Textos da publicação (exatos):
+-"O melhor do mar se divide"
+-"Frutos do mar fresquíssimos, música ao vivo e a brisa de Copacabana"
+-"Quiosque Dumare · Posto 3"
++"O mar serve a mesa"
++"Frutos do mar frescos, com os pés na areia de Copacabana"
+ 
+ Trabalhe a hierarquia visual com contraste de escala, pesos, estilos, cores e organização espacial, conforme a necessidade da publicação.
+@@ -40,5 +39,5 @@
+ A direção de arte deverá ser coerente com a personalidade da marca, com composição profissional, naturalidade e excelente acabamento, sem aparência de template genérico.
+ 
+-Use REF1–REF4 como verdade visual do ambiente, da mesa, dos pratos e da luz reais do quiosque. Extraia delas a atmosfera, as texturas dos frutos do mar e a identidade do espaço — reconstrua o momento de convívio à mesa respeitando o que o local realmente é, sem inventar elementos de cenário. Preserve a fidelidade dos assuntos reais e respeite as permissões indicadas para cada imagem.
++Use as fotos reais como fonte de verdade para a textura dos pratos, as cores naturais do ambiente e a atmosfera da orla. Capture o frescor e a autenticidade que elas mostram — não reproduza enquadramento nem composição específica; extraia o calor da luz, a generosidade das porções e a leveza do ambiente de praia. Preserve a fidelidade dos assuntos reais e respeite as permissões indicadas para cada imagem.
+ 
+ Tenha liberdade para definir composição, iluminação, enquadramento, hierarquia tipográfica, distribuição e integração dos elementos.

@@ -1,0 +1,27 @@
+{
+  "marca": "Quiosque Dumare",
+  "paleta": "Paleta:\n#00AC88 — turquesa vibrante, dominante.\n#00737E — azul-petróleo fechado, apoio.\n#EFB970 — dourado solar suave, destaque.\n#172D43 — azul profundo, fundo escuro.\n#ECF3F9 — branco frio levemente azulado, fundo claro.\n#1D2227 — grafite escuro levemente azulado, tipográfica.\n#A8D6C8 — verde-água, auxiliar.\n#96A0A9 — cinza claro levemente azulado, auxiliar.\nCaráter cromático aprovado: expressiva e refrescante.\nA paleta é repertório — não é necessário utilizar todas as cores.",
+  "pedido": "Crie uma publicação que valorize a experiência gastronômica do Quiosque Dumare à beira-mar.",
+  "formato": "1080×1350 px, proporção 4:5 vertical",
+  "memoria": "MEMÓRIA CRIATIVA — artes RECENTES deste estabelecimento (NÃO repita composição, cenário, produto, linguagem ou tratamento tipográfico sem justificativa; explore outro pilar de conteúdo):\nconceitos: Endereço do Mar; A Chegada; Linha d'água; Dois Metros; A Cadeira Marcada; O tempo que não passa; Tríptico do Litoral; Sabor Cinematográfico\nlinguagens: Editorial premium com fotografia cinematográfica de fim de t, editorial premium com tipografia protagonista sobre fotograf, editorial premium com fotografia autoral; divisão assimétric, cinematográfico com acabamento editorial premium, editorial premium + fotográfico autoral com perspectiva de p, editorial premium + cinematográfico\ntipografias: Headline em Cormorant Garamond 500, escala display ~86px, 'p | Headline em Cormorant Garamond 500, escala display grande, q | Título: Cormorant Garamond 500, escala display grande, com ' | Headline em Cormorant Garamond 500, escala display, duas lin | Headline em Cormorant Garamond 500 escala display (~70px), c\npilares explorados: produto, experiencia",
+  "publico": "Turistas e moradores de 25‑45 anos, classe média‑alta, que buscam experiência gastronômica praiana, boa música ao vivo e ambiente descontraído.",
+  "tom_voz": "fazer: contar histórias sobre os pratos, promover interações amigáveis; emojis: moderado; estilo: conversacional e convidativo; evitar: jargão técnico excessivo, tom excessivamente promocional; formalidade: equilibrado; vocabulario: fresh, delicioso, vibrante, cultural, experiência, baía, frescor; personalidade: descontraída e acolhedora, mas com intensidade na oferta.",
+  "produtos": "",
+  "categoria": "Restaurante de frutos do mar",
+  "comTextos": true,
+  "tipografia": "Tipografia: Cormorant Garamond para títulos e destaques, e Manrope para textos complementares.\nAparência aprovada: A tipografia parece refinada, com um contraste suave que comunica sofisticação.\nPersonalidade tipográfica: sensível e elegante.\nCormorant Garamond traz um ar clássico e refinado para os títulos, enquanto Manrope oferece leveza ao texto.\nTrabalhe escala, pesos, estilos e hierarquia conforme a composição, utilizando somente essas famílias e variantes válidas — não substitua por outras fontes.",
+  "humanizacao": "auto",
+  "referencias": [
+    "REF1: foto real do estabelecimento (referência fixada pelo admin) — ambiente, produtos e identidade",
+    "REF2: foto real do estabelecimento (referência fixada pelo admin) — ambiente, produtos e identidade",
+    "REF3: foto real do estabelecimento (referência fixada pelo admin) — ambiente, produtos e identidade",
+    "REF4: foto real do estabelecimento (referência fixada pelo admin) — ambiente, produtos e identidade"
+  ],
+  "direcao_arte": "ctas: intensidade média — comunicativas, mas sem exagero.; fazer: explorar ambientes vibrantes e naturais, capturar a alegria e a energia do espaço, usar planos abertos e closes de pratos nutritivos, criar composições que conte a história da marca através de cada elemento visual.; evitar: fotos excessivamente editadas, uso de elementos estereotipados ou clichês de restaurante, composições que não respeitam o espaço negativo, tipografia pesada ou carregada que comprometa a leitura.; densidade: leve; fotografia: Princípios de naturalidade e realismo, priorizando texturas autênticas dos pratos, além de capturar a atmosfera descontraída e vibrante do ambiente.",
+  "kit_aprovado": true,
+  "preferencias": "",
+  "personalidade": "acolhedora, descontraída, sofisticada, vibrante",
+  "posicionamento": "Quiosque Dumare como um destino gourmet de frutos do mar, unindo uma experiência gastronômica com ambiente descontraído e música ao vivo.",
+  "negocio_inferido": "nicho=Restaurante de frutos do mar + bar de praia; subnicho: gastro‑beach bar com música ao vivo em áreas  público=Turistas e moradores de 25‑45 anos, classe média‑alta, que buscam experiência gastronômica praiana, boa música ao vivo e ambiente descontraído. posicionamento atual=Marca se apresenta como um refúgio praiano, enfatizando música ao vivo, vista e cardume, porém com mensagens quase idênticas em cada post. Quiosque Dumare é um ponto de frutos do mar e bar na orla de Copacabana, com presença digital forte (25k seguidores) mas comunicação repetitiva.",
+  "negocio_verificado": "endereço: Posto 3 - Av. Atlântica - Copacabana, Rio de Janeiro - RJ, 22021-001, Brasil"
+}
