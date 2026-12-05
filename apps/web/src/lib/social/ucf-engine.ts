@@ -395,6 +395,7 @@ export function buildUniversalCreativePrompt(p: UcfBuildInput): string {
       ? "Trabalhe a hierarquia visual com contraste de escala, pesos, estilos, cores e organização espacial, conforme a necessidade da publicação."
       : "",
     "Permita elementos gráficos, gradientes, texturas, recortes, sobreposições, formas e detalhes de acabamento quando contribuírem para a identidade e o conceito da peça.",
+    "Evite aplicar estética de interfaces digitais à composição gráfica. Não transforme automaticamente assinaturas de marca, informações complementares ou chamadas em botões, cápsulas, badges ou componentes de aplicativo. Prefira soluções tipográficas e gráficas integradas à composição. Utilize esses recursos somente quando forem artisticamente intencionais e coerentes com o objetivo da publicação.",
     "A direção de arte deverá ser coerente com a personalidade da marca, com composição profissional, naturalidade e excelente acabamento, sem aparência de template genérico.",
     // §9: planner diz COMO as refs contribuem ao conceito; o código
     // garante a fidelidade dos assuntos (sem repetir papéis aqui).
