@@ -21,6 +21,7 @@ import { LandingTools } from "@/components/landing-tools";
 import { LandingShowcase, LandingVideo } from "@/components/landing-media";
 import { LandingBuilderBridge } from "@/components/landing-builder-bridge";
 import { LandingHover } from "@/components/landing-hover";
+import { LandingBackground } from "@/components/landing-background";
 import { getLandingMessages } from "@/lib/i18n/landing-messages";
 import { publicLandingContent } from "@/lib/landing-server";
 import { videoSource } from "@/lib/landing-content";
@@ -29,6 +30,7 @@ import type { Lang } from "@/lib/i18n/shared";
 import "./landing-ui.css";
 import "./landing-refinements.css";
 import "./landing-hover.css";
+import "./landing-background.css";
 
 export const dynamic = "force-dynamic";
 
@@ -252,7 +254,10 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ b
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
       <Navigation t={t.nav} locale={loc} theme={theme} showPlans={showPlans}
         productLinks={[[l.navSites, "#sites-ia"], [l.navMessages, "#abordagens"]]} />
-      <main id="conteudo" className="landing-v2" data-landing-hover={builder ? undefined : ""}>{ordered}{!builder && <LandingHover />}</main>
+      <main id="conteudo" className="landing-v2" data-landing-hover={builder ? undefined : ""} data-landing-ambient={builder ? undefined : ""}>
+        {!builder && <LandingBackground />}
+        {ordered}{!builder && <LandingHover />}
+      </main>
       <footer className="footer" {...P("sec:footer")}><div className="container"><div className="footer-top"><div><Brand /><p><span {...P("foot.slogan1")}>{T("foot.slogan1", h.footSlogan1)}</span><br /><span {...P("foot.slogan2")}>{T("foot.slogan2", h.footSlogan2)}</span></p></div><div className="footer-links"><a href="#como-funciona" {...P("foot.how")}>{T("foot.how", h.footHow)}</a>{(SHOW_LANDING_PRICES ? pricing.plans.length > 0 : true) && <a href="#planos" {...P("foot.plans")}>{T("foot.plans", h.footPlans)}</a>}<Link href="/explorar" {...P("foot.demo")}>{T("foot.demo", h.footDemo)} <ArrowUpRight size={12} /></Link></div><div className="footer-links"><Link href="/termos" {...P("foot.terms")}>{T("foot.terms", h.footTerms)}</Link><Link href="/privacidade" {...P("foot.privacy")}>{T("foot.privacy", h.footPrivacy)}</Link><Link href="/cadastro" {...P("foot.early")}>{T("foot.early", h.footEarly)}</Link></div></div><div className="footer-bottom"><span>© {new Date().getFullYear()} SeekerAi. <span {...P("foot.copy")}>{T("foot.copy", h.footCopy)}</span></span><LocaleSwitcher current={loc} /><span><span className="status-dot" /><span {...P("foot.building")}>{T("foot.building", h.footBuilding)}</span></span></div></div></footer>
       <div className="mobile-sticky-cta" {...P("sec:sticky")}><Link href="/cadastro" className="button button-primary"><span {...P("sticky.cta")}>{T("sticky.cta", l.primaryCta)}</span></Link></div>
       {builder && <LandingBuilderBridge lang={lang} />}

@@ -31,11 +31,13 @@ export function Pricing({ plans, source, locale, t, discountPct = 0 }: { plans: 
       <div className="section-heading centered"><span className="eyebrow">{t.eyebrow}</span><h2>{t.titleA}<br /><span className="muted-heading">{t.titleB}</span></h2><p>{t.sub}</p></div>
       {plans.length > 0 && (
       <div className="billing-toggles">
-        <div className="payment-toggle" role="group" aria-label={t.periodGroup}>
+        <div className="payment-toggle payment-period-toggle" role="group" aria-label={t.periodGroup}>
           {BILLING_PERIODS.map((p) => <button key={p.id} aria-pressed={period === p.id} onClick={() => setPeriod(p.id)}>
-            <CalendarClock size={15} />{periodLabel[p.id]}
-            {p.discountPct > 0 && <em className="toggle-off">{p.discountPct}%</em>}
-            {p.id === "anual" && <em className="toggle-best">{t.bestPick}</em>}
+            <CalendarClock size={15} /><span className="payment-toggle-label">{periodLabel[p.id]}</span>
+            <span className="payment-toggle-offer">
+              {p.discountPct > 0 && <em className="toggle-off">{p.discountPct}%</em>}
+              {p.id === "anual" && <em className="toggle-best">{t.bestPick}</em>}
+            </span>
           </button>)}
         </div>
         {locale.isBrazil && (

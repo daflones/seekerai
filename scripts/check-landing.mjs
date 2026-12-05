@@ -13,6 +13,26 @@ async function press(button, tries = 15) {
   }
 }
 const errors = [];
+// A clipped page can still hide overflowing text/badges inside a selector.
+async function checkControlBounds(page, context) {
+  const failures = await page.locator(".landing-v2").evaluate((root) => {
+    const problems = [];
+    const controls = root.querySelectorAll(".payment-toggle button, .lp-journey-steps button, .lp-niche-controls button, .lp-copilot-prompts button, .button, .text-link, .faq-list summary, .lp-sources > strong, .lp-sources > span");
+    for (const control of controls) {
+      const box = control.getBoundingClientRect();
+      if (!box.width || !box.height) continue;
+      if (control.scrollWidth > control.clientWidth + 2) problems.push(`overflow: ${control.textContent.trim()}`);
+      for (const child of control.children) {
+        const rect = child.getBoundingClientRect();
+        if (rect.width && rect.height && (rect.left < box.left - 2 || rect.right > box.right + 2 || rect.top < box.top - 2 || rect.bottom > box.bottom + 2)) {
+          problems.push(`child outside control: ${control.textContent.trim()}`);
+        }
+      }
+    }
+    return problems;
+  });
+  assert.deepEqual(failures, [], `${context}: component overflow`);
+}
 try {
   for (const theme of ["dark", "light"]) {
     const context = await browser.newContext({ reducedMotion: "reduce" });
@@ -62,6 +82,7 @@ try {
       for (const width of [1440, 1024, 768, 390, 320]) {
         await page.setViewportSize({ width, height: 900 });
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `${lang}/${theme}/${width}: overflow`);
+        await checkControlBounds(page, `${lang}/${theme}/${width}`);
       }
       await page.setViewportSize({ width: 390, height: 844 });
       await page.evaluate(() => scrollTo(0, 0));
