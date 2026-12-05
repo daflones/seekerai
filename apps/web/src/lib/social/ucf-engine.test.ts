@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
-  buildUniversalCreativePrompt, parseUcfResponse, ucfBenchmarkCreative,
-  ucfPaletteIdentity, ucfPlannerUserPrompt, ucfRefRoleLine, ucfTechBlock,
-  ucfTypoIdentity, validateUcfPlan, type UcfCreative,
+  buildUniversalCreativePrompt, findUcfSnapshot, markUcfSnapshotConsumed,
+  parseUcfResponse, ucfBenchmarkCreative, ucfPaletteIdentity,
+  ucfPlannerUserPrompt, ucfRefRoleLine, ucfSnapshotDrift, ucfTechBlock,
+  ucfTypoIdentity, validateUcfPlan, type UcfCreative, type UcfPreviewEntry,
 } from "./ucf-engine";
 
 // ── Fixtures de nichos (§22) — identidades DIVERSAS: a estrutura é
@@ -293,5 +294,121 @@ describe("ucfRefRoleLine — papéis e permissões (§9/§15)", () => {
   it("IG complementa — nunca substitui a principal", () => {
     expect(ucfRefRoleLine(2, { papel: "referencia_instagram", fonte: "instagram" }))
       .toContain("não substitui a referência principal");
+  });
+});
+
+describe("§5 — falsos positivos tipográficos (regressão)", () => {
+  const ctx = { comTextos: true, hexes: ["#00AC88"], fontes: ["Cormorant Garamond", "Manrope"],
+    refsCount: 0, identidade: "Tipografia: Cormorant Garamond para títulos, e Manrope para textos." };
+  it("palavras comuns NÃO são nomes de fontes", () => {
+    const v = validateUcfPlan(ctx, creative({
+      direcao_artistica: "Composição editorial com interação entre elementos. Podemos explorar a cena em registro empresarial, com relato visual autoral." }));
+    expect(v.ok).toBe(true);
+    expect(v.creative.direcao_artistica).toContain("interação");
+    expect(v.creative.direcao_artistica).toContain("explorar");
+    expect(v.creative.direcao_artistica).toContain("empresarial");
+    expect(v.creative.direcao_artistica).toContain("relato");
+  });
+  it("nome AMBÍGUO com contexto tipográfico conta como proposta", () => {
+    const v = validateUcfPlan(ctx, creative({
+      direcao_artistica: "Composição limpa. Use a fonte Inter nos títulos." }));
+    expect(v.creative.direcao_artistica).not.toContain("Inter");
+  });
+  it("instrução NEGATIVA mencionando fonte é legítima", () => {
+    const v = validateUcfPlan(ctx, creative({
+      direcao_artistica: "Editorial refinado, sem usar fonte Comic Sans nem recursos amadores." }));
+    expect(v.ok).toBe(true);
+    expect(v.creative.direcao_artistica).toContain("Comic Sans");
+  });
+  it("múltiplos conflitos tipográficos na mesma direção", () => {
+    const v = validateUcfPlan(ctx, creative({
+      direcao_artistica: "Direção sólida. Título em Bebas Neue. Textos em Helvetica." }));
+    expect(v.ok).toBe(true);
+    expect(v.creative.direcao_artistica).not.toMatch(/Bebas|Helvetica/);
+    expect(v.creative.direcao_artistica).toContain("Direção sólida");
+  });
+  it("marca sem Brand Kit — fontes aprovadas vazias não panificam tudo", () => {
+    const v = validateUcfPlan({ ...ctx, fontes: [], identidade: "" }, creative({
+      direcao_artistica: "Composição editorial limpa e contemporânea." }));
+    expect(v.ok).toBe(true);
+    expect(v.creative.direcao_artistica).toContain("editorial");
+  });
+});
+
+describe("§6 — conflitos cromáticos", () => {
+  const ctx = { comTextos: true, hexes: ["#00AC88"], fontes: ["Manrope"],
+    refsCount: 0, identidade: "#00AC88 — turquesa vibrante, dominante." };
+  it("HEX estranho + nome de cor → conflito, NÃO gera", () => {
+    const v = validateUcfPlan(ctx, creative({
+      direcao_artistica: "Cena praiana. Utilize laranja intenso #FF5500 como fundo dominante." }));
+    expect(v.ok).toBe(false);
+    expect(v.issues.some((i) => i.includes("ucf_identity_conflict"))).toBe(true);
+  });
+  it("HEX estranho sozinho → remoção cirúrgica", () => {
+    const v = validateUcfPlan(ctx, creative({
+      direcao_artistica: "Cena com detalhe #FF5500 discreto. Composição limpa." }));
+    expect(v.ok).toBe(true);
+    expect(v.creative.direcao_artistica).not.toContain("#FF5500");
+    expect(v.creative.direcao_artistica).toContain("Composição limpa");
+  });
+  it("cor natural de cena SEM hex estranho → legítima", () => {
+    const v = validateUcfPlan(ctx, creative({
+      direcao_artistica: "Pôr-do-sol laranja intenso sobre o mar, camarões dourados no prato." }));
+    expect(v.ok).toBe(true);
+    expect(v.creative.direcao_artistica).toContain("laranja");
+  });
+  it("nome de cor APROVADA + hex estranho → só remove o código", () => {
+    const v = validateUcfPlan(ctx, creative({
+      direcao_artistica: "Detalhe turquesa #FF5500." }));
+    expect(v.ok).toBe(true); // "turquesa" está na identidade → não conflita
+    expect(v.creative.direcao_artistica).not.toContain("#FF5500");
+  });
+});
+
+describe("§4 — describeHex via paleta (luminosidade/croma)", () => {
+  it("neutros ganham tinta, não nome cromático errado", () => {
+    const p = ucfPaletteIdentity({
+      primaria: "#00ac88", fundo_claro: "#ecf3f9", texto: "#1d2227", destaque: "#efb970",
+    });
+    expect(p).toContain("branco frio levemente azulado");
+    expect(p).toMatch(/grafite escuro/);
+    expect(p).toMatch(/dourado.*suave/);
+    expect(p).toContain("turquesa");
+  });
+  it("paleta é repertório, não obrigação", () => {
+    const p = ucfPaletteIdentity({ primaria: "#00ac88" });
+    expect(p).toContain("não é necessário utilizar todas as cores");
+  });
+});
+
+describe("§8 — snapshot helpers (Gerar com este prompt)", () => {
+  const previews = [
+    { id: "s1", wsId: "ws-a", snapshot: {} },
+    { id: "s1", wsId: "ws-b", snapshot: {} }, // id colide, ws diferente
+    { id: "s2", wsId: "ws-a", snapshot: {} },
+  ];
+  it("escopo de workspace — snapshot de outro cliente não reutiliza", () => {
+    expect(findUcfSnapshot(previews, "s1", "ws-a")!.wsId).toBe("ws-a");
+    expect(findUcfSnapshot(previews, "s1", "ws-c")).toBeUndefined();
+  });
+  it("consumo único — marca e bloqueia reutilização", () => {
+    const marcado = markUcfSnapshotConsumed(previews, "s1", "ws-a", "https://img/1.png");
+    const s1a = findUcfSnapshot(marcado, "s1", "ws-a")!;
+    expect(s1a.consumido).toBe(true);
+    expect(s1a.gerado_url).toBe("https://img/1.png");
+    expect(findUcfSnapshot(marcado, "s1", "ws-b")!.consumido).toBeUndefined(); // outro ws intacto
+  });
+  it("drift — identidade, refs e coerência interna", () => {
+    const snap = {
+      formato: "portrait", ratio: "4:5", prompt_enviado: "p",
+      identidade: { tipografia: "T", paleta: "P" },
+      referencias: [{ url: "u1" }, { url: "u2" }],
+      params: { aspect_ratio: "4:5", quality: "high" },
+    };
+    expect(ucfSnapshotDrift(snap, { tipografia: "T", paleta: "P", refUrls: ["u1", "u2"] })).toEqual([]);
+    expect(ucfSnapshotDrift(snap, { tipografia: "T2", paleta: "P", refUrls: ["u1", "u2"] })[0]).toContain("tipografia");
+    expect(ucfSnapshotDrift(snap, { tipografia: "T", paleta: "P", refUrls: ["u2", "u1"] })[0]).toContain("referências"); // ordem importa
+    expect(ucfSnapshotDrift({ ...snap, params: { aspect_ratio: "1:1" } },
+      { tipografia: "T", paleta: "P", refUrls: ["u1", "u2"] })[0]).toContain("divergem");
   });
 });

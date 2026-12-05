@@ -1,8 +1,12 @@
+=== CONDIÇÕES (Benchmark SeekerAI 1) ===
+formato: portrait (4:5) · canvas: 1080×1350 px, proporção 4:5 vertical · ratio: 4:5
+refs: 4 Instagram (ig-5, ig-8, ig-2, ig-1) · logo: OFF · qualidade: high · sunburst
+
 === PROMPT UNIVERSAL (builder, Brand Kit V24 real) ===
 
-Crie uma arte profissional de social media para Dumare Gastrô Praiana, restaurante de gastronomia praiana à beira-mar, com personalidade sofisticada, acolhedora e sensorial.
+Crie uma arte profissional de social media para Quiosque Dumare, restaurante de frutos do mar e gastro-beach bar à beira-mar, com personalidade acolhedora, descontraída, sofisticada, vibrante.
 
-Desenvolva uma publicação no formato 4:5 vertical, com acabamento de agência profissional, integrando direção artística e composição gráfica intencional, com tratamento tipográfico coerente com a identidade da marca.
+Desenvolva uma publicação no formato 1080×1350 px, proporção 4:5 vertical, com acabamento de agência profissional, integrando direção artística e composição gráfica intencional, com tratamento tipográfico coerente com a identidade da marca.
 
 A composição deve transmitir a experiência de desfrutar uma excelente gastronomia à beira-mar, explorando gastronomia protagonista, elementos naturais do ambiente praiano e espaço adequado para a mensagem, com luz natural, profundidade e texturas autênticas, despertando uma atmosfera tropical convidativa.
 
@@ -16,14 +20,15 @@ Trabalhe escala, pesos, estilos e hierarquia conforme a composição, utilizando
 
 Paleta:
 #00AC88 — turquesa vibrante, dominante.
-#00737E — ciano vibrante, apoio.
-#EFB970 — âmbar dourado vibrante, destaque.
-#172D43 — azul-petróleo profundo, fundo escuro.
-#ECF3F9 — azul-petróleo claro, fundo claro.
-#1D2227 — azul-petróleo profundo, tipográfica.
+#00737E — azul-petróleo fechado, apoio.
+#EFB970 — dourado solar suave, destaque.
+#172D43 — azul profundo, fundo escuro.
+#ECF3F9 — branco frio levemente azulado, fundo claro.
+#1D2227 — grafite escuro levemente azulado, tipográfica.
 #A8D6C8 — verde-água, auxiliar.
-#96A0A9 — cinza neutro, auxiliar.
+#96A0A9 — cinza claro levemente azulado, auxiliar.
 Caráter cromático aprovado: expressiva e refrescante.
+A paleta é repertório — não é necessário utilizar todas as cores.
 
 Integre naturalmente essas cores à direção visual, ao ambiente, aos materiais, à fotografia, à tipografia e aos elementos gráficos, conforme apropriado ao conceito. Preserve as características reais dos produtos, pessoas e ambientes que precisam permanecer fiéis às referências.
 
@@ -48,16 +53,14 @@ As fotos reais orientam ambiente, produtos e identidade do estabelecimento. Pres
 
 Tenha liberdade para definir composição, iluminação, enquadramento, hierarquia tipográfica, distribuição e integração dos elementos.
 
-Use apenas fatos fornecidos no briefing — não invente preços, pratos, endereços ou datas.
-
-A marca oficial é aplicada como arquivo — não desenhe logotipo.
+Baseie-se apenas em informações verificadas — não afirme endereço, produtos, preços, serviços, eventos, garantias ou resultados não confirmados.
 
 Entregue a arte finalizada, com excelente qualidade visual e acabamento profissional.
 
 === BLOCO TÉCNICO (injetado pelo código) ===
 
-CANVAS: square.
-Referências anexadas (3): REF1: foto real da marca — preserve a fidelidade do assunto real; REF2: foto real da marca — transformação autorizada: eleve a padrão publicitário preservando a identidade do assunto; REF3: foto real do estabelecimento — complementa ambiente/produto/contexto; não substitui a referência principal.
+CANVAS: 1080×1350 px, proporção 4:5 vertical.
+Referências anexadas (4): REF1: foto real do estabelecimento — complementa ambiente/produto/contexto; não substitui a referência principal; REF2: foto real do estabelecimento — complementa ambiente/produto/contexto; não substitui a referência principal; REF3: foto real do estabelecimento — complementa ambiente/produto/contexto; não substitui a referência principal; REF4: foto real do estabelecimento — complementa ambiente/produto/contexto; não substitui a referência principal.
 Textos na arte: somente os textos exatos indicados na direção — ortografia perfeita em pt-BR.
-Não desenhe logotipo — a marca oficial será aplicada depois como arquivo.
+Não invente logotipo, símbolos como se fossem oficiais, marca-d'água ou assinatura — o nome da marca só aparece como texto normal quando fizer parte dos textos autorizados.
 Peça final de social media — nunca mockup, interface de app ou template. Fotografias e produtos reais mantêm suas cores.

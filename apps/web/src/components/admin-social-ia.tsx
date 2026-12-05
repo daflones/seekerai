@@ -429,11 +429,16 @@ function Lab({ workspaces, modelos, runs, onDone }: {
   const [snapId, setSnapId] = useState("");
   const [genEst, setGenEst] = useState<number | null>(null);
   const [genImg, setGenImg] = useState<{ url: string; modelo: string | null; costUsd: number | null; tempoMs: number } | null>(null);
+  // §9 — refs fixadas na ordem exata (uma URL por linha); vazio = automático.
+  const [pinRefs, setPinRefs] = useState("");
+  const [kitAviso, setKitAviso] = useState("");
+  const pinUrls = pinRefs.split("\n").map((u) => u.trim()).filter(Boolean).slice(0, 6);
 
   const estimate = async (confirmar = false) => {
     if (!wsId || !sel.length) { setErr("Escolha espaço e modelos."); return; }
     setErr(""); setBusy(true);
-    const j = await api({ acao: "lab", workspaceId: wsId, formato, modelos: sel, prompt, modo, confirmar });
+    const j = await api({ acao: "lab", workspaceId: wsId, formato, modelos: sel, prompt, modo,
+      ref_urls: pinUrls.length ? pinUrls : undefined, confirmar });
     setBusy(false);
     if (j.error) { setErr(j.error); return; }
     if (j.run) { setRun(j.run); setEst(null); onDone(); return; }
@@ -446,10 +451,12 @@ function Lab({ workspaces, modelos, runs, onDone }: {
     setErr(""); setBusy(true); setPrev(null);
     const j = await api({
       acao: "ucf_preview", workspaceId: wsId, formato, prompt,
-      fixture: modo === "ucf_fixture", confirmar,
+      fixture: modo === "ucf_fixture",
+      ref_urls: pinUrls.length ? pinUrls : undefined, confirmar,
     });
     setBusy(false);
     if (j.error) { setErr(j.error); return; }
+    setKitAviso(String(j.aviso_kit ?? ""));
     if (j.preview) { setPrev(j.preview); setSnapId(j.snapshot_id ?? ""); setPrevEst(null); return; }
     setPrevEst(j.estimativa_usd ?? 0);
   };
@@ -507,6 +514,15 @@ function Lab({ workspaces, modelos, runs, onDone }: {
             : <input value={prompt} onChange={(e) => setPrompt(e.target.value)}
                 placeholder="Ex.: divulgar o rodízio de frutos do mar" />}
         </label>
+        {(modo === "ucf" || modo === "ucf_fixture") && (
+          <label className="lb-field" style={{ gridColumn: "1 / -1" }}><span>
+            Referências fixadas (opcional — URLs, uma por linha, ordem exata; vazio = seleção automática)
+          </span>
+            <textarea value={pinRefs} onChange={(e) => setPinRefs(e.target.value)} rows={2}
+              style={{ width: "100%", fontFamily: "monospace", fontSize: 11 }}
+              placeholder="https://…/ig-5.jpg&#10;https://…/ig-8.jpg" />
+          </label>
+        )}
       </div>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", margin: "12px 0" }}>
         {modelos.map((m) => (
@@ -551,6 +567,7 @@ function Lab({ workspaces, modelos, runs, onDone }: {
             <strong>Preview Creative Prompt</strong> — sem geração de imagem
             {prev.fixture ? " · criativo fixo do benchmark (teste C)" : ` · planner: ${String(prev.modelo ?? "—")}`}
           </p>
+          {kitAviso && <p className="form-error" style={{ fontSize: 12 }}>{kitAviso}</p>}
           {Array.isArray(prev.validacoes) && prev.validacoes.length ? (
             <p className="dash-hint" style={{ fontSize: 12 }}>Validações: {(prev.validacoes as string[]).join("; ")}</p>
           ) : null}

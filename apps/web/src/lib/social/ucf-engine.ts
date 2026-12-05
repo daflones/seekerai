@@ -110,6 +110,7 @@ export interface UcfContext {
   comTextos?: boolean;
   referencias?: string[];        // descrições com papéis reais
   textos_autorizados?: string[]; // textos fornecidos pelo usuário (usar exatos)
+  kit_aprovado?: boolean;        // §7 — fallback p/ kit não aprovado nunca é "identidade aprovada"
 }
 
 export function ucfPlannerUserPrompt(i: UcfContext): string {
@@ -121,7 +122,9 @@ export function ucfPlannerUserPrompt(i: UcfContext): string {
     i.personalidade ? `PERSONALIDADE DA MARCA (interprete o conjunto): ${i.personalidade}` : "",
     i.tom_voz ? `TOM DE VOZ: ${i.tom_voz}` : "",
     (i.tipografia || i.paleta)
-      ? `IDENTIDADE VISUAL APROVADA (contexto — você decide COMO usar, nunca substitui):\n${[i.tipografia, i.paleta].filter(Boolean).join("\n")}`
+      ? (i.kit_aprovado === false
+        ? `IDENTIDADE DO BRAND KIT (versão NÃO aprovada — rascunho de referência):\n${[i.tipografia, i.paleta].filter(Boolean).join("\n")}`
+        : `IDENTIDADE VISUAL APROVADA (contexto — você decide COMO usar, nunca substitui):\n${[i.tipografia, i.paleta].filter(Boolean).join("\n")}`)
       : "",
     i.direcao_arte ? `DIREÇÃO ARTÍSTICA APROVADA DO BRAND KIT: ${i.direcao_arte}` : "",
     i.publico ? `PÚBLICO: ${i.publico}` : "",
@@ -194,28 +197,61 @@ export function parseUcfResponse(raw: unknown): UcfCreative | null {
   return (out.direcao_artistica || out.conceito_criativo) ? out : null;
 }
 
-// ── Descrição cromática local e conservadora (§2) — usada APENAS
-// quando o kit não traz nome confiável para aquele HEX exato. ──
+// ── Descrição cromática local e conservadora (§2 + refinamento §4) ──
+// Usada APENAS quando o kit não traz nome confiável para aquele HEX
+// exato. Classifica por croma (distância do neutro), luminosidade e
+// matiz — tons quase-neutros ganham tinta ("branco frio levemente
+// azulado") em vez de nome cromático errado. Sem descrição confiável,
+// retorna "" — o builder preserva só HEX + função.
 const HUES: [number, string][] = [
-  [15, "vermelho"], [30, "laranja"], [45, "âmbar dourado"], [62, "amarelo"],
-  [85, "verde-lima"], [140, "verde"], [165, "verde-água"], [185, "turquesa"],
-  [200, "ciano"], [215, "azul-petróleo"], [235, "azul"], [260, "azul-violeta"],
-  [290, "violeta"], [315, "magenta"], [340, "rosa"], [360, "vermelho"],
+  [15, "vermelho"], [30, "terracota"], [50, "dourado"], [62, "amarelo"],
+  [85, "verde-lima"], [140, "verde"], [162, "verde-água"], [178, "turquesa"],
+  [200, "azul-petróleo"], [222, "azul"], [250, "azul-violeta"],
+  [282, "violeta"], [315, "magenta"], [340, "rosa"], [360, "vermelho"],
 ];
 function describeHex(hex: string): string {
   const h = parseInt(hex.slice(1), 16);
   const r = (h >> 16) / 255, g = ((h >> 8) & 255) / 255, b = (h & 255) / 255;
   const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
-  const l = (mx + mn) / 2, d = mx - mn;
-  const sat = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
-  if (sat < 0.12) return l > 0.88 ? "neutro claro" : l < 0.14 ? "grafite" : "cinza neutro";
+  const l = (mx + mn) / 2, d = mx - mn; // d = croma (0 = neutro puro)
   let hue = 0;
   if (d > 0) {
     const seg = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
     hue = seg * 60; if (hue < 0) hue += 360;
   }
-  const base = HUES.find(([lim]) => hue < lim)?.[1] ?? "cor";
-  const qual = l < 0.22 ? "profundo" : l > 0.82 ? "claro" : sat > 0.65 ? "vibrante" : sat < 0.3 ? "suave" : "";
+  const tinta = (): string => {
+    if (d < 0.02) return ""; // neutro demais para nomear tinta
+    const warm = r - b;
+    if (Math.abs(warm) < 0.03 && Math.abs(g - (r + b) / 2) < 0.03) return "";
+    if (hue >= 150 && hue <= 210) return "levemente azulado";
+    if (hue > 210 && hue <= 260) return "levemente azulado";
+    if (hue > 260 && hue <= 320) return "levemente arroxeado";
+    if (hue > 320 || hue < 20) return "levemente rosado";
+    if (hue >= 20 && hue <= 55) return "levemente dourado";
+    if (hue > 55 && hue <= 100) return "levemente esverdeado";
+    return "levemente esverdeado";
+  };
+  // Quase-neutro: croma baixo → branco/grafite/cinza + tinta.
+  if (d < 0.09) {
+    const t = tinta();
+    if (l > 0.9) return `branco ${b > r ? "frio" : r > b ? "quente" : "neutro"}${t ? ` ${t}` : ""}`;
+    if (l > 0.78) return `branco sujo${t ? ` ${t}` : ""}`;
+    if (l < 0.16) return `grafite escuro${t ? ` ${t}` : ""}`;
+    if (l < 0.28) return `grafite${t ? ` ${t}` : ""}`;
+    if (l < 0.5) return `cinza${t ? ` ${t}` : ""}`;
+    return `cinza claro${t ? ` ${t}` : ""}`;
+  }
+  const base = HUES.find(([lim]) => hue < lim)?.[1] ?? "";
+  if (!base) return "";
+  const sat = d / (1 - Math.abs(2 * l - 1) || 1);
+  // Qualidade por luminosidade e saturação — não só matiz.
+  const qual =
+    l < 0.22 ? "profundo"
+    : l < 0.32 && sat > 0.5 ? "fechado"
+    : l > 0.82 ? "claro"
+    : l > 0.6 && sat < 0.85 && hue >= 20 && hue <= 55 ? "solar suave"
+    : sat > 0.6 ? "vibrante"
+    : sat < 0.32 ? "suave" : "";
   return qual ? `${base} ${qual}` : base;
 }
 
@@ -296,6 +332,7 @@ export function ucfPaletteIdentity(cores: Record<string, unknown> | null | undef
   return [
     `Paleta:\n${linhas.join("\n")}`,
     pers ? `Caráter cromático aprovado: ${pers}.` : "",
+    "A paleta é repertório — não é necessário utilizar todas as cores.",
   ].filter(Boolean).join("\n");
 }
 
@@ -313,6 +350,7 @@ export interface UcfBuildInput {
   temReferencias?: boolean;
   textos_autorizados?: string[];
   restricoes?: string[];         // restrições essenciais (veracidade etc.)
+  kit_aprovado?: boolean;        // §7 — kit não aprovado ≠ identidade aprovada
 }
 
 export function buildUniversalCreativePrompt(p: UcfBuildInput): string {
@@ -337,7 +375,11 @@ export function buildUniversalCreativePrompt(p: UcfBuildInput): string {
           c.sensacao_desejada && `despertando ${c.sensacao_desejada}`,
         ].filter(Boolean).join(", ")}.`
       : "",
-    temKit ? "Utilize a identidade visual do Brand Kit aprovado:" : "",
+    temKit
+      ? p.kit_aprovado === false
+        ? "Utilize a identidade visual do Brand Kit mais recente (versão em revisão, ainda não aprovada):"
+        : "Utilize a identidade visual do Brand Kit aprovado:"
+      : "",
     // Tipografia só entra quando há texto na arte (§7) — arte sem
     // texto não precisa de instrução tipográfica.
     temTextos ? p.identidade_tipografica : "",
@@ -444,8 +486,43 @@ const KNOWN_FONTS = [
   "georgia", "times new roman", "comic sans", "pacifico", "dancing script",
   "great vibes", "alex brush", "lobster", "satisfy", "caveat",
 ];
+// Nomes que também são palavras comuns — exigem contexto tipográfico
+// na MESMA sentença para contar como proposta de fonte (§5:
+// "interação"/"explorar"/"empresarial"/"relato" não são fontes).
+const AMBIGUOUS_FONTS = new Set(["inter", "outfit", "sora", "jost", "lora", "lato", "urbanist"]);
+const TYPO_CONTEXT_RE = /(tipograf|fonte|fam[ií]lia|typeface|letras?|t[ií]tulo|serif|sans|peso tipogr)/i;
+// Negação tipográfica legítima — "sem usar fonte X", "nunca Comic Sans".
+const NEG_FONT_RE = /(sem|nunca|n[aã]o|jamais|evit\w+|proibid\w+)\b[^.!?]*$/i;
+const escRe = (w: string): string => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const TYPO_BOUND_RE =
   /(tipografia|fonte|fam[ií]lia tipogr[aá]fica|letras?|t[ií]tulo)\s+(manuscrit[ao]s?|script|brush|caligr[aá]fic[ao]s?|handwritten|g[oó]tic[ao]s?|blackletter|monospace)/i;
+
+/** Nome de fonte encontrado como PALAVRA COMPLETA (limites de palavra)
+ * — e, para nomes ambíguos, com contexto tipográfico na sentença. */
+function fontMentioned(f: string, sentence: string): boolean {
+  const re = new RegExp(`\\b${escRe(f)}\\b`, "i");
+  if (!re.test(sentence)) return false;
+  // Instrução negativa ("sem usar fonte Helvetica") não é proposta.
+  if (NEG_FONT_RE.test(sentence.slice(0, sentence.search(re)))) return false;
+  return !AMBIGUOUS_FONTS.has(f) || TYPO_CONTEXT_RE.test(sentence);
+}
+function fontAprovada(f: string, fontesOk: string[]): boolean {
+  return fontesOk.some((ok) => ok === f || ok.includes(f) || f.includes(ok));
+}
+// Nomes de cor em pt — instrução cromática conflitante (§6): HEX
+// estranho + nome de cor fora da paleta na mesma sentença = decisão
+// de cor que a remoção do código não resolve → conflito, aborta.
+const COLOR_WORDS = [
+  "vermelho", "laranja", "amarelo", "verde", "azul", "roxo", "rosa",
+  "turquesa", "ciano", "magenta", "lilás", "lilas", "coral", "dourado",
+  "prateado", "prata", "marrom", "bege", "creme", "branco", "preto",
+  "cinza", "grafite", "vinho", "bordô", "bordo", "fúcsia", "fucsia",
+  "terracota", "âmbar", "ambar", "oliva", "menta", "petróleo",
+  "petroleo", "salmão", "salmao", "pêssego", "pessego", "lavanda",
+  "chocolate", "ocre", "mostarda", "chumbo", "grená", "grena",
+];
+const colorWordIn = (v: string): string | undefined =>
+  COLOR_WORDS.find((w) => new RegExp(`\\b${escRe(w)}\\b`, "i").test(v));
 
 export function validateUcfPlan(
   ctx: { comTextos: boolean; hexes: string[]; fontes: string[]; refsCount: number; identidade?: string },
@@ -483,17 +560,17 @@ export function validateUcfPlan(
   for (const key of ["direcao_artistica", "direcao_visual", "conceito_criativo"] as const) {
     const v = c[key];
     if (!v) continue;
+    const sentences = v.split(/(?<=[.!?])\s+/);
 
-    // a) Família nomeada diferente das aprovadas
-    const foreign = KNOWN_FONTS.find((f) =>
-      v.toLowerCase().includes(f) && !fontesOk.some((ok) => ok.includes(f) || f.includes(ok)));
+    // a) Famílias NOMEADAS incompatíveis (limite de palavra + contexto
+    // para nomes ambíguos; negação tipográfica é legítima — §5)
+    const foreigns = [...new Set(KNOWN_FONTS.filter((f) =>
+      sentences.some((sent) => fontMentioned(f, sent)) && !fontAprovada(f, fontesOk)))];
     // b) Estilo tipográfico explícito não presente na identidade
     const styleBad = styleBadIn(v);
-    if (foreign || styleBad) {
-      const fixed = stripSentences(v, (sent) => {
-        const sl = sent.toLowerCase();
-        return Boolean((foreign && sl.includes(foreign)) || styleBadIn(sent));
-      });
+    if (foreigns.length || styleBad) {
+      const fixed = stripSentences(v, (sent) =>
+        foreigns.some((f) => fontMentioned(f, sent)) || styleBadIn(sent));
       if (!fixed) {
         issues.push(`erro: ${key} propõe identidade tipográfica fora da aprovada — planejamento inválido (ucf_identity_conflict)`);
         return { ok: false, issues, creative: c };
@@ -502,11 +579,24 @@ export function validateUcfPlan(
       issues.push(`corrigido: sentença com identidade tipográfica não aprovada removida de ${key}`);
     }
 
-    // c) HEX fora da paleta — remove SÓ o código estranho, preserva os válidos (§5)
-    const foreignHex = (v.match(HEX_RE) ?? [])
+    // c) HEX fora da paleta (§5/§6): código sozinho → remoção
+    // cirúrgica; HEX estranho + NOME de cor não aprovada na mesma
+    // sentença = decisão cromática que o código não resolve com
+    // segurança → conflito identificado, geração paga interrompida.
+    const cur = c[key];
+    const foreignHex = (cur.match(HEX_RE) ?? [])
       .filter((h) => !ctx.hexes.includes(h.toUpperCase()));
     if (foreignHex.length) {
-      c[key] = c[key].replace(HEX_RE, (h) =>
+      const colorConflict = cur.split(/(?<=[.!?])\s+/).some((sent) => {
+        const sh = (sent.match(HEX_RE) ?? []).filter((h) => !ctx.hexes.includes(h.toUpperCase()));
+        const w = colorWordIn(sent);
+        return sh.length > 0 && w && !identidade.includes(w.toLowerCase());
+      });
+      if (colorConflict) {
+        issues.push(`erro: ${key} instrui cor fora da paleta (nome + código) — correção local insegura (ucf_identity_conflict)`);
+        return { ok: false, issues, creative: c };
+      }
+      c[key] = cur.replace(HEX_RE, (h) =>
         ctx.hexes.includes(h.toUpperCase()) ? h : "").replace(/\s{2,}/g, " ").trim();
       if (!c[key]) {
         issues.push(`erro: ${key} esvaziou após remover HEX não aprovado — planejamento inválido`);
@@ -556,4 +646,57 @@ export function ucfBenchmarkCreative(): UcfCreative {
     legenda: "",
     hashtags: [],
   };
+}
+
+// ── Snapshot do Preview reutilizável (§10 + validação §8) — funções
+// puras para o "Gerar com este prompt": busca com escopo de workspace,
+// consumo único (anti duplo-clique) e detecção de drift do contexto.
+export interface UcfPreviewEntry {
+  id: string;
+  wsId: string;
+  ts?: string;
+  consumido?: boolean;
+  gerado_url?: string;
+  snapshot: Record<string, unknown>;
+}
+
+/** Busca o snapshot SOMENTE dentro do workspace do pedido — um
+ * snapshot de outro cliente nunca é reutilizado (§8). */
+export function findUcfSnapshot(
+  previews: UcfPreviewEntry[], id: string, wsId: string,
+): UcfPreviewEntry | undefined {
+  return previews.find((p) => p.id === id && p.wsId === wsId);
+}
+
+/** Marca o snapshot como consumido — impede geração duplicada por
+ * clique duplo: a segunda tentativa encontra `consumido:true`. */
+export function markUcfSnapshotConsumed(
+  previews: UcfPreviewEntry[], id: string, wsId: string, geradoUrl: string,
+): UcfPreviewEntry[] {
+  return previews.map((p) =>
+    p.id === id && p.wsId === wsId ? { ...p, consumido: true, gerado_url: geradoUrl } : p);
+}
+
+/** Drift entre o snapshot e o estado atual — retorna o que mudou;
+ * lista vazia = snapshot segue válido para gerar sem re-planejar. */
+export function ucfSnapshotDrift(snap: {
+  formato?: string; ratio?: string; prompt_enviado?: string;
+  identidade?: { tipografia?: string; paleta?: string };
+  referencias?: { url: string }[];
+  params?: { aspect_ratio?: string; quality?: string };
+}, now: { tipografia: string; paleta: string; refUrls: string[] }): string[] {
+  const mudou: string[] = [];
+  if (!snap?.prompt_enviado) mudou.push("snapshot sem prompt_enviado");
+  if (now.tipografia !== (snap.identidade?.tipografia ?? "")) mudou.push("tipografia do Brand Kit");
+  if (now.paleta !== (snap.identidade?.paleta ?? "")) mudou.push("paleta do Brand Kit");
+  if ((snap.referencias ?? []).map((r) => r.url).join("|") !== now.refUrls.join("|")) {
+    mudou.push("referências selecionadas");
+  }
+  // Coerência interna do snapshot — formato é fonte única de verdade:
+  // o ratio enviado ao provedor deve corresponder ao formato pedido.
+  if (snap.params?.aspect_ratio && snap.ratio
+    && snap.params.aspect_ratio !== snap.ratio) {
+    mudou.push("parâmetros de geração divergem do formato do snapshot");
+  }
+  return mudou;
 }

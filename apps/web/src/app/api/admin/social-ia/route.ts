@@ -7,6 +7,7 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { chatText, getSecret, parseJson, visionDescribe } from "@/lib/social/ai";
 import { editArtImage, genArtImage, layerProvidersStatus, parseReviewV3, reviewPromptV3, type ArtMode } from "@/lib/social/artgen";
 import { runArtLab, runUcfGenerate, runUcfPreview, uploadDataUrl } from "@/lib/social/pipeline";
+import { findUcfSnapshot, markUcfSnapshotConsumed, type UcfPreviewEntry } from "@/lib/social/ucf-engine";
 
 // Painel "Social Studio — Inteligência Artificial": configurações do motor
 // visual (modelos, limites, prompts), testes de integração e laboratório
@@ -62,6 +63,8 @@ const postSchema = z.discriminatedUnion("acao", [
     // ucf = Universal Creative Framework automático · ucf_fixture =
     // criativo fixo do benchmark (testa só o builder, sem planner).
     modo: z.enum(["pipeline", "direct", "benchmark", "intent", "ucf", "ucf_fixture"]).default("pipeline"),
+    // §9 — refs fixadas na ordem exata (teste controlado).
+    ref_urls: z.array(z.string().max(1200)).max(6).optional(),
     confirmar: z.boolean().optional(),
   }),
   z.object({
@@ -73,6 +76,9 @@ const postSchema = z.discriminatedUnion("acao", [
     prompt: z.string().max(4000).optional(),
     direcao: z.string().max(500).optional(),
     fixture: z.boolean().optional(),   // criativo fixo do benchmark — zero chamada paga
+    // §9 — refs fixadas na ordem exata (teste controlado); sem elas,
+    // a seleção automática decide.
+    ref_urls: z.array(z.string().max(1200)).max(6).optional(),
     confirmar: z.boolean().optional(),
   }),
   z.object({
@@ -489,6 +495,7 @@ export async function POST(request: NextRequest) {
       admin, ws: wsP, kit: kitP?.kit ?? null, diag: diagP?.conteudo ?? null,
       lead: leadP ?? null, formato: body.formato,
       prompt: body.prompt, direcao: body.direcao, fixture: body.fixture,
+      pinIgUrls: body.ref_urls, kitAprovado: kitP?.status === "aprovado",
     });
     // §10 — snapshot persistido: "Gerar com este prompt" reutiliza
     // exatamente este planejamento, sem nova chamada ao planner.
@@ -503,16 +510,29 @@ export async function POST(request: NextRequest) {
     }, { onConflict: "key" }).then((r) => {
       if (r.error) console.error("[social-ia] ucf preview persist:", r.error.message);
     });
-    return NextResponse.json({ preview: prev, snapshot_id: snapshotId, estimativa_usd: estimativaP },
-      { headers: { "Cache-Control": "no-store" } });
+    return NextResponse.json({
+      preview: prev, snapshot_id: snapshotId, estimativa_usd: estimativaP,
+      // §7 — transparência: kit de fallback não é identidade aprovada.
+      kit_status: kitP?.status ?? null, kit_versao: kitP?.versao ?? null,
+      aviso_kit: kitP && kitP.status !== "aprovado"
+        ? "Brand Kit em uso NÃO está aprovado — identidade tratada como rascunho." : null,
+    }, { headers: { "Cache-Control": "no-store" } });
   }
 
-  // ucf_gerar (§10) — gera imagem com o snapshot EXATO do preview.
+  // ucf_gerar (§10/§8) — gera imagem com o snapshot EXATO do preview.
+  // Escopo de workspace: snapshot de outro cliente nunca é reutilizado.
+  // Consumo único: snapshot já utilizado não gera de novo (duplo clique).
   if (body.acao === "ucf_gerar") {
     const previews = (Array.isArray(await settingGet(admin, "social_ucf_previews"))
-      ? await settingGet(admin, "social_ucf_previews") : []) as { id: string; wsId: string; snapshot: Record<string, unknown> }[];
-    const snap = previews.find((p) => p.id === body.snapshotId && p.wsId === body.workspaceId);
+      ? await settingGet(admin, "social_ucf_previews") : []) as UcfPreviewEntry[];
+    const snap = findUcfSnapshot(previews, body.snapshotId, body.workspaceId);
     if (!snap) return NextResponse.json({ error: "Preview não encontrado ou expirado — gere um novo preview." }, { status: 404 });
+    if (snap.consumido) {
+      return NextResponse.json({
+        error: "Este preview já foi utilizado — não geramos duplicatas. Faça um novo preview para gerar outra arte.",
+        gerado_url: snap.gerado_url ?? null,
+      }, { status: 409 });
+    }
     const { data: wsG } = await admin.from("social_workspaces").select("*")
       .eq("id", body.workspaceId).maybeSingle();
     if (!wsG) return NextResponse.json({ error: "Espaço não encontrado." }, { status: 404 });
@@ -532,6 +552,14 @@ export async function POST(request: NextRequest) {
       const gen = await runUcfGenerate({
         admin, ws: wsG, kit: kitG?.kit ?? null, diag: diagG?.conteudo ?? null,
         lead: leadG ?? null, snapshot: snap.snapshot, modelo: body.modelo,
+      });
+      // Consumo único — marca ANTES de responder: um segundo clique
+      // encontra consumido:true e não dispara outra geração paga.
+      await admin.from("app_settings").upsert({
+        key: "social_ucf_previews",
+        value: markUcfSnapshotConsumed(previews, snap.id, snap.wsId, gen.url),
+      }, { onConflict: "key" }).then((r) => {
+        if (r.error) console.error("[social-ia] ucf gerar consume:", r.error.message);
       });
       return NextResponse.json({ gerado: gen, estimativa_usd: estimativaG },
         { headers: { "Cache-Control": "no-store" } });
@@ -574,7 +602,8 @@ export async function POST(request: NextRequest) {
     lead: leadRow ?? null, formato: body.formato,
     modelos: body.modelos, prompt: body.prompt, direcao: body.direcao,
     refImages: (assets ?? []).map((a: { url: string }) => a.url),
-    modo: body.modo,
+    modo: body.modo, pinIgUrls: body.ref_urls,
+    kitAprovado: kitRow?.status === "aprovado",
   });
 
   // Persiste o run (máx 20) — evidência acessível e comparável.
