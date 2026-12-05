@@ -1,0 +1,406 @@
+{
+  "gerado_em": "2026-12-05T01:51:04.617Z",
+  "commit": "6158258",
+  "settings_globais": {
+    "social_max_attempts": 1,
+    "social_modo_teste": "1",
+    "social_prompt_v": "v3",
+    "social_brandkit_v": "v4"
+  },
+  "workspace_overrides": [
+    {
+      "id": "75be6e0b-a477-4247-8e7f-4537495d64d2",
+      "nome": "Psicóloga on-line / Patrine Rodrigues Silva",
+      "settings": {
+        "social_reflib": "1",
+        "social_prompt_v": "v4",
+        "social_eval_mode": "sempre",
+        "social_modelo_ad": "anthropic/claude-opus-4.8",
+        "social_reflib_max": "2",
+        "social_design_refs": "1",
+        "social_img_premium": "openai/gpt-image-2.6-sunburst,google/gemini-3-pro-image",
+        "social_max_refines": "2",
+        "social_modelo_copy": "anthropic/claude-sonnet-4.6",
+        "social_refine_mode": "auto",
+        "social_max_attempts": "3",
+        "social_modelo_edicao": "openai/gpt-image-2.6-sunburst",
+        "social_modelo_review": "google/gemini-3.1-pro-preview",
+        "social_quality_target": "9",
+        "social_typo_specimens": "1",
+        "social_eval_pos_refino": "sim"
+      }
+    },
+    {
+      "id": "ebcf5760-7da3-42c2-94b4-e753ab82873a",
+      "nome": "Quiosque Dumare",
+      "settings": {
+        "social_reflib": "1",
+        "social_prompt_v": "v4",
+        "social_eval_mode": "sempre",
+        "social_modelo_ad": "anthropic/claude-opus-4.8",
+        "social_reflib_max": "2",
+        "social_design_refs": "1",
+        "social_img_premium": "openai/gpt-image-2.6-sunburst,google/gemini-3-pro-image",
+        "social_max_refines": "2",
+        "social_modelo_copy": "anthropic/claude-sonnet-4.6",
+        "social_refine_mode": "auto",
+        "social_max_attempts": "3",
+        "social_modelo_edicao": "openai/gpt-image-2.6-sunburst",
+        "social_modelo_review": "google/gemini-3.1-pro-preview",
+        "social_quality_target": "9",
+        "social_typo_specimens": "1",
+        "social_eval_pos_refino": "sim"
+      }
+    },
+    {
+      "id": "4a9181f4-7159-4e99-b720-a057af57ee21",
+      "nome": "Clínica Estética Elisabete Candiotto",
+      "settings": {
+        "social_reflib": "1",
+        "social_prompt_v": "v4",
+        "social_eval_mode": "sempre",
+        "social_modelo_ad": "anthropic/claude-opus-4.8",
+        "social_reflib_max": "2",
+        "social_design_refs": "1",
+        "social_img_premium": "openai/gpt-image-2.6-sunburst,google/gemini-3-pro-image",
+        "social_max_refines": "2",
+        "social_modelo_copy": "anthropic/claude-sonnet-4.6",
+        "social_refine_mode": "auto",
+        "social_max_attempts": "3",
+        "social_modelo_edicao": "openai/gpt-image-2.6-sunburst",
+        "social_modelo_review": "google/gemini-3.1-pro-preview",
+        "social_quality_target": "9",
+        "social_typo_specimens": "1",
+        "social_eval_pos_refino": "sim"
+      }
+    },
+    {
+      "id": "a9440090-7b38-472f-8311-e62af0d7c222",
+      "nome": "Barber Cuba",
+      "settings": {
+        "social_reflib": "1",
+        "social_prompt_v": "v4",
+        "social_eval_mode": "sempre",
+        "social_modelo_ad": "anthropic/claude-opus-4.8",
+        "social_reflib_max": "2",
+        "social_design_refs": "1",
+        "social_img_premium": "openai/gpt-image-2.6-sunburst,google/gemini-3-pro-image",
+        "social_max_refines": "2",
+        "social_modelo_copy": "anthropic/claude-sonnet-4.6",
+        "social_refine_mode": "auto",
+        "social_max_attempts": "3",
+        "social_modelo_edicao": "openai/gpt-image-2.6-sunburst",
+        "social_modelo_review": "google/gemini-3.1-pro-preview",
+        "social_quality_target": "9",
+        "social_typo_specimens": "1",
+        "social_eval_pos_refino": "sim"
+      }
+    }
+  ],
+  "ultimo_job": {
+    "id": "0f034dc1-6da4-4088-a270-2352e3aced63",
+    "created_at": "2026-12-05T01:39:43.97515+00:00",
+    "input": {
+      "modo": "premium",
+      "count": 1,
+      "formato": "feed",
+      "ig_refs": true,
+      "refCount": 1,
+      "usar_logo": "nao",
+      "requestRef": "d8ed3ec8-6eb0-4166-9543-9b50a5577bcb",
+      "humanizacao": "auto",
+      "incluir_textos": true
+    }
+  },
+  "post_vencedor": {
+    "id": "d95cad7c-7e79-4c72-9d87-75b809413bb9",
+    "created_at": "2026-12-05T01:45:10.077899+00:00",
+    "formato": "feed",
+    "objetivo": "Consolidar o Quiosque Dumare como parte do ritual da praia carioca — não apenas um lugar para comer, mas o ponto onde o dia na praia atinge o seu pico",
+    "conceito": "O mar tá na frente, mas a mesa já tá posta",
+    "caption": "Tem um momento na praia que a gente reconhece. Não é quando chega, nem quando entra no mar — é quando senta na mesa, pede a primeira rodada de frutos do mar e percebe que o resto do dia já está decidido.\n\nNo Dumare, esse momento é o centro de tudo. A mesa fica de frente pro mar, o prato chega com o que a praia tem de melhor, e o tempo abre espaço pra você ficar mais um pouco.\n\nVenha ao Quiosque Dumare e faça do seu dia na praia algo que vale lembrar.\n\n📍 [Endereço / Localização]\n🕐 [Horário de funcionamento]",
+    "meta": {
+      "modo": "premium",
+      "nota": 6.75,
+      "phash": "000006c01ffc7fff7fff7fff7fe77fc3f7dc61fe79f179f13ff9000d000d0007",
+      "config": {
+        "ig_refs": true,
+        "avaliacao": "sempre",
+        "usar_logo": false,
+        "modo_teste": true,
+        "humanizacao": "auto",
+        "refinamento": 2,
+        "incluir_textos": true,
+        "reavalia_refino": "sim"
+      },
+      "engine": "gen",
+      "issues": [
+        "Aumentar sutilmente o tracking (espaçamento entre letras) do texto de apoio para reforçar o aspecto editorial premium e refinar a espessura dos filetes laterais na assinatura 'Dumare', tornando-os ainda mais delicados."
+      ],
+      "modelo": "openai/gpt-image-2.6-sunburst",
+      "refs_ig": [
+        "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/ig/quiosquedumare/5.jpg",
+        "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/ig/quiosquedumare/8.jpg",
+        "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/ig/quiosquedumare/2.jpg",
+        "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/ig/quiosquedumare/7.jpg"
+      ],
+      "versoes": [
+        {
+          "image": "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/social/a3becd5a-4477-4f95-af4d-17a4cf32698a/gen/91b745c2-d-s0a1.png",
+          "score": 6.6000000000000005,
+          "slide": 1,
+          "attempt": 1,
+          "critical": [],
+          "strategy": "detail"
+        },
+        {
+          "image": "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/social/a3becd5a-4477-4f95-af4d-17a4cf32698a/gen/91b745c2-d-s0a2.png",
+          "score": 6.3999999999999995,
+          "slide": 1,
+          "attempt": 2,
+          "critical": [],
+          "strategy": "detail"
+        },
+        {
+          "image": "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/social/a3becd5a-4477-4f95-af4d-17a4cf32698a/gen/91b745c2-d-s0a3.png",
+          "score": 6.75,
+          "slide": 1,
+          "attempt": 3,
+          "critical": [],
+          "strategy": "detail"
+        }
+      ],
+      "ad_cores": {
+        "digest": "IDENTIDADE CROMÁTICA APROVADA (obrigatória — só cores da paleta):\nprimaria #00ac88; secundaria #00737e; destaque #efb970; fundo_claro #ecf3f9; fundo_escuro #172d43; texto #1d2227\nauxiliares: #a8d6c8, #96a0a9\npersonalidade cromática: expressiva e refrescante\nREGRAS: use SÓ cores desta paleta (fotografias reais mantêm suas\ncores — não tonalize o produto/ambiente); a combinação é decisão\npor peça, não a mesma sempre; títulos não levam automaticamente a\ncor mais vibrante; destaque é escasso e intencional; textos ≥4.5:1,\ntítulos ≥3:1; contraste se resolve com cor/posição/plano gráfico —\nnunca com sombra pesada nem filtro sobre a foto.",
+        "proposta_idx": 0
+      },
+      "prompt_v": "v4",
+      "ad_fontes": {
+        "digest": "IDENTIDADE TIPOGRÁFICA APROVADA (obrigatória — não substituir):\ntítulos: Cormorant Garamond (serifada garalde (transicional clássica); elegante/sensorial/refinada; contraste alto, x-altura baixa, expressividade 4/5; corpo miúdo perde leitura — use só em títulos e destaques) — peso 500\ntextos: Manrope (sans geométrico-humanista; moderna/limpa/amigável; contraste baixo, x-altura alta, expressividade 2/5; neutra — sem par serifado expressivo pode ficar anônima) — peso 400\nsistema por função: cta=Cormorant Garamond/500/italic/1.1em/0; apoio=Manrope/400/regular/1.0em/0; micro=Manrope/300/regular/0.9em/0; texto=Manrope/400/regular/1.0em/0; enfase=Cormorant Garamond/600/italic/1.1em/0; numeros=Manrope/400/regular/1.0em/0; destaque=Cormorant Garamond/500/regular/1.2em/0; subtitulo=Cormorant Garamond/400/regular/1.0em/0; titulo_secundario=Manrope/400/italic/1.0em/0\npersonalidade: sensível e elegante\naparência tipográfica: A tipografia parece refinada, com um contraste suave que comunica sofisticação.\nREGRAS: use EXATAMENTE estas famílias e pesos — proibido trocar por\nsubstitutas ou inventar famílias; caixa alta e peso só conforme o\nsistema acima; sem sombra/contorno/gradiente/3D como padrão.",
+        "proposta_idx": 2
+      },
+      "avaliacao": "pendente",
+      "custo_usd": 0.2986,
+      "layerized": false,
+      "ad_briefing": "Peça publicitária 1080×1080 px, proporção 1:1 quadrada para Quiosque Dumare — design gráfico profissional, não fotografia com texto sobreposto.\n\nCONCEITO: A cena vista pelos olhos de quem acabou de sentar: a mesa de frutos do mar em primeiro plano, o mar e a praia carioca se estendendo à frente. O público se reconhece no exato instante em que o ritual começa. — Sentir que aquele é o ponto alto do dia na praia — o momento de parar, comer bem e não ter pressa de ir embora.\n\nCOMPOSIÇÃO: Foto sangra em tela cheia com perspectiva olho-a-olho da mesa: frutos do mar e bebida ocupando o terço inferior, mar e horizonte no terço superior como zona calma natural onde a tipografia respira. Sem banda fechada — a própria faixa de céu/mar é o campo tipográfico. Assinatura ancorada no rodapé com filete fino. Ponto focal: O prato de frutos do mar em primeiro plano, levemente descentralizado, conduzindo o olhar para o mar e a headline acima.. Leitura: 1) Headline no céu/mar → 2) prato em primeiro plano (ponto focal visual) → 3) apoio logo abaixo da headline → 4) assinatura no rodapé..\n\nFOTOGRAFIA: Perspectiva de primeira pessoa olho-a-olho sentado à mesa, 35mm. Mesa de madeira clara com frutos do mar (ceviche, camarões, ostras) e uma bebida gelada em primeiro plano nítido; mar azul-esverdeado e horizonte de praia carioca ao fundo em desfoque suave (f/2.8). Luz natural de meio da tarde, difusa, sombras suaves e reais — nada de pôr-do-sol forçado. Temperatura neutra-quente, textura autêntica  Referências: IG1/IG2/IG3 inspiram os pratos de frutos do mar e a autenticidade das texturas; IG4 orienta o ambiente externo e a luz da praia. Composição nova (primeira pessoa) — não copiar enquadramento das referências.\n\nLINGUAGEM: editorial premium + fotográfico autoral com perspectiva de primeira pessoa. Estrutura gráfica: Nenhuma banda sólida. Um véu suave de gradiente translúcido (do #172d43 muito sutil, baixa opacidade) apenas na faixa superior do céu para garantir legibilidade sem mascarar a cena — nada de retângulo fechado.. Elementos: Filete fino horizontal em #efb970 separando a assinatura no rodapé; um ponto de acento discreto antes do nome. Nada mais — o espaço negativo do mar é o elemento..\n\nTIPOGRAFIA: Headline em Cormorant Garamond 500 escala display (~70px), com 'aqui' em Cormorant Garamond 600 itálico na cor de acento. Apoio em Manrope 400 regular (~24px), tom claro. Assinatura 'Dumare' em Cormorant Garamond 500 (~30px) com tracking leve no rodapé. Assinatura: Nome 'Dumare' em Cormorant Garamond no rodapé, precedido de ponto de acento #efb970 e sobre filete fino — assinatura tipográfica, sem logo inventado.. Cores: Texto da headline em #ecf3f9 (claro sobre céu/mar, contraste alto e legível); ênfase 'aqui' em #efb970 (acento escasso, carrega a emoção); apoio em #a8d6c8 (verde-água suave, hierarquia secundária); filete e ponto de acento em #efb970; assinatura em #ecf3f9. Neutros e luz da foto dominam — destaque .\n\nTEXTOS EXATOS (reproduzir com fidelidade):\nTítulo: \"O ritual começa quando você senta aqui\" — Cormorant Garamond 500 display, 'aqui' em 600 itálico cor #efb970, quebras com ritmo editorial na zona calma do céu\nTexto de apoio: \"Frutos do mar, brisa, e nenhuma pressa de ir embora\" — Manrope 400 regular, tom #a8d6c8, abaixo da headline, entrelinha generosa\nAssinatura da marca: \"Dumare\" — Cormorant Garamond 500, #ecf3f9, rodapé com ponto de acento e filete #efb970\n\nSem CTA — a peça é institucional/editorial.\n\nRESTRIÇÕES: texto exato sem erros ortográficos; itálico no máximo em um papel; sem sombra/contorno/gradiente/3D nos textos; fotografias reais mantêm suas cores (sem tonalizar o produto); elementos gráficos e textos usam só cores da paleta aprovada; sem mockup, sem interface de app, sem marca d'água. Não pode conter: Sem banda de cor fechada, sem botões/pills/cards, sem pôr-do-sol dourado clichê, sem saturação HDR, sem overlay escuro pesado, sem título gigante em caixa alta, sem pessoas olhando para a câmera, sem sombra/contorno no te",
+      "design_refs": null,
+      "refs_design": [
+        {
+          "id": "41c8c118-02dd-4890-b435-01c245431a1e",
+          "nome": "Frescura Ritmo e Sabor (Dumare)",
+          "papel": "principal",
+          "score": 10,
+          "motivo": "nicho \"restaurante de frutos do mar + bar de praia; subnicho: gastro‑beach bar com músi\", personalidade, densidade media"
+        },
+        {
+          "id": "dc596aeb-5df2-4d0a-afc5-8b3ca6bc2cdc",
+          "nome": "O Mar à Mesa (Quiosque Dumare)",
+          "papel": "complementar",
+          "score": 10,
+          "motivo": "nicho \"restaurante de frutos do mar + bar de praia; subnicho: gastro‑beach bar com músi\", personalidade, densidade media"
+        }
+      ],
+      "ad_conceitos": [
+        {
+          "nome": "A Cadeira Marcada",
+          "nota": 9.2,
+          "linguagem": "editorial premium + fotográfico + autoral"
+        },
+        {
+          "nome": "Nenhuma Pressa",
+          "nota": 8.7,
+          "linguagem": "cinematográfico + tipográfico"
+        },
+        {
+          "nome": "Mesa de Frente pro Mar",
+          "nota": 8.1,
+          "linguagem": "editorial dividido + luxo"
+        }
+      ],
+      "ad_densidade": null,
+      "ad_escolhido": {
+        "nome": "A Cadeira Marcada",
+        "motivo": "Traduz literalmente o objetivo — o ritual começa ao sentar. A perspectiva de primeira pessoa coloca o público DENTRO da cena, não observando de fora. Foto sangrando com tipografia na zona calma do mar evita a 'janela com texto'; o conceito é o enquadramento, não um adereço gráfico."
+      },
+      "ad_linguagem": "editorial premium + fotográfico autoral com perspectiva de primeira pessoa",
+      "ad_fotografia": "Perspectiva de primeira pessoa olho-a-olho sentado à mesa, 35mm. Mesa de madeira clara com frutos do mar (ceviche, camarões, ostras) e uma bebida gelada em primeiro plano nítido; mar azul-esverdeado e horizonte de praia carioca ao fundo em desfoque suave (f/2.8). Luz natural de meio da tarde, difusa, sombras suaves e reais — nada de pôr-do-sol forçado. Temperatura neutra-quente, textura autêntica ",
+      "ad_tipografia": "Headline em Cormorant Garamond 500 escala display (~70px), com 'aqui' em Cormorant Garamond 600 itálico na cor de acento. Apoio em Manrope 400 regular (~24px), tom claro. Assinatura 'Dumare' em Cormorant Garamond 500 (~30px) com tracking leve no rodapé.",
+      "memoria_usada": false,
+      "refs_enviadas": [
+        {
+          "url": "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/social/a3becd5a-4477-4f95-af4d-17a4cf32698a/typo-spec/ebcf5760-7da3-42c2-94b4-e753ab82873a-Cormorant_Garamond-500.png",
+          "papel": "especime_tipografico"
+        },
+        {
+          "url": "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/ig/quiosquedumare/5.jpg",
+          "papel": "referencia_instagram"
+        },
+        {
+          "url": "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/ig/quiosquedumare/8.jpg",
+          "papel": "referencia_instagram"
+        },
+        {
+          "url": "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/ig/quiosquedumare/2.jpg",
+          "papel": "referencia_instagram"
+        },
+        {
+          "url": "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/ig/quiosquedumare/7.jpg",
+          "papel": "referencia_instagram"
+        }
+      ],
+      "refs_manifest": [
+        {
+          "idx": 0,
+          "fonte": "especime_tipografico",
+          "papel": "especime_tipografico",
+          "motivo": "amostra da identidade tipográfica aprovada",
+          "destino": "modelo",
+          "permite_ia": null,
+          "obrigatoria": false,
+          "provider_idx": 0
+        },
+        {
+          "idx": 1,
+          "cats": [
+            "prato",
+            "bebida",
+            "ambiente_externo"
+          ],
+          "fonte": "instagram",
+          "papel": "referencia_instagram",
+          "score": 6.800000000000001,
+          "motivo": "relevante para o objetivo (score 6.8)",
+          "destino": "modelo",
+          "permite_ia": null,
+          "obrigatoria": false,
+          "provider_idx": 1
+        },
+        {
+          "idx": 2,
+          "cats": [
+            "produto",
+            "prato",
+            "ambiente_externo"
+          ],
+          "fonte": "instagram",
+          "papel": "referencia_instagram",
+          "score": 6.6,
+          "motivo": "relevante para o objetivo (score 6.6)",
+          "destino": "modelo",
+          "permite_ia": null,
+          "obrigatoria": false,
+          "provider_idx": 2
+        },
+        {
+          "idx": 3,
+          "cats": [
+            "prato",
+            "produto"
+          ],
+          "fonte": "instagram",
+          "papel": "referencia_instagram",
+          "score": 5.8,
+          "motivo": "relevante para o objetivo (score 5.8)",
+          "destino": "modelo",
+          "permite_ia": null,
+          "obrigatoria": false,
+          "provider_idx": 3
+        },
+        {
+          "idx": 4,
+          "cats": [
+            "ambiente_interno",
+            "pessoa"
+          ],
+          "fonte": "instagram",
+          "papel": "referencia_instagram",
+          "score": 3.6,
+          "motivo": "relevante para o objetivo (score 3.6)",
+          "destino": "modelo",
+          "permite_ia": null,
+          "obrigatoria": false,
+          "provider_idx": 4
+        },
+        {
+          "idx": 1,
+          "fonte": "design_lib",
+          "papel": "referencia_design_principal",
+          "motivo": "capacidade do modelo esgotada por referências reais do cliente (prioridade)",
+          "destino": "descartada",
+          "permite_ia": null,
+          "obrigatoria": false,
+          "provider_idx": null
+        },
+        {
+          "idx": 2,
+          "fonte": "design_lib",
+          "papel": "referencia_design_complementar",
+          "motivo": "capacidade do modelo esgotada por referências reais do cliente (prioridade)",
+          "destino": "descartada",
+          "permite_ia": null,
+          "obrigatoria": false,
+          "provider_idx": null
+        }
+      ],
+      "creative_brief": {
+        "cta": "ausente",
+        "cores": "Texto da headline em #ecf3f9 (claro sobre céu/mar, contraste alto e legível); ênfase 'aqui' em #efb970 (acento escasso, carrega a emoção); apoio em #a8d6c8 (verde-água suave, hierarquia secundária); filete e ponto de acento em #efb970; assinatura em #ecf3f9. Neutros e luz da foto dominam — destaque ",
+        "textos": [
+          {
+            "papel": "titulo",
+            "texto": "O ritual começa quando você senta aqui",
+            "tratamento": "Cormorant Garamond 500 display, 'aqui' em 600 itálico cor #efb970, quebras com ritmo editorial na zona calma do céu"
+          },
+          {
+            "papel": "apoio",
+            "texto": "Frutos do mar, brisa, e nenhuma pressa de ir embora",
+            "tratamento": "Manrope 400 regular, tom #a8d6c8, abaixo da headline, entrelinha generosa"
+          },
+          {
+            "papel": "assinatura",
+            "texto": "Dumare",
+            "tratamento": "Cormorant Garamond 500, #ecf3f9, rodapé com ponto de acento e filete #efb970"
+          }
+        ],
+        "conceito": "A cena vista pelos olhos de quem acabou de sentar: a mesa de frutos do mar em primeiro plano, o mar e a praia carioca se estendendo à frente. O público se reconhece no exato instante em que o ritual começa.",
+        "mensagem": "Sentir que aquele é o ponto alto do dia na praia — o momento de parar, comer bem e não ter pressa de ir embora.",
+        "linguagem": "editorial premium + fotográfico autoral com perspectiva de primeira pessoa",
+        "negativos": "Sem banda de cor fechada, sem botões/pills/cards, sem pôr-do-sol dourado clichê, sem saturação HDR, sem overlay escuro pesado, sem título gigante em caixa alta, sem pessoas olhando para a câmera, sem sombra/contorno no texto.",
+        "assinatura": "Nome 'Dumare' em Cormorant Garamond no rodapé, precedido de ponto de acento #efb970 e sobre filete fino — assinatura tipográfica, sem logo inventado.",
+        "composicao": "Foto sangra em tela cheia com perspectiva olho-a-olho da mesa: frutos do mar e bebida ocupando o terço inferior, mar e horizonte no terço superior como zona calma natural onde a tipografia respira. Sem banda fechada — a própria faixa de céu/mar é o campo tipográfico. Assinatura ancorada no rodapé com filete fino.",
+        "fotografia": "Perspectiva de primeira pessoa olho-a-olho sentado à mesa, 35mm. Mesa de madeira clara com frutos do mar (ceviche, camarões, ostras) e uma bebida gelada em primeiro plano nítido; mar azul-esverdeado e horizonte de praia carioca ao fundo em desfoque suave (f/2.8). Luz natural de meio da tarde, difusa, sombras suaves e reais — nada de pôr-do-sol forçado. Temperatura neutra-quente, textura autêntica ",
+        "hierarquia": "1) Headline no céu/mar → 2) prato em primeiro plano (ponto focal visual) → 3) apoio logo abaixo da headline → 4) assinatura no rodapé.",
+        "tipografia": "Headline em Cormorant Garamond 500 escala display (~70px), com 'aqui' em Cormorant Garamond 600 itálico na cor de acento. Apoio em Manrope 400 regular (~24px), tom claro. Assinatura 'Dumare' em Cormorant Garamond 500 (~30px) com tracking leve no rodapé.",
+        "ponto_focal": "O prato de frutos do mar em primeiro plano, levemente descentralizado, conduzindo o olhar para o mar e a headline acima.",
+        "referencias": "IG1/IG2/IG3 inspiram os pratos de frutos do mar e a autenticidade das texturas; IG4 orienta o ambiente externo e a luz da praia. Composição nova (primeira pessoa) — não copiar enquadramento das referências.",
+        "refs_design": [
+          {
+            "id": "41c8c118-02dd-4890-b435-01c245431a1e",
+            "nome": "Frescura Ritmo e Sabor (Dumare)",
+            "papel": "principal",
+            "score": 10,
+            "motivo": "nicho \"restaurante de frutos do mar + bar de praia; subnicho: gastro‑beach bar com músi\", personalidade, densidade media"
+          },
+          {
+            "id": "dc596aeb-5df2-4d0a-afc5-8b3ca6bc2cdc",
+            "nome": "O Mar à Mesa (Quiosque Dumare)",
+            "papel": "complementar",
+            "score": 10,
+            "motivo": "nicho \"restaurante de frutos do mar + bar de praia; subnicho: gastro‑beach bar com músi\", personalidade, densidade media"
+          }
+        ],
+        "plano_grafico": "Nenhuma banda sólida. Um véu suave de gradiente translúcido (do #172d43 muito sutil, baixa opacidade) apenas na faixa superior do céu para garantir legibilidade sem mascarar a cena — nada de retângulo fechado.",
+        "elementos_graficos": "Filete fino horizontal em #efb970 separando a assinatura no rodapé; um ponto de acento discreto antes do nome. Nada mais — o espaço negativo do mar é o elemento."
+      },
+      "design_research": {
+        "digest": null,
+        "status": "sem_analise"
+      },
+      "refs_descartadas": null,
+      "refs_design_status": "selecionada"
+    },
+    "images": [
+      "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/social/a3becd5a-4477-4f95-af4d-17a4cf32698a/gen/91b745c2-d-s0a3.png"
+    ]
+  }
+}
