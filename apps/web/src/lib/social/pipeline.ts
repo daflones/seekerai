@@ -2239,6 +2239,8 @@ export async function runArtLab(params: {
         `CANVAS: ${aspect}.`,
         "Peça publicitária final — nunca mockup, UI ou template. Ortografia perfeita em pt-BR.",
       ].join("\n")
+      : modoLab === "intent"
+      ? [intentOut!.image_prompt, intentTecnico].join("\n\n")
       : [
         ad?.briefing ?? prompt ?? `Peça publicitária premium para ${s(ws.nome, 80)}.`,
         `CANVAS: ${aspect}.`,
