@@ -1346,7 +1346,11 @@ export async function runGenArt(params: {
   if (typoSpecUrl) {
     refDescs.push("TYPO-SPEC: espécime da identidade tipográfica aprovada — aparência das letras (contraste, peso, proporções). NÃO copie textos nem layout do espécime.");
   }
-  const composite = protectedIdx.length > 0;
+  // Tipografia real: com social_text_composite ligado, artes COM texto usam o
+  // modo composite (fundo gerado + tipografia renderizada em camadas com as
+  // fontes do kit) — o modelo de imagem nunca desenha letras.
+  const textComposite = comTextos && String(await cfgGet(ws, "social_text_composite", "0")) !== "0";
+  const composite = protectedIdx.length > 0 || textComposite;
   const primaryIdx = refEntries.findIndex(subjectRef);
   if (primaryIdx >= 0) {
     const observed = await visionDescribe("Observe a referência principal. Descreva em até 3 frases o assunto identificável, enquadramento, detalhes que não podem mudar e espaço livre para tipografia. Não deduza benefícios ou ofertas.", [refEntries[primaryIdx].original], 200);
@@ -1449,6 +1453,7 @@ export async function runGenArt(params: {
     config: {
       incluir_textos: comTextos, usar_logo: comLogo,
       ig_refs: Boolean(igRefs?.length), modo_teste: Boolean(skipReview || skipLayerize),
+      composite, text_composite: textComposite,
       humanizacao: humanizacao ?? "auto",
       // §5 — diferenças de configuração registradas p/ comparar versões
       avaliacao: evalCfg.evalMode, refinamento: evalCfg.refineOn ? evalCfg.maxRefines : "nao",
@@ -1695,8 +1700,10 @@ export async function runGenArt(params: {
           "NÃO inclua nenhum texto, letra, tipografia, número ou logotipo.",
           refRolesPrompt(refsManifest.filter((e) => e.destino === "modelo")
             .sort((a, b) => (a.provider_idx ?? 0) - (b.provider_idx ?? 0))),
-          `Zonas para as fotos protegidas na ordem das referências: ${JSON.stringify(zones)} —`,
-          "mantenha essa área visualmente calma (fundo suave, sem elementos).",
+          zones.length
+            ? `Zonas para as fotos protegidas na ordem das referências: ${JSON.stringify(zones)} —`
+            + " mantenha essa área visualmente calma (fundo suave, sem elementos)."
+            : "",
           ad.negativos ? `Não pode conter: ${ad.negativos}.` : "",
           globalNeg ? `Proibido: ${globalNeg}.` : "",
           fixes.length ? `CORREÇÕES da versão anterior: ${fixes.join("; ")}` : "",
