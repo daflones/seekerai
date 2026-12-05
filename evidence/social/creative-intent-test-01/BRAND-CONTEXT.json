@@ -1,0 +1,471 @@
+{
+ "fontes": {
+  "pesos": {
+   "texto": "400",
+   "titulo": "500"
+  },
+  "texto": "Manrope",
+  "titulo": "Cormorant Garamond",
+  "analise": "A marca pede uma tipografia que equilibre um estilo descontraído com elegância, refletindo o ambiente vibrante e a experiência gastronômica.",
+  "sistema": {
+   "cta": "Cormorant Garamond/500/italic/1.1em/0",
+   "apoio": "Manrope/400/regular/1.0em/0",
+   "micro": "Manrope/300/regular/0.9em/0",
+   "texto": "Manrope/400/regular/1.0em/0",
+   "enfase": "Cormorant Garamond/600/italic/1.1em/0",
+   "numeros": "Manrope/400/regular/1.0em/0",
+   "destaque": "Cormorant Garamond/500/regular/1.2em/0",
+   "subtitulo": "Cormorant Garamond/400/regular/1.0em/0",
+   "titulo_secundario": "Manrope/400/italic/1.0em/0"
+  },
+  "avaliacao": {
+   "nota": 7,
+   "criterio": "refinamento proporciona uma vertente mais sofisticada à comunicação da marca"
+  },
+  "historico": [
+   {
+    "origem": "geracao",
+    "quando": "2026-12-03T01:39:04.290Z"
+   },
+   {
+    "origem": "selecao",
+    "quando": "2026-12-03T01:39:54.893Z"
+   }
+  ],
+  "propostas": [
+   {
+    "nome": "Tipografia Limpa e Moderna",
+    "pesos": {
+     "texto": "400",
+     "titulo": "500"
+    },
+    "texto": "Lora",
+    "titulo": "Manrope",
+    "sistema": {
+     "cta": "Manrope/500/italic/1.1em/0",
+     "apoio": "Lora/400/regular/1.0em/0",
+     "micro": "Lora/300/regular/0.9em/0",
+     "texto": "Lora/400/regular/1.0em/0",
+     "enfase": "Manrope/600/bold/1.1em/0",
+     "numeros": "Lora/400/regular/1.0em/0",
+     "destaque": "Manrope/500/regular/1.2em/0",
+     "subtitulo": "Manrope/400/regular/1.2em/0",
+     "titulo_secundario": "Lora/400/italic/1.0em/0"
+    },
+    "avaliacao": {
+     "nota": 8,
+     "criterio": "harmonia entre as duas fontes que se comunicam bem e possuem boa legibilidade"
+    },
+    "contextos": [
+     "todas as publicações, especialmente para menus e promoções"
+    ],
+    "hierarquia": "Os títulos utilizam Manrope para se destacarem enquanto Lora traz sofisticação ao texto principal.",
+    "justificativa": "A combinação entre Manrope e Lora expressa a interação leve entre o urbano e o natural, adequando-se ao estilo de vida praiano.",
+    "personalidade": "moderna e acessível",
+    "aparencia_imagem": "A tipografia tem traços limpos e modernos, com legibilidade alta e uma abordagem amigável sem perder a elegância."
+   },
+   {
+    "nome": "Tipografia Expressiva",
+    "pesos": {
+     "texto": "400",
+     "titulo": "600"
+    },
+    "texto": "Manrope",
+    "titulo": "Fraunces",
+    "sistema": {
+     "cta": "Fraunces/600/bold/1.1em/0",
+     "apoio": "Manrope/400/regular/1.0em/0",
+     "micro": "Manrope/300/regular/0.9em/0",
+     "texto": "Manrope/400/regular/1.1em/0",
+     "enfase": "Fraunces/700/bold/1.1em/0",
+     "numeros": "Manrope/400/regular/1.0em/0",
+     "destaque": "Fraunces/600/regular/1.3em/0",
+     "subtitulo": "Fraunces/500/regular/1.0em/0",
+     "titulo_secundario": "Manrope/400/italic/1.0em/0"
+    },
+    "avaliacao": {
+     "nota": 9,
+     "criterio": "oferece uma identidade mais forte e única para a marca que se destaca na comunicação"
+    },
+    "contextos": [
+     "especialmente útil em menus, cartazes e vitrine"
+    ],
+    "hierarquia": "Fraunces traz uma voz expressiva aos títulos, enquanto Manrope mantém a clareza nos textos.",
+    "justificativa": "A presença de Fraunces traz um toque de autenticidade e diferenciação, ideal para comunicar uma experiência gastronômica única.",
+    "personalidade": "autoral e vibrante",
+    "aparencia_imagem": "A tipografia tem um caráter forte e autoral, com uma expressividade que se destaca pela combinação de formas clássicas e contemporâneas."
+   },
+   {
+    "nome": "Tipografia Minimalista",
+    "pesos": {
+     "texto": "400",
+     "titulo": "500"
+    },
+    "texto": "Manrope",
+    "titulo": "Cormorant Garamond",
+    "sistema": {
+     "cta": "Cormorant Garamond/500/italic/1.1em/0",
+     "apoio": "Manrope/400/regular/1.0em/0",
+     "micro": "Manrope/300/regular/0.9em/0",
+     "texto": "Manrope/400/regular/1.0em/0",
+     "enfase": "Cormorant Garamond/600/italic/1.1em/0",
+     "numeros": "Manrope/400/regular/1.0em/0",
+     "destaque": "Cormorant Garamond/500/regular/1.2em/0",
+     "subtitulo": "Cormorant Garamond/400/regular/1.0em/0",
+     "titulo_secundario": "Manrope/400/italic/1.0em/0"
+    },
+    "avaliacao": {
+     "nota": 7,
+     "criterio": "refinamento proporciona uma vertente mais sofisticada à comunicação da marca"
+    },
+    "contextos": [
+     "utilizada em materiais impressos e apresentações formais"
+    ],
+    "hierarquia": "Cormorant Garamond traz um ar clássico e refinado para os títulos, enquanto Manrope oferece leveza ao texto.",
+    "justificativa": "Ideal para eventos especiais ou menus que buscam um caráter mais requintado e elegante.",
+    "personalidade": "sensível e elegante",
+    "aparencia_imagem": "A tipografia parece refinada, com um contraste suave que comunica sofisticação."
+   }
+  ],
+  "hierarquia": "Cormorant Garamond traz um ar clássico e refinado para os títulos, enquanto Manrope oferece leveza ao texto.",
+  "recomendada": 1,
+  "selecionada": 2,
+  "justificativa": "Ideal para eventos especiais ou menus que buscam um caráter mais requintado e elegante.",
+  "personalidade": "sensível e elegante",
+  "avaliacao_final": "A proposta recomendada de tipografia traz um equilíbrio saudável entre modernidade e sofisticação, refletindo a personalidade do Quiosque Dumare.",
+  "aparencia_imagem": "A tipografia parece refinada, com um contraste suave que comunica sofisticação."
+ },
+ "cores": {
+  "nomes": {
+   "#009688": "Turquesa",
+   "#1abc9c": "Turquesa Claro",
+   "#FFB74D": "Dourado Suave",
+   "#FFD700": "Dourado",
+   "#ffffff": "Branco Puro"
+  },
+  "texto": "#1d2227",
+  "destaque": "#efb970",
+  "primaria": "#00ac88",
+  "historico": [],
+  "propostas": [
+   {
+    "modo": "evolucao",
+    "nome": "Evolução Vibrante",
+    "cores": {
+     "texto": "#1d2227",
+     "destaque": "#efb970",
+     "primaria": "#00ac88",
+     "secundaria": "#00737e",
+     "fundo_claro": "#ecf3f9",
+     "fundo_escuro": "#172d43"
+    },
+    "acento": "#FFB74D",
+    "ancora": "#1abc9c",
+    "neutro": "frio",
+    "origem": {
+     "ancora": "oficial"
+    },
+    "funcoes": {
+     "#00737e": "apoio",
+     "#00ac88": "dominante",
+     "#172d43": "fundo_escuro",
+     "#1d2227": "tipografica",
+     "#96a0a9": "apoio",
+     "#a8d6c8": "apoio",
+     "#ecf3f9": "fundo_claro",
+     "#efb970": "destaque"
+    },
+    "_builder": {
+     "ancora": "#1abc9c",
+     "estrategia": "analoga",
+     "intensidade": "vibrante"
+    },
+    "conceito": "Ampliar a experiência visual com adições vibrantes que refletem a paisagem praiana e a frescor dos frutos do mar.",
+    "avaliacao": {
+     "nota": 8,
+     "criterio": "amplitude de cores que refletem a vivacidade do local",
+     "harmonia": 8,
+     "adequacao": 8,
+     "hierarquia": 7,
+     "legibilidade": 9,
+     "originalidade": 7,
+     "personalidade": 9,
+     "versatilidade": 8
+    },
+    "contextos": [
+     "todas as publicações",
+     "especialmente para eventos e promoções"
+    ],
+    "linguagem": "vibrante_controlada",
+    "auxiliares": [
+     "#a8d6c8",
+     "#96a0a9"
+    ],
+    "estrategia": "analoga",
+    "restricoes": "Manter a legibilidade em todas as condições de iluminação.",
+    "combinacoes": [
+     {
+      "quando": "publicações de direção artística",
+      "contexto": "editorial",
+      "proporcao": "60/30/10"
+     },
+     {
+      "quando": "ofertas e promoções",
+      "contexto": "comercial",
+      "proporcao": "50/40/10"
+     },
+     {
+      "quando": "posts de pratos especiais",
+      "contexto": "fotografica",
+      "proporcao": "70/20/10"
+     },
+     {
+      "quando": "textos curtos e promos",
+      "contexto": "tipografica",
+      "proporcao": "50/40/10"
+     }
+    ],
+    "intensidade": "vibrante",
+    "justificativa": "A paleta expande as vibrações turquesa da marca para incluir cores quentes e frescas que evocam o ambiente e o sabor dos pratos.",
+    "personalidade": "expressiva e refrescante"
+   },
+   {
+    "modo": "evolucao",
+    "nome": "Natural e Acolhedor",
+    "cores": {
+     "texto": "#26201c",
+     "destaque": "#efb970",
+     "primaria": "#33a88d",
+     "secundaria": "#007279",
+     "fundo_claro": "#fbe7d7",
+     "fundo_escuro": "#14322a"
+    },
+    "acento": "#FFB74D",
+    "ancora": "#1abc9c",
+    "neutro": "quente",
+    "origem": {
+     "ancora": "refinada"
+    },
+    "funcoes": {
+     "#007279": "apoio",
+     "#14322a": "fundo_escuro",
+     "#26201c": "tipografica",
+     "#33a88d": "dominante",
+     "#b2d3c9": "apoio",
+     "#be9d87": "apoio",
+     "#efb970": "destaque",
+     "#fbe7d7": "fundo_claro"
+    },
+    "_builder": {
+     "ancora": "#1abc9c",
+     "estrategia": "analoga",
+     "intensidade": "media"
+    },
+    "conceito": "Foco em tons terrosos e naturais que evocam o frescor do mar e a rusticidade do ambiente de praia.",
+    "avaliacao": {
+     "nota": 7,
+     "criterio": "reforço da sensação naturalista",
+     "harmonia": 7,
+     "adequacao": 7,
+     "hierarquia": 6,
+     "legibilidade": 9,
+     "originalidade": 7,
+     "personalidade": 8,
+     "versatilidade": 8
+    },
+    "contextos": [
+     "ideal para postagens de pratos frescos e ambientes ao ar livre"
+    ],
+    "linguagem": "orgânica",
+    "auxiliares": [
+     "#b2d3c9",
+     "#be9d87"
+    ],
+    "estrategia": "analoga",
+    "restricoes": "Cores não devem sobrepor a identificação da marca.",
+    "combinacoes": [
+     {
+      "quando": "publicações de destaque",
+      "contexto": "editorial",
+      "proporcao": "60/30/10"
+     },
+     {
+      "quando": "posts de pratos especiais",
+      "contexto": "fotografica",
+      "proporcao": "50/40/10"
+     },
+     {
+      "quando": "promoções sazonais",
+      "contexto": "comercial",
+      "proporcao": "50/30/20"
+     },
+     {
+      "quando": "textos regulares",
+      "contexto": "tipografica",
+      "proporcao": "40/40/20"
+     }
+    ],
+    "intensidade": "media",
+    "justificativa": "As cores terrosas trazem sensações de aconchego e frescor que comunicam a qualidade e a autenticidade do local.",
+    "personalidade": "orgânica e acolhedora"
+   },
+   {
+    "modo": "evolucao",
+    "nome": "Luxo Descontraído",
+    "cores": {
+     "texto": "#1d2227",
+     "destaque": "#ba7b85",
+     "primaria": "#4e8c7b",
+     "secundaria": "#28574b",
+     "fundo_claro": "#ecf3f9",
+     "fundo_escuro": "#222c37"
+    },
+    "acento": "#FFD700",
+    "ancora": "#009688",
+    "neutro": "frio",
+    "origem": {
+     "ancora": "oficial"
+    },
+    "funcoes": {
+     "#1d2227": "tipografica",
+     "#222c37": "fundo_escuro",
+     "#28574b": "apoio",
+     "#4e8c7b": "dominante",
+     "#96a0a9": "apoio",
+     "#ba7b85": "destaque",
+     "#bbd0c9": "apoio",
+     "#ecf3f9": "fundo_claro"
+    },
+    "_builder": {
+     "ancora": "#1abc9c",
+     "estrategia": "profunda",
+     "intensidade": "contida"
+    },
+    "conceito": "Refinar a paleta com toques de elegância e descontração que convidam a momentos especiais sem afetar o ambiente casual.",
+    "avaliacao": {
+     "nota": 7,
+     "criterio": "inserção de elementos de sofisticação à paleta",
+     "harmonia": 8,
+     "adequacao": 6,
+     "hierarquia": 7,
+     "legibilidade": 9,
+     "originalidade": 6,
+     "personalidade": 7,
+     "versatilidade": 7
+    },
+    "contextos": [
+     "ideal para promoções de itens únicos ou experiências de luxo"
+    ],
+    "linguagem": "luxo_discreto",
+    "auxiliares": [
+     "#bbd0c9",
+     "#96a0a9"
+    ],
+    "estrategia": "profunda",
+    "restricoes": "Sofisticação não deve eliminar a essência descontraída do espaço.",
+    "combinacoes": [
+     {
+      "quando": "ofertas e promoções",
+      "contexto": "comercial",
+      "proporcao": "60/30/10"
+     },
+     {
+      "quando": "publicações de pratos especiais",
+      "contexto": "editorial",
+      "proporcao": "60/30/10"
+     },
+     {
+      "quando": "posts comemorativos",
+      "contexto": "fotografica",
+      "proporcao": "60/30/10"
+     },
+     {
+      "quando": "textos regulares",
+      "contexto": "tipografica",
+      "proporcao": "40/40/20"
+     }
+    ],
+    "intensidade": "contida",
+    "justificativa": "Criar um ar de sofisticação que dialogue com a natureza alegre do local.",
+    "personalidade": "luxuosa e descontraída"
+   }
+  ],
+  "auxiliares": [
+   "#a8d6c8",
+   "#96a0a9"
+  ],
+  "secundaria": "#00737e",
+  "fundo_claro": "#ecf3f9",
+  "recomendada": 0,
+  "selecionada": 0,
+  "fundo_escuro": "#172d43",
+  "avaliacao_final": "A paleta recomendada evolui bem a identidade visual, oferecendo versatilidade e expressividade, criando assim um diálogo mais rico com o público-alvo.",
+  "combinacoes_prop": [
+   {
+    "quando": "publicações de direção artística",
+    "contexto": "editorial",
+    "proporcao": "60/30/10"
+   },
+   {
+    "quando": "ofertas e promoções",
+    "contexto": "comercial",
+    "proporcao": "50/40/10"
+   },
+   {
+    "quando": "posts de pratos especiais",
+    "contexto": "fotografica",
+    "proporcao": "70/20/10"
+   },
+   {
+    "quando": "textos curtos e promos",
+    "contexto": "tipografica",
+    "proporcao": "50/40/10"
+   }
+  ],
+  "cores_identificadas": [
+   {
+    "cor": "#1abc9c",
+    "origem": "logotipo",
+    "oficial": true,
+    "confianca": 0.9
+   },
+   {
+    "cor": "#ffffff",
+    "origem": "logotipo",
+    "oficial": true,
+    "confianca": 0.9
+   }
+  ],
+  "personalidade_cromatica": "expressiva e refrescante"
+ },
+ "tom_voz": {
+  "fazer": [
+   "contar histórias sobre os pratos",
+   "promover interações amigáveis"
+  ],
+  "emojis": "moderado",
+  "estilo": "conversacional e convidativo",
+  "evitar": [
+   "jargão técnico excessivo",
+   "tom excessivamente promocional"
+  ],
+  "formalidade": "equilibrado",
+  "vocabulario": [
+   "fresh",
+   "delicioso",
+   "vibrante",
+   "cultural",
+   "experiência",
+   "baía",
+   "frescor"
+  ],
+  "personalidade": "descontraída e acolhedora, mas com intensidade na oferta."
+ },
+ "diagnostico_usado": {
+  "nicho": "Restaurante de frutos do mar + bar de praia; subnicho: gastro‑beach bar com música ao vivo em áreas turísticas.",
+  "publico_alvo": "Turistas e moradores de 25‑45 anos, classe média‑alta, que buscam experiência gastronômica praiana, boa música ao vivo e ambiente descontraído.",
+  "posicionamento_recomendado": "Posicionar-se como destino gourmet de frutos do mar com experiência integrada de bar, música e lifestyle carioca, destacando diferenciais de menu e eventos exclusivos.",
+  "posicionamento_atual": "Marca se apresenta como um refúgio praiano, enfatizando música ao vivo, vista e cardume, porém com mensagens quase idênticas em cada post.",
+  "personalidade": null
+ }
+}

@@ -1,0 +1,36 @@
+{
+ "endpoint": "POST https://openrouter.ai/api/v1/chat/completions",
+ "model_solicitado": "google/gemini-3.1-pro-preview",
+ "modelo_efetivo": "google/gemini-3.1-pro-preview (modeloTrail registra gemini-3.1-pro-preview)",
+ "max_tokens": 3072,
+ "messages": [
+  {
+   "role": "user",
+   "content": [
+    {
+     "type": "text",
+     "text": "<prompt em 20-REVIEW-PROMPT.txt>"
+    },
+    {
+     "type": "image_url",
+     "image_url": {
+      "url": "<arte da tentativa: s0a1|s0a2|s0a3.png>"
+     }
+    },
+    {
+     "type": "image_url",
+     "image_url": {
+      "url": "<design ref 1: O Sabor Mora nos Detalhes>"
+     }
+    },
+    {
+     "type": "image_url",
+     "image_url": {
+      "url": "<design ref 2: Sabor do Mar com Estilo Carioca>"
+     }
+    }
+   ]
+  }
+ ],
+ "nota": "mesmo prompt/imagens nas 3 tentativas; apenas a arte avaliada muda"
+}

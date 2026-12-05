@@ -1,0 +1,57 @@
+{
+ "tentativa_1": {
+  "endpoint": "POST https://openrouter.ai/api/v1/images",
+  "body": {
+   "model": "openai/gpt-image-2.6-sunburst",
+   "prompt": "<ver 17-PROMPT-FINAL-IMAGEM.txt>",
+   "output_format": "png",
+   "aspect_ratio": "1:1",
+   "quality": "high",
+   "input_references": [
+    {
+     "type": "image_url",
+     "image_url": {
+      "url": "<typo-spec.png — espécime tipográfico>"
+     }
+    },
+    {
+     "type": "image_url",
+     "image_url": {
+      "url": "<ig-5.jpg — prato/bebida/ambiente>"
+     }
+    },
+    {
+     "type": "image_url",
+     "image_url": {
+      "url": "<ig-8.jpg — produto/prato/ambiente>"
+     }
+    },
+    {
+     "type": "image_url",
+     "image_url": {
+      "url": "<ig-2.jpg — prato/produto>"
+     }
+    },
+    {
+     "type": "image_url",
+     "image_url": {
+      "url": "<ig-6.jpg — pessoa/ambiente>"
+     }
+    }
+   ]
+  },
+  "notas": [
+   "refs enviadas como input_references com URLs públicas — imagens REAIS, não descrições",
+   "sem seed/temperatura (não suportados pelo endpoint /images)",
+   "fallback silencioso: orImagesCall → orChatImageCall se /images falhar; candidatos seguintes: google/gemini-3-pro-image → google/gemini-nano-banana-2.1 (não usados — sunburst respondeu)"
+  ]
+ },
+ "tentativa_2": {
+  "mesma_estrutura": "edição via editArtImage — prompt = \"You are editing an existing advertising design. Apply ONLY these corrections...\" + [instrução redesign + fixes (não persistidos) + slTexts]; input_references[0] = arte da a1, depois as 5 refs"
+ },
+ "tentativa_3": {
+  "mesma_estrutura": "edição — input_references[0] = arte da a2 (a entregue)"
+ },
+ "resolucao_recebida": "1024×1024 PNG (b64 → uploadado a site-assets/social/.../gen/*-s0aN.png)",
+ "custo_registrado_total": 0.3087
+}

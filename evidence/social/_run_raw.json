@@ -1,0 +1,72 @@
+{
+ "ts": "2026-12-05T15:40:03.578Z",
+ "ws": "Quiosque Dumare",
+ "copy": {
+  "caption": "Tem lugar onde o prato chega fresquinho, o drink vem gelado e a trilha é música ao vivo com o mar de testemunha. No Quiosque Dumare, cada entardecer vira experiência. Vem viver o seu. 🌅🦐",
+  "hashtags": [
+   "#QuiosqueDumare",
+   "#FrutosDoMar",
+   "#BeachBar",
+   "#PorDoSolCarioca",
+   "#MusicaAoVivo",
+   "#GastronomiaPraiana",
+   "#RioDeJaneiro",
+   "#LifestyleCarioca"
+  ]
+ },
+ "modo": "intent",
+ "wsId": "ebcf5760-7da3-42c2-94b4-e753ab82873a",
+ "formato": "portrait",
+ "briefing": "A experiência Dumare é o encontro de sabor, pôr do sol e música na beira da praia.",
+ "resultados": [
+  {
+   "url": "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/social/lab/ebcf5760-7da3-42c2-94b4-e753ab82873a/1796485202079-openai_gpt-image-2.6-sunburst.png",
+   "modelo": "openai/gpt-image-2.6-sunburst",
+   "review": null,
+   "costUsd": 0.085374,
+   "payload": {
+    "body": {
+     "model": "openai/gpt-image-2.6-sunburst",
+     "prompt": "Peça vertical para o Quiosque Dumare, um gastro-beach bar carioca especializado em frutos do mar, com música ao vivo e clima descontraído de pé na areia. O objetivo é traduzir a experiência completa do lugar: sabor, brisa, música e lifestyle de praia. Construa uma cena de fim de tarde à beira-mar, com a luz dourada e quente do sol baixo entrando na composição, atravessando copos e reflexos nos talheres, criando aquela atmosfera de hora mágica carioca. No centro da vida da imagem, uma mesa de madeira rústica banhada por essa luz, com um prato generoso de frutos do mar frescos — camarões, mariscos, peixe grelhado — mantidos com suas cores reais e apetitosas, vapor sutil sugerindo que acabou de sair da cozinha. Ao lado, uma bebida gelada com gotas de condensação, drink tropical ou chope suado. Ao fundo, desfocado mas presente, o ambiente do quiosque: areia, guarda-sóis, o mar com reflexos do pôr do sol e a sugestão de um palco com músico tocando — a energia da música ao vivo insinuada, não literal. Se couber uma presença humana, que seja natural e espontânea: mãos brindando, alguém sorrindo relaxado, o gesto de quem está aproveitando a experiência — nunca pose artificial. Inspire-se nas fotos reais do estabelecimento para manter a verdade do ambiente e dos pratos, sem copiá-las. A paleta deve nascer da própria cena praiana: os dourados e âmbares do entardecer, os azuis e turquesas do mar, os tons naturais da madeira e da areia, o vermelho-coral dos frutos do mar. Tipografia com personalidade litorânea e sofisticada ao mesmo tempo — um título manuscrito ou com leve toque orgânico que remeta ao artesanal da praia, combinado com um apoio em sans-serif limpo e elegante, mantendo o ar gourmet. Clima geral: aconchegante, vibrante, convidativo, com acabamento de fotografia gastronômica premium. Textos que devem aparecer na arte: o título \"A experiência é Dumare\" e o apoio \"Frutos do mar, pôr do sol e música ao vivo\".\n\nCANVAS: 1080×1350 px, proporção 4:5 vertical.\nReferências anexadas (4): 4 são fotografias reais do estabelecimento — referência de ambiente, produtos e identidade; preserve suas características essenciais, inspire-se sem copiar.\nTextos publicitários: somente os textos exatos indicados na direção — ortografia perfeita em pt-BR.\nPeça publicitária final — nunca mockup, interface de app ou template. Fotografias e produtos reais mantêm suas cores.",
+     "quality": "high",
+     "aspect_ratio": "4:5",
+     "output_format": "png",
+     "input_references": [
+      {
+       "type": "image_url",
+       "image_url": {
+        "url": "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/ig/quiosquedumare/5.jpg"
+       }
+      },
+      {
+       "type": "image_url",
+       "image_url": {
+        "url": "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/ig/quiosquedumare/8.jpg"
+       }
+      },
+      {
+       "type": "image_url",
+       "image_url": {
+        "url": "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/ig/quiosquedumare/2.jpg"
+       }
+      },
+      {
+       "type": "image_url",
+       "image_url": {
+        "url": "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/ig/quiosquedumare/1.jpg"
+       }
+      }
+     ]
+    },
+    "endpoint": "POST https://openrouter.ai/api/v1/images"
+   },
+   "tempoMs": 46168,
+   "provedor": "openai",
+   "prompt_enviado": "Peça vertical para o Quiosque Dumare, um gastro-beach bar carioca especializado em frutos do mar, com música ao vivo e clima descontraído de pé na areia. O objetivo é traduzir a experiência completa do lugar: sabor, brisa, música e lifestyle de praia. Construa uma cena de fim de tarde à beira-mar, com a luz dourada e quente do sol baixo entrando na composição, atravessando copos e reflexos nos talheres, criando aquela atmosfera de hora mágica carioca. No centro da vida da imagem, uma mesa de madeira rústica banhada por essa luz, com um prato generoso de frutos do mar frescos — camarões, mariscos, peixe grelhado — mantidos com suas cores reais e apetitosas, vapor sutil sugerindo que acabou de sair da cozinha. Ao lado, uma bebida gelada com gotas de condensação, drink tropical ou chope suado. Ao fundo, desfocado mas presente, o ambiente do quiosque: areia, guarda-sóis, o mar com reflexos do pôr do sol e a sugestão de um palco com músico tocando — a energia da música ao vivo insinuada, não literal. Se couber uma presença humana, que seja natural e espontânea: mãos brindando, alguém sorrindo relaxado, o gesto de quem está aproveitando a experiência — nunca pose artificial. Inspire-se nas fotos reais do estabelecimento para manter a verdade do ambiente e dos pratos, sem copiá-las. A paleta deve nascer da própria cena praiana: os dourados e âmbares do entardecer, os azuis e turquesas do mar, os tons naturais da madeira e da areia, o vermelho-coral dos frutos do mar. Tipografia com personalidade litorânea e sofisticada ao mesmo tempo — um título manuscrito ou com leve toque orgânico que remeta ao artesanal da praia, combinado com um apoio em sans-serif limpo e elegante, mantendo o ar gourmet. Clima geral: aconchegante, vibrante, convidativo, com acabamento de fotografia gastronômica premium. Textos que devem aparecer na arte: o título \"A experiência é Dumare\" e o apoio \"Frutos do mar, pôr do sol e música ao vivo\".\n\nCANVAS: 1080×1350 px, proporção 4:5 vertical.\nReferências anexadas (4): 4 são fotografias reais do estabelecimento — referência de ambiente, produtos e identidade; preserve suas características essenciais, inspire-se sem copiar.\nTextos publicitários: somente os textos exatos indicados na direção — ortografia perfeita em pt-BR.\nPeça publicitária final — nunca mockup, interface de app ou template. Fotografias e produtos reais mantêm suas cores.",
+   "prompt_tecnico": "CANVAS: 1080×1350 px, proporção 4:5 vertical.\nReferências anexadas (4): 4 são fotografias reais do estabelecimento — referência de ambiente, produtos e identidade; preserve suas características essenciais, inspire-se sem copiar.\nTextos publicitários: somente os textos exatos indicados na direção — ortografia perfeita em pt-BR.\nPeça publicitária final — nunca mockup, interface de app ou template. Fotografias e produtos reais mantêm suas cores.",
+   "prompt_inteligencia": "Peça vertical para o Quiosque Dumare, um gastro-beach bar carioca especializado em frutos do mar, com música ao vivo e clima descontraído de pé na areia. O objetivo é traduzir a experiência completa do lugar: sabor, brisa, música e lifestyle de praia. Construa uma cena de fim de tarde à beira-mar, com a luz dourada e quente do sol baixo entrando na composição, atravessando copos e reflexos nos talheres, criando aquela atmosfera de hora mágica carioca. No centro da vida da imagem, uma mesa de madeira rústica banhada por essa luz, com um prato generoso de frutos do mar frescos — camarões, mariscos, peixe grelhado — mantidos com suas cores reais e apetitosas, vapor sutil sugerindo que acabou de sair da cozinha. Ao lado, uma bebida gelada com gotas de condensação, drink tropical ou chope suado. Ao fundo, desfocado mas presente, o ambiente do quiosque: areia, guarda-sóis, o mar com reflexos do pôr do sol e a sugestão de um palco com músico tocando — a energia da música ao vivo insinuada, não literal. Se couber uma presença humana, que seja natural e espontânea: mãos brindando, alguém sorrindo relaxado, o gesto de quem está aproveitando a experiência — nunca pose artificial. Inspire-se nas fotos reais do estabelecimento para manter a verdade do ambiente e dos pratos, sem copiá-las. A paleta deve nascer da própria cena praiana: os dourados e âmbares do entardecer, os azuis e turquesas do mar, os tons naturais da madeira e da areia, o vermelho-coral dos frutos do mar. Tipografia com personalidade litorânea e sofisticada ao mesmo tempo — um título manuscrito ou com leve toque orgânico que remeta ao artesanal da praia, combinado com um apoio em sans-serif limpo e elegante, mantendo o ar gourmet. Clima geral: aconchegante, vibrante, convidativo, com acabamento de fotografia gastronômica premium. Textos que devem aparecer na arte: o título \"A experiência é Dumare\" e o apoio \"Frutos do mar, pôr do sol e música ao vivo\"."
+  }
+ ],
+ "intent_modelo": "anthropic/claude-opus-4.8",
+ "intent_resposta": "{\"image_prompt\": \"Peça vertical para o Quiosque Dumare, um gastro-beach bar carioca especializado em frutos do mar, com música ao vivo e clima descontraído de pé na areia. O objetivo é traduzir a experiência completa do lugar: sabor, brisa, música e lifestyle de praia. Construa uma cena de fim de tarde à beira-mar, com a luz dourada e quente do sol baixo entrando na composição, atravessando copos e reflexos nos talheres, criando aquela atmosfera de hora mágica carioca. No centro da vida da imagem, uma mesa de madeira rústica banhada por essa luz, com um prato generoso de frutos do mar frescos — camarões, mariscos, peixe grelhado — mantidos com suas cores reais e apetitosas, vapor sutil sugerindo que acabou de sair da cozinha. Ao lado, uma bebida gelada com gotas de condensação, drink tropical ou chope suado. Ao fundo, desfocado mas presente, o ambiente do quiosque: areia, guarda-sóis, o mar com reflexos do pôr do sol e a sugestão de um palco com músico tocando — a energia da música ao vivo insinuada, não literal. Se couber uma presença humana, que seja natural e espontânea: mãos brindando, alguém sorrindo relaxado, o gesto de quem está aproveitando a experiência — nunca pose artificial. Inspire-se nas fotos reais do estabelecimento para manter a verdade do ambiente e dos pratos, sem copiá-las. A paleta deve nascer da própria cena praiana: os dourados e âmbares do entardecer, os azuis e turquesas do mar, os tons naturais da madeira e da areia, o vermelho-coral dos frutos do mar. Tipografia com personalidade litorânea e sofisticada ao mesmo tempo — um título manuscrito ou com leve toque orgânico que remeta ao artesanal da praia, combinado com um apoio em sans-serif limpo e elegante, mantendo o ar gourmet. Clima geral: aconchegante, vibrante, convidativo, com acabamento de fotografia gastronômica premium. Textos que devem aparecer na arte: o título \\\"A experiência é Dumare\\\" e o apoio \\\"Frutos do mar, pôr do sol e música ao vivo\\\".\",\n \"visible_text\": [\"A experiência é Dumare\", \"Frutos do mar, pôr do sol e música ao vivo\"],\n \"caption\": \"Tem lugar onde o prato chega fresquinho, o drink vem gelado e a trilha é música ao vivo com o mar de testemunha. No Quiosque Dumare, cada entardecer vira experiência. Vem viver o seu. 🌅🦐\",\n \"hashtags\": [\"#QuiosqueDumare\", \"#FrutosDoMar\", \"#BeachBar\", \"#PorDoSolCarioca\", \"#MusicaAoVivo\", \"#GastronomiaPraiana\", \"#RioDeJaneiro\", \"#LifestyleCarioca\"],\n \"objetivo\": \"Comunicar a experiência integrada do Dumare — gastronomia, bar e música — atraindo turistas e moradores para viver o ambiente.\",\n \"conceito\": \"A experiência Dumare é o encontro de sabor, pôr do sol e música na beira da praia.\",\n \"racional\": \"A hora mágica e a mesa viva traduzem o posicionamento de destino gourmet-praiano de forma sensorial e autêntica, fiel ao ambiente real do quiosque.\"}"
+}

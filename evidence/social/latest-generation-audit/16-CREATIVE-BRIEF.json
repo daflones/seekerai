@@ -1,0 +1,50 @@
+{
+ "cta": "ausente",
+ "cores": "Texto da headline em fundo_claro #ecf3f9 sobre o céu (contraste >3:1 na zona clara-escura da foto). Assinatura também em #ecf3f9. Filete e ponto de acento em destaque #efb970 (escasso, intencional). Micro em #ecf3f9 a 80% opacidade. Nenhum filtro colorido sobre a foto.",
+ "textos": [
+  {
+   "papel": "titulo",
+   "texto": "Aqui a praia tem endereço.",
+   "tratamento": "Cormorant Garamond 500 display na zona calma do céu; 'praia' em itálico 600 como ênfase; quebra em 2 linhas; cor #ecf3f9"
+  },
+  {
+   "papel": "assinatura",
+   "texto": "Quiosque Dumare",
+   "tratamento": "Cormorant Garamond 500 ~30px, rodapé esquerdo, filete dourado curto acima"
+  },
+  {
+   "papel": "micro",
+   "texto": "frutos do mar · música ao vivo · mar de frente",
+   "tratamento": "Manrope 300 ~15px, tracking aberto, #ecf3f9 80%, abaixo da assinatura"
+  }
+ ],
+ "conceito": "A praia como endereço afetivo: a headline respira na zona calma do céu/mar e o prato de frutos do mar ancora a base, de modo que lugar e sabor se leiam como uma coisa só.",
+ "mensagem": "Quem vê sente que ali não é 'mais um quiosque' — é um lugar com identidade, onde o mar, a comida e o momento têm endereço na memória.",
+ "linguagem": "Editorial premium com fotografia cinematográfica de fim de tarde.",
+ "negativos": "Sem banda/bloco de cor opaco, sem filete curvo atravessando a cena (dispositivo da referência), sem botão/pill/card, sem sombra pesada em texto, sem filtro colorido sobre a foto, sem saturação HDR, sem pessoas com anatomia artificial, sem fachada inventada, sem céu entupido de texto.",
+ "assinatura": "Nome 'Quiosque Dumare' em Cormorant Garamond no rodapé esquerdo, ancorado por filete dourado curto e ponto de acento — assinatura tipográfica, sem logo inventado.",
+ "composicao": "Foto sangrando em tela cheia 1:1. Terço superior esquerdo é zona calma (céu/mar desfocado) e recebe a headline-herói; o prato de frutos do mar vive no terço inferior direito como ponto focal. Nenhuma banda opaca — apenas um gradiente fotográfico naturalíssimo do céu dá legibilidade. Assinatura e micro ancoram o rodapé esquerdo com um filete curto de acento.",
+ "fotografia": "Enquadramento aberto com prato de frutos do mar (camarões/polvo em cerâmica artesanal) em primeiro plano no terço inferior direito, taça desfocada à esquerda; mar e horizonte ao fundo. 50mm, olho-a-olho levemente mergulhado, profundidade de campo rasa (f/2.8), luz natural suave de fim de tarde justificada pela orla, temperatura levemente quente mas real, textura autêntica do alimento, tratamento c",
+ "hierarquia": "1) headline no céu; 2) prato; 3) assinatura da marca no rodapé; 4) micro-linha de atributos.",
+ "tipografia": "Headline em Cormorant Garamond 500, escala display ~86px, 'praia' em itálico 600 como ênfase dentro da frase, quebra em 2 linhas com ritmo. Assinatura 'Quiosque Dumare' em Cormorant Garamond 500 ~30px. Micro em Manrope 300, caps suaves com tracking aberto, ~15px.",
+ "ponto_focal": "Prato de frutos do mar no terço inferior, com taça desfocada ao lado dando profundidade.",
+ "referencias": "IG1/IG2/IG3 inspiram o prato e a cerâmica e o drink; IG4 inspira a atmosfera externa e luz do ambiente. Nenhuma substitui referência manual (não há REF manual). Composição gerada respeitando produtos e ambiente reais sem inventar fachada.",
+ "refs_design": [
+  {
+   "id": "4f26095c-a409-4760-bfe8-a0034e49ce58",
+   "nome": "O Sabor Mora nos Detalhes (Maré Cozinha)",
+   "papel": "principal",
+   "score": 7,
+   "motivo": "nicho \"restaurante de frutos do mar + bar de praia; subnicho: gastro‑beach bar com músi\", densidade media"
+  },
+  {
+   "id": "b9ffe5cc-3142-4890-9ffc-1465850860df",
+   "nome": "Sabor do Mar com Estilo Carioca",
+   "papel": "complementar",
+   "score": 7,
+   "motivo": "nicho \"restaurante de frutos do mar + bar de praia; subnicho: gastro‑beach bar com músi\", densidade media"
+  }
+ ],
+ "plano_grafico": "Nenhum painel opaco — somente um filete fino horizontal de acento (#efb970) de ~60px ancorando a assinatura, mais um pequeno ponto de acento. A legibilidade vem da zona calma real da foto, não de bloco de cor.",
+ "elementos_graficos": "Filete curto dourado (#efb970) sob a assinatura como ancoragem; ponto de acento entre marca e micro. Nada além disso."
+}

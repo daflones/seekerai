@@ -1,0 +1,56 @@
+{
+ "id": "e827667f-25f2-46e1-9173-661c5a7f3bd1",
+ "user_id": "a3becd5a-4477-4f95-af4d-17a4cf32698a",
+ "workspace_id": "ebcf5760-7da3-42c2-94b4-e753ab82873a",
+ "tipo": "posts",
+ "status": "done",
+ "input": {
+  "modo": "premium",
+  "count": 1,
+  "formato": "feed",
+  "ig_refs": true,
+  "refCount": 1,
+  "usar_logo": "nao",
+  "requestRef": "6472b00f-770c-4d15-b409-31c47131c477",
+  "humanizacao": "auto",
+  "incluir_textos": true
+ },
+ "result": {
+  "postIds": [
+   "f3e6f86b-a915-4eb3-bb98-c14765203c54"
+  ]
+ },
+ "progresso": 100,
+ "etapa": "Concluída",
+ "eventos": [
+  {
+   "p": 6,
+   "at": "2026-12-05T02:52:58Z",
+   "etapa": "Reunindo referências"
+  },
+  {
+   "p": 8,
+   "at": "2026-12-05T02:52:58Z",
+   "etapa": "Definindo a estratégia"
+  },
+  {
+   "p": 22,
+   "at": "2026-12-05T02:53:17Z",
+   "etapa": "Direção de arte"
+  },
+  {
+   "p": 92,
+   "at": "2026-12-05T02:58:13Z",
+   "etapa": "Post 1: salvando"
+  },
+  {
+   "p": 98,
+   "at": "2026-12-05T02:58:14Z",
+   "etapa": "Finalizando"
+  }
+ ],
+ "erro": null,
+ "modelo": "anthropic/claude-sonnet-4.6, anthropic/claude-opus-4.8, google/gemini-3.1-pro-preview, openai/gpt-4o-mini",
+ "created_at": "2026-12-05T02:52:57.510638+00:00",
+ "updated_at": "2026-12-05T02:58:14.517807+00:00"
+}

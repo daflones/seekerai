@@ -1,0 +1,34 @@
+{
+ "payload_recebido_backend": {
+  "modo": "premium",
+  "count": 1,
+  "formato": "feed",
+  "ig_refs": true,
+  "refCount": 1,
+  "usar_logo": "nao",
+  "requestRef": "6472b00f-770c-4d15-b409-31c47131c477",
+  "humanizacao": "auto",
+  "incluir_textos": true
+ },
+ "interpretacao": {
+  "modo": "premium",
+  "count": "1 post",
+  "formato": "feed 1:1 1080×1080",
+  "tipoPost": "ausente → default \"conteúdo de marca\" (postCount=1)",
+  "prompt": "ausente — usuário não digitou briefing livre",
+  "refs": "ausente — NENHUMA referência manual enviada (refCount=1 é o Nº DE POSTS, não de referências)",
+  "ig_refs": true,
+  "humanizacao": "auto",
+  "incluir_textos": true,
+  "usar_logo": "nao",
+  "planItemId": "ausente",
+  "refinePostId": "ausente",
+  "variacaoDe": "ausente"
+ },
+ "campos_ignorados_ou_default": [
+  "prompt (não enviado)",
+  "refs (não enviadas — pool veio só de assets/IG/lead)",
+  "slides (só p/ carrossel)",
+  "direcao (não enviada)"
+ ]
+}

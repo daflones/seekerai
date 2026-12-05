@@ -1,0 +1,175 @@
+[
+ {
+  "key": "search_replay",
+  "value": "off",
+  "updated_by": null,
+  "updated_at": "2026-10-21T15:37:53.118964+00:00"
+ },
+ {
+  "key": "domain_price_cents",
+  "value": 5999,
+  "updated_by": "372aebc6-2f78-4dc0-a20c-1869ec7a4cef",
+  "updated_at": "2026-11-03T01:17:56.720099+00:00"
+ },
+ {
+  "key": "landing_content",
+  "value": {
+   "hero_slug": "savatore-burger-itaim-paulista-sao-paulo",
+   "video_urls": {},
+   "video_enabled": false,
+   "showcase_slugs": [
+    "la-maison-218-sao-paulo-2",
+    "studio-fazendo-art-tattoo-e-piercing-sao-paulo-2",
+    "rota-animal-pet-center-natal",
+    "clinica-de-estetica-salomao-sao-paulo-4"
+   ]
+  },
+  "updated_by": "372aebc6-2f78-4dc0-a20c-1869ec7a4cef",
+  "updated_at": "2026-11-28T15:32:58.910135+00:00"
+ },
+ {
+  "key": "landing_niches",
+  "value": {
+   "en": [
+    "demo-hudson-blade-barbershop",
+    "demo-lumen-aesthetic-clinic",
+    "demo-marin-ember-grill",
+    "demo-inkline-tattoo-studio"
+   ],
+   "pt": [
+    "vera-robalo-barbearia-sao-paulo-3",
+    "rio-prime-clinc-clinica-de-estetica-dermatologia-endocrin-9",
+    "dona-fulo-bh-belo-horizonte",
+    "dattebayo-tattoo-sao-paulo-3"
+   ]
+  },
+  "updated_by": null,
+  "updated_at": "2026-12-02T15:29:07.971606+00:00"
+ },
+ {
+  "key": "landing_overrides",
+  "value": {
+   "order": [],
+   "blocks": [],
+   "version": 1,
+   "elements": {},
+   "sections": {
+    "sec:showcase": {
+     "hidden": true
+    }
+   }
+  },
+  "updated_by": "372aebc6-2f78-4dc0-a20c-1869ec7a4cef",
+  "updated_at": "2026-12-02T23:54:02.93562+00:00"
+ },
+ {
+  "key": "checkout_hidden",
+  "value": {
+   "packs": [],
+   "plans": []
+  },
+  "updated_by": "372aebc6-2f78-4dc0-a20c-1869ec7a4cef",
+  "updated_at": "2026-11-11T14:51:28.985031+00:00"
+ },
+ {
+  "key": "upgrade_discounts",
+  "value": {
+   "pro:king": 50,
+   "essencial:pro": 50,
+   "essencial:king": 25
+  },
+  "updated_by": null,
+  "updated_at": "2026-11-11T20:22:01.873038+00:00"
+ },
+ {
+  "key": "first_purchase_discount_pct",
+  "value": 20,
+  "updated_by": "372aebc6-2f78-4dc0-a20c-1869ec7a4cef",
+  "updated_at": "2026-12-03T09:31:25.308929+00:00"
+ },
+ {
+  "key": "search_provider",
+  "value": "serper",
+  "updated_by": "372aebc6-2f78-4dc0-a20c-1869ec7a4cef",
+  "updated_at": "2026-10-21T19:22:04.945102+00:00"
+ },
+ {
+  "key": "card_provider",
+  "value": "stripe",
+  "updated_by": null,
+  "updated_at": "2026-10-30T20:15:28.319348+00:00"
+ },
+ {
+  "key": "lead_search",
+  "value": {
+   "targets": {
+    "pro": 50,
+    "king": 50,
+    "default": 5,
+    "essencial": 50
+   },
+   "smart_filter": true,
+   "expand_rounds": 2,
+   "pool_multiplier": 2,
+   "expand_radius_km": 25,
+   "fallback_site_ok": true
+  },
+  "updated_by": "372aebc6-2f78-4dc0-a20c-1869ec7a4cef",
+  "updated_at": "2026-11-19T04:27:41.534797+00:00"
+ },
+ {
+  "key": "landing_show_prices",
+  "value": true,
+  "updated_by": "372aebc6-2f78-4dc0-a20c-1869ec7a4cef",
+  "updated_at": "2026-11-28T12:08:34.409881+00:00"
+ },
+ {
+  "key": "social_max_attempts",
+  "value": 1,
+  "updated_by": null,
+  "updated_at": "2026-12-01T14:16:20.679189+00:00"
+ },
+ {
+  "key": "social_modo_teste",
+  "value": "1",
+  "updated_by": null,
+  "updated_at": "2026-12-01T15:08:15.607713+00:00"
+ },
+ {
+  "key": "social_prompt_v",
+  "value": "v3",
+  "updated_by": null,
+  "updated_at": "2026-12-01T15:08:15.607713+00:00"
+ },
+ {
+  "key": "social_brandkit_v",
+  "value": "v4",
+  "updated_by": null,
+  "updated_at": "2026-12-02T00:58:24.984932+00:00"
+ },
+ {
+  "key": "credit_packs",
+  "value": [
+   {
+    "id": "pack50",
+    "credits": 50,
+    "brlCents": 1897,
+    "intlCents": 1790
+   },
+   {
+    "id": "pack150",
+    "credits": 150,
+    "brlCents": 2597,
+    "intlCents": 2590
+   },
+   {
+    "id": "pack250",
+    "credits": 250,
+    "brlCents": 4997,
+    "intlCents": 3590
+   }
+  ],
+  "updated_by": "372aebc6-2f78-4dc0-a20c-1869ec7a4cef",
+  "updated_at": "2026-12-02T14:08:28.153056+00:00"
+ }
+]

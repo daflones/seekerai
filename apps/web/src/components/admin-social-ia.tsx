@@ -125,6 +125,13 @@ const SECTIONS: { title: string; desc?: string; fields: FieldDef[] }[] = [
     ],
   },
   {
+    title: "Universal Creative Framework (UCF)",
+    desc: "UCF em produção é exclusivo das contas autorizadas — o flag por espaço (Motor em produção = UCF no laboratório) só vale para esses donos; demais clientes seguem na V4.",
+    fields: [
+      { key: "social_ucf_accounts", label: "Contas autorizadas ao UCF (user_ids, separados por vírgula)", placeholder: "uuid, uuid…" },
+    ],
+  },
+  {
     title: "Prompts avançados",
     desc: "Instruções extras anexadas ao diretor de arte e ao avaliador.",
     fields: [
@@ -202,7 +209,7 @@ export function AdminSocialIa() {
   const [status, setStatus] = useState<Status | null>(null);
   const [layerProviders, setLayerProviders] = useState<Record<string, string>>({});
   const [modelos, setModelos] = useState<string[]>([]);
-  const [workspaces, setWorkspaces] = useState<{ id: string; nome: string }[]>([]);
+  const [workspaces, setWorkspaces] = useState<{ id: string; nome: string; engine?: string }[]>([]);
   const [runs, setRuns] = useState<LabRun[]>([]);
   const [settings, setSettings] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
@@ -413,7 +420,7 @@ export function AdminSocialIa() {
 }
 
 function Lab({ workspaces, modelos, runs, onDone }: {
-  workspaces: { id: string; nome: string }[];
+  workspaces: { id: string; nome: string; engine?: string }[];
   modelos: string[]; runs: LabRun[]; onDone: () => void;
 }) {
   const [wsId, setWsId] = useState("");
@@ -459,6 +466,18 @@ function Lab({ workspaces, modelos, runs, onDone }: {
   const loadRefs = async (id: string) => {
     const j = await api({ acao: "lab_refs", workspaceId: id });
     if (!j.error) setRefsData(j);
+  };
+
+  // Motor de produção do espaço selecionado (v4/intent/ucf) — a troca de
+  // "ucf" só tem efeito se o dono do espaço estiver na allowlist
+  // social_ucf_accounts (o backend avisa quando não está).
+  const wsEngine = workspaces.find((w) => w.id === wsId)?.engine ?? "v4";
+  const setEngine = async (engine: string) => {
+    if (!wsId) return;
+    const j = await api({ acao: "ws_engine", workspaceId: wsId, engine });
+    if (j.message) setErr(j.autorizada === false ? j.message : "");
+    if (j.error) setErr(j.error);
+    onDone();
   };
 
   const estimate = async (confirmar = false) => {
@@ -523,6 +542,13 @@ function Lab({ workspaces, modelos, runs, onDone }: {
           <select value={formato} onChange={(e) => setFormato(e.target.value)}>
             <option value="feed">Feed 1:1</option><option value="portrait">Retrato 4:5</option>
             <option value="story">Story 9:16</option>
+          </select>
+        </label>
+        <label className="lb-field"><span>Motor em produção</span>
+          <select value={wsEngine} disabled={!wsId} onChange={(e) => void setEngine(e.target.value)}>
+            <option value="v4">V4 — padrão</option>
+            <option value="intent">Intent V1</option>
+            <option value="ucf">UCF V1 — contas autorizadas</option>
           </select>
         </label>
         <label className="lb-field"><span>Modo experimental</span>

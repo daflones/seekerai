@@ -88,8 +88,12 @@ export function planReferences(input: {
   typoSpecUrl?: string | null;
   design?: DesignRefInput[];
   cap: number;
+  /** UCF (sem etapa de composite): refs manuais protegidas — exceto logo —
+   *  vão ao modelo com instrução de PRESERVAÇÃO (permite_ia=false), em
+   *  vez de virar camada intacta. Logo protegida sempre exige composite. */
+  protegidasAoModelo?: boolean;
 }): RefPlan {
-  const { manual, ig = [], typoSpecUrl = null, design = [] } = input;
+  const { manual, ig = [], typoSpecUrl = null, design = [], protegidasAoModelo = false } = input;
   const cap = Math.max(1, input.cap);
   const manifest: ManifestEntry[] = [];
   const protectedIdx: number[] = [];
@@ -98,7 +102,7 @@ export function planReferences(input: {
   manual.forEach((r, i) => {
     const papel = papelRef(r);
     const protegida = r.finalidade === "logo" || (!r.permite_ia && (r.obrigatoria || subjectRef(r)));
-    if (protegida) {
+    if (protegida && !(protegidasAoModelo && r.finalidade !== "logo")) {
       protectedIdx.push(i);
       manifest.push({
         idx: i + 1, fonte: "manual", papel, obrigatoria: r.obrigatoria,
@@ -112,11 +116,13 @@ export function planReferences(input: {
       manifest.push({
         idx: i + 1, fonte: "manual", papel, obrigatoria: r.obrigatoria,
         permite_ia: r.permite_ia, destino: "modelo", provider_idx: null,
-        motivo: r.permite_ia
-          ? "modificação autorizada — referência visual direta ao modelo"
-          : r.finalidade === "decidir"
-            ? "função delegada à IA — entra ao modelo como referência de assunto/estilo"
-            : `finalidade "${r.finalidade}" é estética/inspiracional — referência ao modelo`,
+        motivo: protegida
+          ? "modificação não autorizada — entra ao modelo com instrução de preservação (sem camada composite no UCF)"
+          : r.permite_ia
+            ? "modificação autorizada — referência visual direta ao modelo"
+            : r.finalidade === "decidir"
+              ? "função delegada à IA — entra ao modelo como referência de assunto/estilo"
+              : `finalidade "${r.finalidade}" é estética/inspiracional — referência ao modelo`,
       });
     }
   });

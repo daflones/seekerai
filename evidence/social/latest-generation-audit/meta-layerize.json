@@ -1,0 +1,8 @@
+{
+ "layerized": true,
+ "layerize_texts": 4,
+ "layer_warnings": [
+  "base reconstruída por IA generativa — pode alterar detalhes fora do texto"
+ ],
+ "layer_provider": "vision"
+}

@@ -1,0 +1,139 @@
+{
+ "lead_verificado": {
+  "id": "e5820033-97e5-45c6-9840-a70fc7a409c3",
+  "nome": "Quiosque Dumare",
+  "categoria": "Restaurante de frutos do mar",
+  "endereco": "Posto 3 - Av. Atlântica - Copacabana, Rio de Janeiro - RJ, 22021-001, Brasil, Copacabana, Rio de Janeiro, RJ",
+  "site": null,
+  "instagram": "@quiosquedumare",
+  "avaliacao": 4.8,
+  "total_avaliacoes": 1830,
+  "telefone": "(presente)"
+ },
+ "lead_dados": {
+  "id": "ChIJy6cReBrVmwARTu3sr7xCDTU",
+  "ig": {
+   "bio": "O mar tá pra peixe!\nQuiosque temático, frutos do mar & um refúgio à beira-mar.\nVem pro nosso cardume!",
+   "foto": "https://scontent-iad6-1.cdninstagram.com/v/t51.2885-19/321066498_441306238050683_8104602987472215941_n.jpg?_nc_cat=101&_nc_map=urlgen_bucketless&ig_cache_key=GAIWIxN7YY6dXZEBAIXf2SF6VXlwbkULAAAB0j-ccb7-5&ccb=7-5&_nc_sid=669407&efg=eyJ2ZW5jb2RlX3RhZyI6InByb2ZpbGVfcGljLnd3dy43MzEuQzMifQ%3D%3D&_nc_ohc=kKFVPQZJZvEQ7kNvwG65SoO&_nc_oc=AdqHT15KgoioZqn9xmtdhCW-x6qZllKKZ7ELqWKdZ7FD_HIJ5b0V1GcZbpt2iqAPUso&_nc_zt=24&_nc_ht=scontent-iad6-1.cdninstagram.com&_nc_ss=78b8c&_nc_ct=RQosPBUCFQIAAAA&oh=00_AQWqycB8w1E3SKAv0OIF78yqylTsNYQ5ewjSDnr-eAgINA&oe=6B121D55",
+   "posts": 657,
+   "curtidas": 92,
+   "seguidores": 25228,
+   "verificado": true
+  },
+  "uf": "RJ",
+  "lat": -22.970941999999997,
+  "lng": -43.1830831,
+  "nome": "Quiosque Dumare",
+  "pais": "BR",
+  "site": null,
+  "bairro": "Copacabana",
+  "cidade": "Rio de Janeiro",
+  "imagem": "https://lh3.googleusercontent.com/grass-cs/AABkmLcWTc1QXb1hS33YoI_GNTCrhiAwa5qtY4SWSb_A8sHXbg2KUUq4rnXjLNw0EVnsWBXjhhkChnelvjp5Bm9bNxEhbGAVGMam1-C0nyWxr7YNHxg3OroBla_4Riti21sZdIGzDJqL",
+  "status": "OPERATIONAL",
+  "mapsUrl": "https://www.google.com/maps?cid=3822785036880244046",
+  "endereco": "Posto 3 - Av. Atlântica - Copacabana, Rio de Janeiro - RJ, 22021-001, Brasil",
+  "telefone": "+55 21 99793-0021",
+  "whatsapp": null,
+  "avaliacao": 4.8,
+  "categoria": "Restaurante de frutos do mar",
+  "instagram": "@quiosquedumare",
+  "prioridade": "alta",
+  "horariosLabel": [
+   [
+    "Segunda-feira",
+    "09:00–00:00"
+   ],
+   [
+    "Terça-feira",
+    "09:00–00:00"
+   ],
+   [
+    "Quarta-feira",
+    "09:00–00:00"
+   ],
+   [
+    "Quinta-feira",
+    "09:00–00:00"
+   ],
+   [
+    "Sexta-feira",
+    "09:00–01:30"
+   ],
+   [
+    "Sábado",
+    "08:00–01:30"
+   ],
+   [
+    "Domingo",
+    "08:00–00:00"
+   ]
+  ],
+  "totalAvaliacoes": 1830
+ },
+ "diagnostico_usado": {
+  "criado_em": "2026-11-29T16:14:23.410183+00:00",
+  "conteudo": {
+   "fatos": [
+    "25 228 seguidores, 657 publicações, conta verificada.",
+    "Endereço: Av. Atlântica, quiosque 17, Copacabana.",
+    "Horário de funcionamento 08h‑00h, música ao vivo diária.",
+    "Formas de pagamento incluem dinheiro, cartões, Alelo e Sodexo."
+   ],
+   "nicho": "Restaurante de frutos do mar + bar de praia; subnicho: gastro‑beach bar com música ao vivo em áreas turísticas.",
+   "resumo": "Quiosque Dumare é um ponto de frutos do mar e bar na orla de Copacabana, com presença digital forte (25k seguidores) mas comunicação repetitiva.",
+   "hipoteses": [
+    "A repetição de textos indica falta de planejamento editorial ou recursos limitados.",
+    "Baixa quantidade de avaliações no Google pode refletir falta de incentivo ao cliente para avaliar.",
+    "A presença de cores só turquesa/branco sugere oportunidade de expandir identidade visual para diferenciar pratos."
+   ],
+   "tom_atual": "Informativo e promocional, repetitivo, tom amigável mas sem personalidade distinta.",
+   "limitacoes": "Análise baseada apenas em informações públicas do Instagram; não foi possível acessar métricas de engajamento, comentários ou avaliações detalhadas, nem revisar o site ou menções externas.",
+   "publico_alvo": "Turistas e moradores de 25‑45 anos, classe média‑alta, que buscam experiência gastronômica praiana, boa música ao vivo e ambiente descontraído.",
+   "pontos_fortes": [
+    "Localização premium na Av. Atlântica",
+    "Grande base de seguidores (25 228)",
+    "Identidade visual consistente (logo, cores #1abc9c e branco)",
+    "Oferta de música ao vivo diária"
+   ],
+   "recomendacoes": [
+    "Diversificar legendas: incluir curiosidades sobre o peixe, dicas de harmonização, chamadas à ação claras.",
+    "Investir em produção de vídeo curto (15‑30 s) para reels e TikTok.",
+    "Criar destaque de Stories: Cardápio, Música ao Vivo, Depoimentos, Como Chegar.",
+    "Implementar calendário editorial: 3 posts foto, 2 reels, 5 stories por semana.",
+    "Solicitar e publicar avaliações no Google e TripAdvisor para gerar prova social."
+   ],
+   "pontos_melhoria": [
+    "Conteúdo repetitivo e pouco variado",
+    "Falta de storytelling sobre pratos e equipe",
+    "Ausência de prova social (reviews, UGC)",
+    "Baixa frequência de reels/vídeos"
+   ],
+   "qualidade_posts": "5/10 – fotos são adequadas mas pouco criativas; legendas são genéricas, não geram engajamento nem contam histórias.",
+   "paleta_observada": [
+    "#1abc9c",
+    "#ffffff"
+   ],
+   "consistencia_visual": "A paleta é limitada a turquesa e branco, uso constante de fotos de fachada e cardápio; pouca exploração de iluminação, ângulos de pratos ou lifestyle.",
+   "posicionamento_atual": "Marca se apresenta como um refúgio praiano, enfatizando música ao vivo, vista e cardume, porém com mensagens quase idênticas em cada post.",
+   "oportunidades_conteudo": [
+    "Reels mostrando preparo de pratos típicos",
+    "Séries de stories com bastidores da cozinha",
+    "UGC de clientes com #DumareMoments",
+    "Parcerias com influenciadores de surf/food",
+    "Calendário de eventos temáticos (noites de sushi, happy hour de cervejas artesanais)"
+   ],
+   "oportunidades_comerciais": [
+    "Menu degustação para grupos",
+    "Venda de kits de frutos do mar para levar",
+    "Parcerias com hotéis e agências de turismo",
+    "Programas de fidelidade via QR code",
+    "Ofertas combo bar + prato principal nas horas de menor movimento"
+   ],
+   "posicionamento_recomendado": "Posicionar-se como destino gourmet de frutos do mar com experiência integrada de bar, música e lifestyle carioca, destacando diferenciais de menu e eventos exclusivos."
+  }
+ },
+ "separacao": {
+  "verificado": "nome, categoria, endereço, instagram, avaliação Google (cadastro do lead)",
+  "inferido": "tudo em social_diagnostics.conteudo (nicho, subnicho, público, posicionamento, personalidade) — gerado por IA na análise do lead"
+ }
+}

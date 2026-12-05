@@ -1,0 +1,87 @@
+{
+ "v": 1,
+ "slides": [
+  {
+   "layers": [
+    {
+     "h": 100,
+     "w": 100,
+     "x": 0,
+     "y": 0,
+     "id": "art0",
+     "fit": "cover",
+     "src": "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/social/a3becd5a-4477-4f95-af4d-17a4cf32698a/layerize/f3e6f86b-a915-4eb3-bb98-c14765203c54-base.jpg",
+     "name": "Base sem texto",
+     "type": "image",
+     "locked": true
+    },
+    {
+     "w": 35,
+     "x": 15,
+     "y": 20,
+     "id": "lt0",
+     "conf": 0.9,
+     "role": "title",
+     "size": 48,
+     "text": "Aqui a praia",
+     "type": "text",
+     "align": "center",
+     "color": "#f5f5f5",
+     "aiEdit": true,
+     "weight": 400
+    },
+    {
+     "w": 35,
+     "x": 15,
+     "y": 30,
+     "id": "lt1",
+     "conf": 0.9,
+     "role": "body",
+     "size": 48,
+     "text": "tem endereço.",
+     "type": "text",
+     "align": "center",
+     "color": "#f5f5f5",
+     "aiEdit": true,
+     "weight": 400
+    },
+    {
+     "w": 35,
+     "x": 15,
+     "y": 40,
+     "id": "lt2",
+     "conf": 0.9,
+     "role": "body",
+     "size": 32,
+     "text": "Quiosque Dumare",
+     "type": "text",
+     "align": "center",
+     "color": "#f5f5f5",
+     "aiEdit": true,
+     "weight": 700
+    },
+    {
+     "w": 35,
+     "x": 15,
+     "y": 50,
+     "id": "lt3",
+     "conf": 0.9,
+     "role": "foot",
+     "size": 24,
+     "text": "frutos do mar • música ao vivo • mar de frente",
+     "type": "text",
+     "align": "center",
+     "color": "#f5f5f5",
+     "aiEdit": true,
+     "weight": 300
+    }
+   ]
+  }
+ ],
+ "palette": {
+  "bg": "#172d43",
+  "fg": "#1d2227",
+  "muted": "#00737e",
+  "accent": "#efb970"
+ }
+}

@@ -1,0 +1,29 @@
+MARCA: Quiosque Dumare — Restaurante de frutos do mar
+NEGÓCIO (inferido por IA — trate como hipótese, não fato): nicho=Restaurante de frutos do mar + bar de praia; subnicho: gastro‑beach bar com música ao vivo em áreas  público=Turistas e moradores de 25‑45 anos, classe média‑alta, que buscam experiência gastronômica praiana, boa música ao vivo e ambiente descontraído. posicionamento=Posicionar-se como destino gourmet de frutos do mar com experiência integrada de bar, música e lifestyle carioca, destacando diferenciais de menu e eventos excl
+PEDIDO DA PUBLICAÇÃO: experiência do quiosque
+TIPOGRAFIA APROVADA: IDENTIDADE TIPOGRÁFICA APROVADA (obrigatória — não substituir):
+títulos: Cormorant Garamond (serifada garalde (transicional clássica); elegante/sensorial/refinada; contraste alto, x-altura baixa, expressividade 4/5; corpo miúdo perde leitura — use só em títulos e destaques) — peso 500
+textos: Manrope (sans geométrico-humanista; moderna/limpa/amigável; contraste baixo, x-altura alta, expressividade 2/5; neutra — sem par serifado expressivo pode ficar anônima) — peso 400
+sistema por função: cta=Cormorant Garamond/500/italic/1.1em/0; apoio=Manrope/400/regular/1.0em/0; micro=Manrope/300/regular/0.9em/0; texto=Manrope/400/regular/1.0em/0; enfase=Cormorant Garamond/600/italic/1.1em/0; numeros=Manrope/400/regular/1.0em/0; destaque=Cormorant Garamond/500/regular/1.2em/0; subtitulo=Cormorant Garamond/400/regular/1.0em/0; titulo_secundario=Manrope/400/italic/1.0em/0
+personalidade: sensível e elegante
+aparência tipográfica: A tipografia parece refinada, com um contraste suave que comunica sofisticação.
+REGRAS: use EXATAMENTE estas famílias e pesos — proibido trocar por
+substitutas ou inventar famílias; caixa alta e peso só conforme o
+sistema acima; sem sombra/contorno/gradiente/3D como padrão.
+PALETA APROVADA: IDENTIDADE CROMÁTICA APROVADA (obrigatória — só cores da paleta):
+primaria #00ac88; secundaria #00737e; destaque #efb970; fundo_claro #ecf3f9; fundo_escuro #172d43; texto #1d2227
+auxiliares: #a8d6c8, #96a0a9
+personalidade cromática: expressiva e refrescante
+REGRAS: use SÓ cores desta paleta (fotografias reais mantêm suas
+cores — não tonalize o produto/ambiente); a combinação é decisão
+por peça, não a mesma sempre; títulos não levam automaticamente a
+cor mais vibrante; destaque é escasso e intencional; textos ≥4.5:1,
+títulos ≥3:1; contraste se resolve com cor/posição/plano gráfico —
+nunca com sombra pesada nem filtro sobre a foto.
+REFERÊNCIAS VISUAIS QUE ACOMPANHAM O PEDIDO (chegam como imagens ao gerador):
+REF1: foto real do estabelecimento — referência de ambiente, produtos e identidade (inspire-se, não copie)
+REF2: foto real do estabelecimento — referência de ambiente, produtos e identidade (inspire-se, não copie)
+REF3: foto real do estabelecimento — referência de ambiente, produtos e identidade (inspire-se, não copie)
+REF4: foto real do estabelecimento — referência de ambiente, produtos e identidade (inspire-se, não copie)
+Textos na arte: permitidos — só o que a peça merece.
+FORMATO DA PEÇA: portrait

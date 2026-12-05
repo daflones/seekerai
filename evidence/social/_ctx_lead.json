@@ -1,0 +1,87 @@
+{
+ "id": "e5820033-97e5-45c6-9840-a70fc7a409c3",
+ "user_id": "a3becd5a-4477-4f95-af4d-17a4cf32698a",
+ "service_slug": "sites",
+ "place_id": "ChIJy6cReBrVmwARTu3sr7xCDTU",
+ "nome": "Quiosque Dumare",
+ "endereco": "Posto 3 - Av. Atlântica - Copacabana, Rio de Janeiro - RJ, 22021-001, Brasil",
+ "bairro": "Copacabana",
+ "cidade": "Rio de Janeiro",
+ "uf": "RJ",
+ "telefone": "+55 21 99793-0021",
+ "site": null,
+ "avaliacao": 4.8,
+ "total_avaliacoes": 1830,
+ "categoria": "Restaurante de frutos do mar",
+ "maps_url": "https://www.google.com/maps?cid=3822785036880244046",
+ "imagem": "https://lh3.googleusercontent.com/grass-cs/AABkmLcWTc1QXb1hS33YoI_GNTCrhiAwa5qtY4SWSb_A8sHXbg2KUUq4rnXjLNw0EVnsWBXjhhkChnelvjp5Bm9bNxEhbGAVGMam1-C0nyWxr7YNHxg3OroBla_4Riti21sZdIGzDJqL",
+ "lat": -22.970942,
+ "lng": -43.1830831,
+ "status": "novo",
+ "whatsapp": null,
+ "notas": null,
+ "dados": {
+  "id": "ChIJy6cReBrVmwARTu3sr7xCDTU",
+  "ig": {
+   "bio": "O mar tá pra peixe!\nQuiosque temático, frutos do mar & um refúgio à beira-mar.\nVem pro nosso cardume!",
+   "foto": "https://scontent-iad6-1.cdninstagram.com/v/t51.2885-19/321066498_441306238050683_8104602987472215941_n.jpg?_nc_cat=101&_nc_map=urlgen_bucketless&ig_cache_key=GAIWIxN7YY6dXZEBAIXf2SF6VXlwbkULAAAB0j-ccb7-5&ccb=7-5&_nc_sid=669407&efg=eyJ2ZW5jb2RlX3RhZyI6InByb2ZpbGVfcGljLnd3dy43MzEuQzMifQ%3D%3D&_nc_ohc=kKFVPQZJZvEQ7kNvwG65SoO&_nc_oc=AdqHT15KgoioZqn9xmtdhCW-x6qZllKKZ7ELqWKdZ7FD_HIJ5b0V1GcZbpt2iqAPUso&_nc_zt=24&_nc_ht=scontent-iad6-1.cdninstagram.com&_nc_ss=78b8c&_nc_ct=RQosPBUCFQIAAAA&oh=00_AQWqycB8w1E3SKAv0OIF78yqylTsNYQ5ewjSDnr-eAgINA&oe=6B121D55",
+   "posts": 657,
+   "curtidas": 92,
+   "seguidores": 25228,
+   "verificado": true
+  },
+  "uf": "RJ",
+  "lat": -22.970941999999997,
+  "lng": -43.1830831,
+  "nome": "Quiosque Dumare",
+  "pais": "BR",
+  "site": null,
+  "bairro": "Copacabana",
+  "cidade": "Rio de Janeiro",
+  "imagem": "https://lh3.googleusercontent.com/grass-cs/AABkmLcWTc1QXb1hS33YoI_GNTCrhiAwa5qtY4SWSb_A8sHXbg2KUUq4rnXjLNw0EVnsWBXjhhkChnelvjp5Bm9bNxEhbGAVGMam1-C0nyWxr7YNHxg3OroBla_4Riti21sZdIGzDJqL",
+  "status": "OPERATIONAL",
+  "mapsUrl": "https://www.google.com/maps?cid=3822785036880244046",
+  "endereco": "Posto 3 - Av. Atlântica - Copacabana, Rio de Janeiro - RJ, 22021-001, Brasil",
+  "telefone": "+55 21 99793-0021",
+  "whatsapp": null,
+  "avaliacao": 4.8,
+  "categoria": "Restaurante de frutos do mar",
+  "instagram": "@quiosquedumare",
+  "prioridade": "alta",
+  "horariosLabel": [
+   [
+    "Segunda-feira",
+    "09:00–00:00"
+   ],
+   [
+    "Terça-feira",
+    "09:00–00:00"
+   ],
+   [
+    "Quarta-feira",
+    "09:00–00:00"
+   ],
+   [
+    "Quinta-feira",
+    "09:00–00:00"
+   ],
+   [
+    "Sexta-feira",
+    "09:00–01:30"
+   ],
+   [
+    "Sábado",
+    "08:00–01:30"
+   ],
+   [
+    "Domingo",
+    "08:00–00:00"
+   ]
+  ],
+  "totalAvaliacoes": 1830
+ },
+ "created_at": "2026-11-29T15:49:09.860208+00:00",
+ "updated_at": "2026-11-29T15:49:09.860208+00:00",
+ "instagram": "@quiosquedumare",
+ "valor_fechado": null
+}

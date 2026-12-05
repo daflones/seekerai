@@ -1,0 +1,50 @@
+MARCA: Quiosque Dumare — Restaurante de frutos do mar
+DIAGNÓSTICO: nicho=Restaurante de frutos do mar + bar de praia; subnicho: gastro‑beach bar com música ao vivo em áreas turísticas. público=Turistas e moradores de 25‑45 anos, classe média‑alta, que buscam experiência gastronômica praiana, boa música ao vivo e ambiente descontraído. posicionamento=Posicionar-se como destino gourmet de frutos do mar com experiência integrada de bar, música e lifestyle carioca, destacando diferenciais de menu e eventos exclusivos.
+BRAND KIT: tom={"fazer":["contar histórias sobre os pratos","promover interações amigáveis"],"emojis":"moderado","estilo":"conversacional e convidativo","evitar":["jargão técnico excessivo","tom excessivamente promocional"],"formalidade":"equilibrado","vocabulario":["fresh","delicioso","vibrante","cultural","exper direção={"ctas":"intensidade média — comunicativas, mas sem exagero.","fazer":["explorar ambientes vibrantes e naturais","capturar a alegria e a energia do espaço","usar planos abertos e closes de pratos nutritivos","criar composições que conte a história da marca através de cada elemento visual."],"evitar":["fotos excessivamente editadas","uso de elementos estereotipados ou clichês de restaurante","composições que não respeitam o espaço negativo","tipografia pesada ou carregada que comprometa a leitura."],"densidade":"leve","fotografia":"Princípios de naturalidade e realismo, priorizando texturas autênticas dos pratos, além de capturar a atmosfera descontraída e vibrante do ambiente.","linguagem_grafica":"Composições editoriais com ritmos visuais que utilizam espaços negativos para destacar as co
+IDENTIDADE CROMÁTICA APROVADA (obrigatória — só cores da paleta):
+primaria #00ac88; secundaria #00737e; destaque #efb970; fundo_claro #ecf3f9; fundo_escuro #172d43; texto #1d2227
+auxiliares: #a8d6c8, #96a0a9
+personalidade cromática: expressiva e refrescante
+REGRAS: use SÓ cores desta paleta (fotografias reais mantêm suas
+cores — não tonalize o produto/ambiente); a combinação é decisão
+por peça, não a mesma sempre; títulos não levam automaticamente a
+cor mais vibrante; destaque é escasso e intencional; textos ≥4.5:1,
+títulos ≥3:1; contraste se resolve com cor/posição/plano gráfico —
+nunca com sombra pesada nem filtro sobre a foto.
+IDENTIDADE TIPOGRÁFICA APROVADA (obrigatória — não substituir):
+títulos: Cormorant Garamond (serifada garalde (transicional clássica); elegante/sensorial/refinada; contraste alto, x-altura baixa, expressividade 4/5; corpo miúdo perde leitura — use só em títulos e destaques) — peso 500
+textos: Manrope (sans geométrico-humanista; moderna/limpa/amigável; contraste baixo, x-altura alta, expressividade 2/5; neutra — sem par serifado expressivo pode ficar anônima) — peso 400
+sistema por função: cta=Cormorant Garamond/500/italic/1.1em/0; apoio=Manrope/400/regular/1.0em/0; micro=Manrope/300/regular/0.9em/0; texto=Manrope/400/regular/1.0em/0; enfase=Cormorant Garamond/600/italic/1.1em/0; numeros=Manrope/400/regular/1.0em/0; destaque=Cormorant Garamond/500/regular/1.2em/0; subtitulo=Cormorant Garamond/400/regular/1.0em/0; titulo_secundario=Manrope/400/italic/1.0em/0
+personalidade: sensível e elegante
+aparência tipográfica: A tipografia parece refinada, com um contraste suave que comunica sofisticação.
+REGRAS: use EXATAMENTE estas famílias e pesos — proibido trocar por
+substitutas ou inventar famílias; caixa alta e peso só conforme o
+sistema acima; sem sombra/contorno/gradiente/3D como padrão.
+OBJETIVO DO POST: Consolidar o Dumare como o gastro-beach bar com identidade própria — onde o ambiente, o prato e o momento se tornam inseparáveis na memória de quem foi
+COPY FINAL (textos EXATOS): {"elementos":[{"id":"titulo","funcao":"gancho","texto":"Aqui a praia tem endereço.","prioridade":1,"tratamento":"display","obrigatorio":false},{"id":"assinatura","funcao":"assinatura","texto":"Quiosque Dumare","prioridade":2,"tratamento":"destaque","obrigatorio":false},{"id":"micro","funcao":"micro","texto":"frutos do mar · música ao vivo · mar de frente","prioridade":3,"tratamento":"micro","obrigatorio":false}]} badge=—
+REFERÊNCIAS (prioridade absoluta: REF# manual > IG# automático):
+IG1: foto real do estabelecimento [prato, bebida, ambiente_externo] — referência de ambiente, produtos e identidade (inspire-se, não copie; NUNCA substitui referência manual)
+IG2: foto real do estabelecimento [produto, prato, ambiente_externo] — referência de ambiente, produtos e identidade (inspire-se, não copie; NUNCA substitui referência manual)
+IG3: foto real do estabelecimento [prato, produto] — referência de ambiente, produtos e identidade (inspire-se, não copie; NUNCA substitui referência manual)
+IG4: foto real do estabelecimento [pessoa, ambiente_externo] — referência de ambiente, produtos e identidade (inspire-se, não copie; NUNCA substitui referência manual)
+TYPO-SPEC: espécime da identidade tipográfica aprovada — aparência das letras (contraste, peso, proporções). NÃO copie textos nem layout do espécime.
+BIBLIOTECA DE DESIGN — referências artísticas selecionadas pelo PADRÃO DE
+ACABAMENTO, não pelo layout. Elas orientam COMO representar (qualidade de
+execução, hierarquia, tipografia, tratamento) — nunca O QUE representar:
+não importe pessoas, produtos, marcas, textos nem layouts exatos.
+REGRA DURA: é PROIBIDO reproduzir o dispositivo gráfico literal da
+referência (banda/bloco de cor, arco, pill, card, moldura, faixa). A
+anatomia descrita é contexto para você entender POR QUE ela funciona —
+você deve compor uma estrutura NOVA para este cliente a partir dos
+princípios, não recriar a estrutura da referência.
+PRINCIPAL "O Sabor Mora nos Detalhes (Maré Cozinha)" (padrão de composição/estrutura):
+  aproveitar (diretiva): ceu e mesa sao espacos de texto naturais; um filete curvo basta como ornamento; prato no terco inferior ancora a imagem.
+  tipografia: Serifada italiana quase inteira em itálico (título poético); kicker e tag em caps finas com filete; fotografia: Polvo grelhado em cerâmica artesanal + vinho branco; luz de fim de tarde à beira-mar; taça desfocada dá profundidade; cor: Azul-água + branco + dourado; frescor mediterrâneo real vindo da luz, não de filtro.
+  anatomia (contexto — NÃO copiar): Céu claro no terço superior recebe marca + headline; prato e taça no terço inferior; paisagem marítima une os dois planos; filete curvo dourado atravessa a cena; elementos: filete curvo dourado, kicker com filete, tagline em italico minusculo.
+  NÃO reproduzir: nao encher o ceu de texto; nao usar filete decorativo em toda peca; nao escurecer a foto para caber texto; a estrutura/dispositivo gráfico literal.
+COMPLEMENTAR "Sabor do Mar com Estilo Carioca" (padrão de tipografia/acabamento):
+  aproveitar (diretiva): ceu de por-do-sol aceita caps escura; musica ao fundo vende experiencia; duas referencias de produto (prato+drink) sem poluir.
+  tipografia: Serifada caps verde-escuro com tracking largo; sub itálico fino; underline teal; fotografia: Polvo sobre risoto + drink de maracujá; músicos de verdade ao fundo; mar e sol poente; luz quente real; cor: Verde-escuro + laranja-sol + azul-mar; a tipografia escura usa o céu como tela.
+  anatomia (contexto — NÃO copiar): Céu de pôr-do-sol recebe headline em caps + sub itálico; mesa com prato e drink em primeiro plano; banda de música ao vivo e mar ao fundo; elementos: underline teal, luzes de lampadao, folhagem emoldurando.
+  NÃO reproduzir: nao usar caps serifada + italico sempre juntos; nao sobrepor texto no sol; nao fechar demais o prato; a estrutura/dispositivo gráfico literal.
+Interprete os princípios na identidade DESTE cliente — adapte, não copie.

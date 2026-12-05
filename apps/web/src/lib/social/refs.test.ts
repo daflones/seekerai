@@ -176,3 +176,44 @@ describe("refRolesPrompt + humanizacaoInstr", () => {
     expect(humanizacaoInstr(undefined)).toBe("");
   });
 });
+
+describe("protegidasAoModelo — UCF em produção (sem composite)", () => {
+  it("ref manual protegida vai ao MODELO com permite_ia=false e motivo de preservação", () => {
+    const p = planReferences({
+      manual: [ref({ finalidade: "produto", urls: ["https://x/prod.png"] })],
+      cap: 5, protegidasAoModelo: true,
+    });
+    expect(p.protectedIdx).toEqual([]);
+    expect(p.aiUrls).toEqual(["https://x/prod.png"]);
+    expect(p.manifest[0].destino).toBe("modelo");
+    expect(p.manifest[0].permite_ia).toBe(false);
+    expect(p.manifest[0].motivo).toContain("preservação");
+  });
+
+  it("ref protegida tem prioridade de assunto: fica na frente do IG", () => {
+    const p = planReferences({
+      manual: [ref({ finalidade: "produto", urls: ["https://x/prod.png"] })],
+      ig: [{ url: "https://x/ig.png", cats: ["produto"], score: 9 }],
+      cap: 5, protegidasAoModelo: true,
+    });
+    expect(p.aiUrls[0]).toBe("https://x/prod.png");
+    expect(p.aiUrls[1]).toBe("https://x/ig.png");
+  });
+
+  it("logo protegida NUNCA vai ao modelo — segue exigindo composite", () => {
+    const p = planReferences({
+      manual: [ref({ finalidade: "logo", urls: ["https://x/logo.png"] })],
+      cap: 5, protegidasAoModelo: true,
+    });
+    expect(p.protectedIdx).toEqual([0]);
+    expect(p.aiUrls).toEqual([]);
+    expect(p.manifest[0].destino).toBe("composite");
+  });
+
+  it("flag desligada mantém comportamento V4 (composite)", () => {
+    const p = planReferences({
+      manual: [ref({ finalidade: "produto" })], cap: 5,
+    });
+    expect(p.protectedIdx).toEqual([0]);
+  });
+});

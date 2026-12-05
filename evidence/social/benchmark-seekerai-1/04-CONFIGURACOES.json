@@ -1,0 +1,38 @@
+{
+  "experimento": "Benchmark SeekerAI 1",
+  "commit_codigo": "be348a0 (revert ao snapshot) + modificações locais NÃO commitadas do lab (modo benchmark/direct)",
+  "app_settings_globais": {
+    "social_modo_teste": "1",
+    "social_prompt_v": "v3",
+    "social_brandkit_v": "v4",
+    "social_max_attempts": "1",
+    "social_lab_max_usd": "(default 1.5 — estimativa do teste estava abaixo)"
+  },
+  "workspace_settings_dumare": {
+    "social_prompt_v": "v4",
+    "social_quality_target": "9",
+    "social_max_attempts": "3",
+    "social_eval_mode": "sempre",
+    "social_max_refines": "2",
+    "social_eval_pos_refino": "sim",
+    "social_reflib": "1",
+    "social_reflib_max": "2",
+    "social_design_refs": "1",
+    "social_typo_specimens": "1",
+    "social_modelo_ad": "anthropic/claude-opus-4.8",
+    "social_modelo_copy": "anthropic/claude-sonnet-4.6",
+    "social_modelo_review": "google/gemini-3.1-pro-preview",
+    "social_modelo_edicao": "openai/gpt-image-2.6-sunburst",
+    "social_img_premium": "openai/gpt-image-2.6-sunburst,google/gemini-3-pro-image"
+  },
+  "parametros_da_chamada": {
+    "endpoint": "POST https://openrouter.ai/api/v1/images",
+    "output_format": "png",
+    "aspect_ratio": "4:5",
+    "quality": "high",
+    "candidates": ["openai/gpt-image-2.6-sunburst"],
+    "seed": "não suportado",
+    "temperatura": "não aplicável"
+  },
+  "observacao": "as settings acima NÃO influenciaram o benchmark — modo benchmark ignora AD/copy/digests/memória; só o modelo de imagem, aspect ratio, quality e a seleção de refs entraram em jogo"
+}

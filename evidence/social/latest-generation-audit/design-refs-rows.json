@@ -1,0 +1,135 @@
+[
+ {
+  "id": "4f26095c-a409-4760-bfe8-a0034e49ce58",
+  "nome": "O Sabor Mora nos Detalhes (Maré Cozinha)",
+  "arquivo": "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/design-lib/Imagem%20do%20ChatGPT%203%20de%20dez.%20de%202026,%2021_48_19.png",
+  "origem": "curadoria_interna",
+  "polaridade": "positiva",
+  "status": "aprovada",
+  "nichos": [
+   "gastronomia",
+   "restaurante",
+   "frutos_do_mar",
+   "bar"
+  ],
+  "linguagem": [
+   "editorial",
+   "mediterranea",
+   "sensorial"
+  ],
+  "personalidade": [
+   "leve",
+   "sofisticada",
+   "fresca"
+  ],
+  "tipo_conteudo": [
+   "institucional",
+   "relacionamento",
+   "cardapio"
+  ],
+  "formato": [
+   "feed"
+  ],
+  "composicao": "Céu claro no terço superior recebe marca + headline; prato e taça no terço inferior; paisagem marítima une os dois planos; filete curvo dourado atravessa a cena",
+  "densidade_texto": "baixa",
+  "tipografia": "Serifada italiana quase inteira em itálico (título poético); kicker e tag em caps finas com filete",
+  "fotografia": "Polvo grelhado em cerâmica artesanal + vinho branco; luz de fim de tarde à beira-mar; taça desfocada dá profundidade",
+  "elementos": [
+   "filete curvo dourado",
+   "kicker com filete",
+   "tagline em italico minusculo"
+  ],
+  "intensidade_grafica": "baixa",
+  "cromatica": "Azul-água + branco + dourado; frescor mediterrâneo real vindo da luz, não de filtro",
+  "humanizacao": "ausente",
+  "cta": "ausente",
+  "pontos_fortes": [
+   "foto inteira respira",
+   "headline poetica sem legenda",
+   "um unico elemento grafico (filete)"
+  ],
+  "principios": [
+   "ceu e mesa sao espacos de texto naturais",
+   "um filete curvo basta como ornamento",
+   "prato no terco inferior ancora a imagem"
+  ],
+  "evitar": [
+   "nao encher o ceu de texto",
+   "nao usar filete decorativo em toda peca",
+   "nao escurecer a foto para caber texto"
+  ],
+  "uso_count": 1,
+  "ultimo_uso": "2026-12-05T02:53:20.125+00:00",
+  "versao": 1,
+  "nota_interna": "Exemplo máximo de 'clean não é vazio' — quase nenhum elemento gráfico e resultado rico.",
+  "created_at": "2026-12-04T02:07:40.302601+00:00",
+  "updated_at": "2026-12-05T02:53:21.154162+00:00"
+ },
+ {
+  "id": "b9ffe5cc-3142-4890-9ffc-1465850860df",
+  "nome": "Sabor do Mar com Estilo Carioca",
+  "arquivo": "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/design-lib/sabor-do-mar-ao-por-do-sol-3.png",
+  "origem": "curadoria_interna",
+  "polaridade": "positiva",
+  "status": "aprovada",
+  "nichos": [
+   "gastronomia",
+   "quiosque",
+   "bar",
+   "restaurante",
+   "praia"
+  ],
+  "linguagem": [
+   "editorial",
+   "festiva",
+   "tropical"
+  ],
+  "personalidade": [
+   "vibrante",
+   "autentica",
+   "convidativa"
+  ],
+  "tipo_conteudo": [
+   "institucional",
+   "experiencia",
+   "relacionamento"
+  ],
+  "formato": [
+   "feed"
+  ],
+  "composicao": "Céu de pôr-do-sol recebe headline em caps + sub itálico; mesa com prato e drink em primeiro plano; banda de música ao vivo e mar ao fundo",
+  "densidade_texto": "media",
+  "tipografia": "Serifada caps verde-escuro com tracking largo; sub itálico fino; underline teal",
+  "fotografia": "Polvo sobre risoto + drink de maracujá; músicos de verdade ao fundo; mar e sol poente; luz quente real",
+  "elementos": [
+   "underline teal",
+   "luzes de lampadao",
+   "folhagem emoldurando"
+  ],
+  "intensidade_grafica": "nenhuma",
+  "cromatica": "Verde-escuro + laranja-sol + azul-mar; a tipografia escura usa o céu como tela",
+  "humanizacao": "sutil",
+  "cta": "ausente",
+  "pontos_fortes": [
+   "caps serifada no ceu = cartaz natural",
+   "musica ao vivo como contexto",
+   "drink + prato = oferta completa"
+  ],
+  "principios": [
+   "ceu de por-do-sol aceita caps escura",
+   "musica ao fundo vende experiencia",
+   "duas referencias de produto (prato+drink) sem poluir"
+  ],
+  "evitar": [
+   "nao usar caps serifada + italico sempre juntos",
+   "nao sobrepor texto no sol",
+   "nao fechar demais o prato"
+  ],
+  "uso_count": 1,
+  "ultimo_uso": "2026-12-05T02:53:20.125+00:00",
+  "versao": 1,
+  "nota_interna": "Terceira variação Dumare — caps escura sobre céu, sem elementos gráficos.",
+  "created_at": "2026-12-04T02:09:01.235158+00:00",
+  "updated_at": "2026-12-05T02:53:21.154162+00:00"
+ }
+]

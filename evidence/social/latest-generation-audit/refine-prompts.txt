@@ -1,0 +1,9 @@
+=== TENTATIVA 2 (a2 — a que foi entregue) ===
+Estratégia da revisão da a1: 'redesign' → instrução de edição:
+You are editing an existing advertising design. Apply ONLY these corrections, preserving everything else: Preserve o assunto e a fotografia; reconstrua apenas grafismos, tipografia e hierarquia.; /* fixes[] da revisão da a1 — NÃO PERSISTIDOS no meta (versoes[].fixes não são gravados) */; Textos (exatos): {"elementos":[{"id":"titulo","funcao":"gancho","texto":"Aqui a praia tem endereço.","prioridade":1,"tratamento":"display","obrigatorio":false},{"id":"assinatura","funcao":"assinatura","texto":"Quiosque Dumare","prioridade":2,"tratamento":"destaque","obrigatorio":false},{"id":"micro","funcao":"micro","texto":"frutos do mar · música ao vivo · mar de frente","prioridade":3,"tratamento":"micro","obrigatorio":false}]}
+Return the corrected final artwork.
+
+=== TENTATIVA 3 (a3) ===
+Estratégia da revisão da a2: 'detail' → instrução de edição:
+You are editing an existing advertising design. Apply ONLY these corrections, preserving everything else: /* fixes[] da revisão da a2 — NÃO PERSISTIDOS; meta.issues preserva 2 itens provavelmente desta revisão:;  *  1) cor do texto branco puro vs paleta (usar #ecf3f9 ou #1d2227);  *  2) prato muito centralizado — deslocar */; Textos (exatos): {"elementos":[{"id":"titulo","funcao":"gancho","texto":"Aqui a praia tem endereço.","prioridade":1,"tratamento":"display","obrigatorio":false},{"id":"assinatura","funcao":"assinatura","texto":"Quiosque Dumare","prioridade":2,"tratamento":"destaque","obrigatorio":false},{"id":"micro","funcao":"micro","texto":"frutos do mar · música ao vivo · mar de frente","prioridade":3,"tratamento":"micro","obrigatorio":false}]}
+Return the corrected final artwork.

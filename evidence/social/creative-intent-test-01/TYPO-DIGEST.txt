@@ -1,0 +1,9 @@
+IDENTIDADE TIPOGRÁFICA APROVADA (obrigatória — não substituir):
+títulos: Cormorant Garamond (serifada garalde (transicional clássica); elegante/sensorial/refinada; contraste alto, x-altura baixa, expressividade 4/5; corpo miúdo perde leitura — use só em títulos e destaques) — peso 500
+textos: Manrope (sans geométrico-humanista; moderna/limpa/amigável; contraste baixo, x-altura alta, expressividade 2/5; neutra — sem par serifado expressivo pode ficar anônima) — peso 400
+sistema por função: cta=Cormorant Garamond/500/italic/1.1em/0; apoio=Manrope/400/regular/1.0em/0; micro=Manrope/300/regular/0.9em/0; texto=Manrope/400/regular/1.0em/0; enfase=Cormorant Garamond/600/italic/1.1em/0; numeros=Manrope/400/regular/1.0em/0; destaque=Cormorant Garamond/500/regular/1.2em/0; subtitulo=Cormorant Garamond/400/regular/1.0em/0; titulo_secundario=Manrope/400/italic/1.0em/0
+personalidade: sensível e elegante
+aparência tipográfica: A tipografia parece refinada, com um contraste suave que comunica sofisticação.
+REGRAS: use EXATAMENTE estas famílias e pesos — proibido trocar por
+substitutas ou inventar famílias; caixa alta e peso só conforme o
+sistema acima; sem sombra/contorno/gradiente/3D como padrão.

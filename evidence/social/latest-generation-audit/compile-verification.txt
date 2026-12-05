@@ -1,0 +1,2 @@
+compileImagePrompt(brief persistido) === meta.ad_briefing ? true
+✓ reconstrução do compilador idêntica ao registro

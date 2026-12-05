@@ -1,0 +1,7 @@
+MEMORIA CRIATIVA: não injetada — o caminho do LAB não passa memoria ao
+intentUserPrompt (a produção passa; lab não).
+
+FEEDBACK HUMANO (preferencias.aprendidas): não injetado — o lab não
+carrega prefs do workspace para a chamada do planner.
+
+Ambas são diferenças do caminho LAB vs PRODUÇÃO, não do planner.

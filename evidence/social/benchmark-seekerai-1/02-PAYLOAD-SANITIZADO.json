@@ -1,0 +1,40 @@
+{
+  "aviso": "RECONSTRUÇÃO — o run não foi persistido (social_lab_runs vazio). Reconstruído a partir do código exato de runArtLab (modo benchmark) + seleção determinística de refs. Estrutura idêntica ao que o código envia; input_references reconstruído via selectIgReferences.",
+  "endpoint": "POST https://openrouter.ai/api/v1/images",
+  "body": {
+    "model": "openai/gpt-image-2.6-sunburst",
+    "prompt": "<ver 01-PROMPT-ENVIADO.txt — verbatim do usuário + 2 linhas técnicas>",
+    "output_format": "png",
+    "aspect_ratio": "4:5",
+    "quality": "high",
+    "input_references": [
+      {
+        "type": "image_url",
+        "image_url": { "url": "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/ig/quiosquedumare/5.jpg" },
+        "papel": "foto real IG — prato/bebida/ambiente_externo (score 6.8)"
+      },
+      {
+        "type": "image_url",
+        "image_url": { "url": "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/ig/quiosquedumare/8.jpg" },
+        "papel": "foto real IG — produto/prato/ambiente_externo (score 6.6)"
+      },
+      {
+        "type": "image_url",
+        "image_url": { "url": "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/ig/quiosquedumare/2.jpg" },
+        "papel": "foto real IG — prato/produto (score 5.8)"
+      },
+      {
+        "type": "image_url",
+        "image_url": { "url": "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/ig/quiosquedumare/1.jpg" },
+        "papel": "foto real IG — serviço/pessoa/ambiente_externo (score 3.6, empate desempatado por ordem estável)"
+      }
+    ]
+  },
+  "notas": [
+    "espécime tipográfico PROVAVELMENTE ausente: social_typo_specimens=1 mas nenhum typo-spec.png existe em social/lab/{wsId}/ — renderTypoSpecimen ou uploadDataUrl falhou silenciosamente (caminho tem .catch(null))",
+    "assets do espaço: 3 itens permite_ia, todos finalidade=logo → filtrados → zero",
+    "design-refs da biblioteca: NÃO incluídas no benchmark (comportamento igual à geração auditada)",
+    "sem seed/temperatura (endpoint /images não suporta)",
+    "fallbacks não exercidos: candidates=[sunburst] → única tentativa, sucesso"
+  ]
+}

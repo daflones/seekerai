@@ -24,6 +24,7 @@ const SETTING_KEYS = [
   "social_modelo_edicao", "social_ad_prompt_extra", "social_negative_prompt",
   "social_review_prompt_extra", "social_lab_max_usd",
   "social_layer_provider", "social_reflib", "social_reflib_max", "social_design_refs",
+  "social_ucf_accounts",
 ] as const;
 
 const KNOWN_IMG_MODELS = [
@@ -128,6 +129,13 @@ const postSchema = z.discriminatedUnion("acao", [
     modelo: z.string().max(120),
   }),
   z.object({ acao: z.literal("posts"), workspaceId: z.string().uuid() }),
+  // Motor de produção por espaço (preferencias.settings.social_engine) —
+  // autorização do UCF é por lead; exige conta em social_ucf_accounts.
+  z.object({
+    acao: z.literal("ws_engine"),
+    workspaceId: z.string().uuid(),
+    engine: z.enum(["v4", "intent", "ucf"]),
+  }),
   z.object({
     acao: z.literal("refs_listar"),
     status: z.enum(["pendente", "aprovada", "inativa"]).optional(),
@@ -197,7 +205,7 @@ export async function GET() {
     session.supabase.from("app_settings").select("key,value").in("key", [...SETTING_KEYS]),
     orBalance(),
     getSecret("IDEOGRAM_API_KEY"),
-    admin.from("social_workspaces").select("id,nome,status").order("created_at", { ascending: false }).limit(50),
+    admin.from("social_workspaces").select("id,nome,status,user_id,preferencias").order("created_at", { ascending: false }).limit(50),
     settingGet(admin, "social_lab_runs"),
     layerProvidersStatus(),
   ]);
@@ -218,7 +226,10 @@ export async function GET() {
     layer_providers: layerProviders,
     settings,
     modelos: KNOWN_IMG_MODELS,
-    workspaces: wsRows.data ?? [],
+    workspaces: (wsRows.data ?? []).map((w: Record<string, unknown>) => ({
+      id: w.id, nome: w.nome, status: w.status, user_id: w.user_id,
+      engine: ((w.preferencias as Record<string, unknown> | null)?.settings as Record<string, unknown> | undefined)?.social_engine ?? "v4",
+    })),
     lab_runs: Array.isArray(labRuns) ? labRuns : [],
   }, { headers: { "Cache-Control": "no-store" } });
 }
@@ -369,6 +380,31 @@ export async function POST(request: NextRequest) {
           revisao_manual: m.revisao_manual ?? null,
         };
       }),
+    }, { headers: { "Cache-Control": "no-store" } });
+  }
+
+  if (body.acao === "ws_engine") {
+    // Motor de produção por espaço — merge em preferencias.settings.
+    // "ucf" só tem efeito quando o dono do espaço está autorizado em
+    // social_ucf_accounts (verificada no pipeline); demais contas caem
+    // para V4 mesmo com o flag marcado.
+    const { data: cur } = await admin.from("social_workspaces")
+      .select("preferencias,user_id").eq("id", body.workspaceId).maybeSingle();
+    if (!cur) return NextResponse.json({ error: "Espaço não encontrado." }, { status: 404 });
+    const prefs = (cur.preferencias ?? {}) as Record<string, unknown>;
+    const settings = ((prefs.settings ?? {}) as Record<string, unknown>);
+    const { error: upErr } = await admin.from("social_workspaces").update({
+      preferencias: { ...prefs, settings: { ...settings, social_engine: body.engine } },
+    }).eq("id", body.workspaceId);
+    if (upErr) return NextResponse.json({ error: "Falha ao gravar o motor." }, { status: 500 });
+    const contas = String(await settingGet(admin, "social_ucf_accounts") ?? "");
+    const autorizada = body.engine !== "ucf" || contas.split(/[,\s]+/)
+      .map((x) => x.trim()).filter(Boolean).includes(String(cur.user_id));
+    return NextResponse.json({
+      message: autorizada
+        ? `Motor de produção definido: ${body.engine}.`
+        : `Motor definido como ucf, MAS o dono deste espaço não está em social_ucf_accounts — em produção o engine continuará V4.`,
+      engine: autorizada ? body.engine : "v4",
     }, { headers: { "Cache-Control": "no-store" } });
   }
 

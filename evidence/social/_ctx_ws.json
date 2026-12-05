@@ -1,0 +1,42 @@
+{
+ "ws": {
+  "id": "ebcf5760-7da3-42c2-94b4-e753ab82873a",
+  "user_id": "a3becd5a-4477-4f95-af4d-17a4cf32698a",
+  "lead_id": "e5820033-97e5-45c6-9840-a70fc7a409c3",
+  "nome": "Quiosque Dumare",
+  "instagram": "quiosquedumare",
+  "status": "prospeccao",
+  "dados": {},
+  "preferencias": {
+   "settings": {
+    "social_engine": "intent",
+    "social_reflib": "1",
+    "social_prompt_v": "v4",
+    "social_diag_logs": "1",
+    "social_eval_mode": "nunca",
+    "social_modelo_ad": "anthropic/claude-opus-4.8",
+    "social_modo_teste": "0",
+    "social_reflib_max": "2",
+    "social_design_refs": "1",
+    "social_img_premium": "openai/gpt-image-2.6-sunburst,google/gemini-3-pro-image",
+    "social_intent_eval": "0",
+    "social_max_refines": "0",
+    "social_modelo_copy": "anthropic/claude-sonnet-4.6",
+    "social_refine_mode": "auto",
+    "social_intent_profs": "0",
+    "social_max_attempts": "1",
+    "social_modelo_edicao": "openai/gpt-image-2.6-sunburst",
+    "social_modelo_review": "google/gemini-3.1-pro-preview",
+    "social_quality_target": "9",
+    "social_typo_specimens": "1",
+    "social_eval_pos_refino": "sim",
+    "social_intent_typo_spec": "0"
+   },
+   "usar_logo": false,
+   "modo_qualidade": "premium"
+  },
+  "created_at": "2026-11-29T15:54:34.841783+00:00",
+  "updated_at": "2026-12-05T14:55:07.166437+00:00"
+ },
+ "lead_id": "e5820033-97e5-45c6-9840-a70fc7a409c3"
+}

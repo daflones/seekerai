@@ -1,0 +1,22 @@
+{
+ "enviado_ao_copywriter": "JSON completo do kit truncado em 4000 chars (pipeline.ts:2132)",
+ "enviado_ao_ad": {
+  "tom_voz": "JSON.slice(0,300)",
+  "direcao_arte": "JSON.slice(0,800)",
+  "tipografia": "digest estruturado (ver 07-DIGEST-TIPOGRAFICO.txt — info completa, não truncada)",
+  "cores": "digest estruturado (ver 08-DIGEST-CROMATICO.txt)"
+ },
+ "enviado_ao_modelo_imagem": "SOMENTE o que o AD colocou no creative_brief (cores/tipografia por papel) — o compilador não recebe o kit direto; o espécime tipográfico vai como IMAGEM (input_references[0])",
+ "enviado_ao_avaliador": "typoDigest.slice(0,380) + colorDigest.slice(0,280) como texto",
+ "campos_descartados_do_kit": [
+  "fontes.alternativas/propostas não selecionadas",
+  "moodboard",
+  "aplicacoes",
+  "restricoes detalhadas (resumidas nas REGRAS do digest)",
+  "conceito da marca (vai truncado no tom/direção)"
+ ],
+ "versao_usada": {
+  "versao": 24,
+  "status": "aprovado"
+ }
+}

@@ -1,0 +1,87 @@
+{
+ "geracao": {
+  "job_id": "e827667f-25f2-46e1-9173-661c5a7f3bd1",
+  "post_id": "f3e6f86b-a915-4eb3-bb98-c14765203c54",
+  "tipo_job": "posts",
+  "criado_em": "2026-12-05T02:52:57.510638+00:00",
+  "concluido_em": "2026-12-05T02:58:14.517807+00:00",
+  "duracao_s": 317,
+  "workspace": {
+   "id": "ebcf5760-7da3-42c2-94b4-e753ab82873a",
+   "nome": "Quiosque Dumare",
+   "instagram": "quiosquedumare"
+  },
+  "commit_no_momento": "be348a0 (revert — código funcionalmente igual a 6158258, estado do snapshot a201e86)",
+  "resultado": {
+   "nota": 5.9,
+   "qualidade_persistida": 5.9,
+   "custo_usd": 0.3087,
+   "engine": "gen",
+   "modo": "premium",
+   "modelo_imagem": "openai/gpt-image-2.6-sunburst",
+   "prompt_v": "v4",
+   "phash": "03f87ff0fff0fff8ffff1ff47dfcf9fcf1903f9f3f1f4c9f000f000100030001"
+  }
+ },
+ "input_do_job": {
+  "modo": "premium",
+  "count": 1,
+  "formato": "feed",
+  "ig_refs": true,
+  "refCount": 1,
+  "usar_logo": "nao",
+  "requestRef": "6472b00f-770c-4d15-b409-31c47131c477",
+  "humanizacao": "auto",
+  "incluir_textos": true
+ },
+ "configuracoes_efetivas": {
+  "globais_app_settings": {
+   "social_max_attempts": "1",
+   "social_modo_teste": "1",
+   "social_prompt_v": "v3",
+   "social_brandkit_v": "v4"
+  },
+  "workspace_overrides": {
+   "social_reflib": "1",
+   "social_prompt_v": "v4",
+   "social_eval_mode": "sempre",
+   "social_modelo_ad": "anthropic/claude-opus-4.8",
+   "social_reflib_max": "2",
+   "social_design_refs": "1",
+   "social_img_premium": "openai/gpt-image-2.6-sunburst,google/gemini-3-pro-image",
+   "social_max_refines": "2",
+   "social_modelo_copy": "anthropic/claude-sonnet-4.6",
+   "social_refine_mode": "auto",
+   "social_max_attempts": "3",
+   "social_modelo_edicao": "openai/gpt-image-2.6-sunburst",
+   "social_modelo_review": "google/gemini-3.1-pro-preview",
+   "social_quality_target": "9",
+   "social_typo_specimens": "1",
+   "social_eval_pos_refino": "sim"
+  },
+  "resolvidas": {
+   "modo": "premium",
+   "avaliacao": "sempre",
+   "refinamento": 2,
+   "reavalia_refino": "sim",
+   "alvo": "9 (social_quality_target ws)",
+   "tentativas_max": "3 (social_max_attempts ws)",
+   "refinos_max": "2 (social_max_refines ws)",
+   "ig_refs": true,
+   "usar_logo": false,
+   "incluir_textos": true,
+   "humanizacao": "auto",
+   "modo_teste": true,
+   "composite": false,
+   "text_composite": "ausente (feature revertida)"
+  }
+ },
+ "modelos_trail": "anthropic/claude-sonnet-4.6, anthropic/claude-opus-4.8, google/gemini-3.1-pro-preview, openai/gpt-4o-mini",
+ "arte_final": {
+  "imagens": [
+   "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/social/a3becd5a-4477-4f95-af4d-17a4cf32698a/gen/73879f81-4-s0a2.png"
+  ],
+  "spec_layers": 1,
+  "spec_editavel_textos": 4
+ }
+}

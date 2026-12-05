@@ -1,0 +1,30 @@
+{
+ "aviso": "Resposta bruta não persistida; abaixo a versão processada (parseCreativeBrief + campos gravados em meta)",
+ "conceitos": [
+  {
+   "nome": "Endereço do Mar",
+   "nota": 9.2,
+   "linguagem": "editorial premium + fotográfico cinematográfico"
+  },
+  {
+   "nome": "Mesa à Beira",
+   "nota": 8.4,
+   "linguagem": "editorial dividido + autoral"
+  },
+  {
+   "nome": "Três Sentidos",
+   "nota": 7.6,
+   "linguagem": "minimalista tipográfico"
+  }
+ ],
+ "escolhido": {
+  "nome": "Endereço do Mar",
+  "motivo": "Entrega o objetivo de tornar ambiente+prato+momento inseparáveis: a foto cinematográfica carrega a experiência enquanto a headline editorial dá endereço à sensação. Usa a zona calma natural (céu/mar) como os princípios da biblioteca ensinam, sem copiar banda/filete — compõe estrutura nova."
+ },
+ "linguagem": "Editorial premium com fotografia cinematográfica de fim de tarde.",
+ "densidade": null,
+ "tipografia": "Headline em Cormorant Garamond 500, escala display ~86px, 'praia' em itálico 600 como ênfase dentro da frase, quebra em 2 linhas com ritmo. Assinatura 'Quiosque Dumare' em Cormorant Garamond 500 ~30px. Micro em Manrope 300, caps suaves com tracking aberto, ~15px.",
+ "fotografia": "Enquadramento aberto com prato de frutos do mar (camarões/polvo em cerâmica artesanal) em primeiro plano no terço inferior direito, taça desfocada à esquerda; mar e horizonte ao fundo. 50mm, olho-a-olho levemente mergulhado, profundidade de campo rasa (f/2.8), luz natural suave de fim de tarde justificada pela orla, temperatura levemente quente mas real, textura autêntica do alimento, tratamento c",
+ "briefing_compilado_chars": 3973,
+ "modelo": "anthropic/claude-opus-4.8 (social_modelo_ad ws + modeloTrail)"
+}

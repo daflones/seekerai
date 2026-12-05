@@ -1,0 +1,20 @@
+BIBLIOTECA DE DESIGN — referências artísticas selecionadas pelo PADRÃO DE
+ACABAMENTO, não pelo layout. Elas orientam COMO representar (qualidade de
+execução, hierarquia, tipografia, tratamento) — nunca O QUE representar:
+não importe pessoas, produtos, marcas, textos nem layouts exatos.
+REGRA DURA: é PROIBIDO reproduzir o dispositivo gráfico literal da
+referência (banda/bloco de cor, arco, pill, card, moldura, faixa). A
+anatomia descrita é contexto para você entender POR QUE ela funciona —
+você deve compor uma estrutura NOVA para este cliente a partir dos
+princípios, não recriar a estrutura da referência.
+PRINCIPAL "O Sabor Mora nos Detalhes (Maré Cozinha)" (padrão de composição/estrutura):
+  aproveitar (diretiva): ceu e mesa sao espacos de texto naturais; um filete curvo basta como ornamento; prato no terco inferior ancora a imagem.
+  tipografia: Serifada italiana quase inteira em itálico (título poético); kicker e tag em caps finas com filete; fotografia: Polvo grelhado em cerâmica artesanal + vinho branco; luz de fim de tarde à beira-mar; taça desfocada dá profundidade; cor: Azul-água + branco + dourado; frescor mediterrâneo real vindo da luz, não de filtro.
+  anatomia (contexto — NÃO copiar): Céu claro no terço superior recebe marca + headline; prato e taça no terço inferior; paisagem marítima une os dois planos; filete curvo dourado atravessa a cena; elementos: filete curvo dourado, kicker com filete, tagline em italico minusculo.
+  NÃO reproduzir: nao encher o ceu de texto; nao usar filete decorativo em toda peca; nao escurecer a foto para caber texto; a estrutura/dispositivo gráfico literal.
+COMPLEMENTAR "Sabor do Mar com Estilo Carioca" (padrão de tipografia/acabamento):
+  aproveitar (diretiva): ceu de por-do-sol aceita caps escura; musica ao fundo vende experiencia; duas referencias de produto (prato+drink) sem poluir.
+  tipografia: Serifada caps verde-escuro com tracking largo; sub itálico fino; underline teal; fotografia: Polvo sobre risoto + drink de maracujá; músicos de verdade ao fundo; mar e sol poente; luz quente real; cor: Verde-escuro + laranja-sol + azul-mar; a tipografia escura usa o céu como tela.
+  anatomia (contexto — NÃO copiar): Céu de pôr-do-sol recebe headline em caps + sub itálico; mesa com prato e drink em primeiro plano; banda de música ao vivo e mar ao fundo; elementos: underline teal, luzes de lampadao, folhagem emoldurando.
+  NÃO reproduzir: nao usar caps serifada + italico sempre juntos; nao sobrepor texto no sol; nao fechar demais o prato; a estrutura/dispositivo gráfico literal.
+Interprete os princípios na identidade DESTE cliente — adapte, não copie.

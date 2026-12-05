@@ -1,0 +1,425 @@
+{
+ "id": "f3e6f86b-a915-4eb3-bb98-c14765203c54",
+ "workspace_id": "ebcf5760-7da3-42c2-94b4-e753ab82873a",
+ "user_id": "a3becd5a-4477-4f95-af4d-17a4cf32698a",
+ "formato": "feed",
+ "tipo": "avulsa",
+ "objetivo": "Consolidar o Dumare como o gastro-beach bar com identidade própria — onde o ambiente, o prato e o momento se tornam inseparáveis na memória de quem foi",
+ "conceito": "O Dumare não é parada — é destino. A peça comunica que quem chega uma vez volta com intenção.",
+ "spec": {
+  "v": 1,
+  "slides": [
+   {
+    "layers": [
+     {
+      "h": 100,
+      "w": 100,
+      "x": 0,
+      "y": 0,
+      "id": "art0",
+      "fit": "cover",
+      "src": "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/social/a3becd5a-4477-4f95-af4d-17a4cf32698a/gen/73879f81-4-s0a2.png",
+      "name": "Arte gerada",
+      "type": "image",
+      "locked": true
+     }
+    ]
+   }
+  ],
+  "palette": {
+   "bg": "#172d43",
+   "fg": "#1d2227",
+   "muted": "#00737e",
+   "accent": "#efb970"
+  }
+ },
+ "images": [
+  "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/social/a3becd5a-4477-4f95-af4d-17a4cf32698a/gen/73879f81-4-s0a2.png"
+ ],
+ "caption": "Tem praia que você visita. Tem praia que você frequenta.\n\nO Dumare é o segundo tipo — aquele lugar que vira referência, que entra no roteiro antes de você sair de casa, que a galera já sabe qual quiosque é quando você diz \"vamos pra praia\".\n\nFrutos do mar frescos, mesa de frente pro mar, música ao vivo e um cardápio que respeita o ingrediente tanto quanto respeita quem sente fome de verdade.\n\nEsse é o Quiosque Dumare. E agora você já tem o endereço.",
+ "hashtags": "#QuiosqueDumare #GastroBeachBar #FrutosDomar #PraiaRio #BarDePraia #MusicaAoVivo",
+ "roteiro": "Fotografia ambiente — plano aberto ou médio que mostra a mesa mais próxima do mar, com o oceano desfocado ao fundo e luz dourada de fim de tarde. Sem produto em destaque: o hero é o lugar. O título 'Aqui a praia tem endereço.' aparece em tipografia display branca, com peso e espaçamento generoso, ocupando o terço inferior-esquerdo da composição. Abaixo, 'Quiosque Dumare' em tratamento menor mas firme — sem logo, a marca é o próprio nome. A linha micro 'frutos do mar · música ao vivo · mar de frente' fecha em letras pequenas, espaçadas, como um endereço real. Paleta: turquesa da marca como acento sutil (linha de separação ou underline no título), fundo dominado pela cena fotográfica quente.",
+ "direcao": "editorial",
+ "qualidade": 5.9,
+ "status": "gerado",
+ "data_planejada": null,
+ "meta": {
+  "modo": "premium",
+  "nota": 5.9,
+  "phash": "03f87ff0fff0fff8ffff1ff47dfcf9fcf1903f9f3f1f4c9f000f000100030001",
+  "config": {
+   "ig_refs": true,
+   "avaliacao": "sempre",
+   "usar_logo": false,
+   "modo_teste": true,
+   "humanizacao": "auto",
+   "refinamento": 2,
+   "incluir_textos": true,
+   "reavalia_refino": "sim"
+  },
+  "engine": "gen",
+  "issues": [
+   "A cor do texto principal parece ser branco puro, o que viola a regra de uso exclusivo da paleta de cores. Ajustar para a cor #ecf3f9 (fundo_claro) se precisar de contraste claro, ou adaptar a iluminação para suportar o texto escuro #1d2227.",
+   "O prato está muito centralizado. Deslocá-lo ligeiramente para o terço inferior direito ajudaria a cumprir com exatidão o briefing de composição e daria mais respiro no centro da mesa."
+  ],
+  "modelo": "openai/gpt-image-2.6-sunburst",
+  "refs_ig": [
+   "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/ig/quiosquedumare/5.jpg",
+   "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/ig/quiosquedumare/8.jpg",
+   "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/ig/quiosquedumare/2.jpg",
+   "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/ig/quiosquedumare/6.jpg"
+  ],
+  "versoes": [
+   {
+    "image": "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/social/a3becd5a-4477-4f95-af4d-17a4cf32698a/gen/73879f81-4-s0a1.png",
+    "score": 4.55,
+    "slide": 1,
+    "attempt": 1,
+    "critical": [],
+    "strategy": "redesign"
+   },
+   {
+    "image": "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/social/a3becd5a-4477-4f95-af4d-17a4cf32698a/gen/73879f81-4-s0a2.png",
+    "score": 5.9,
+    "slide": 1,
+    "attempt": 2,
+    "critical": [],
+    "strategy": "detail"
+   },
+   {
+    "image": "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/social/a3becd5a-4477-4f95-af4d-17a4cf32698a/gen/73879f81-4-s0a3.png",
+    "score": 4.55,
+    "slide": 1,
+    "attempt": 3,
+    "critical": [
+     "Excesso de elementos gráficos e tipográficos que dão a impressão de poluição verbal.",
+     "Hierarquia de texto não é organizada, dificultando a leitura.",
+     "Não atinge a sofisticação esperada na comunicação visual."
+    ],
+    "strategy": "detail"
+   }
+  ],
+  "ad_cores": {
+   "digest": "IDENTIDADE CROMÁTICA APROVADA (obrigatória — só cores da paleta):\nprimaria #00ac88; secundaria #00737e; destaque #efb970; fundo_claro #ecf3f9; fundo_escuro #172d43; texto #1d2227\nauxiliares: #a8d6c8, #96a0a9\npersonalidade cromática: expressiva e refrescante\nREGRAS: use SÓ cores desta paleta (fotografias reais mantêm suas\ncores — não tonalize o produto/ambiente); a combinação é decisão\npor peça, não a mesma sempre; títulos não levam automaticamente a\ncor mais vibrante; destaque é escasso e intencional; textos ≥4.5:1,\ntítulos ≥3:1; contraste se resolve com cor/posição/plano gráfico —\nnunca com sombra pesada nem filtro sobre a foto.",
+   "proposta_idx": 0
+  },
+  "prompt_v": "v4",
+  "ad_fontes": {
+   "digest": "IDENTIDADE TIPOGRÁFICA APROVADA (obrigatória — não substituir):\ntítulos: Cormorant Garamond (serifada garalde (transicional clássica); elegante/sensorial/refinada; contraste alto, x-altura baixa, expressividade 4/5; corpo miúdo perde leitura — use só em títulos e destaques) — peso 500\ntextos: Manrope (sans geométrico-humanista; moderna/limpa/amigável; contraste baixo, x-altura alta, expressividade 2/5; neutra — sem par serifado expressivo pode ficar anônima) — peso 400\nsistema por função: cta=Cormorant Garamond/500/italic/1.1em/0; apoio=Manrope/400/regular/1.0em/0; micro=Manrope/300/regular/0.9em/0; texto=Manrope/400/regular/1.0em/0; enfase=Cormorant Garamond/600/italic/1.1em/0; numeros=Manrope/400/regular/1.0em/0; destaque=Cormorant Garamond/500/regular/1.2em/0; subtitulo=Cormorant Garamond/400/regular/1.0em/0; titulo_secundario=Manrope/400/italic/1.0em/0\npersonalidade: sensível e elegante\naparência tipográfica: A tipografia parece refinada, com um contraste suave que comunica sofisticação.\nREGRAS: use EXATAMENTE estas famílias e pesos — proibido trocar por\nsubstitutas ou inventar famílias; caixa alta e peso só conforme o\nsistema acima; sem sombra/contorno/gradiente/3D como padrão.",
+   "proposta_idx": 2
+  },
+  "avaliacao": "pendente",
+  "custo_usd": 0.3087,
+  "layerized": true,
+  "ad_briefing": "Peça publicitária 1080×1080 px, proporção 1:1 quadrada para Quiosque Dumare — design gráfico profissional, não fotografia com texto sobreposto.\n\nCONCEITO: A praia como endereço afetivo: a headline respira na zona calma do céu/mar e o prato de frutos do mar ancora a base, de modo que lugar e sabor se leiam como uma coisa só. — Quem vê sente que ali não é 'mais um quiosque' — é um lugar com identidade, onde o mar, a comida e o momento têm endereço na memória.\n\nCOMPOSIÇÃO: Foto sangrando em tela cheia 1:1. Terço superior esquerdo é zona calma (céu/mar desfocado) e recebe a headline-herói; o prato de frutos do mar vive no terço inferior direito como ponto focal. Nenhuma banda opaca — apenas um gradiente fotográfico naturalíssimo do céu dá legibilidade. Assinatura e micro ancoram o rodapé esquerdo com um filete curto de acento. Ponto focal: Prato de frutos do mar no terço inferior, com taça desfocada ao lado dando profundidade.. Leitura: 1) headline no céu; 2) prato; 3) assinatura da marca no rodapé; 4) micro-linha de atributos..\n\nFOTOGRAFIA: Enquadramento aberto com prato de frutos do mar (camarões/polvo em cerâmica artesanal) em primeiro plano no terço inferior direito, taça desfocada à esquerda; mar e horizonte ao fundo. 50mm, olho-a-olho levemente mergulhado, profundidade de campo rasa (f/2.8), luz natural suave de fim de tarde justificada pela orla, temperatura levemente quente mas real, textura autêntica do alimento, tratamento c Referências: IG1/IG2/IG3 inspiram o prato e a cerâmica e o drink; IG4 inspira a atmosfera externa e luz do ambiente. Nenhuma substitui referência manual (não há REF manual). Composição gerada respeitando produtos e ambiente reais sem inventar fachada.\n\nLINGUAGEM: Editorial premium com fotografia cinematográfica de fim de tarde.. Estrutura gráfica: Nenhum painel opaco — somente um filete fino horizontal de acento (#efb970) de ~60px ancorando a assinatura, mais um pequeno ponto de acento. A legibilidade vem da zona calma real da foto, não de bloco de cor.. Elementos: Filete curto dourado (#efb970) sob a assinatura como ancoragem; ponto de acento entre marca e micro. Nada além disso..\n\nTIPOGRAFIA: Headline em Cormorant Garamond 500, escala display ~86px, 'praia' em itálico 600 como ênfase dentro da frase, quebra em 2 linhas com ritmo. Assinatura 'Quiosque Dumare' em Cormorant Garamond 500 ~30px. Micro em Manrope 300, caps suaves com tracking aberto, ~15px. Assinatura: Nome 'Quiosque Dumare' em Cormorant Garamond no rodapé esquerdo, ancorado por filete dourado curto e ponto de acento — assinatura tipográfica, sem logo inventado.. Cores: Texto da headline em fundo_claro #ecf3f9 sobre o céu (contraste >3:1 na zona clara-escura da foto). Assinatura também em #ecf3f9. Filete e ponto de acento em destaque #efb970 (escasso, intencional). Micro em #ecf3f9 a 80% opacidade. Nenhum filtro colorido sobre a foto..\n\nTEXTOS EXATOS (reproduzir com fidelidade):\nTítulo: \"Aqui a praia tem endereço.\" — Cormorant Garamond 500 display na zona calma do céu; 'praia' em itálico 600 como ênfase; quebra em 2 linhas; cor #ecf3f9\nAssinatura da marca: \"Quiosque Dumare\" — Cormorant Garamond 500 ~30px, rodapé esquerdo, filete dourado curto acima\nmicro: \"frutos do mar · música ao vivo · mar de frente\" — Manrope 300 ~15px, tracking aberto, #ecf3f9 80%, abaixo da assinatura\n\nSem CTA — a peça é institucional/editorial.\n\nRESTRIÇÕES: texto exato sem erros ortográficos; itálico no máximo em um papel; sem sombra/contorno/gradiente/3D nos textos; fotografias reais mantêm suas cores (sem tonalizar o produto); elementos gráficos e textos usam só cores da paleta aprovada; sem mockup, sem interface de app, sem marca d'água. Não pode conter: Sem banda/bloco de cor opaco, sem filete curvo atravessando a cena (dispositivo da referência), sem botão/pill/card, sem sombra pesada em texto, sem filtro colorido sobre a foto, sem saturação HDR, sem pessoas com anatomia artificial, sem fachada inventada, sem céu entupido de texto..",
+  "design_refs": null,
+  "refs_design": [
+   {
+    "id": "4f26095c-a409-4760-bfe8-a0034e49ce58",
+    "nome": "O Sabor Mora nos Detalhes (Maré Cozinha)",
+    "papel": "principal",
+    "score": 7,
+    "motivo": "nicho \"restaurante de frutos do mar + bar de praia; subnicho: gastro‑beach bar com músi\", densidade media"
+   },
+   {
+    "id": "b9ffe5cc-3142-4890-9ffc-1465850860df",
+    "nome": "Sabor do Mar com Estilo Carioca",
+    "papel": "complementar",
+    "score": 7,
+    "motivo": "nicho \"restaurante de frutos do mar + bar de praia; subnicho: gastro‑beach bar com músi\", densidade media"
+   }
+  ],
+  "ad_conceitos": [
+   {
+    "nome": "Endereço do Mar",
+    "nota": 9.2,
+    "linguagem": "editorial premium + fotográfico cinematográfico"
+   },
+   {
+    "nome": "Mesa à Beira",
+    "nota": 8.4,
+    "linguagem": "editorial dividido + autoral"
+   },
+   {
+    "nome": "Três Sentidos",
+    "nota": 7.6,
+    "linguagem": "minimalista tipográfico"
+   }
+  ],
+  "ad_densidade": null,
+  "ad_escolhido": {
+   "nome": "Endereço do Mar",
+   "motivo": "Entrega o objetivo de tornar ambiente+prato+momento inseparáveis: a foto cinematográfica carrega a experiência enquanto a headline editorial dá endereço à sensação. Usa a zona calma natural (céu/mar) como os princípios da biblioteca ensinam, sem copiar banda/filete — compõe estrutura nova."
+  },
+  "ad_linguagem": "Editorial premium com fotografia cinematográfica de fim de tarde.",
+  "ad_fotografia": "Enquadramento aberto com prato de frutos do mar (camarões/polvo em cerâmica artesanal) em primeiro plano no terço inferior direito, taça desfocada à esquerda; mar e horizonte ao fundo. 50mm, olho-a-olho levemente mergulhado, profundidade de campo rasa (f/2.8), luz natural suave de fim de tarde justificada pela orla, temperatura levemente quente mas real, textura autêntica do alimento, tratamento c",
+  "ad_tipografia": "Headline em Cormorant Garamond 500, escala display ~86px, 'praia' em itálico 600 como ênfase dentro da frase, quebra em 2 linhas com ritmo. Assinatura 'Quiosque Dumare' em Cormorant Garamond 500 ~30px. Micro em Manrope 300, caps suaves com tracking aberto, ~15px.",
+  "memoria_usada": false,
+  "refs_enviadas": [
+   {
+    "url": "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/social/a3becd5a-4477-4f95-af4d-17a4cf32698a/typo-spec/ebcf5760-7da3-42c2-94b4-e753ab82873a-Cormorant_Garamond-500.png",
+    "papel": "especime_tipografico"
+   },
+   {
+    "url": "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/ig/quiosquedumare/5.jpg",
+    "papel": "referencia_instagram"
+   },
+   {
+    "url": "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/ig/quiosquedumare/8.jpg",
+    "papel": "referencia_instagram"
+   },
+   {
+    "url": "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/ig/quiosquedumare/2.jpg",
+    "papel": "referencia_instagram"
+   },
+   {
+    "url": "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/ig/quiosquedumare/6.jpg",
+    "papel": "referencia_instagram"
+   }
+  ],
+  "refs_manifest": [
+   {
+    "idx": 0,
+    "fonte": "especime_tipografico",
+    "papel": "especime_tipografico",
+    "motivo": "amostra da identidade tipográfica aprovada",
+    "destino": "modelo",
+    "permite_ia": null,
+    "obrigatoria": false,
+    "provider_idx": 0
+   },
+   {
+    "idx": 1,
+    "cats": [
+     "prato",
+     "bebida",
+     "ambiente_externo"
+    ],
+    "fonte": "instagram",
+    "papel": "referencia_instagram",
+    "score": 6.800000000000001,
+    "motivo": "relevante para o objetivo (score 6.8)",
+    "destino": "modelo",
+    "permite_ia": null,
+    "obrigatoria": false,
+    "provider_idx": 1
+   },
+   {
+    "idx": 2,
+    "cats": [
+     "produto",
+     "prato",
+     "ambiente_externo"
+    ],
+    "fonte": "instagram",
+    "papel": "referencia_instagram",
+    "score": 6.6,
+    "motivo": "relevante para o objetivo (score 6.6)",
+    "destino": "modelo",
+    "permite_ia": null,
+    "obrigatoria": false,
+    "provider_idx": 2
+   },
+   {
+    "idx": 3,
+    "cats": [
+     "prato",
+     "produto"
+    ],
+    "fonte": "instagram",
+    "papel": "referencia_instagram",
+    "score": 5.8,
+    "motivo": "relevante para o objetivo (score 5.8)",
+    "destino": "modelo",
+    "permite_ia": null,
+    "obrigatoria": false,
+    "provider_idx": 3
+   },
+   {
+    "idx": 4,
+    "cats": [
+     "pessoa",
+     "ambiente_externo"
+    ],
+    "fonte": "instagram",
+    "papel": "referencia_instagram",
+    "score": 3.6,
+    "motivo": "relevante para o objetivo (score 3.6)",
+    "destino": "modelo",
+    "permite_ia": null,
+    "obrigatoria": false,
+    "provider_idx": 4
+   },
+   {
+    "idx": 1,
+    "fonte": "design_lib",
+    "papel": "referencia_design_principal",
+    "motivo": "capacidade do modelo esgotada por referências reais do cliente (prioridade)",
+    "destino": "descartada",
+    "permite_ia": null,
+    "obrigatoria": false,
+    "provider_idx": null
+   },
+   {
+    "idx": 2,
+    "fonte": "design_lib",
+    "papel": "referencia_design_complementar",
+    "motivo": "capacidade do modelo esgotada por referências reais do cliente (prioridade)",
+    "destino": "descartada",
+    "permite_ia": null,
+    "obrigatoria": false,
+    "provider_idx": null
+   }
+  ],
+  "spec_editavel": {
+   "v": 1,
+   "slides": [
+    {
+     "layers": [
+      {
+       "h": 100,
+       "w": 100,
+       "x": 0,
+       "y": 0,
+       "id": "art0",
+       "fit": "cover",
+       "src": "https://ruisoxcbuiuktffsqcro.supabase.co/storage/v1/object/public/site-assets/social/a3becd5a-4477-4f95-af4d-17a4cf32698a/layerize/f3e6f86b-a915-4eb3-bb98-c14765203c54-base.jpg",
+       "name": "Base sem texto",
+       "type": "image",
+       "locked": true
+      },
+      {
+       "w": 35,
+       "x": 15,
+       "y": 20,
+       "id": "lt0",
+       "conf": 0.9,
+       "role": "title",
+       "size": 48,
+       "text": "Aqui a praia",
+       "type": "text",
+       "align": "center",
+       "color": "#f5f5f5",
+       "aiEdit": true,
+       "weight": 400
+      },
+      {
+       "w": 35,
+       "x": 15,
+       "y": 30,
+       "id": "lt1",
+       "conf": 0.9,
+       "role": "body",
+       "size": 48,
+       "text": "tem endereço.",
+       "type": "text",
+       "align": "center",
+       "color": "#f5f5f5",
+       "aiEdit": true,
+       "weight": 400
+      },
+      {
+       "w": 35,
+       "x": 15,
+       "y": 40,
+       "id": "lt2",
+       "conf": 0.9,
+       "role": "body",
+       "size": 32,
+       "text": "Quiosque Dumare",
+       "type": "text",
+       "align": "center",
+       "color": "#f5f5f5",
+       "aiEdit": true,
+       "weight": 700
+      },
+      {
+       "w": 35,
+       "x": 15,
+       "y": 50,
+       "id": "lt3",
+       "conf": 0.9,
+       "role": "foot",
+       "size": 24,
+       "text": "frutos do mar • música ao vivo • mar de frente",
+       "type": "text",
+       "align": "center",
+       "color": "#f5f5f5",
+       "aiEdit": true,
+       "weight": 300
+      }
+     ]
+    }
+   ],
+   "palette": {
+    "bg": "#172d43",
+    "fg": "#1d2227",
+    "muted": "#00737e",
+    "accent": "#efb970"
+   }
+  },
+  "creative_brief": {
+   "cta": "ausente",
+   "cores": "Texto da headline em fundo_claro #ecf3f9 sobre o céu (contraste >3:1 na zona clara-escura da foto). Assinatura também em #ecf3f9. Filete e ponto de acento em destaque #efb970 (escasso, intencional). Micro em #ecf3f9 a 80% opacidade. Nenhum filtro colorido sobre a foto.",
+   "textos": [
+    {
+     "papel": "titulo",
+     "texto": "Aqui a praia tem endereço.",
+     "tratamento": "Cormorant Garamond 500 display na zona calma do céu; 'praia' em itálico 600 como ênfase; quebra em 2 linhas; cor #ecf3f9"
+    },
+    {
+     "papel": "assinatura",
+     "texto": "Quiosque Dumare",
+     "tratamento": "Cormorant Garamond 500 ~30px, rodapé esquerdo, filete dourado curto acima"
+    },
+    {
+     "papel": "micro",
+     "texto": "frutos do mar · música ao vivo · mar de frente",
+     "tratamento": "Manrope 300 ~15px, tracking aberto, #ecf3f9 80%, abaixo da assinatura"
+    }
+   ],
+   "conceito": "A praia como endereço afetivo: a headline respira na zona calma do céu/mar e o prato de frutos do mar ancora a base, de modo que lugar e sabor se leiam como uma coisa só.",
+   "mensagem": "Quem vê sente que ali não é 'mais um quiosque' — é um lugar com identidade, onde o mar, a comida e o momento têm endereço na memória.",
+   "linguagem": "Editorial premium com fotografia cinematográfica de fim de tarde.",
+   "negativos": "Sem banda/bloco de cor opaco, sem filete curvo atravessando a cena (dispositivo da referência), sem botão/pill/card, sem sombra pesada em texto, sem filtro colorido sobre a foto, sem saturação HDR, sem pessoas com anatomia artificial, sem fachada inventada, sem céu entupido de texto.",
+   "assinatura": "Nome 'Quiosque Dumare' em Cormorant Garamond no rodapé esquerdo, ancorado por filete dourado curto e ponto de acento — assinatura tipográfica, sem logo inventado.",
+   "composicao": "Foto sangrando em tela cheia 1:1. Terço superior esquerdo é zona calma (céu/mar desfocado) e recebe a headline-herói; o prato de frutos do mar vive no terço inferior direito como ponto focal. Nenhuma banda opaca — apenas um gradiente fotográfico naturalíssimo do céu dá legibilidade. Assinatura e micro ancoram o rodapé esquerdo com um filete curto de acento.",
+   "fotografia": "Enquadramento aberto com prato de frutos do mar (camarões/polvo em cerâmica artesanal) em primeiro plano no terço inferior direito, taça desfocada à esquerda; mar e horizonte ao fundo. 50mm, olho-a-olho levemente mergulhado, profundidade de campo rasa (f/2.8), luz natural suave de fim de tarde justificada pela orla, temperatura levemente quente mas real, textura autêntica do alimento, tratamento c",
+   "hierarquia": "1) headline no céu; 2) prato; 3) assinatura da marca no rodapé; 4) micro-linha de atributos.",
+   "tipografia": "Headline em Cormorant Garamond 500, escala display ~86px, 'praia' em itálico 600 como ênfase dentro da frase, quebra em 2 linhas com ritmo. Assinatura 'Quiosque Dumare' em Cormorant Garamond 500 ~30px. Micro em Manrope 300, caps suaves com tracking aberto, ~15px.",
+   "ponto_focal": "Prato de frutos do mar no terço inferior, com taça desfocada ao lado dando profundidade.",
+   "referencias": "IG1/IG2/IG3 inspiram o prato e a cerâmica e o drink; IG4 inspira a atmosfera externa e luz do ambiente. Nenhuma substitui referência manual (não há REF manual). Composição gerada respeitando produtos e ambiente reais sem inventar fachada.",
+   "refs_design": [
+    {
+     "id": "4f26095c-a409-4760-bfe8-a0034e49ce58",
+     "nome": "O Sabor Mora nos Detalhes (Maré Cozinha)",
+     "papel": "principal",
+     "score": 7,
+     "motivo": "nicho \"restaurante de frutos do mar + bar de praia; subnicho: gastro‑beach bar com músi\", densidade media"
+    },
+    {
+     "id": "b9ffe5cc-3142-4890-9ffc-1465850860df",
+     "nome": "Sabor do Mar com Estilo Carioca",
+     "papel": "complementar",
+     "score": 7,
+     "motivo": "nicho \"restaurante de frutos do mar + bar de praia; subnicho: gastro‑beach bar com músi\", densidade media"
+    }
+   ],
+   "plano_grafico": "Nenhum painel opaco — somente um filete fino horizontal de acento (#efb970) de ~60px ancorando a assinatura, mais um pequeno ponto de acento. A legibilidade vem da zona calma real da foto, não de bloco de cor.",
+   "elementos_graficos": "Filete curto dourado (#efb970) sob a assinatura como ancoragem; ponto de acento entre marca e micro. Nada além disso."
+  },
+  "layer_provider": "vision",
+  "layer_warnings": [
+   "base reconstruída por IA generativa — pode alterar detalhes fora do texto"
+  ],
+  "layerize_texts": 4,
+  "design_research": {
+   "digest": null,
+   "status": "sem_analise"
+  },
+  "refs_descartadas": null,
+  "refs_design_status": "selecionada"
+ },
+ "created_at": "2026-12-05T02:58:13.756146+00:00",
+ "updated_at": "2026-12-05T03:02:39.346876+00:00"
+}

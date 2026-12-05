@@ -1,0 +1,19 @@
+{
+ "aviso": "A resposta JSON bruta do copywriter NÃO é persistida. Reconstruída parcialmente dos campos gravados no post.",
+ "objetivo": "Consolidar o Dumare como o gastro-beach bar com identidade própria — onde o ambiente, o prato e o momento se tornam inseparáveis na memória de quem foi",
+ "conceito": "O Dumare não é parada — é destino. A peça comunica que quem chega uma vez volta com intenção.",
+ "caption": "Tem praia que você visita. Tem praia que você frequenta.\n\nO Dumare é o segundo tipo — aquele lugar que vira referência, que entra no roteiro antes de você sair de casa, que a galera já sabe qual quiosque é quando você diz \"vamos pra praia\".\n\nFrutos do mar frescos, mesa de frente pro mar, música ao vivo e um cardápio que respeita o ingrediente tanto quanto respeita quem sente fome de verdade.\n\nEsse é o Quiosque Dumare. E agora você já tem o endereço.",
+ "hashtags": "#QuiosqueDumare #GastroBeachBar #FrutosDomar #PraiaRio #BarDePraia #MusicaAoVivo",
+ "roteiro": "Fotografia ambiente — plano aberto ou médio que mostra a mesa mais próxima do mar, com o oceano desfocado ao fundo e luz dourada de fim de tarde. Sem produto em destaque: o hero é o lugar. O título 'Aqui a praia tem endereço.' aparece em tipografia display branca, com peso e espaçamento generoso, ocupando o terço inferior-esquerdo da composição. Abaixo, 'Quiosque Dumare' em tratamento menor mas firme — sem logo, a marca é o próprio nome. A linha micro 'frutos do mar · música ao vivo · mar de frente' fecha em letras pequenas, espaçadas, como um endereço real. Paleta: turquesa da marca como acento sutil (linha de separação ou underline no título), fundo dominado pela cena fotográfica quente.",
+ "estilo_composicao": "editorial",
+ "textos_da_arte": {
+  "title": "Aqui a praia tem endereço. (confirmado pela arte + creative_brief.textos.titulo + layerize)",
+  "assinatura": "Quiosque Dumare",
+  "micro": "frutos do mar · música ao vivo · mar de frente",
+  "subtitle": "—",
+  "body": "—",
+  "cta": "—"
+ },
+ "elementos": "HIPÓTESE — provavelmente [titulo(gancho), assinatura, micro] na estrutura semântica; não persistido",
+ "modelo": "anthropic/claude-sonnet-4.6 (social_modelo_copy ws + modeloTrail)"
+}

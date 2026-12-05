@@ -1,0 +1,37 @@
+19 — MEMÓRIA CRIATIVA E FEEDBACK
+==================================
+
+STATUS: memoria_usada = false (confirmado em meta + compilador recebeu memoria.texto = "")
+
+CAUSA RAIZ — CONFIRMADO POR CÓDIGO (pipeline.ts ~1145)
+---------------------------------------------------
+creativeMemory() executa:
+
+  supabase.from("social_posts")
+    .select("id,meta,copy")        // ← coluna "copy" NÃO EXISTE
+    .eq("workspace_id", wsId)
+    ...
+
+Colunas reais de social_posts: id, workspace_id, user_id, formato, tipo,
+objetivo, conceito, spec, images, caption, hashtags, roteiro, direcao,
+qualidade, status, data_planejada, meta, created_at, updated_at.
+
+O select falha no Supabase/PostgREST → erro engolido → retorna memória
+vazia → bloco MEMÓRIA CRIATIVA nunca é injetado no user prompt do AD.
+
+CONSEQUÊNCIA
+------------
+- Anti-repetição por memória (temas/títulos/linguagens/tipografias usados,
+  phash aHash, feedback humano) NUNCA funcionou em produção.
+- O AD não sabe o que já foi feito → risco de repetir conceitos/títulos.
+- pHash comparativo entre artes persistido mas nunca alimentado de volta.
+
+O QUE DEVERIA ENTRAR (estrutura confirmada em código ~1143-1209)
+--------------------------------------------------------------
+temas / linguagens / tipografias / titulos (extraídos de meta de posts
+anteriores) / pilares / feedback humano / aHash phashes — tudo derivado
+de `meta`, que existe. O bug é só o select incluir `copy` inexistente.
+
+FEEDBACK HUMANO nesta geração
+-----------------------------
+Nenhum — a memória que carregaria feedbacks morreu no select.

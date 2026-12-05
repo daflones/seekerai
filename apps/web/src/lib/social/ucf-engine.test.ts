@@ -455,3 +455,19 @@ describe("comunicação criativa — dados comerciais e pedido livre", () => {
     expect(u).toContain("VOCÊ escolhe o tema");
   });
 });
+
+describe("ucfEnginePermitido — UCF em produção por conta autorizada", () => {
+  it("ucf só vale para dono autorizado; demais caem em v4", async () => {
+    const { ucfEnginePermitido } = await import("./pipeline");
+    const contas = "a3becd5a-4477-4f95-af4d-17a4cf32698a, outro-id";
+    expect(ucfEnginePermitido("ucf", contas, "a3becd5a-4477-4f95-af4d-17a4cf32698a")).toBe("ucf");
+    expect(ucfEnginePermitido("ucf", contas, "cliente-qualquer")).toBe("v4");
+    expect(ucfEnginePermitido("ucf", "", "a3becd5a-4477-4f95-af4d-17a4cf32698a")).toBe("v4");
+  });
+
+  it("outros engines passam sem verificação de conta", async () => {
+    const { ucfEnginePermitido } = await import("./pipeline");
+    expect(ucfEnginePermitido("v4", "", "qualquer")).toBe("v4");
+    expect(ucfEnginePermitido("intent", "", "qualquer")).toBe("intent");
+  });
+});

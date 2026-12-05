@@ -1,0 +1,21 @@
+{
+ "ts": "2026-12-05T15:40:03.578Z",
+ "ws": "Quiosque Dumare",
+ "formato": "portrait",
+ "modo": "intent",
+ "intent_modelo": "anthropic/claude-opus-4.8",
+ "copy": {
+  "caption": "Tem lugar onde o prato chega fresquinho, o drink vem gelado e a trilha é música ao vivo com o mar de testemunha. No Quiosque Dumare, cada entardecer vira experiência. Vem viver o seu. 🌅🦐",
+  "hashtags": [
+   "#QuiosqueDumare",
+   "#FrutosDoMar",
+   "#BeachBar",
+   "#PorDoSolCarioca",
+   "#MusicaAoVivo",
+   "#GastronomiaPraiana",
+   "#RioDeJaneiro",
+   "#LifestyleCarioca"
+  ]
+ },
+ "briefing": "A experiência Dumare é o encontro de sabor, pôr do sol e música na beira da praia."
+}

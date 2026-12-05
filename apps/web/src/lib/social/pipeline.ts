@@ -77,6 +77,18 @@ async function cfgGet<T>(ws: unknown, key: string, def: T): Promise<T> {
   return v !== undefined ? (v as T) : getSetting(key, def);
 }
 
+/** UCF em produção é exclusivo de contas autorizadas: o flag por
+ * workspace (preferencias.settings.social_engine = "ucf") só é honrado
+ * quando o dono do espaço consta em app_settings.social_ucf_accounts
+ * (CSV de user_ids). Fora da lista, o engine cai para "v4" — outros
+ * clientes nunca recebem o UCF, mesmo editando preferencias. */
+export function ucfEnginePermitido(engine: string, contasAutorizadas: string, userId: string): string {
+  if (engine !== "ucf") return engine;
+  const ok = contasAutorizadas.split(/[,\s]+/).map((x) => x.trim())
+    .filter(Boolean).includes(userId);
+  return ok ? "ucf" : "v4";
+}
+
 async function jobDone(admin: Admin, jobId: string, result: unknown, modelo?: string) {
   // social_jobs.modelo é limitado a 160 chars — o trail acumula todas as
   // chamadas (slides × tentativas × revisões) e estoura em carrosséis.
@@ -1593,6 +1605,9 @@ export async function runGenArt(params: {
       id: p.ref.id, motivo: p.motivo,
     })),
     cap: Math.max(REF_CAP, refEntries.length),
+    // UCF não tem etapa de composite — refs manuais sem autorização de
+    // modificação chegam ao modelo com instrução de preservação (§§4/6).
+    protegidasAoModelo: engine === "ucf",
   });
   const { aiUrls: aiRefUrls, papeis: aiRefPapeis, protectedIdx, manifest: refsManifest, descartadas: refsDescartadas } = plan;
   if (typoSpecUrl) {
@@ -1735,7 +1750,9 @@ export async function runGenArt(params: {
 
   // ── Universal Creative Framework V1 (§UCF) — identidade inserida
   // pelo CÓDIGO via builder universal; o planner só decide o criativo.
-  // Refs protegidas exigem composite → cai para a V4, como no intent.
+  // Refs manuais protegidas (sem permite_ia) vão ao modelo com instrução
+  // de preservação — paridade com o laboratório. Apenas LOGO protegida
+  // ainda exige composite → nesse caso o fluxo cai para a V4.
   if (engine === "ucf" && protectedIdx.length === 0) {
     const ucfT0 = Date.now();
     if (designLib?.picks.length) {
@@ -1823,6 +1840,8 @@ export async function runGenArt(params: {
         ucf_conceito: ucf.creative.conceito_criativo,
         refs_manifest: refsManifest,
         refs_enviadas: aiRefUrls.map((u, i) => ({ url: u, papel: aiRefPapeis[i] ?? "ref" })),
+        refs_preservadas: refsManifest.filter((e) => e.fonte === "manual"
+          && e.permite_ia === false && e.destino === "modelo").length,
         memoria_usada: Boolean(memoria?.texto),
         tempos_ms: { planner: genT0 - ucfT0, imagem: Date.now() - genT0 },
         phash,
@@ -3029,7 +3048,11 @@ export async function runPostsJob(jobId: string): Promise<void> {
     // Creative Intent Engine (experimental, por workspace): quando
     // ativa e o post é de 1 slide no modo gen, a inteligência produz
     // prompt+legenda numa chamada — sem copywriter/AD/brief da V4.
-    const engineV4Cfg = s(await cfgGet(ws, "social_engine", "v4"), 12) || "v4";
+    const engineV4Cfg = ucfEnginePermitido(
+      s(await cfgGet(ws, "social_engine", "v4"), 12) || "v4",
+      String(await getSetting("social_ucf_accounts", "")),
+      ws.user_id,
+    );
     const refEntries = await prepareRefs(admin, input.refs, String(job.user_id), `j${jobId.slice(0, 6)}`, maxRefs, modo === "layers");
     for (const e of refEntries) {
       for (const u of e.urls) pool.push({ url: u, uso: e.uso, permite_ia: e.permite_ia });
