@@ -1,0 +1,99 @@
+/* Landing only. Original implementation informed by Magic Card / Spotlight Card.
+   No overlay catches clicks, changes content or runs an ambient animation. */
+.landing-v2[data-landing-hover] {
+  --lp-hover-glow: color-mix(in srgb, var(--violet) 17%, transparent);
+  --lp-hover-edge: color-mix(in srgb, var(--violet-light) 75%, transparent);
+  --lp-hover-shadow: color-mix(in srgb, var(--violet) 14%, transparent);
+}
+[data-theme="light"] .landing-v2[data-landing-hover] {
+  --lp-hover-glow: color-mix(in srgb, var(--violet) 9%, transparent);
+  --lp-hover-edge: color-mix(in srgb, var(--violet) 60%, transparent);
+  --lp-hover-shadow: color-mix(in srgb, var(--violet) 11%, transparent);
+}
+
+.landing-v2[data-landing-hover] :is(.plan-card, .lp-bento-card, .lp-journey-panel, .lp-copilot-window, .lp-custom-cards article) {
+  position: relative;
+  isolation: isolate;
+  transition: border-color .25s ease, box-shadow .25s ease, transform .25s ease;
+}
+.landing-v2[data-landing-hover] :is(.plan-card, .lp-bento-card, .lp-journey-panel, .lp-copilot-window, .lp-custom-cards article)::before,
+.landing-v2[data-landing-hover] :is(.plan-card, .lp-bento-card, .lp-journey-panel, .lp-copilot-window, .lp-custom-cards article)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .3s ease;
+}
+.landing-v2[data-landing-hover] :is(.plan-card, .lp-bento-card, .lp-journey-panel, .lp-copilot-window, .lp-custom-cards article)::before {
+  z-index: -1;
+  background: radial-gradient(360px circle at var(--lp-pointer-x, 50%) var(--lp-pointer-y, 25%), var(--lp-hover-glow), transparent 75%);
+}
+.landing-v2[data-landing-hover] :is(.plan-card, .lp-bento-card, .lp-journey-panel, .lp-copilot-window, .lp-custom-cards article)::after {
+  z-index: 2;
+  padding: 1px;
+  background: radial-gradient(220px circle at var(--lp-pointer-x, 50%) var(--lp-pointer-y, 25%), var(--lp-hover-edge), transparent 85%);
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+
+.landing-v2[data-landing-hover] :is(.button, .payment-toggle button, .lp-journey-steps button, .lp-niche-controls button, .lp-copilot-prompts button, .lp-gallery-controls button, .lp-preview-open, .lp-load-site, .lp-frame-open, .faq-list summary) {
+  transition: background-color .2s ease, border-color .2s ease, color .2s ease, box-shadow .2s ease, transform .2s ease;
+}
+.landing-v2[data-landing-hover] :is(.button, button, a, summary):focus-visible {
+  outline: 2px solid var(--violet-light);
+  outline-offset: 4px;
+}
+.landing-v2[data-landing-hover] .faq-list summary { border-radius: 10px; }
+.landing-v2[data-landing-hover] .faq-list summary > svg { transition: transform .2s ease, color .2s ease; }
+
+@media (hover: hover) and (pointer: fine) {
+  .landing-v2[data-landing-hover] [data-lp-lit]:not([hidden])::before, .landing-v2[data-landing-hover] [data-lp-lit]:not([hidden])::after { opacity: 1; }
+  .landing-v2[data-landing-hover] :is(.plan-card, .lp-bento-card, .lp-custom-cards article):hover {
+    border-color: color-mix(in srgb, var(--violet-light) 48%, var(--border));
+    box-shadow: 0 16px 40px -18px var(--lp-hover-shadow), 0 0 25px -9px var(--lp-hover-shadow);
+    transform: translateY(-4px);
+  }
+  .landing-v2[data-landing-hover] .plan-card.plan-featured:hover {
+    border-color: var(--violet-light);
+    box-shadow: 0 18px 45px -18px var(--lp-hover-shadow), 0 0 36px -8px var(--lp-hover-shadow);
+  }
+  .landing-v2[data-landing-hover] :is(.lp-journey-panel, .lp-copilot-window):hover { border-color: color-mix(in srgb, var(--violet-light) 38%, var(--border)); }
+  .landing-v2[data-landing-hover] :is(.button, .lp-preview-open, .lp-load-site, .lp-frame-open):hover:not(:disabled):not([aria-disabled="true"]) {
+    border-color: var(--violet-light);
+    box-shadow: 0 6px 22px -8px var(--lp-hover-edge), inset 0 1px 0 color-mix(in srgb, var(--white) 12%, transparent);
+    transform: translateY(-2px);
+  }
+  .landing-v2[data-landing-hover] .plan-card .plan-cta:hover { background: color-mix(in srgb, var(--violet) 16%, var(--panel-raised)); }
+  .landing-v2[data-landing-hover] .plan-card.plan-featured .plan-cta:hover { background: color-mix(in srgb, var(--violet) 90%, #1a0e35); }
+  .landing-v2[data-landing-hover] :is(.payment-toggle button, .lp-journey-steps button, .lp-niche-controls button, .lp-copilot-prompts button, .lp-gallery-controls button):hover:not(:disabled) {
+    box-shadow: 0 4px 17px -8px var(--lp-hover-edge), inset 0 0 0 1px color-mix(in srgb, var(--violet-light) 25%, transparent);
+    border-color: var(--violet-light);
+    transform: translateY(-1px);
+  }
+  .landing-v2[data-landing-hover] :is(.payment-toggle button, .lp-journey-steps button, .lp-niche-controls button, .lp-copilot-prompts button):hover:not([aria-pressed="true"]):not(:disabled) {
+    background: var(--lp-accent-soft);
+    color: var(--white);
+  }
+  .landing-v2[data-landing-hover] .faq-list summary:hover { background: var(--lp-accent-soft); box-shadow: 0 0 0 8px var(--lp-accent-soft); }
+  .landing-v2[data-landing-hover] .faq-list summary:hover > svg { color: var(--violet-light); }
+}
+
+/* Touch and keyboard retain feedback; selected controls retain their own palette. */
+.landing-v2[data-landing-hover] :is(.button, .payment-toggle button, .lp-journey-steps button, .lp-niche-controls button, .lp-copilot-prompts button):active:not(:disabled) { transform: translateY(0) scale(.985); }
+.landing-v2[data-landing-hover] :is(.plan-card, .lp-bento-card, .lp-copilot-window):focus-within { border-color: var(--violet-light); }
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-v2[data-landing-hover] :is(.plan-card, .lp-bento-card, .lp-journey-panel, .lp-copilot-window, .lp-custom-cards article, .button, button, a, summary),
+  .landing-v2[data-landing-hover] .faq-list summary > svg { transition: none; }
+  .landing-v2[data-landing-hover] :is(.plan-card, .lp-bento-card, .lp-journey-panel, .lp-copilot-window, .lp-custom-cards article)::before,
+  .landing-v2[data-landing-hover] :is(.plan-card, .lp-bento-card, .lp-journey-panel, .lp-copilot-window, .lp-custom-cards article)::after { display: none; }
+  .landing-v2[data-landing-hover] :is(.plan-card, .lp-bento-card, .lp-custom-cards article, .button, button, .lp-preview-open, .lp-load-site, .lp-frame-open):is(:hover, :active):not(:disabled) { transform: none; }
+}
+
+@media (forced-colors: active) {
+  .landing-v2[data-landing-hover] [data-lp-lit]::before, .landing-v2[data-landing-hover] [data-lp-lit]::after { display: none; }
+}

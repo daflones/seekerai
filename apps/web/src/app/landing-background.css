@@ -1,0 +1,88 @@
+/* Ambient depth, composed behind content. Original implementation; no shader dependencies. */
+.landing-v2[data-landing-ambient] {
+  position: relative;
+  isolation: isolate;
+  --ambient-violet: color-mix(in srgb, var(--violet) 19%, transparent);
+  --ambient-cyan: color-mix(in srgb, var(--cyan) 6%, transparent);
+  --ambient-line: color-mix(in srgb, var(--violet-light) 10%, transparent);
+  --ambient-grain: .035;
+}
+[data-theme="light"] .landing-v2[data-landing-ambient] {
+  --ambient-violet: color-mix(in srgb, var(--violet) 10%, transparent);
+  --ambient-cyan: color-mix(in srgb, var(--cyan) 5%, transparent);
+  --ambient-line: color-mix(in srgb, var(--violet) 8%, transparent);
+  --ambient-grain: .025;
+}
+.landing-v2 .lp-ambient {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  user-select: none;
+}
+.landing-v2 .lp-ambient-viewport {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100svh;
+  overflow: hidden;
+  contain: paint;
+}
+.landing-v2 .lp-ambient-wash {
+  position: absolute;
+  inset: -25%;
+  background:
+    radial-gradient(ellipse at 18% 30%, var(--ambient-violet), transparent 48%),
+    radial-gradient(ellipse at 80% 72%, var(--ambient-cyan), transparent 43%),
+    radial-gradient(ellipse at 80% 0%, var(--ambient-violet), transparent 40%);
+  animation: lp-ambient-drift 36s ease-in-out infinite alternate;
+}
+.landing-v2 .lp-ambient-orbits {
+  position: absolute;
+  width: min(1200px, 120vw);
+  height: min(860px, 100vw);
+  top: 8%;
+  left: 36%;
+  border: 1px solid var(--ambient-line);
+  border-radius: 50%;
+  transform: rotate(-24deg);
+  mask-image: linear-gradient(125deg, transparent 10%, #000 40%, #000 65%, transparent 90%);
+  animation: lp-ambient-orbit 85s linear infinite;
+}
+.landing-v2 .lp-ambient-orbits::before,
+.landing-v2 .lp-ambient-orbits::after {
+  content: "";
+  position: absolute;
+  inset: 36px;
+  border: 1px solid var(--ambient-line);
+  border-radius: inherit;
+  opacity: .6;
+}
+.landing-v2 .lp-ambient-orbits::after { inset: 85px; opacity: .3; }
+.landing-v2 .lp-ambient-grain {
+  position: absolute;
+  inset: 0;
+  opacity: var(--ambient-grain);
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.78' numOctaves='3' seed='8' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Cpath fill='%23888' d='M0 0h160v160H0z' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 160px 160px;
+}
+/* Keep panel/card surfaces opaque. Let the ambient field show through section whitespace. */
+.landing-v2[data-landing-ambient] .lp-tools-section { background: color-mix(in srgb, var(--panel) 38%, transparent); }
+.landing-v2[data-landing-ambient] .faq-section { background: color-mix(in srgb, var(--paper) 60%, transparent); }
+.landing-v2[data-landing-ambient] .final-cta { background-color: transparent; }
+.landing-v2 .lp-ambient-viewport[data-paused] :is(.lp-ambient-wash, .lp-ambient-orbits) { animation-play-state: paused; }
+@keyframes lp-ambient-drift {
+  from { transform: translate3d(-3%, -2%, 0) rotate(-8deg); }
+  to { transform: translate3d(4%, 3%, 0) rotate(12deg); }
+}
+@keyframes lp-ambient-orbit {
+  from { transform: rotate(-24deg); }
+  to { transform: rotate(336deg); }
+}
+@media (max-width: 767px) {
+  .landing-v2[data-landing-ambient] { --ambient-grain: .025; }
+  .landing-v2 .lp-ambient-orbits { width: 150vw; height: 115vw; left: 25%; top: 25%; }
+}
+@media (forced-colors: active), print {
+  .landing-v2 .lp-ambient { display: none; }
+}

@@ -180,6 +180,8 @@
 .landing-v2 .payment-toggle button { min-height: 44px; font-size: 14px; border-radius: 8px; }
 .landing-v2 .payment-toggle button > svg { display: none; }
 .landing-v2 .payment-toggle em { font-size: 12px; }
+.landing-v2 .payment-toggle-offer { display: inline-flex; align-items: center; gap: 7px; }
+.landing-v2 .payment-toggle-offer:empty { display: none; }
 .landing-v2 .pricing-note, .landing-v2 .pricing-detail { font-size: 12px; }
 
 /* Lighter FAQ and a final action instead of a second pricing comparison. */
@@ -232,6 +234,21 @@
   .landing-v2 .payment-toggle { width: 100%; }
   .landing-v2 .payment-toggle button { flex: 1; min-width: 0; font-size: 12px; padding-inline: 8px; }
   .landing-v2 .payment-toggle .toggle-best { display: none; }
+}
+/* Localized controls must fit their own boxes, not only the page viewport. */
+@media (max-width: 760px) {
+  .landing-v2 :is(.billing-toggles, .payment-toggle, .lp-copilot-prompts, .lp-journey-steps, .lp-niche-controls) { min-width: 0; max-width: 100%; }
+  .landing-v2 .payment-period-toggle { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: min(100%, 480px); }
+  .landing-v2 .payment-period-toggle button { display: flex; flex-direction: column; justify-content: center; gap: 4px; min-width: 0; padding: 10px 6px; }
+  .landing-v2 .payment-period-toggle .payment-toggle-label { display: grid; place-items: center; min-height: 2.7em; max-width: 100%; line-height: 1.35; white-space: normal; overflow-wrap: anywhere; text-align: center; }
+  .landing-v2 .payment-period-toggle .payment-toggle-offer { display: flex; justify-content: center; min-height: 18px; line-height: 18px; }
+  .landing-v2 .payment-period-toggle .toggle-off { margin: 0; white-space: nowrap; }
+  .landing-v2 .payment-period-toggle .toggle-best { display: none; }
+  .landing-v2 :is(.button, .text-link, .lp-copilot-prompts button, .lp-niche-controls button, .lp-preview-open) { min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+  .landing-v2 :is(.button, .text-link, .lp-copilot-prompts button, .lp-niche-controls button, .faq-list summary) > span { min-width: 0; overflow-wrap: anywhere; }
+  .landing-v2 .lp-journey-steps strong { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+  .landing-v2 .lp-step-time { max-width: 100%; white-space: normal; }
+  .landing-v2 .lp-sources > :is(strong, span) { min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 }
 @media (prefers-reduced-motion: reduce) {
   .landing-v2 .lp-bento-card { transition: none; }
