@@ -21,6 +21,12 @@ import type { DesignSelection } from "./reflibrary";
 import { researchDesignRefs } from "./designrefs";
 import { adSystemDirect, adSystemV1, adSystemV3, adSystemV4, normalizePromptVersion } from "./artprompts";
 import { INTENT_SYSTEM, intentTechBlock, intentUserPrompt, parseIntentResponse } from "./intent-engine";
+import {
+  UCF_PLANNER_SYSTEM, buildUniversalCreativePrompt, parseUcfResponse,
+  ucfBenchmarkCreative, ucfPaletteIdentity, ucfPlannerUserPrompt,
+  ucfRefLine, ucfTechBlock, ucfTypoIdentity, validateUcfPlan,
+  type UcfContext,
+} from "./ucf-engine";
 import { compileImagePrompt, compileImagePromptDirect, parseCreativeBrief } from "./creative-brief";
 import type { CreativeBrief } from "./creative-brief";
 import { BRANDKIT_SYSTEM_V1, BRANDKIT_SYSTEM_V2, BRANDKIT_SYSTEM_V3, BRANDKIT_SYSTEM_V4, COLOR_ALTS_SYSTEM, TYPO_ALTS_SYSTEM, normalizeBrandKitVersion, normalizeKitFonts, validateBrandKit } from "./brandkit-prompts";
@@ -1239,6 +1245,140 @@ export function resolveEvalConfig(p: {
   return { evalOn, refineOn, maxRefines, reEval: p.reEval !== "nao", evalMode, refineMode };
 }
 
+// ── Universal Creative Framework V1 (§UCF) — preparação de contexto
+// COMPARTILHADA entre produção e laboratório (§19): mesmos dados,
+// mesmo builder, mesmas validações. As únicas diferenças permitidas
+// são as flags de diagnóstico (eval/refino/persistência).
+function ucfContext(p: {
+  marca: string; categoria?: string; pedido: string;
+  lead?: Record<string, unknown> | null; diag?: Record<string, unknown> | null;
+  kit?: Record<string, unknown> | null;
+  refDescs?: string[]; memoria?: string; direcao?: string;
+  formato?: string; comTextos?: boolean; humanizacao?: string;
+  textos_autorizados?: string[];
+}): UcfContext {
+  const kit = p.kit ?? null;
+  const diag = p.diag ?? null;
+  const lead = p.lead ?? null;
+  const personalidadeKit = Array.isArray(kit?.personalidade)
+    ? (kit!.personalidade as unknown[]).map(String).filter(Boolean).join(", ") : "";
+  return {
+    marca: p.marca,
+    categoria: p.categoria,
+    pedido: p.pedido,
+    // §12 — fatos do próprio negócio × hipóteses de IA, rotulados.
+    negocio_verificado: [
+      s(lead?.endereco, 140) && `endereço: ${s(lead?.endereco, 140)}`,
+      s(lead?.avaliacao, 20) && `avaliação ${s(lead?.avaliacao, 20)}`,
+      s(lead?.horario, 120) && `horário: ${s(lead?.horario, 120)}`,
+      s(lead?.resumo_verificado ?? lead?.descricao_verificada, 400),
+    ].filter(Boolean).join("; "),
+    negocio_inferido: diag ? [
+      s(diag.nicho, 100) && `nicho=${s(diag.nicho, 100)}`,
+      s(diag.publico_alvo, 220) && `público=${s(diag.publico_alvo, 220)}`,
+      s(diag.posicionamento_atual, 160) && `posicionamento atual=${s(diag.posicionamento_atual, 160)}`,
+      s(diag.resumo, 300),
+    ].filter(Boolean).join(" ") : "",
+    posicionamento: s(kit?.posicionamento, 260)
+      || s(diag?.posicionamento_recomendado, 220),
+    personalidade: personalidadeKit || s(diag?.personalidade, 200),
+    tom_voz: kit ? JSON.stringify(kit.tom_voz ?? {}).slice(0, 400) : "",
+    publico: s(diag?.publico_alvo, 220),
+    produtos: s(lead?.produtos ?? diag?.produtos_servicos, 300),
+    preferencias: s(diag?.preferencias_criativas, 240),
+    direcao: p.direcao,
+    memoria: p.memoria,
+    humanizacao: p.humanizacao,
+    formato: p.formato,
+    comTextos: p.comTextos,
+    referencias: p.refDescs,
+    textos_autorizados: p.textos_autorizados,
+  };
+}
+
+/** Planner + parse + validação + builder + bloco técnico (§17/§18).
+ *  Usado por runGenArt (produção), runArtLab e Preview — mesma
+ *  inteligência em todos os caminhos. Retorna também os artefatos de
+ *  rastreabilidade (§23): system/user prompts integrais, resposta
+ *  bruta, parseada, validações, prompt universal e técnico. */
+async function ucfPlanAndBuild(p: {
+  ws: WorkspaceRow;
+  ctx: UcfContext;
+  kit: Record<string, unknown> | null;
+  aspect: string; formato: string;
+  comTextos: boolean; logoArquivo: boolean;
+  aiRefPapeis: string[]; aiRefCount: number;
+  humanizacao?: string;
+  fixture?: boolean;               // teste C — criativo fixo (§21)
+}): Promise<{
+  creative: import("./ucf-engine").UcfCreative;
+  promptUniversal: string; tecnico: string; promptEnviado: string;
+  user: string; respostaBruta: string; modelo: string | null;
+  validacoes: string[]; parsedJson: string;
+}> {
+  const fontesObj = p.kit && rec(p.kit.fontes) ? p.kit.fontes as Record<string, unknown> : null;
+  const coresObj = p.kit && rec(p.kit.cores) ? p.kit.cores as Record<string, unknown> : null;
+  const user = ucfPlannerUserPrompt(p.ctx);
+  let respostaBruta = "";
+  let modelo: string | null = null;
+  let creative = p.fixture ? ucfBenchmarkCreative() : null;
+  if (!creative) {
+    const planRes = await chatText({
+      system: UCF_PLANNER_SYSTEM, user,
+      maxTokens: 2600, prefer: "groq",
+      model: (await cfgGet(p.ws, "social_modelo_ad", "")) || undefined,
+    });
+    respostaBruta = String(planRes?.content ?? "").slice(0, 16000);
+    modelo = planRes?.modelo ?? null;
+    creative = parseUcfResponse(planRes?.content);
+    if (!creative) throw new Error("UCF: o planner não produziu as decisões criativas — tente novamente.");
+  }
+  const hexes = [coresObj?.primaria, coresObj?.secundaria, coresObj?.destaque,
+    coresObj?.fundo_escuro, coresObj?.fundo_claro, coresObj?.texto,
+    ...(Array.isArray(coresObj?.auxiliares) ? coresObj.auxiliares as unknown[] : []),
+  ].map((h) => String(h ?? "").toUpperCase()).filter((h) => /^#[0-9A-F]{6}$/.test(h));
+  const val = validateUcfPlan({
+    comTextos: p.comTextos, hexes,
+    fontes: [fontesObj?.titulo, fontesObj?.texto].map((f) => s(f, 60)).filter(Boolean),
+    refsCount: p.aiRefCount,
+  }, creative);
+  if (!val.ok) throw new Error(`UCF: planejamento inválido — ${val.issues.join("; ")}`);
+  const orientacaoRefs = [
+    p.aiRefCount
+      ? "As imagens anexadas são referências reais do negócio e/ou guias aprovados — preserve as características essenciais dos assuntos reais e inspire-se sem copiar literalmente."
+      : "",
+    val.creative.orientacao_das_referencias,
+  ].filter(Boolean).join(" ");
+  const restricoes = [
+    "Baseie-se apenas em informações verificadas — não afirme endereço, produtos, preços, serviços, eventos, garantias ou resultados não confirmados.",
+    humanizacaoInstr(p.humanizacao as Humanizacao),
+  ].filter(Boolean);
+  const promptUniversal = buildUniversalCreativePrompt({
+    marca: p.ctx.marca,
+    contexto: p.ctx.negocio_verificado || p.ctx.categoria || "",
+    personalidade: p.ctx.personalidade ?? "",
+    formato: p.formato,
+    identidade_tipografica: ucfTypoIdentity(fontesObj),
+    paleta: ucfPaletteIdentity(coresObj),
+    creative: val.creative,
+    orientacao_refs: orientacaoRefs,
+    comTextos: p.comTextos,
+    textos_autorizados: p.ctx.textos_autorizados,
+    restricoes,
+  });
+  const tecnico = ucfTechBlock({
+    aspect: p.aspect, comTextos: p.comTextos,
+    logo: p.logoArquivo ? "arquivo" : "off",
+    refRoles: p.aiRefPapeis.map((papel, i) => ucfRefLine(i + 1, papel)),
+  });
+  return {
+    creative: val.creative, promptUniversal, tecnico,
+    promptEnviado: [promptUniversal, tecnico].filter(Boolean).join("\n\n"),
+    user, respostaBruta, modelo, validacoes: val.issues,
+    parsedJson: JSON.stringify(val.creative),
+  };
+}
+
 /** Direção de arte por briefing → modelo de IMAGEM produz a peça; o
  * ArtSpec vira só o invólucro editável (texto+camadas protegidas). */
 export async function runGenArt(params: {
@@ -1260,7 +1400,7 @@ export async function runGenArt(params: {
   humanizacao?: Humanizacao;    // auto|priorizar|nunca
   skipLayerize?: boolean;       // modo teste — economia
   skipReview?: boolean;         // modo teste — arte sai "pendente de avaliação"
-  engine?: "v4" | "intent";     // intent = Creative Intent Engine V1
+  engine?: "v4" | "intent" | "ucf"; // intent = CIE V1 · ucf = UCF V1
   pedido?: string;              // solicitação original (modo intent)
 }): Promise<GenArtResult> {
   const { admin, ws, kit, diag, lead, formato, W, H, slideCount,
@@ -1486,6 +1626,99 @@ export async function runGenArt(params: {
         refs_enviadas: aiRefUrls.map((u, i) => ({ url: u, papel: aiRefPapeis[i] ?? "ref" })),
         memoria_usada: Boolean(memoria?.texto),
         tempos_ms: { inteligencia: genT0 - intT0, imagem: Date.now() - genT0 },
+        phash,
+        ...(logo ? { logo: { asset_id: logo.id, url: logo.url } } : {}),
+      },
+    };
+  }
+
+  // ── Universal Creative Framework V1 (§UCF) — identidade inserida
+  // pelo CÓDIGO via builder universal; o planner só decide o criativo.
+  // Refs protegidas exigem composite → cai para a V4, como no intent.
+  if (engine === "ucf" && protectedIdx.length === 0) {
+    const ucfT0 = Date.now();
+    if (designLib?.picks.length) {
+      designLib.picks.forEach((p, i) => refDescs.push(
+        `DESIGN${i + 1}: guia artístico de design — emule o nível de acabamento, nunca copie sujeitos/textos/layouts`));
+    }
+    const ucf = await ucfPlanAndBuild({
+      ws, kit,
+      ctx: ucfContext({
+        marca: s(ws.nome, 160), categoria: s(lead?.categoria, 80),
+        pedido: pedido || s(copy.objetivo, 500) || "Publicação de marca",
+        lead, diag, kit, refDescs, memoria: memoria?.texto ?? "",
+        direcao, formato, comTextos,
+        humanizacao: String(humanizacao ?? "auto"),
+      }),
+      aspect, formato, comTextos, logoArquivo: Boolean(logoUrl),
+      aiRefPapeis, aiRefCount: aiRefUrls.length,
+      humanizacao: String(humanizacao ?? "auto"),
+    });
+    if (ucf.modelo) modeloTrail.push(ucf.modelo);
+    const genT0 = Date.now();
+    const gen = await genArtImage(ucf.promptEnviado, aiRefUrls, tier,
+      { aspect: ratio, quality: imgQuality });
+    if (!gen) throw new Error("O modelo de imagem não retornou a arte — tente novamente.");
+    modelos.push(gen.modelo); custoUsd.push(gen.costUsd ?? 0);
+    const artUrl = await uploadGen(gen.url, "ucf-a1");
+    if (!artUrl) throw new Error("Falha ao salvar a arte gerada.");
+
+    let phash: string | null = null;
+    const ucfNotes: string[] = [];
+    const buf = await fetchBuf(artUrl).catch(() => null);
+    phash = buf ? await aHashPng(buf) : null;
+    if (phash && memoria?.phashes.length) {
+      const dists = memoria.phashes.map((h) => hammingHex(h, phash!));
+      if (Number.isFinite(Math.min(...dists)) && Math.min(...dists) <= 24) {
+        ucfNotes.push("arte visualmente semelhante a uma criação recente — varie conceito/enquadramento");
+      }
+    }
+
+    // Avaliação opcional (flag social_ucf_eval — default OFF).
+    let quality = 0;
+    if (String(await cfgGet(ws, "social_ucf_eval", "0")) === "1") {
+      const rev = await visionDescribe(reviewPromptV3(
+        `Textos que DEVEM constar: ${JSON.stringify(ucf.creative.textos_da_arte)}.`), [artUrl], 3072, undefined, true);
+      if (rev) modeloTrail.push(rev.modelo);
+      const parsed = parseReviewV3(rev?.content ?? null);
+      if (parsed) quality = Math.min(10, Math.max(0, parsed.total));
+    }
+
+    const ucfLayers: ArtLayer[] = [{ id: "art0", type: "image", src: artUrl, x: 0, y: 0, w: 100, h: 100, fit: "cover", locked: true, name: "Arte gerada" }];
+    if (logoUrl) {
+      ucfLayers.push({ id: "logo0", type: "image", src: logoUrl, fit: "contain",
+        x: 82, y: 88, w: 12, name: "Logotipo", locked: false });
+    }
+    return {
+      spec: { v: 1, slides: [{ layers: ucfLayers }], palette },
+      images: [artUrl], quality,
+      reviewNotes: ucfNotes,
+      intentCopy: {
+        caption: ucf.creative.legenda, hashtags: ucf.creative.hashtags.join(" "),
+        objetivo: ucf.creative.objetivo_comunicativo, conceito: ucf.creative.conceito_criativo,
+      },
+      meta: {
+        engine: "ucf", ucf_v: 1,
+        modelo: [...new Set(modelos)].join(","),
+        custo_usd: custoUsd.length ? +custoUsd.reduce((a, b) => a + b, 0).toFixed(4) : null,
+        avaliacao: quality > 0 ? quality : "desativada",
+        nota: quality > 0 ? quality : null, modo: tier,
+        // §23 — rastreabilidade integral (registros originais, não reconstruções)
+        ucf_system: UCF_PLANNER_SYSTEM,
+        ucf_user: ucf.user,
+        ucf_resposta: ucf.respostaBruta,
+        ucf_parsed: ucf.parsedJson,
+        ucf_validacoes: ucf.validacoes,
+        ucf_modelo: ucf.modelo,
+        prompt_universal: ucf.promptUniversal,
+        prompt_tecnico: ucf.tecnico,
+        prompt_enviado: ucf.promptEnviado,
+        ucf_objetivo: ucf.creative.objetivo_comunicativo,
+        ucf_conceito: ucf.creative.conceito_criativo,
+        refs_manifest: refsManifest,
+        refs_enviadas: aiRefUrls.map((u, i) => ({ url: u, papel: aiRefPapeis[i] ?? "ref" })),
+        memoria_usada: Boolean(memoria?.texto),
+        tempos_ms: { planner: genT0 - ucfT0, imagem: Date.now() - genT0 },
         phash,
         ...(logo ? { logo: { asset_id: logo.id, url: logo.url } } : {}),
       },
@@ -2076,15 +2309,16 @@ export async function runArtLab(params: {
   refImages?: string[]; textos?: { title?: string; subtitle?: string; body?: string; cta?: string };
   /** pipeline = copy+AD (padrão) · direct = AD só intenção (Direct Creative)
    * benchmark = prompt natural do usuário direto ao modelo, sem reescrita. */
-  modo?: "pipeline" | "direct" | "benchmark" | "intent";
-}): Promise<{ copy: Record<string, unknown>; briefing: AdBriefing | null; resultados: LabResult[]; intent_resposta?: string | null; intent_modelo?: string | null }> {
+  modo?: "pipeline" | "direct" | "benchmark" | "intent" | "ucf" | "ucf_fixture";
+}): Promise<{ copy: Record<string, unknown>; briefing: AdBriefing | null; resultados: LabResult[]; intent_resposta?: string | null; intent_modelo?: string | null; ucf_resposta?: string | null; ucf_modelo?: string | null; ucf_user?: string | null; ucf_system?: string | null; ucf_validacoes?: string[]; prompt_universal?: string | null }> {
   const { admin, ws, kit, diag, lead, formato, modelos, prompt, direcao, refImages, textos, modo } = params;
   const modoLab = modo ?? "pipeline";
+  const ucfMode = modoLab === "ucf" || modoLab === "ucf_fixture";
   const aspect = ASPECT_TXT[formato] ?? ASPECT_TXT.feed;
   const ratio = ASPECT_RATIO[formato] ?? "1:1";
 
   // Copy única compartilhada por todos os modelos da bateria.
-  const copyRes = (modoLab === "benchmark" || modoLab === "intent") ? null : await chatText({
+  const copyRes = (modoLab === "benchmark" || modoLab === "intent" || ucfMode) ? null : await chatText({
     system: [
       "Você é copywriter sênior. Escreva a copy de UM post publicitário real",
       "para a marca — textos destinados ao cliente final, pt-BR, sem emojis",
@@ -2121,7 +2355,9 @@ export async function runArtLab(params: {
   if (modoLab !== "pipeline") {
     const specOn = modoLab === "intent"
       ? String(await cfgGet(ws, "social_intent_typo_spec", "0")) === "1"
-      : String(await cfgGet(ws, "social_typo_specimens", "")) === "1";
+      : ucfMode
+        ? String(await cfgGet(ws, "social_ucf_typo_spec", "0")) === "1"
+        : String(await cfgGet(ws, "social_typo_specimens", "")) === "1";
     if (specOn && rec(kit?.fontes)) {
       const cores = rec(kit?.cores) ? kit!.cores as Record<string, unknown> : {};
       const spec = await renderTypoSpecimen(kit!.fontes as Record<string, unknown>, {
@@ -2150,10 +2386,10 @@ export async function runArtLab(params: {
       ...photoAssets.slice(0, 2),
       ...igSel.map((g) => g.url),
     ].slice(0, 5);
-    // Intent + refs profissionais (opcional): até 2 vagas garantidas,
+    // Intent/UCF + refs profissionais (opcional): até 2 vagas garantidas,
     // nunca deslocam refs reais — espelha planReferences (§16).
-    if (modoLab === "intent"
-        && String(await cfgGet(ws, "social_intent_profs", "0")) === "1") {
+    if ((modoLab === "intent" || ucfMode)
+        && String(await cfgGet(ws, modoLab === "intent" ? "social_intent_profs" : "social_ucf_profs", "0")) === "1") {
       labDesignSel = buildDesignSelection(
         await loadDesignLibrary(admin).catch(() => ({ positivas: [], negativas: [] })),
         {
@@ -2223,9 +2459,36 @@ export async function runArtLab(params: {
     });
   }
 
-  // Benchmark NÃO passa por copywriter nem diretor de arte — o prompt
-  // natural do usuário vai direto ao modelo de imagem.
-  const { ad } = (modoLab === "benchmark" || modoLab === "intent") ? { ad: null } : await callArtDirector({
+  // UCF (§UCF/§19) — MESMA preparação do caminho de produção
+  // (runGenArt engine=ucf): ucfContext + ucfPlanAndBuild, incluindo
+  // memória criativa e contexto verificado — paridade com produção.
+  // ucf_fixture = teste C (§21): criativo fixo do benchmark, sem
+  // chamada ao planner — valida só o builder.
+  let ucf: Awaited<ReturnType<typeof ucfPlanAndBuild>> | null = null;
+  if (ucfMode) {
+    const memoria = await creativeMemory(admin, ws.id).catch(() => null);
+    ucf = await ucfPlanAndBuild({
+      ws, kit,
+      ctx: ucfContext({
+        marca: s(ws.nome, 160), categoria: s(lead?.categoria, 80),
+        pedido: s(prompt, 900) || "Publicação de marca",
+        lead, diag, kit, refDescs,
+        memoria: memoria?.texto ?? "", direcao, formato,
+        comTextos: true, humanizacao: "auto",
+        textos_autorizados: [textos?.title, textos?.subtitle, textos?.body, textos?.cta]
+          .map((t) => s(t, 200)).filter(Boolean),
+      }),
+      aspect, formato, comTextos: true, logoArquivo: false,
+      aiRefPapeis: refUrls.map((u) => u === typoSpecUrl ? "especime_tipografico"
+        : labDesignSel?.urls.includes(u) ? "design_lib"
+        : igSel.some((g) => g.url === u) ? "referencia_instagram" : "manual"),
+      aiRefCount: refUrls.length,
+      fixture: modoLab === "ucf_fixture",
+    });
+  }
+
+  // Benchmark/Intent/UCF NÃO passam por copywriter nem diretor de arte.
+  const { ad } = (modoLab === "benchmark" || modoLab === "intent" || ucfMode) ? { ad: null } : await callArtDirector({
     ws, lead, diag, kit, aspect, composite: false, protectedIdx: [],
     copy, slidesCopy, refDescs, direcao,
     directCreative: modoLab === "direct",
@@ -2244,6 +2507,8 @@ export async function runArtLab(params: {
       ].join("\n")
       : modoLab === "intent"
       ? [intentOut!.image_prompt, intentTecnico].join("\n\n")
+      : ucfMode
+      ? ucf!.promptEnviado
       : [
         ad?.briefing ?? prompt ?? `Peça publicitária premium para ${s(ws.nome, 80)}.`,
         `CANVAS: ${aspect}.`,
@@ -2265,9 +2530,13 @@ export async function runArtLab(params: {
         ? `O pedido do usuário (verbatim) era: ${s(prompt, 600)}`
         : modoLab === "intent"
         ? `Textos que DEVEM constar: ${JSON.stringify(intentOut?.visible_text ?? [])}.`
+        : ucfMode
+        ? `Textos que DEVEM constar: ${JSON.stringify(ucf?.creative.textos_da_arte ?? [])}.`
         : `Textos que DEVEM constar: ${JSON.stringify(slidesCopy)}.`;
-      const rev = (modoLab === "intent"
+      const rev = ((modoLab === "intent"
         && String(await cfgGet(ws, "social_intent_eval", "0")) !== "1")
+        || (ucfMode
+        && String(await cfgGet(ws, "social_ucf_eval", "0")) !== "1"))
         ? null
         : await visionDescribe(reviewPrompt(revExtra), [url], 3072, undefined, true);
       const parsed = parseReview(rev?.content ?? null);
@@ -2278,6 +2547,10 @@ export async function runArtLab(params: {
         ...(modoLab === "intent" ? {
           prompt_inteligencia: intentOut!.image_prompt,
           prompt_tecnico: intentTecnico,
+        } : {}),
+        ...(ucfMode && ucf ? {
+          prompt_universal: ucf.promptUniversal,
+          prompt_tecnico: ucf.tecnico,
         } : {}),
       });
     } catch (e) {
@@ -2290,13 +2563,135 @@ export async function runArtLab(params: {
   }
   return {
     intent_resposta: intentResposta, intent_modelo: intentModelo,
+    ucf_resposta: ucf?.respostaBruta ?? null,
+    ucf_modelo: ucf?.modelo ?? null,
+    ucf_user: ucf?.user ?? null,
+    ucf_system: ucfMode ? UCF_PLANNER_SYSTEM : null,
+    ucf_validacoes: ucf?.validacoes ?? [],
+    prompt_universal: ucf?.promptUniversal ?? null,
     copy: modoLab === "intent"
       ? { caption: intentOut?.caption ?? "", hashtags: intentOut?.hashtags ?? [] }
-      : copy,
+      : ucfMode
+        ? { caption: ucf?.creative.legenda ?? "", hashtags: ucf?.creative.hashtags ?? [] }
+        : copy,
     briefing: modoLab === "intent"
       ? { conceito: intentOut?.conceito ?? "", briefing: intentOut?.image_prompt ?? "" }
-      : ad,
+      : ucfMode
+        ? { conceito: ucf?.creative.conceito_criativo ?? "", briefing: ucf?.promptUniversal ?? "" }
+        : ad,
     resultados,
+  };
+}
+
+/** Preview Creative Prompt (§20 UCF) — executa a mesma preparação do
+ * lab UCF (contexto, refs, planner, builder, validações) SEM gerar
+ * imagem. Diagnóstico: devolve todos os artefatos + payload previsto.
+ * `fixture` usa o criativo fixo do benchmark — zero chamada paga. */
+export async function runUcfPreview(params: {
+  admin: Admin; ws: WorkspaceRow; kit: Record<string, unknown> | null;
+  diag: Record<string, unknown> | null; lead: Record<string, unknown> | null;
+  formato: string; prompt?: string; direcao?: string; fixture?: boolean;
+}): Promise<{
+  contexto: UcfContext; user: string; system: string;
+  resposta_bruta: string; parsed: Record<string, unknown> | null;
+  validacoes: string[]; prompt_universal: string; prompt_tecnico: string;
+  prompt_enviado: string; creative: Record<string, unknown>;
+  modelo: string | null; fixture: boolean;
+  referencias: { url: string; descricao: string }[];
+  payload_previsto: Record<string, unknown>;
+}> {
+  const { admin, ws, kit, diag, lead, formato, prompt, direcao, fixture } = params;
+  const aspect = ASPECT_TXT[formato] ?? ASPECT_TXT.feed;
+  const ratio = ASPECT_RATIO[formato] ?? "1:1";
+
+  // Mesma seleção de referências do lab (modo !== pipeline): assets
+  // fotográficos + IG classificado + espécime (flag) + design lib (flag).
+  let typoSpecUrl: string | null = null;
+  const specOn = String(await cfgGet(ws, "social_ucf_typo_spec", "0")) === "1";
+  if (specOn && rec(kit?.fontes)) {
+    const cores = rec(kit?.cores) ? kit!.cores as Record<string, unknown> : {};
+    const spec = await renderTypoSpecimen(kit!.fontes as Record<string, unknown>, {
+      bg: s(cores.fundo_escuro) || "#171226",
+      fg: s(cores.texto) || "#f6f1ff",
+      accent: s(cores.destaque ?? cores.primaria) || "#ffc36b",
+    }).catch(() => null);
+    if (spec) {
+      typoSpecUrl = await uploadDataUrl(admin,
+        `data:image/png;base64,${spec.png.toString("base64")}`,
+        `social/lab/${ws.id}/typo-spec.png`);
+    }
+  }
+  const { data: wsAssets } = await admin.from("social_assets")
+    .select("url,finalidade").eq("workspace_id", ws.id).eq("permite_ia", true).limit(12);
+  const photoAssets = (wsAssets ?? [])
+    .filter((a: { finalidade?: string | null }) => !/logo|identidade|marca|selo/i.test(String(a.finalidade ?? "")))
+    .map((a: { url: string }) => a.url);
+  const handle = igHandle(ws.instagram ?? s(lead?.instagram));
+  const media = handle ? await igMedia(handle).catch(() => null) : null;
+  const igSel = handle
+    ? await selectIgReferences(admin, handle, media, prompt, ws.id).catch(() => [])
+    : [];
+  let designUrls: string[] = [];
+  if (String(await cfgGet(ws, "social_ucf_profs", "0")) === "1") {
+    const sel = buildDesignSelection(
+      await loadDesignLibrary(admin).catch(() => ({ positivas: [], negativas: [] })),
+      {
+        nicho: s(diag?.nicho ?? lead?.categoria, 80), objetivo: s(prompt, 220),
+        personalidade: s(diag?.posicionamento_recomendado, 140), formato,
+        recentIds: await recentDesignRefIds(admin, ws.id).catch(() => new Set<string>()),
+        max: 2,
+      });
+    designUrls = sel?.urls ?? [];
+  }
+  const refUrls = [
+    ...(typoSpecUrl ? [typoSpecUrl] : []),
+    ...photoAssets.slice(0, 2),
+    ...igSel.map((g) => g.url),
+    ...designUrls,
+  ].slice(0, 5);
+  const refDescs = refUrls.map((u, i) => {
+    if (typoSpecUrl && u === typoSpecUrl) return `REF${i + 1}: espécime tipográfico — imite exatamente fonte, peso e estilo`;
+    if (designUrls.includes(u)) return `REF${i + 1}: guia artístico de design — emule o nível de acabamento, nunca copie sujeitos/textos/layouts`;
+    if (igSel.some((g) => g.url === u)) {
+      const g = igSel.find((x) => x.url === u)!;
+      return `REF${i + 1}: foto real do estabelecimento [${g.cats.join(", ") || "outro"}] — referência de ambiente, produtos e identidade (inspire-se, não copie)`;
+    }
+    return `REF${i + 1}: fotografia da marca — usar como referência de produto/estilo`;
+  });
+  const aiRefPapeis = refUrls.map((u) => u === typoSpecUrl ? "especime_tipografico"
+    : designUrls.includes(u) ? "design_lib"
+    : igSel.some((g) => g.url === u) ? "referencia_instagram" : "manual");
+
+  const memoria = await creativeMemory(admin, ws.id).catch(() => null);
+  const ctx = ucfContext({
+    marca: s(ws.nome, 160), categoria: s(lead?.categoria, 80),
+    pedido: s(prompt, 900) || "Publicação de marca",
+    lead, diag, kit, refDescs,
+    memoria: memoria?.texto ?? "", direcao, formato,
+    comTextos: true, humanizacao: "auto",
+  });
+  const built = await ucfPlanAndBuild({
+    ws, kit, ctx, aspect, formato, comTextos: true, logoArquivo: false,
+    aiRefPapeis, aiRefCount: refUrls.length, fixture,
+  });
+  return {
+    contexto: ctx, user: built.user, system: UCF_PLANNER_SYSTEM,
+    resposta_bruta: built.respostaBruta,
+    parsed: JSON.parse(built.parsedJson) as Record<string, unknown>,
+    validacoes: built.validacoes,
+    prompt_universal: built.promptUniversal, prompt_tecnico: built.tecnico,
+    prompt_enviado: built.promptEnviado,
+    creative: built.creative as unknown as Record<string, unknown>,
+    modelo: built.modelo, fixture: Boolean(fixture),
+    referencias: refUrls.map((u, i) => ({ url: u, descricao: refDescs[i] ?? "" })),
+    payload_previsto: {
+      endpoint: "POST https://openrouter.ai/api/v1/images",
+      body: {
+        prompt: built.promptEnviado,
+        output_format: "png", aspect_ratio: ratio, quality: "high",
+        input_references: refUrls.map((u) => ({ type: "image_url", image_url: { url: u } })),
+      },
+    },
   };
 }
 
@@ -2372,7 +2767,9 @@ export async function runPostsJob(jobId: string): Promise<void> {
       const recentes = await admin.from("social_posts").select("caption,objetivo")
         .eq("workspace_id", ws.id).order("created_at", { ascending: false }).limit(8)
         .then((r) => (r.data ?? []).map((p) => s(p.objetivo ?? p.caption, 120)).filter(Boolean));
-      const intentActive = engineV4Cfg === "intent" && !isCarousel && modo !== "layers";
+      // intent/ucf produzem copy junto com a direção — sem copywriter V4.
+      const intentActive = (engineV4Cfg === "intent" || engineV4Cfg === "ucf")
+        && !isCarousel && modo !== "layers";
       const copyRes = intentActive ? null : await chatText({
         system: [
           "Você é estrategista de conteúdo e copywriter sênior de social media.",
@@ -2544,7 +2941,7 @@ export async function runPostsJob(jobId: string): Promise<void> {
           direcao: s(input.direcao, 500) || undefined,
           incluirTextos, usarLogo, igRefs: igRefsSel, humanizacao,
           skipLayerize: modoTeste, skipReview: modoTeste,
-          engine: intentActive ? "intent" : "v4",
+          engine: intentActive ? (engineV4Cfg === "ucf" ? "ucf" : "intent") : "v4",
           pedido: [tipoPost, s(input.prompt, 900)].filter(Boolean).join(" — "),
         });
         spec = gen.spec; images = gen.images; quality = gen.quality;

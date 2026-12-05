@@ -23,7 +23,7 @@ type LabResult = {
 };
 type LabRun = {
   ts: string; ws: string; wsId: string; formato: string;
-  modo?: "pipeline" | "direct" | "benchmark" | "intent";
+  modo?: "pipeline" | "direct" | "benchmark" | "intent" | "ucf" | "ucf_fixture";
   briefing: string | null; resultados: LabResult[];
 };
 
@@ -419,11 +419,13 @@ function Lab({ workspaces, modelos, runs, onDone }: {
   const [formato, setFormato] = useState("feed");
   const [sel, setSel] = useState<string[]>([]);
   const [prompt, setPrompt] = useState("");
-  const [modo, setModo] = useState<"pipeline" | "direct" | "benchmark" | "intent">("pipeline");
+  const [modo, setModo] = useState<"pipeline" | "direct" | "benchmark" | "intent" | "ucf" | "ucf_fixture">("pipeline");
   const [est, setEst] = useState<{ usd: number; limite: number; precisa: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [run, setRun] = useState<LabRun | null>(null);
+  const [prevEst, setPrevEst] = useState<number | null>(null);
+  const [prev, setPrev] = useState<Record<string, unknown> | null>(null);
 
   const estimate = async (confirmar = false) => {
     if (!wsId || !sel.length) { setErr("Escolha espaço e modelos."); return; }
@@ -433,6 +435,20 @@ function Lab({ workspaces, modelos, runs, onDone }: {
     if (j.error) { setErr(j.error); return; }
     if (j.run) { setRun(j.run); setEst(null); onDone(); return; }
     setEst({ usd: j.estimativa_usd, limite: j.limite_usd, precisa: j.precisa_confirmar });
+  };
+
+  // Preview Creative Prompt (§20) — monta o prompt UCF SEM gerar imagem.
+  const preview = async (confirmar = false) => {
+    if (!wsId) { setErr("Escolha o espaço."); return; }
+    setErr(""); setBusy(true); setPrev(null);
+    const j = await api({
+      acao: "ucf_preview", workspaceId: wsId, formato, prompt,
+      fixture: modo === "ucf_fixture", confirmar,
+    });
+    setBusy(false);
+    if (j.error) { setErr(j.error); return; }
+    if (j.preview) { setPrev(j.preview); setPrevEst(null); return; }
+    setPrevEst(j.estimativa_usd ?? 0);
   };
 
   return (
@@ -460,6 +476,8 @@ function Lab({ workspaces, modelos, runs, onDone }: {
             <option value="direct">Direct Creative (AD só intenção)</option>
             <option value="benchmark">Benchmark Brand Kit (prompt direto)</option>
             <option value="intent">Creative Intent Engine (1 chamada)</option>
+            <option value="ucf">UCF V1 — automático (planner + builder)</option>
+            <option value="ucf_fixture">UCF V1 — criativo fixo (teste C, sem planner)</option>
           </select>
         </label>
         <label className="lb-field" style={{ gridColumn: "1 / -1" }}><span>
@@ -496,8 +514,54 @@ function Lab({ workspaces, modelos, runs, onDone }: {
           </button>
         )}
         {est?.precisa && <span className="form-error">Acima do limite — ajuste o campo “Limite do laboratório”.</span>}
+        {(modo === "ucf" || modo === "ucf_fixture") && (
+          <button type="button" className="button button-glass button-small" disabled={busy}
+            onClick={() => void preview(false)}>
+            Preview do prompt (sem gerar imagem)
+          </button>
+        )}
+        {prevEst != null && !prev && (
+          <button type="button" className="button button-primary button-small" disabled={busy}
+            onClick={() => void preview(true)}>
+            Confirmar preview — US$ {prevEst}
+          </button>
+        )}
         {err && <span className="form-error">{err}</span>}
       </div>
+      {prev && (
+        <div className="ft-card" style={{ padding: 14, marginTop: 12 }}>
+          <p className="dash-hint" style={{ margin: "0 0 8px" }}>
+            <strong>Preview Creative Prompt</strong> — sem geração de imagem
+            {prev.fixture ? " · criativo fixo do benchmark (teste C)" : ` · planner: ${String(prev.modelo ?? "—")}`}
+          </p>
+          {Array.isArray(prev.validacoes) && prev.validacoes.length ? (
+            <p className="dash-hint" style={{ fontSize: 12 }}>Validações: {(prev.validacoes as string[]).join("; ")}</p>
+          ) : null}
+          <details open style={{ fontSize: 12 }}>
+            <summary style={{ cursor: "pointer" }}>Prompt final (copiável)</summary>
+            <pre style={{ whiteSpace: "pre-wrap", fontSize: 11, maxHeight: 320, overflow: "auto", margin: "6px 0" }}>
+              {String(prev.prompt_enviado ?? "")}
+            </pre>
+            <button type="button" className="button button-glass button-small"
+              onClick={() => void navigator.clipboard.writeText(String(prev.prompt_enviado ?? ""))}>
+              Copiar prompt
+            </button>
+          </details>
+          <details style={{ fontSize: 12, marginTop: 8 }}>
+            <summary style={{ cursor: "pointer" }}>Resposta do planner / decisões criativas</summary>
+            <pre style={{ whiteSpace: "pre-wrap", fontSize: 11, maxHeight: 240, overflow: "auto", margin: "6px 0" }}>
+              {String(prev.resposta_bruta || JSON.stringify(prev.parsed, null, 1))}
+            </pre>
+          </details>
+          <details style={{ fontSize: 12, marginTop: 8 }}>
+            <summary style={{ cursor: "pointer" }}>User prompt ao planner + referências + payload</summary>
+            <pre style={{ whiteSpace: "pre-wrap", fontSize: 11, maxHeight: 300, overflow: "auto", margin: "6px 0" }}>
+              {String(prev.user ?? "")}{"\n\n"}
+              {JSON.stringify({ referencias: prev.referencias, payload: prev.payload_previsto }, null, 1)}
+            </pre>
+          </details>
+        </div>
+      )}
       {run && <RunCard run={run} fresh />}
     </>
   );
@@ -678,7 +742,7 @@ function RunCard({ run, fresh = false }: { run: LabRun; fresh?: boolean }) {
     <div className="ft-card" style={{ padding: 16, marginTop: 14 }}>
       <p className="dash-hint" style={{ margin: "0 0 4px" }}>
         {new Date(run.ts).toLocaleString("pt-BR")} — <strong>{run.ws}</strong> — {run.formato}
-        {run.modo && run.modo !== "pipeline" ? ` — ${run.modo === "direct" ? "Direct Creative" : run.modo === "intent" ? "Creative Intent Engine" : "Benchmark Brand Kit"}` : ""}
+        {run.modo && run.modo !== "pipeline" ? ` — ${run.modo === "direct" ? "Direct Creative" : run.modo === "intent" ? "Creative Intent Engine" : run.modo === "ucf" ? "UCF V1" : run.modo === "ucf_fixture" ? "UCF V1 Fixture (teste C)" : "Benchmark Brand Kit"}` : ""}
         {run.briefing ? ` — conceito: ${run.briefing}` : ""}
       </p>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(220px,1fr))", gap: 12 }}>

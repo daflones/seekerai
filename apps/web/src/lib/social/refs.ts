@@ -126,20 +126,19 @@ export function planReferences(input: {
   const spec = typoSpecUrl
     ? { url: typoSpecUrl, papel: "especime_tipografico" } : null;
 
-  // IG — complemento; nunca desloca manual.
-  const hasSubject = manual.some(subjectRef);
-  const capacidadeIg = hasSubject ? 0 : Math.max(0, cap - modelManual.length - (spec ? 1 : 0));
+  // IG — complemento de ambiente/produto/contexto; nunca desloca nem
+  // substitui a referência manual (§14A UCF: antes `hasSubject` zerava o
+  // IG — comportamento errado: manual protagonista ≠ IG proibido).
+  // §14B UCF: orçamento total = cap. Reservam-se vagas p/ refs
+  // profissionais SELECIONADAS antes do IG preencher — sem estourar o
+  // limite; se referências obrigatórias esgotarem o cap, a limitação é
+  // registrada no manifesto, não silenciada.
+  const designReserva = Math.min(2, design.filter((d) => d.url).length);
+  const capacidadeIg = Math.max(0, cap - modelManual.length - (spec ? 1 : 0) - designReserva);
   const igSel = ig.filter((g) => g.url).slice(0, capacidadeIg);
   const igOut = ig.filter((g) => g.url).slice(capacidadeIg);
-
-  // Biblioteca de design (§D) — prioridade baixa, mas refs SELECIONADAS
-  // chegam ao modelo: até 2 vagas garantidas além da sobra de
-  // capacidade (antes eram sempre descartadas quando manual+spec+IG
-  // esgotavam o cap — §16 auditoria). Referências reais do cliente
-  // continuam vencendo guias de estilo na ordem do payload.
   const capacidadeDesign = Math.max(0, cap - modelManual.length - (spec ? 1 : 0) - igSel.length);
-  const designSel = design.filter((d) => d.url)
-    .slice(0, Math.max(capacidadeDesign, Math.min(2, design.length)));
+  const designSel = design.filter((d) => d.url).slice(0, capacidadeDesign);
   const designOut = design.filter((d) => d.url).slice(designSel.length);
 
   const aiUrls = [
@@ -185,15 +184,14 @@ export function planReferences(input: {
       idx: designSel.length + i + 1, fonte: "design_lib", papel: d.papel,
       obrigatoria: false, permite_ia: null, destino: "descartada",
       provider_idx: null,
-      motivo: "capacidade do modelo esgotada por referências reais do cliente (prioridade)",
+      motivo: "capacidade esgotada por referências reais do cliente (prioridade) — limitação registrada",
     });
   });
   const descartadas = igOut.map((g, i) => ({
     idx: igSel.length + i + 1, fonte: "instagram" as const,
     papel: "referencia_instagram", obrigatoria: false, permite_ia: null,
     destino: "descartada" as const, provider_idx: null,
-    motivo: hasSubject ? "contexto classificado para a direção de arte; pixels reservados ao assunto manual"
-      : "capacidade do modelo esgotada por referências de maior prioridade",
+    motivo: "capacidade do modelo esgotada por referências de maior prioridade",
     score: g.score, cats: g.cats,
   }));
   manifest.push(...descartadas);

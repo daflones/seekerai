@@ -112,10 +112,10 @@ describe("planReferences — design refs ocupam só capacidade livre", () => {
     expect(fonts).toContain("design_lib");
   });
 
-  it("design selecionada tem vagas garantidas — reais vencem na ordem, não no descarte", () => {
-    // §16: antes as design-refs eram SEMPRE descartadas quando manual+
-    // spec+IG esgotavam o cap — chegavam ao avaliador mas nunca ao
-    // gerador. Agora recebem até 2 vagas próprias, depois das reais.
+  it("cap esgotado por obrigatórias → design descartada com limitação registrada (§14B)", () => {
+    // §14B UCF: o orçamento é `cap` — refs profissionais só entram com
+    // capacidade; quando as obrigatórias esgotam as vagas, a limitação
+    // vai para o manifesto (antes: estourava o cap silenciosamente).
     const p = planReferences({
       manual: [manual, { ...manual, urls: ["https://x.test/m2.png"] }],
       ig: [],
@@ -123,10 +123,25 @@ describe("planReferences — design refs ocupam só capacidade livre", () => {
       cap: 2,
     });
     const design = p.manifest.filter((m) => m.fonte === "design_lib");
-    expect(design.every((m) => m.destino === "modelo")).toBe(true);
-    // Reais primeiro no payload; design ao final.
-    expect(p.aiUrls.slice(0, 2)).toEqual(["https://x.test/m.png", "https://x.test/m2.png"]);
-    expect(p.aiUrls.indexOf("https://x.test/p.png")).toBe(2);
+    expect(design.every((m) => m.destino === "descartada")).toBe(true);
+    expect(design.every((m) => /capacidade/.test(m.motivo ?? ""))).toBe(true);
+    expect(p.aiUrls).toEqual(["https://x.test/m.png", "https://x.test/m2.png"]);
+  });
+
+  it("com capacidade livre, reserva de design vence IG extra (§14B)", () => {
+    const p = planReferences({
+      manual: [manual],
+      ig: Array.from({ length: 4 }, (_, i) => ({ url: `https://x.test/ig${i}.png`, cats: [], score: 5 - i })),
+      design: [d("p"), d("c")],
+      cap: 4,
+    });
+    // Reserva de 2 vagas p/ design antes do IG preencher: total = cap.
+    expect(p.aiUrls).toEqual([
+      "https://x.test/m.png", "https://x.test/ig0.png",
+      "https://x.test/p.png", "https://x.test/c.png",
+    ]);
+    expect(p.manifest.filter((m) => m.fonte === "design_lib" && m.destino === "modelo")).toHaveLength(2);
+    expect(p.descartadas).toHaveLength(3); // ig1-3 fora do orçamento
   });
 
   it("ref de design nunca vai para composite", () => {

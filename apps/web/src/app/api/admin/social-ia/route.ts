@@ -6,7 +6,7 @@ import { authRateLimit } from "@/lib/auth/rate-limit";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { chatText, getSecret, parseJson, visionDescribe } from "@/lib/social/ai";
 import { editArtImage, genArtImage, layerProvidersStatus, parseReviewV3, reviewPromptV3, type ArtMode } from "@/lib/social/artgen";
-import { runArtLab, uploadDataUrl } from "@/lib/social/pipeline";
+import { runArtLab, runUcfPreview, uploadDataUrl } from "@/lib/social/pipeline";
 
 // Painel "Social Studio — Inteligência Artificial": configurações do motor
 // visual (modelos, limites, prompts), testes de integração e laboratório
@@ -59,7 +59,20 @@ const postSchema = z.discriminatedUnion("acao", [
     direcao: z.string().max(500).optional(),
     // pipeline = fluxo normal (copy+AD) · direct = Direct Creative
     // (AD só intenção) · benchmark = prompt natural direto ao modelo.
-    modo: z.enum(["pipeline", "direct", "benchmark", "intent"]).default("pipeline"),
+    // ucf = Universal Creative Framework automático · ucf_fixture =
+    // criativo fixo do benchmark (testa só o builder, sem planner).
+    modo: z.enum(["pipeline", "direct", "benchmark", "intent", "ucf", "ucf_fixture"]).default("pipeline"),
+    confirmar: z.boolean().optional(),
+  }),
+  z.object({
+    // Preview Creative Prompt (§20 UCF) — monta o prompt sem gerar
+    // imagem. Sem `confirmar`: retorna só a estimativa de custo.
+    acao: z.literal("ucf_preview"),
+    workspaceId: z.string().uuid(),
+    formato: z.enum(["feed", "portrait", "story", "carousel", "reels_cover"]).default("feed"),
+    prompt: z.string().max(4000).optional(),
+    direcao: z.string().max(500).optional(),
+    fixture: z.boolean().optional(),   // criativo fixo do benchmark — zero chamada paga
     confirmar: z.boolean().optional(),
   }),
   z.object({
@@ -441,6 +454,35 @@ export async function POST(request: NextRequest) {
     }
   }
 
+  // ucf_preview (§20 UCF) — visualiza o prompt ANTES de qualquer
+  // geração de imagem. Sem confirmar: só a estimativa da chamada do
+  // planner. fixture=true: criativo fixo, zero chamada paga.
+  if (body.acao === "ucf_preview") {
+    const { data: wsP } = await admin.from("social_workspaces").select("*")
+      .eq("id", body.workspaceId).maybeSingle();
+    if (!wsP) return NextResponse.json({ error: "Espaço não encontrado." }, { status: 404 });
+    const estimativaP = body.fixture ? 0 : 0.045; // planner ~opus-4.8 (~2k in / ~2.5k out)
+    if (!body.confirmar) {
+      return NextResponse.json({
+        estimativa_usd: estimativaP,
+        aviso: "Confirme para executar o planner e montar o prompt — NENHUMA imagem será gerada.",
+        fixture: Boolean(body.fixture),
+      }, { headers: { "Cache-Control": "no-store" } });
+    }
+    const [{ data: kitP }, { data: diagP }, { data: leadP }] = await Promise.all([
+      admin.from("social_brandkits").select("kit").eq("workspace_id", wsP.id).eq("status", "ativo").maybeSingle(),
+      admin.from("social_diagnostics").select("conteudo").eq("workspace_id", wsP.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+      wsP.lead_id ? admin.from("leads").select("*").eq("id", wsP.lead_id).maybeSingle() : Promise.resolve({ data: null }),
+    ]);
+    const prev = await runUcfPreview({
+      admin, ws: wsP, kit: kitP?.kit ?? null, diag: diagP?.conteudo ?? null,
+      lead: leadP ?? null, formato: body.formato,
+      prompt: body.prompt, direcao: body.direcao, fixture: body.fixture,
+    });
+    return NextResponse.json({ preview: prev, estimativa_usd: estimativaP },
+      { headers: { "Cache-Control": "no-store" } });
+  }
+
   // lab — estimativa obrigatória antes de gastar.
   const estimativa = +body.modelos.reduce((a, m) => a + estCost(m), 0).toFixed(3);
   const maxUsd = Number(await settingGet(admin, "social_lab_max_usd")) || 1.5;
@@ -483,6 +525,12 @@ export async function POST(request: NextRequest) {
     copy: lab.copy, briefing: lab.briefing?.conceito ?? null,
     intent_resposta: lab.intent_resposta ?? null,
     intent_modelo: lab.intent_modelo ?? null,
+    ucf_resposta: lab.ucf_resposta ?? null,
+    ucf_modelo: lab.ucf_modelo ?? null,
+    ucf_user: lab.ucf_user ?? null,
+    ucf_system: lab.ucf_system ?? null,
+    ucf_validacoes: lab.ucf_validacoes ?? [],
+    prompt_universal: lab.prompt_universal ?? null,
     resultados: lab.resultados,
   };
   const runs = (Array.isArray(await settingGet(admin, "social_lab_runs"))

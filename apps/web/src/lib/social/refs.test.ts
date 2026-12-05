@@ -52,7 +52,8 @@ describe("planReferences — capacidade e ordem", () => {
       ref({ finalidade: "estetica", urls: ["style"] }),
       ref({ finalidade: "pessoa", permite_ia: true, urls: ["subject"] }),
     ], ig: [{ url: "competitor", score: 9, cats: ["equipe"] }], cap: 4 });
-    expect(p.aiUrls).toEqual(["subject", "style"]);
+    // §14A UCF: IG complementa — manual continua primeiro, IG entra depois.
+    expect(p.aiUrls).toEqual(["subject", "style", "competitor"]);
     expect(p.manifest.slice(0, 2).map((e) => e.provider_idx)).toEqual([1, 0]);
   });
   const ig = (n: number, base = 5) =>
@@ -103,11 +104,12 @@ describe("§14 cenários A–E — ref principal × Instagram × modificação",
   it("B: principal obrigatória, IG on, modificação off → intacta e IG complementa", () => {
     const p = planReferences({ manual: [primary(false)], ig: ig(4), cap: 5 });
     expect(p.protectedIdx).toEqual([0]);
-    expect(p.aiUrls).toEqual([]);
-    expect(p.descartadas).toHaveLength(4);
+    // §14A UCF: a protegida entra por composite (protagonista intacta)
+    // e o IG COMPLEMENTA ambiente/contexto no modelo — nunca a substitui.
+    expect(p.aiUrls).toEqual(ig(4).map((g) => g.url));
+    expect(p.descartadas).toHaveLength(0);
     expect(p.manifest[0].papel).toBe("produto");
     expect(p.manifest[0].motivo).toMatch(/obrigatória/);
-    // IG nunca desloca a manual — a protegida nem vai ao modelo
     expect(p.manifest.filter((e) => e.fonte === "manual" && e.destino === "modelo")).toHaveLength(0);
   });
 
@@ -121,12 +123,14 @@ describe("§14 cenários A–E — ref principal × Instagram × modificação",
   it("D: principal com modificação, IG on → manual continua IMAGEM 1", () => {
     const p = planReferences({ manual: [primary(true)], ig: ig(4), cap: 5 });
     expect(p.aiUrls[0]).toBe("https://x/principal.png");
-    expect(p.aiUrls).toHaveLength(1);
+    // §14A UCF: IG complementa depois da manual — protagonista mantido.
+    expect(p.aiUrls).toHaveLength(5);
     const roles = refRolesPrompt(p.manifest.filter((e) => e.destino === "modelo")
       .sort((a, b) => (a.provider_idx ?? 0) - (b.provider_idx ?? 0)));
     expect(roles).toContain("IMAGEM 1: referência MANUAL");
     expect(roles).toContain("TRANSFORMAÇÃO AUTORIZADA");
-    expect(roles).not.toContain("IMAGEM 2:");
+    expect(roles).toContain("IMAGEM 2:");
+    expect(roles).toContain("Instagram");
   });
 
   it("E: sem ref principal, IG on → IG preenche o cap inteiro", () => {

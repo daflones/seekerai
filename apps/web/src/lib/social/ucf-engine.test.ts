@@ -1,0 +1,213 @@
+import { describe, expect, it } from "vitest";
+import {
+  buildUniversalCreativePrompt, parseUcfResponse, ucfBenchmarkCreative,
+  ucfPaletteIdentity, ucfPlannerUserPrompt, ucfTechBlock, ucfTypoIdentity,
+  validateUcfPlan, type UcfCreative,
+} from "./ucf-engine";
+
+// ── Fixtures de nichos (§22) — identidades DIVERSAS: a estrutura é
+// universal, a estética nunca é a do Dumare. Simulados, sem chamadas.
+const NICHES: {
+  nome: string; categoria: string; personalidade: string;
+  fontes: Record<string, unknown>; cores: Record<string, unknown>;
+}[] = [
+  { nome: "Dumare", categoria: "Restaurante praiano", personalidade: "sofisticada, acolhedora, praiana",
+    fontes: { titulo: "Cormorant Garamond", texto: "Manrope", analise: "serifada refinada + geométrica limpa" },
+    cores: { primaria: "#00AC88", secundaria: "#00737E", destaque: "#EFB970", fundo_escuro: "#172D43", fundo_claro: "#ECF3F9", texto: "#1D2227" } },
+  { nome: "Navalha 44", categoria: "Barbearia", personalidade: "masculina, clássica, direta",
+    fontes: { titulo: "Bebas Neue", texto: "Archivo" },
+    cores: { primaria: "#1B1B1B", secundaria: "#8A6A3B", destaque: "#C9A227", fundo_escuro: "#111111", fundo_claro: "#F4EDE1", texto: "#2A2A2A" } },
+  { nome: "Clínica Serena", categoria: "Psicologia", personalidade: "acolhedora, delicada, confiável",
+    fontes: { titulo: "Fraunces", texto: "Karla" },
+    cores: { primaria: "#7A9E8E", secundaria: "#B8CBBE", destaque: "#E8B4A0", fundo_escuro: "#3C4A44", fundo_claro: "#F6F4EE", texto: "#33403A" } },
+  { nome: "Almeida & Prado", categoria: "Advocacia", personalidade: "institucional, sóbria, autoridade",
+    fontes: { titulo: "Playfair Display", texto: "Source Sans 3" },
+    cores: { primaria: "#1E3A5F", secundaria: "#8C7851", destaque: "#B99B5F", fundo_escuro: "#16273D", fundo_claro: "#F4F2EC", texto: "#222831" } },
+  { nome: "Farma Popular", categoria: "Farmácia", personalidade: "popular, vibrante, jovem",
+    fontes: { titulo: "Poppins", texto: "Poppins" },
+    cores: { primaria: "#E63946", secundaria: "#457B9D", destaque: "#FFC300", fundo_escuro: "#1D3557", fundo_claro: "#FFFFFF", texto: "#222222" } },
+  { nome: "Sorriso Prime", categoria: "Odontologia", personalidade: "técnica, limpa, premium",
+    fontes: { titulo: "Montserrat", texto: "Inter" },
+    cores: { primaria: "#2AA7C9", secundaria: "#7FD1E8", destaque: "#FFB703", fundo_escuro: "#023047", fundo_claro: "#F8FBFD", texto: "#102A43" } },
+  { nome: "Studio Lume", categoria: "Estética", personalidade: "delicada, luminosa, feminina",
+    fontes: { titulo: "Cormorant", texto: "Jost" },
+    cores: { primaria: "#C98F8F", secundaria: "#E7CFC9", destaque: "#B5838D", fundo_escuro: "#4A3B3B", fundo_claro: "#FBF7F4", texto: "#3E2E2E" } },
+  { nome: "TecMais Info", categoria: "Informática", personalidade: "técnica, ágil, direta",
+    fontes: { titulo: "Space Grotesk", texto: "IBM Plex Sans" },
+    cores: { primaria: "#2563EB", secundaria: "#0EA5E9", destaque: "#22C55E", fundo_escuro: "#0B1220", fundo_claro: "#F1F5F9", texto: "#0F172A" } },
+  { nome: "Ateliê Norte", categoria: "Arquitetura", personalidade: "minimalista, autoral, premium",
+    fontes: { titulo: "Sora", texto: "Work Sans" },
+    cores: { primaria: "#3F4A3C", secundaria: "#A8B5A0", destaque: "#C8733B", fundo_escuro: "#232823", fundo_claro: "#F5F4F0", texto: "#1E211E" } },
+  { nome: "Vela Modas", categoria: "Moda", personalidade: "expressiva, editorial, jovem",
+    fontes: { titulo: "Archivo Black", texto: "Archivo" },
+    cores: { primaria: "#D81B60", secundaria: "#6A1B9A", destaque: "#F9A825", fundo_escuro: "#1A1A2E", fundo_claro: "#FFF8F0", texto: "#212121" } },
+];
+
+const creative = (over: Partial<UcfCreative> = {}): UcfCreative => ({
+  objetivo_comunicativo: "a proposta da marca",
+  conceito_criativo: "conceito autoral",
+  sensacao_desejada: "desejo",
+  direcao_artistica: "composição equilibrada com respiro",
+  direcao_visual: "fotografia",
+  textos_da_arte: ["Frase autoral."],
+  orientacao_das_referencias: "",
+  legenda: "legenda", hashtags: ["#tag"],
+  ...over,
+});
+
+describe("parseUcfResponse", () => {
+  it("aceita JSON puro e rejeita resposta vazia", () => {
+    expect(parseUcfResponse(JSON.stringify(creative()))?.conceito_criativo).toBe("conceito autoral");
+    expect(parseUcfResponse("{}")).toBeNull();
+    expect(parseUcfResponse("nada")).toBeNull();
+  });
+  it("extrai JSON de resposta com markdown e campos alternativos", () => {
+    const r = parseUcfResponse("```json\n" + JSON.stringify({
+      objetivo: "x", conceito: "y", direcao: "z", textos: ["a", "b"],
+      caption: "cap", hashtags: "#a #b",
+    }) + "\n```");
+    expect(r?.objetivo_comunicativo).toBe("x");
+    expect(r?.textos_da_arte).toEqual(["a", "b"]);
+    expect(r?.hashtags).toContain("#a");
+  });
+  it("exige direção OU conceito — sem ambos é inválido", () => {
+    expect(parseUcfResponse(JSON.stringify({ objetivo: "só objetivo" }))).toBeNull();
+    expect(parseUcfResponse(JSON.stringify({ conceito: "só conceito" }))).not.toBeNull();
+  });
+});
+
+describe("identidade oficial inserida pelo código (§9/§10)", () => {
+  for (const n of NICHES) {
+    it(`${n.categoria}: famílias e HEX exatos vão ao prompt`, () => {
+      const typo = ucfTypoIdentity(n.fontes);
+      const pal = ucfPaletteIdentity(n.cores);
+      expect(typo).toContain(String(n.fontes.titulo));
+      if (n.fontes.texto && n.fontes.texto !== n.fontes.titulo) expect(typo).toContain(String(n.fontes.texto));
+      expect(pal).toContain(String(n.cores.primaria));
+      expect(pal).toContain(String(n.cores.destaque));
+      const prompt = buildUniversalCreativePrompt({
+        marca: n.nome, contexto: n.categoria, personalidade: n.personalidade,
+        formato: "4:5 vertical", identidade_tipografica: typo, paleta: pal,
+        creative: creative(), comTextos: true,
+      });
+      expect(prompt).toContain(String(n.fontes.titulo));
+      expect(prompt).toContain(String(n.cores.primaria));
+      expect(prompt).toContain(n.nome);
+      // Nenhum vazamento da identidade do Dumare (§2).
+      if (n.nome !== "Dumare") {
+        expect(prompt).not.toContain("Cormorant Garamond");
+        expect(prompt).not.toContain("#00AC88");
+      }
+    });
+  }
+});
+
+describe("builder universal — montagem condicional (§5/§17)", () => {
+  const base = {
+    marca: "X", contexto: "lanchonete", personalidade: "vibrante",
+    formato: "1:1", identidade_tipografica: "Tipografia: Poppins.",
+    paleta: "Paleta:\n#FF0000 — primária",
+  };
+  it("arte sem texto omite bloco tipográfico de hierarquia e textos", () => {
+    const p = buildUniversalCreativePrompt({ ...base, creative: creative(), comTextos: false });
+    expect(p).not.toContain("Textos da publicação");
+    expect(p).not.toContain("hierarquia visual com contraste de escala");
+    expect(p).toContain("tratamento visual coerente");
+  });
+  it("sem paleta/kit não imprime bloco de identidade", () => {
+    const p = buildUniversalCreativePrompt({ ...base, identidade_tipografica: "", paleta: "", creative: creative(), comTextos: true });
+    expect(p).not.toContain("Brand Kit aprovado:");
+    expect(p).not.toContain("Integre naturalmente essas cores");
+  });
+  it("textos autorizados do usuário vencem os do planner — exatos", () => {
+    const p = buildUniversalCreativePrompt({ ...base, creative: creative(),
+      comTextos: true, textos_autorizados: ["Texto do cliente"] });
+    expect(p).toContain('"Texto do cliente"');
+    expect(p).not.toContain('"Frase autoral."');
+  });
+  it("não contém coordenadas, pixels ou contagens fixas (§6)", () => {
+    const p = buildUniversalCreativePrompt({ ...base, creative: creative(), comTextos: true });
+    expect(p).not.toMatch(/\b\d+px\b/);
+    expect(p).not.toMatch(/\bx\s*[:=]\s*\d|\by\s*[:=]\s*\d|opacity|abertura f\//i);
+  });
+});
+
+describe("ucfTechBlock — guards de texto e logo (§16)", () => {
+  it("logo OFF gera guarda anti-invenção explícita", () => {
+    const t = ucfTechBlock({ aspect: "4:5", comTextos: true, logo: "off", refRoles: [] });
+    expect(t).toMatch(/Não invente logotipo/);
+    expect(t).toMatch(/marca-d'água|símbolos/);
+  });
+  it("logo arquivo instrui aplicação posterior", () => {
+    const t = ucfTechBlock({ aspect: "4:5", comTextos: true, logo: "arquivo", refRoles: [] });
+    expect(t).toContain("aplicada depois como arquivo");
+  });
+  it("comTextos off proíbe qualquer texto publicitário", () => {
+    const t = ucfTechBlock({ aspect: "4:5", comTextos: false, logo: "off", refRoles: [] });
+    expect(t).toMatch(/NÃO contém títulos, legendas, CTAs/);
+  });
+});
+
+describe("validateUcfPlan — validação local (§18)", () => {
+  const ctx = { comTextos: true, hexes: ["#00AC88", "#EFB970"], fontes: ["Cormorant Garamond", "Manrope"], refsCount: 3 };
+  it("planner que propõe tipografia manuscrita → sentença removida ou erro", () => {
+    const v = validateUcfPlan(ctx, creative({
+      direcao_artistica: "Composição editorial. Título manuscrito com traço orgânico." }));
+    expect(v.ok).toBe(true);
+    expect(v.creative.direcao_artistica).not.toMatch(/manuscrito|orgânico/i);
+    expect(v.issues.some((i) => i.startsWith("corrigido"))).toBe(true);
+  });
+  it("campo inteiramente conflitante → erro de planejamento identificado", () => {
+    const v = validateUcfPlan(ctx, creative({
+      direcao_artistica: "Tipografia manuscrita em brush script orgânico." }));
+    expect(v.ok).toBe(false);
+    expect(v.issues[0]).toContain("ucf_identity_conflict");
+  });
+  it("HEX fora da paleta é removido da direção", () => {
+    const v = validateUcfPlan(ctx, creative({
+      direcao_artistica: "Fundo #FF5500 intenso. Composição limpa." }));
+    expect(v.ok).toBe(true);
+    expect(v.creative.direcao_artistica).not.toContain("#FF5500");
+  });
+  it("artes sem texto: textos do planner são descartados", () => {
+    const v = validateUcfPlan({ ...ctx, comTextos: false }, creative());
+    expect(v.ok).toBe(true);
+    expect(v.creative.textos_da_arte).toEqual([]);
+  });
+  it("sem direção nem conceito → inválido", () => {
+    const v = validateUcfPlan(ctx, creative({ direcao_artistica: "", conceito_criativo: "" }));
+    expect(v.ok).toBe(false);
+  });
+});
+
+describe("fixture do teste C + user prompt", () => {
+  it("ucfBenchmarkCreative reproduz a estrutura do prompt aprovado", () => {
+    const c = ucfBenchmarkCreative();
+    const prompt = buildUniversalCreativePrompt({
+      marca: "Dumare", contexto: "gastro-beach bar em Ilhabela",
+      personalidade: "sofisticada, tropical, acolhedora",
+      formato: "4:5 vertical",
+      identidade_tipografica: ucfTypoIdentity(NICHES[0].fontes),
+      paleta: ucfPaletteIdentity(NICHES[0].cores),
+      creative: c, comTextos: true,
+    });
+    // Estrutura do benchmark: marca+contexto+personalidade, identidade
+    // explícita com famílias e HEX, textos exatos, liberdade artística.
+    expect(prompt).toContain("Cormorant Garamond");
+    expect(prompt).toContain("Manrope");
+    expect(prompt).toContain("#00AC88");
+    expect(prompt).toContain("#EFB970");
+    expect(prompt).toContain('"O mar chama.\nA mesa responde."');
+    expect(prompt).toContain("liberdade para definir composição");
+    expect(prompt).toContain("Entregue a arte finalizada");
+  });
+  it("user prompt rotula verificado × inferido (§12)", () => {
+    const u = ucfPlannerUserPrompt({
+      marca: "X", pedido: "post", negocio_verificado: "endereço: Rua A",
+      negocio_inferido: "nicho=lifestyle carioca",
+    });
+    expect(u).toContain("verificado — são fatos");
+    expect(u).toContain("hipótese de IA — NÃO afirme como fato");
+    expect(u).toContain("lifestyle carioca");
+  });
+});

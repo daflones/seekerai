@@ -67,11 +67,15 @@ it("compõe e avalia os PNGs finais do carrossel, com a foto protegida mesmo sem
     }
     if (fixture && process.env.SOCIAL_QA_OUTPUT && i === 0) await writeFile(process.env.SOCIAL_QA_OUTPUT, png);
   }
-  expect(vi.mocked(genArtImage).mock.calls.every(([, urls]) => urls.length === 0)).toBe(true);
+  // Manual protegida nunca vai ao modelo — entra por composite.
+  // §14A UCF: o IG COMPLEMENTA ambiente/contexto mesmo com a protegida
+  // presente (a manual continua protagonista via camada intacta).
+  expect(vi.mocked(genArtImage).mock.calls.every(([, urls]) => !urls.includes(subject))).toBe(true);
+  expect(vi.mocked(genArtImage).mock.calls.some(([, urls]) => urls.includes("https://fixture.test/other.png"))).toBe(true);
   const transform = { ...params, refEntries: [{ ...params.refEntries[0], permite_ia: true }], skipLayerize: true };
   const instagram = [{ url: "https://fixture.test/instagram.png", cats: ["ambiente"], score: 5 }];
   for (const [refs, expected] of [
-    [undefined, [subject]], [instagram, [subject]],
+    [undefined, [subject]], [instagram, [subject, instagram[0].url]],
   ] as const) {
     await runGenArt({ ...transform, igRefs: refs });
     expect(vi.mocked(genArtImage).mock.lastCall?.[1]).toEqual(expected);
