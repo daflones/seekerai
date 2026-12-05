@@ -221,8 +221,11 @@ export function refRolesPrompt(
   const linhas = entries.map((e, i) => {
     const role = e.fonte === "design_lib" || e.papel.startsWith("referencia_design")
       ? `referência ARTÍSTICA de design (${e.papel.replace("referencia_design_", "")}): ` +
-        `guia de COMO representar — composição, tipografia e acabamento; ` +
-        `NÃO importe assunto, pessoas, produtos, marcas, textos nem layout exato dela`
+        `marca apenas o PADRÃO DE ACABAMENTO (qualidade de execução, hierarquia, ` +
+        `tipografia, tratamento fotográfico). NÃO copie a estrutura, o layout nem ` +
+        `o dispositivo gráfico dela (banda/bloco de cor, arco, pill, card, moldura); ` +
+        `NÃO importe assunto, pessoas, produtos, marcas nem textos. Componha uma ` +
+        `estrutura nova, com acabamento equivalente`
       : e.fonte === "especime_tipografico" || e.papel === "especime_tipografico"
       ? "espécime da tipografia da marca — aparência das letras; NÃO copie textos nem layout dele"
       : e.fonte === "instagram" || e.papel === "referencia_instagram"

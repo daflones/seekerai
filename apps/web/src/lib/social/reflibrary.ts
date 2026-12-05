@@ -220,20 +220,27 @@ export function selectDesignRefs(refs: DesignRef[], ctx: SelectContext): DesignR
  *  reproduzir de cada ref — a interpretação alimenta o Creative Brief. */
 export function designRefsDigest(sel: DesignSelection | { picks: DesignRefPick[]; evitarDigest: string }): string {
   const linhas = [
-    "BIBLIOTECA DE DESIGN — referências artísticas selecionadas. Elas orientam",
-    "COMO representar (composição, tipografia, acabamento) — nunca O QUE",
-    "representar: não importe pessoas, produtos, marcas, textos nem layouts exatos.",
+    "BIBLIOTECA DE DESIGN — referências artísticas selecionadas pelo PADRÃO DE",
+    "ACABAMENTO, não pelo layout. Elas orientam COMO representar (qualidade de",
+    "execução, hierarquia, tipografia, tratamento) — nunca O QUE representar:",
+    "não importe pessoas, produtos, marcas, textos nem layouts exatos.",
+    "REGRA DURA: é PROIBIDO reproduzir o dispositivo gráfico literal da",
+    "referência (banda/bloco de cor, arco, pill, card, moldura, faixa). A",
+    "anatomia descrita é contexto para você entender POR QUE ela funciona —",
+    "você deve compor uma estrutura NOVA para este cliente a partir dos",
+    "princípios, não recriar a estrutura da referência.",
   ];
   for (const p of sel.picks) {
     const r = p.ref;
     linhas.push(
       `${p.papel === "principal" ? "PRINCIPAL" : "COMPLEMENTAR"} "${s(r.nome, 80)}"` +
-      ` (${p.papel === "principal" ? "guia a composição" : "guia tipografia/acabamento"}):`,
-      `  composição: ${s(r.composicao, 200) || "—"}; tipografia: ${s(r.tipografia, 200) || "—"};` +
-      ` fotografia: ${s(r.fotografia, 200) || "—"}; cor: ${s(r.cromatica, 200) || "—"};` +
+      ` (${p.papel === "principal" ? "padrão de composição/estrutura" : "padrão de tipografia/acabamento"}):`,
+      `  aproveitar (diretiva): ${r.principios.slice(0, 4).join("; ") || r.pontos_fortes.slice(0, 4).join("; ") || "—"}.`,
+      `  tipografia: ${s(r.tipografia, 200) || "—"}; fotografia: ${s(r.fotografia, 200) || "—"};` +
+      ` cor: ${s(r.cromatica, 200) || "—"}.`,
+      `  anatomia (contexto — NÃO copiar): ${s(r.composicao, 200) || "—"};` +
       ` elementos: ${r.elementos.join(", ") || "nenhum"}.`,
-      `  aproveitar: ${r.principios.slice(0, 4).join("; ") || r.pontos_fortes.slice(0, 4).join("; ") || "—"}.` +
-      (r.evitar.length ? ` NÃO reproduzir: ${r.evitar.slice(0, 3).join("; ")}.` : ""),
+      `  NÃO reproduzir: ${[...r.evitar.slice(0, 3), "a estrutura/dispositivo gráfico literal"].join("; ")}.`,
     );
   }
   const selFull = sel as DesignSelection;
