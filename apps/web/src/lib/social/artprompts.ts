@@ -379,7 +379,12 @@ export function adSystemV4(p: {
         + " tracking e contraste de família saem exatos: explore-os como um"
         + " designer (título display + apoio em sans, hierarquia deliberada)."
         + " briefing_fundo PEDE ZERO TEXTO e deve projetar a zona de leitura"
-        + " (área calma) onde os 'textos' assentam."
+        + " (área calma) onde os 'textos' assentam. ATENÇÃO: 'color' de cada"
+        + " texto PRECISA contrastar com a zona projetada — sobre campo claro"
+        + " use a cor tipográfica escura da paleta, nunca branco/claro; sobre"
+        + " foto escura, claro. Zona de leitura NÃO é painel sólido: prefira"
+        + " área calma natural da cena (céu, mesa desfocada, sombra) — um"
+        + " bloco branco gigante vira slide de apresentação, não anúncio."
       : "MODO: gen — o creative_brief gera a arte COMPLETA com os textos.",
     "Em 'textos' inclua SOMENTE os blocos que a copy realmente tem — a",
     "quantidade é decisão do conceito, não preenchimento de schema.",

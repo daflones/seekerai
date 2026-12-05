@@ -851,7 +851,7 @@ export interface AdBriefing {
   linguagem?: string; densidade?: string;
   tipografia?: string; fotografia?: string;
   zonas?: { ref?: number; x?: number; y?: number; w?: number; h?: number; radius?: number; rotation?: number; fit?: "cover" | "contain"; border?: string; borderWidth?: number; shadow?: boolean }[];
-  textos?: { role?: string; elemento_id?: string; x?: number; y?: number; w?: number; align?: string; size?: number; weight?: number; color?: string; uppercase?: boolean; lineHeight?: number; letterSpacing?: number; pill?: boolean }[];
+  textos?: { role?: string; papel?: string; texto?: string; elemento_id?: string; x?: number; y?: number; w?: number; align?: string; size?: number; weight?: number; color?: string; uppercase?: boolean; lineHeight?: number; letterSpacing?: number; pill?: boolean }[];
   logo_zona?: { x?: number; y?: number; w?: number };
   ponto_focal?: string; negativos?: string;
 }
@@ -1626,16 +1626,33 @@ export async function runGenArt(params: {
         body: slCopy.body ?? "", cta: slCopy.cta ?? "",
         kicker: s(copy.badge, 40), brand: s(ws.nome, 60),
       };
+      // O AD às vezes emite o papel em pt-BR — normaliza antes do lookup.
+      const ROLE_CANON: Record<string, string> = {
+        titulo: "title", gancho: "title", headline: "title",
+        subtitulo: "subtitle", destaque: "subtitle",
+        corpo: "body", contexto: "body", paragrafo: "body",
+        chamada: "cta", badge: "kicker", selo: "kicker", preco: "kicker", data: "kicker",
+        assinatura: "brand", marca: "brand", micro: "brand",
+        apoio: "subtitle",
+      };
+      const VALID_ROLES = new Set(["brand", "kicker", "title", "subtitle", "body", "badge", "cta", "foot"]);
+      const canonRole = (r: unknown): string => {
+        const k = String(r ?? "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").trim();
+        const c = ROLE_CANON[k] ?? k;
+        return VALID_ROLES.has(c) ? c : "body";
+      };
       const elements = copyElementos(slCopy);
       for (const t of (comTextos ? (layout.textos ?? []) : [])) {
-        const txt = elements.find((e) => e.id === t.elemento_id)?.texto ?? roleText[String(t.role ?? "")] ?? "";
+        const role = canonRole(t.role ?? t.papel);
+        const txt = elements.find((e) => e.id === t.elemento_id)?.texto
+          ?? roleText[role] ?? s(t.texto, 200) ?? "";
         if (!txt.trim()) continue;
         layers.push({
-          id: `text${layers.length}`, type: "text", role: (t.role ?? "body") as ArtLayer["role"],
+          id: `text${layers.length}`, type: "text", role: role as ArtLayer["role"],
           text: txt, x: t.x ?? 7, y: t.y ?? 10, w: t.w ?? 50,
           size: t.size ?? 40, weight: t.weight ?? 700,
           color: t.color ?? palette.fg, align: (t.align as ArtLayer["align"]) ?? "left",
-          uppercase: t.uppercase, font: t.role === "title" ? fontTitle : fontBody,
+          uppercase: t.uppercase, font: role === "title" ? fontTitle : fontBody,
           lineHeight: typeof t.lineHeight === "number" ? Math.max(0.9, Math.min(2, t.lineHeight)) : undefined,
           letterSpacing: typeof t.letterSpacing === "number" ? Math.max(-3, Math.min(12, t.letterSpacing)) : undefined,
         });
