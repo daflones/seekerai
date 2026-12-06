@@ -99,10 +99,21 @@ export async function POST(request: NextRequest) {
     }
     // A logo recém-descoberta passa automaticamente pela restauração
     // generativa V3 (uma chamada — pendente de aprovação, oficial anterior
-    // preservada). Falha na generativa mantém o recorte determinístico.
+    // preservada). Falha na generativa mantém o recorte determinístico —
+    // e o motivo é surfado para o usuário (nunca engolido).
     const nova = await getWorkspaceLogo(admin, ws.id);
-    if (nova) await tryRemoveBackground(admin, nova.id, ws.user_id).catch(() => null);
-    return NextResponse.json({ logo: await getWorkspaceLogo(admin, ws.id) }, { headers: { "Cache-Control": "no-store" } });
+    let restauracao: string | null = null;
+    if (nova) {
+      const rr = await tryRemoveBackground(admin, nova.id, ws.user_id)
+        .catch((e) => ({ error: e instanceof Error ? e.message : "falha na restauração" }));
+      if ("error" in rr) {
+        restauracao = rr.error;
+        console.error("[logo] restauração V3 pós-discover falhou:", rr.error);
+      }
+    }
+    return NextResponse.json(
+      { logo: await getWorkspaceLogo(admin, ws.id), ...(restauracao ? { restauracao } : {}) },
+      { headers: { "Cache-Control": "no-store" } });
   }
 
   if (action === "upload" || action === "select") {

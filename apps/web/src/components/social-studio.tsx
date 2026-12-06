@@ -634,6 +634,8 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
       if (!r.ok) { setError(typeof j.error === "string" ? j.error : t.fail); return; }
       setLogoInfo(j.logo ? { ...j.logo, meta: j.logo.meta ?? {} } : null);
       if (typeof j.error === "string") setError(j.error); // "não encontrada"
+      // Restauração V3 pós-discover não rodou — motivo visível (nunca mudo).
+      if (typeof j.restauracao === "string") setError(`Restauração por IA não concluída: ${j.restauracao}`);
     } finally { setBusy(false); }
   }
 
