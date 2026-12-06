@@ -1405,6 +1405,50 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
                               <em>{logoInfo.meta.tem_alpha === true ? "α" : "sem-α"}</em>
                             </div>
                           </div>
+                          {/* Versões reais da marca — original + variantes
+                              derivadas com status individual (V2 manifesto). */}
+                          {(() => {
+                            const v2 = (logoInfo.meta.logo_v2 ?? {}) as Record<string, unknown>;
+                            const vars = (v2.variantes ?? {}) as Record<string, unknown>;
+                            const vOf = (k: string) => {
+                              const v = vars[k];
+                              if (typeof v === "string") return { url: v, status: "aprovada", motivo: "" };
+                              const o = (v ?? {}) as { url?: string; status?: string; motivo?: string };
+                              return { url: o.url ?? null, status: o.status ?? "indisponivel", motivo: o.motivo ?? "" };
+                            };
+                            const tiles = [
+                              { k: "original", label: t.logoOriginal, url: logoInfo.url_original ?? logoInfo.url, status: "aprovada", motivo: "" },
+                              { k: "transparente", label: t.logoTransparent, ...vOf("transparente") },
+                              { k: "branca", label: t.logoWhite, ...vOf("branca") },
+                              { k: "preta", label: t.logoBlack, ...vOf("preta") },
+                            ];
+                            // §2 — só exibe variantes monocromáticas APROVADAS;
+                            // "revisao"/"indisponivel" não são entregues ao
+                            // usuário — uma nota discreta recomenda a original.
+                            const monoOculta = ["branca", "preta"].some((k) => vOf(k).status !== "aprovada");
+                            const visiveis = tiles.filter((tile) =>
+                              tile.k === "original" || tile.k === "transparente" || tile.status === "aprovada");
+                            return (
+                              <div className="so-logovars">
+                                <em>{t.logoVariants}</em>
+                                <div>
+                                  {visiveis.map((tile) => (
+                                    <figure key={tile.k}
+                                      className={`so-logovar${!tile.url ? " is-off" : ""}`}
+                                      title={tile.motivo || tile.label}>
+                                      {tile.url
+                                        ? <a href={tile.url} target="_blank" rel="noreferrer">
+                                            <img src={tile.url} alt={tile.label} />
+                                          </a>
+                                        : <span className="so-logovar-off">{t.logoStatusUnavailable}</span>}
+                                      <figcaption>{tile.label}</figcaption>
+                                    </figure>
+                                  ))}
+                                </div>
+                                {monoOculta && <p className="so-logovars-hint">{t.logoMonoHint}</p>}
+                              </div>
+                            );
+                          })()}
                           <p className="so-muted">
                             {t.logoOrigin}: {String(logoInfo.meta.origem ?? "—")}
                             {logoInfo.meta.resolucao && typeof logoInfo.meta.resolucao === "object"
@@ -1425,6 +1469,7 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
                               <button className="so-mini" disabled={busy} onClick={() => void logoAction("restore")}>{t.logoRestore}</button>
                             )}
                             <a className="so-mini" href={logoInfo.url_original ?? logoInfo.url} target="_blank" rel="noreferrer">↓</a>
+                            <a className="so-mini" href={`/api/social/logo?workspaceId=${ws.id}&zip=1`}>{t.logoDownloadAll}</a>
                           </div>
                           <label className="so-check">
                             <input type="checkbox" checked={logoInfo.protegida}
@@ -1525,19 +1570,6 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
                         {typeof (kit.kit.moodboard as Record<string, unknown> | undefined)?.direcao_visual === "string" && (
                           <p className="so-muted">{String((kit.kit.moodboard as Record<string, unknown>).direcao_visual)}</p>
                         )}
-                      </section>
-                    )}
-
-                    {/* Validação determinística do kit (hex, contraste,
-                        paleta, fontes, armadilhas) — sem IA */}
-                    {Array.isArray(kit.kit._validacao) && (kit.kit._validacao as { campo: string; problema: string }[]).length > 0 && (
-                      <section className="so-c so-mood">
-                        <h4><AlertTriangle size={14} /> {t.kValid ?? "Verificações do guia"}</h4>
-                        <ul className="so-xlist">
-                          {(kit.kit._validacao as { campo: string; problema: string }[]).slice(0, 8).map((v, i) => (
-                            <li key={i}><AlertTriangle size={12} /> <code>{v.campo}</code> — {v.problema}</li>
-                          ))}
-                        </ul>
                       </section>
                     )}
 
@@ -2366,33 +2398,18 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
       {viewPost && (() => {
         const meta = (viewPost.meta ?? {}) as Record<string, unknown>;
         const engine = String(meta.engine ?? (viewPost.spec ? "layers" : "gen"));
-        const modelo = String(meta.modelo ?? "");
-        const modo = String(meta.modo ?? "");
-        const custo = typeof meta.custo_usd === "number" ? meta.custo_usd : null;
-        const nota = typeof meta.nota === "number" ? meta.nota
-          : typeof meta.quality === "number" ? meta.quality : null;
         const avaliacao = meta.avaliacao_humana as { nota?: string; motivos?: string[]; comentario?: string } | undefined;
         const editable = Boolean(meta.spec_editavel);
         const canLayerize = engine === "gen" && !editable;
         const motivos = (t.artMotivos ?? []) as string[];
         // Indicadores internos (motor, modelo, pipeline, custo, nota
-        // automática) e as tags de diagnóstico ficam restritos ao
-        // administrador — o cliente vê produto final, não laboratório.
+        // automática) ficam apenas no meta — não são exibidos na UI.
+        // O admin usa apenas as notas/tags de diagnóstico na avaliação.
         const isAdmin = d?.is_admin === true;
         return (
           <div className="so-modal" onClick={() => { setViewPost(null); setRateSel([]); setRateComment(""); }}>
             <div className="so-modal-box" onClick={(e) => e.stopPropagation()}>
               <button className="pe-reset so-modal-x" onClick={() => { setViewPost(null); setRateSel([]); setRateComment(""); }}><X size={14} /></button>
-              {/* badges do motor: modelo real, modo, nota da revisão, custo */}
-              {isAdmin && (
-                <div className="so-vbadges">
-                  <span className="so-vbadge"><Sparkles size={11} /> {engine}</span>
-                  {modo && <span className="so-vbadge">{modo}</span>}
-                  {modelo && <span className="so-vbadge" title={`${t.artModel}: ${modelo}`}>{modelo.split("/")[1] ?? modelo}</span>}
-                  {nota != null && <span className="so-vbadge"><Star size={11} /> {t.artScore} {nota.toFixed(1)}</span>}
-                  {custo != null && <span className="so-vbadge">{t.artCost} US$ {custo.toFixed(3)}</span>}
-                </div>
-              )}
               {viewPost.images.map((u) => (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img key={u} src={u} alt="" className="so-modal-img"

@@ -32,6 +32,9 @@ const KNOWN_KEYS: { nome: string; descricao: string }[] = [
   { nome: "AI_TEXT_MODEL", descricao: "Modelo de texto (padrão: openai/gpt-4o-mini)" },
   { nome: "AI_IMAGE_MODEL", descricao: "Modelo de imagem (padrão: google/gemini-2.5-flash-image)" },
   { nome: "AI_SITE_MODEL", descricao: "Modelo de sites (padrão: anthropic/claude-sonnet-4.5)" },
+  { nome: "FAL_KEY", descricao: "fal.ai — Logo Lab: BiRefNet + BRIA RMBG (~US$ 0.01/img)" },
+  { nome: "BRIA_API_KEY", descricao: "BRIA direta (opcional — a RMBG também roda via fal.ai)" },
+  { nome: "REMOVEBG_API_KEY", descricao: "remove.bg — Logo Lab: comparação de recorte (~US$ 0.20/img)" },
 ];
 
 export function IntegrationsEditor({

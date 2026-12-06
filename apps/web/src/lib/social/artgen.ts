@@ -48,7 +48,7 @@ const OR_HEADERS = (key: string) => ({
  * `aspect_ratio`, `quality` (openai/gpt-image) e `output_format`. */
 async function orImagesCall(
   model: string, prompt: string, images: string[],
-  opts: { aspect?: string; quality?: "low" | "medium" | "high" } = {},
+  opts: { aspect?: string; quality?: "low" | "medium" | "high"; background?: "transparent" } = {},
   timeoutMs = 150_000,
   diag?: (msg: string) => void,
 ): Promise<GenImage | null> {
@@ -56,8 +56,10 @@ async function orImagesCall(
   if (!key) return null;
   const body: Record<string, unknown> = { model, prompt, output_format: "png" };
   if (opts.aspect) body.aspect_ratio = opts.aspect;
-  // quality só é aceita pelos endpoints openai/gpt-image (catálogo /images/models).
+  // quality/background só são aceitas pelos endpoints openai/gpt-image
+  // (catálogo /images/models). background:"transparent" = alpha nativo.
   if (opts.quality && /^openai\/gpt-image/.test(model)) body.quality = opts.quality;
+  if (opts.background === "transparent" && /^openai\/gpt-image/.test(model)) body.background = "transparent";
   if (images.length) {
     body.input_references = images.slice(0, 16)
       .map((u) => ({ type: "image_url", image_url: { url: u } }));
@@ -172,7 +174,7 @@ async function ideogramCall(
  * Image API unificada do OR com fallback pro chat multimodal. */
 async function orImageCall(
   model: string, prompt: string, images: string[],
-  opts: { aspect?: string; quality?: "low" | "medium" | "high" } = {},
+  opts: { aspect?: string; quality?: "low" | "medium" | "high"; background?: "transparent" } = {},
   diag?: (msg: string) => void,
 ): Promise<GenImage | null> {
   if (model.startsWith("ideogram/")) {
@@ -188,7 +190,7 @@ async function orImageCall(
  * motivo da falha de cada modelo para surfacing no erro do job. */
 export async function genArtImage(
   prompt: string, refImages: string[], tier: ArtMode,
-  opts: { aspect?: string; quality?: "low" | "medium" | "high"; candidates?: string[] } = {},
+  opts: { aspect?: string; quality?: "low" | "medium" | "high"; candidates?: string[]; background?: "transparent" } = {},
   diag?: string[],
 ): Promise<GenImage | null> {
   const models = opts.candidates?.length ? opts.candidates
