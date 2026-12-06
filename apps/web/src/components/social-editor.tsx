@@ -9,7 +9,7 @@ import {
   AlignCenter, AlignLeft, AlignRight, ArrowDown, ArrowUp, Eye, EyeOff,
   Image as ImageIcon, Loader2, Lock, LockOpen, Redo2, Shapes,
   Sparkles, Trash2, Type, Undo2, Send, ChevronLeft, ChevronRight,
-  Layers, ScanSearch, X,
+  Layers, ScanSearch, X, RotateCcw,
 } from "lucide-react";
 import type { Messages } from "@/lib/i18n/messages";
 import type { ArtLayer, ArtSpec } from "@/lib/social/layers";
@@ -306,6 +306,13 @@ export function SocialEditor({ spec, formato, images = [], t, aiBusy = false, on
               <button className="st-btn st-btn-primary sm" disabled={aiBusy}
                 onClick={() => aiRef.current?.focus()}>
                 {aiBusy ? <Loader2 size={12} className="spin" /> : <Sparkles size={12} />} {t.edRefine}
+              </button>
+            )}
+            {versaoAtual > 0 && onRestoreVersao && (
+              <button className="st-btn sm" disabled={aiBusy}
+                title={t.versOriginal}
+                onClick={() => onRestoreVersao(0)}>
+                <RotateCcw size={12} /> {t.versOriginal}
               </button>
             )}
           </div>
