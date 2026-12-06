@@ -215,7 +215,7 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
       // não dependem de regerar o Brand Kit).
       const lr = await fetch(`/api/social/logo?workspaceId=${id}`);
       const lj = await lr.json().catch(() => null);
-      setLogoInfo(lj?.logo ?? null);
+      setLogoInfo(lj?.logo ? { ...lj.logo, meta: lj.logo.meta ?? {} } : null);
     } catch { /* mantém anterior */ }
   }, []);
 
@@ -632,7 +632,7 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
       });
       const j = await r.json();
       if (!r.ok) { setError(typeof j.error === "string" ? j.error : t.fail); return; }
-      setLogoInfo(j.logo ?? null);
+      setLogoInfo(j.logo ? { ...j.logo, meta: j.logo.meta ?? {} } : null);
       if (typeof j.error === "string") setError(j.error); // "não encontrada"
     } finally { setBusy(false); }
   }

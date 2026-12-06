@@ -97,7 +97,7 @@ export async function POST(request: NextRequest) {
         error: "Não encontramos um logotipo confiável para este estabelecimento.",
       }, { headers: { "Cache-Control": "no-store" } });
     }
-    return NextResponse.json({ logo }, { headers: { "Cache-Control": "no-store" } });
+    return NextResponse.json({ logo: await getWorkspaceLogo(admin, ws.id) }, { headers: { "Cache-Control": "no-store" } });
   }
 
   if (action === "upload" || action === "select") {
