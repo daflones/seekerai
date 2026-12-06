@@ -7,6 +7,8 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { BillingError, reserveCredits } from "@/lib/social/jobs";
 import { analyzeArtwork, cachedAnalysis } from "@/lib/social/editor/analyzer";
 import type { CachedAnalysis } from "@/lib/social/editor/schema";
+import { fetchImageBytes } from "@/lib/social/editor/storage";
+import { sniffImageMime } from "@/lib/social/layers";
 
 // "Identificar elementos" — uma chamada multimodal devolve a árvore
 // de elementos (bbox %, papel, editabilidade) da arte atual. O
@@ -60,7 +62,16 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const r = await analyzeArtwork(artUrl, String(post.formato ?? "feed"));
+    // Bytes → data URL: provedores de visão nem sempre alcançam a URL
+    // pública do storage (mesmo padrão do visionExtract do layerize).
+    const buf = await fetchImageBytes(artUrl);
+    if (!buf) {
+      await admin.rpc("refund_credit_action", { p_user: session.user.id, p_request_ref: requestRef });
+      return NextResponse.json({ error: "Não consegui baixar a arte." }, { status: 409 });
+    }
+    const mime = sniffImageMime(buf) ?? "image/png";
+    const artInput = `data:${mime};base64,${buf.toString("base64")}`;
+    const r = await analyzeArtwork(artInput, String(post.formato ?? "feed"));
     if (!r) {
       await admin.rpc("refund_credit_action", { p_user: session.user.id, p_request_ref: requestRef });
       return NextResponse.json({ error: "A análise falhou — tente novamente." }, { status: 503 });
