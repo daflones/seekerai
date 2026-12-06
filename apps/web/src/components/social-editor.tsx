@@ -80,6 +80,9 @@ interface Props {
   onCopilotAct?(act: CopilotAct): void;
   /** Elemento fotográfico → edição generativa direta (semeia a barra). */
   onSeedRefine?(texto: string): void;
+  /** Famílias aprovadas no Brand Kit — destacadas no seletor de fonte
+   * e usadas como padrão em textos novos (título/texto). */
+  kitFontes?: { titulo?: string; texto?: string } | null;
   onEditarCamada?(layerId: string, instrucao: string): void;
   editandoCamada?: boolean;
   // Copiloto preenche a barra de edição — confirmação de cobrança do
@@ -88,7 +91,7 @@ interface Props {
   onChange(next: ArtSpec): void;
 }
 
-export function SocialEditor({ spec, formato, images = [], t, aiBusy = false, onRefine, refSlot, variations = [], onPickVariation, versoes = [], versaoAtual = -1, onRestoreVersao, onZoomVersao, elementos = [], elementosBusy = false, onIdentificar, selElemento, onSelectElemento, onExtrairElemento, extraindo = false, copilotMsgs = [], copilotBusy = false, onCopilotSend, onCopilotAct, onSeedRefine, onEditarCamada, editandoCamada = false, prefillRefine = "", onChange }: Props) {
+export function SocialEditor({ spec, formato, images = [], t, aiBusy = false, onRefine, refSlot, variations = [], onPickVariation, versoes = [], versaoAtual = -1, onRestoreVersao, onZoomVersao, elementos = [], elementosBusy = false, onIdentificar, selElemento, onSelectElemento, onExtrairElemento, extraindo = false, copilotMsgs = [], copilotBusy = false, onCopilotSend, onCopilotAct, onSeedRefine, kitFontes, onEditarCamada, editandoCamada = false, prefillRefine = "", onChange }: Props) {
   const [slideIdx, setSlideIdx] = useState(0);
   const [sel, setSel] = useState<string | null>(null);
   const [tab, setTab] = useState<InspTab>("conteudo");
@@ -113,6 +116,20 @@ export function SocialEditor({ spec, formato, images = [], t, aiBusy = false, on
 
   const slide = spec.slides[Math.min(slideIdx, spec.slides.length - 1)];
   if (!slide) return null;
+
+  // Fontes do Brand Kit casadas com o catálogo (substring normalizada
+  // — mesmo critério do mapFontToCatalog do analyzer, sem server-only).
+  const normF = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const kitMatch = (nome?: string) => {
+    if (!nome) return undefined;
+    const alvo = normF(nome);
+    return ART_FONTS.find((f) => normF(f) === alvo)
+      ?? ART_FONTS.find((f) => normF(f).length >= 4 && (alvo.includes(normF(f)) || normF(f).includes(alvo)));
+  };
+  const kitFontsMatched = [...new Set(
+    [kitFontes?.titulo, kitFontes?.texto].map(kitMatch).filter(Boolean) as string[],
+  )];
+  const otherFonts = ART_FONTS.filter((f) => !kitFontsMatched.includes(f));
 
   const emit = (next: ArtSpec) => {
     past.current.push(spec);
@@ -155,7 +172,8 @@ export function SocialEditor({ spec, formato, images = [], t, aiBusy = false, on
   };
   const addLayer = (type: ArtLayer["type"]) => {
     const base: ArtLayer = type === "text"
-      ? { id: newId(), type, role: "body", text: t.newText, x: 10, y: 45, w: 60, size: 32, weight: 600, color: spec.palette.fg }
+      ? { id: newId(), type, role: "body", text: t.newText, x: 10, y: 45, w: 60, size: 32, weight: 600,
+          color: spec.palette.fg, font: kitMatch(kitFontes?.texto) ?? kitFontsMatched[0] }
       : type === "shape"
         ? { id: newId(), type, shape: "rect", x: 10, y: 10, w: 25, h: 6, fill: spec.palette.accent, radius: 12 }
         : { id: newId(), type, src: images[0] ?? "", x: 55, y: 10, w: 38, h: 34, radius: 16 };
@@ -194,7 +212,6 @@ export function SocialEditor({ spec, formato, images = [], t, aiBusy = false, on
   const elSel = selElemento ? elementos.find((e) => e.id === selElemento) ?? null : null;
   // Contexto real de seleção para o copiloto: camada editável ×
   // elemento detectado são coisas diferentes (§30 da spec V1.1).
-  const elGrupo = elSel?.grupo ? elementos.filter((e) => e.grupo === elSel.grupo) : [];
   const sendCo = (txt: string) => onCopilotSend?.(txt, {
     slideIdx,
     selecao: {
@@ -234,6 +251,12 @@ export function SocialEditor({ spec, formato, images = [], t, aiBusy = false, on
                 <span className="pe-eye" onClick={(e) => { e.stopPropagation(); patchLayer(l.id, { locked: !l.locked }); }}>
                   {l.locked ? <Lock size={12} /> : <LockOpen size={12} />}
                 </span>
+                {!l.locked && (
+                  <span className="pe-eye" title={t.delLayer}
+                    onClick={(e) => { e.stopPropagation(); removeLayer(l.id); }}>
+                    <Trash2 size={12} />
+                  </span>
+                )}
               </div>
             ))}
           </div>
@@ -324,20 +347,6 @@ export function SocialEditor({ spec, formato, images = [], t, aiBusy = false, on
                 <em>{elSel.tipo} · {elKind(elSel)} · {Math.round(elSel.confianca * 100)}%</em>
                 <p>{elSel.descricao}</p>
                 <div className="pe-elacts">
-                  {["text", "shape", "logo_asset"].includes(extractionRoute(elSel).kind) && onExtrairElemento && (
-                    <button className="st-btn st-btn-primary sm" disabled={extraindo || aiBusy}
-                      title={`${t.elExtractHint} — ${t.elCreditsOne}`}
-                      onClick={() => onExtrairElemento([elSel.id])}>
-                      {extraindo ? <Loader2 size={11} className="spin" /> : <Layers size={11} />} {t.elExtract}
-                    </button>
-                  )}
-                  {extractionRoute(elSel).kind === "text" && elGrupo.length > 1 && onExtrairElemento && (
-                    <button className="st-btn sm" disabled={extraindo || aiBusy}
-                      title={`${t.elExtractHint} — ${t.elCreditsOne}`}
-                      onClick={() => onExtrairElemento(elGrupo.map((e) => e.id))}>
-                      <Layers size={11} /> {t.elExtractGroup} ({elGrupo.length})
-                    </button>
-                  )}
                   {extractionRoute(elSel).kind === "generative" && onSeedRefine && (
                     <button className="st-btn st-btn-primary sm" disabled={aiBusy}
                       title={t.elGenHint}
@@ -476,7 +485,14 @@ export function SocialEditor({ spec, formato, images = [], t, aiBusy = false, on
                         <label className="pe-field"><span>{t.edFonte}</span>
                           <select value={layer.font ?? ""} onChange={(e) => patchLayer(layer.id, { font: e.target.value || undefined })}>
                             <option value="">{t.defaultLbl}</option>
-                            {ART_FONTS.map((f) => <option key={f} value={f}>{f}</option>)}
+                            {kitFontsMatched.length > 0 && (
+                              <optgroup label={t.edKitFonts}>
+                                {kitFontsMatched.map((f) => <option key={f} value={f}>{f}</option>)}
+                              </optgroup>
+                            )}
+                            <optgroup label={kitFontsMatched.length ? t.edAllFonts : t.edFonte}>
+                              {otherFonts.map((f) => <option key={f} value={f}>{f}</option>)}
+                            </optgroup>
                           </select>
                         </label>
                         <label className="pe-field"><span>{t.weightLbl}</span>

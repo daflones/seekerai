@@ -2010,6 +2010,10 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
                     onCopilotSend={(msg, ctx) => void copilotSend(msg, ctx)}
                     onCopilotAct={copilotAct}
                     onSeedRefine={(txt) => setRefineSeed(txt)}
+                    kitFontes={kitFontes ? {
+                      titulo: typeof kitFontes.titulo === "string" ? kitFontes.titulo : undefined,
+                      texto: typeof kitFontes.texto === "string" ? kitFontes.texto : undefined,
+                    } : null}
                     onEditarCamada={(layerId, instr) => void editarCamada(layerId, instr)}
                     editandoCamada={editandoCamada}
                     prefillRefine={refineSeed}
