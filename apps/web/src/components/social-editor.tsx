@@ -410,6 +410,28 @@ export function SocialEditor({ spec, formato, images = [], t, aiBusy = false, on
                 ))}
                 {copilotBusy && <div className="pe-comsg a"><Loader2 size={12} className="spin" /></div>}
               </div>
+              {(layer || elSel) && (
+                <div className="pe-cosugs">
+                  {layer?.type === "text" && [t.coSugTxt1, t.coSugTxt2, t.coSugTxt3].map((sug) => (
+                    <button key={sug} className="so-chip-btn" disabled={copilotBusy}
+                      onClick={() => sendCo(sug)}>{sug}</button>
+                  ))}
+                  {layer?.type === "shape" && [t.coSugShp1, t.coSugShp2, t.coSugShp3].map((sug) => (
+                    <button key={sug} className="so-chip-btn" disabled={copilotBusy}
+                      onClick={() => sendCo(sug)}>{sug}</button>
+                  ))}
+                  {layer?.type === "image" && (
+                    <button className="so-chip-btn" disabled={copilotBusy}
+                      onClick={() => sendCo(t.coSugImg1)}>{t.coSugImg1}</button>
+                  )}
+                  {!layer && elSel && (
+                    <button className="so-chip-btn" disabled={copilotBusy}
+                      onClick={() => sendCo(`${t.coEditThis}: ${elSel.nome}`)}>
+                      {t.elEditAi}: {elSel.nome}
+                    </button>
+                  )}
+                </div>
+              )}
               <div className="so-ed-aiin">
                 <input value={coText} placeholder={t.coPh} disabled={copilotBusy}
                   onChange={(e) => setCoText(e.target.value)}

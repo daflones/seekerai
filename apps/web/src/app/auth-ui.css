@@ -511,6 +511,7 @@ a.lead-action { text-decoration: none; }
 .pe-elchip.on { border-color: #a57cff; background: #a57cff1e; color: var(--white); }
 /* Copiloto de design */
 .pe-copilot { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.pe-cosugs { display: flex; flex-wrap: wrap; gap: 5px; }
 .pe-copilot-msgs {
   display: flex; flex-direction: column; gap: 6px;
   max-height: 340px; overflow-y: auto;
