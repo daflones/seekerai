@@ -6,7 +6,7 @@
 // edição; `?tab=editor` abre o seletor de criações editáveis.
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Clapperboard, ImagePlus, Paintbrush, Shapes, Users } from "lucide-react";
+import { Clapperboard, Paintbrush, Shapes, Users } from "lucide-react";
 import type { Messages } from "@/lib/i18n/messages";
 import type { Lang, Locale } from "@/lib/i18n/shared";
 import { StudioStudio } from "./studio-studio";
@@ -60,9 +60,8 @@ export function StudioHub({ t, leadT, creationsT, lang, loc, trial, dailyActive 
         <button className={tab === "apps" ? "on" : ""} onClick={() => pick("apps")}>
           <Clapperboard size={14} /> {t.tabApps}
         </button>
-        <button className={tab === "posts" ? "on" : ""} onClick={() => pick("posts")}>
-          <ImagePlus size={14} /> {t.tabPosts}
-        </button>
+        {/* Aba Posts oculta (UI) — o destino ?tab=posts&post=<id> segue
+            ativo para editar posts salvos a partir de Minhas criações. */}
         <button className={tab === "social" ? "on" : ""} onClick={() => pick("social")}>
           <Users size={14} /> {t.tabSocial}
         </button>
