@@ -141,9 +141,10 @@ describe("ucfTechBlock — guards de texto e logo (§16)", () => {
     expect(t).toMatch(/Não invente logotipo/);
     expect(t).toMatch(/marca-d'água|símbolos/);
   });
-  it("logo arquivo instrui aplicação posterior", () => {
+  it("logo arquivo instrui integração generativa da marca anexada", () => {
     const t = ucfTechBlock({ aspect: "4:5", comTextos: true, logo: "arquivo", refRoles: [] });
-    expect(t).toContain("aplicada depois como arquivo");
+    expect(t).toContain("fidelidade total");
+    expect(t).toContain("ÚLTIMA imagem de referência");
   });
   it("comTextos off proíbe qualquer texto publicitário", () => {
     const t = ucfTechBlock({ aspect: "4:5", comTextos: false, logo: "off", refRoles: [] });
