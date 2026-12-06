@@ -97,6 +97,11 @@ export async function POST(request: NextRequest) {
         error: "Não encontramos um logotipo confiável para este estabelecimento.",
       }, { headers: { "Cache-Control": "no-store" } });
     }
+    // A logo recém-descoberta passa automaticamente pela restauração
+    // generativa V3 (uma chamada — pendente de aprovação, oficial anterior
+    // preservada). Falha na generativa mantém o recorte determinístico.
+    const nova = await getWorkspaceLogo(admin, ws.id);
+    if (nova) await tryRemoveBackground(admin, nova.id, ws.user_id).catch(() => null);
     return NextResponse.json({ logo: await getWorkspaceLogo(admin, ws.id) }, { headers: { "Cache-Control": "no-store" } });
   }
 
