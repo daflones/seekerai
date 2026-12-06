@@ -1570,19 +1570,6 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
                       </section>
                     )}
 
-                    {/* Validação determinística do kit (hex, contraste,
-                        paleta, fontes, armadilhas) — sem IA */}
-                    {Array.isArray(kit.kit._validacao) && (kit.kit._validacao as { campo: string; problema: string }[]).length > 0 && (
-                      <section className="so-c so-mood">
-                        <h4><AlertTriangle size={14} /> {t.kValid ?? "Verificações do guia"}</h4>
-                        <ul className="so-xlist">
-                          {(kit.kit._validacao as { campo: string; problema: string }[]).slice(0, 8).map((v, i) => (
-                            <li key={i}><AlertTriangle size={12} /> <code>{v.campo}</code> — {v.problema}</li>
-                          ))}
-                        </ul>
-                      </section>
-                    )}
-
                     {/* Fazer / Evitar */}
                     <section className="so-c so-mood">
                       <h4><Check size={14} /> {t.doDont}<span className="so-tag">{t.doDontSub}</span></h4>
@@ -2408,33 +2395,18 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
       {viewPost && (() => {
         const meta = (viewPost.meta ?? {}) as Record<string, unknown>;
         const engine = String(meta.engine ?? (viewPost.spec ? "layers" : "gen"));
-        const modelo = String(meta.modelo ?? "");
-        const modo = String(meta.modo ?? "");
-        const custo = typeof meta.custo_usd === "number" ? meta.custo_usd : null;
-        const nota = typeof meta.nota === "number" ? meta.nota
-          : typeof meta.quality === "number" ? meta.quality : null;
         const avaliacao = meta.avaliacao_humana as { nota?: string; motivos?: string[]; comentario?: string } | undefined;
         const editable = Boolean(meta.spec_editavel);
         const canLayerize = engine === "gen" && !editable;
         const motivos = (t.artMotivos ?? []) as string[];
         // Indicadores internos (motor, modelo, pipeline, custo, nota
-        // automática) e as tags de diagnóstico ficam restritos ao
-        // administrador — o cliente vê produto final, não laboratório.
+        // automática) ficam apenas no meta — não são exibidos na UI.
+        // O admin usa apenas as notas/tags de diagnóstico na avaliação.
         const isAdmin = d?.is_admin === true;
         return (
           <div className="so-modal" onClick={() => { setViewPost(null); setRateSel([]); setRateComment(""); }}>
             <div className="so-modal-box" onClick={(e) => e.stopPropagation()}>
               <button className="pe-reset so-modal-x" onClick={() => { setViewPost(null); setRateSel([]); setRateComment(""); }}><X size={14} /></button>
-              {/* badges do motor: modelo real, modo, nota da revisão, custo */}
-              {isAdmin && (
-                <div className="so-vbadges">
-                  <span className="so-vbadge"><Sparkles size={11} /> {engine}</span>
-                  {modo && <span className="so-vbadge">{modo}</span>}
-                  {modelo && <span className="so-vbadge" title={`${t.artModel}: ${modelo}`}>{modelo.split("/")[1] ?? modelo}</span>}
-                  {nota != null && <span className="so-vbadge"><Star size={11} /> {t.artScore} {nota.toFixed(1)}</span>}
-                  {custo != null && <span className="so-vbadge">{t.artCost} US$ {custo.toFixed(3)}</span>}
-                </div>
-              )}
               {viewPost.images.map((u) => (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img key={u} src={u} alt="" className="so-modal-img"
