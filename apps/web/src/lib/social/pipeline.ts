@@ -13,7 +13,7 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { chatText, editImage, generateImage, getAppSetting, getSecret, parseJson, visionDescribe } from "./ai";
 import { igHandle, igMedia, igProfile } from "./instagram";
 import { canvasSize, checkArt, fallbackSpec, sanitizeSpec, sniffImageMime, type ArtLayer, type ArtSpec } from "./layers";
-import { editArtImage, genArtImage, IMG_TIERS, layerizeArt, parseReview, parseReviewV3, reviewPrompt, reviewPromptV3, type ArtMode } from "./artgen";
+import { editArtImage, genArtImage, IMG_TIERS, layerizeArt, parseReview, parseReviewV3, reviewPrompt, reviewPromptV3, type ArtMode, type EditFrame } from "./artgen";
 import { ANTI_UI_RULES, DESIGN_DOCTRINE, HUMAN_DOCTRINE, languagesMenu, PALETTE_DOCTRINE, PHOTO_DIRECTION, PHOTO_REALISM, REF_PRIORITY_DOCTRINE, TEXT_DENSITY_DOCTRINE, TYPO_DIRECTION, VERACITY_RULES } from "./artstyles";
 import { humanizacaoInstr, planReferences, refRolesPrompt, subjectRef, type Humanizacao, type ManualRefInput } from "./refs";
 import { buildDesignSelection, loadDesignLibrary, recentDesignRefIds, recordDesignRefUsage } from "./reflibrary";
@@ -849,6 +849,7 @@ interface PostJobInput {
   planItemId?: string;
   refinePostId?: string;    // ajustar a arte de um post existente (mesma copy)
   variacaoDe?: string;      // nova arte para a mesma copy → novo post
+  edicao_tipo?: string;     // pontual (cirúrgica) | refino (polimento) — default pontual
   refs?: PostRef[];         // referências visuais escolhidas pelo usuário
   modo?: ArtMode;           // essencial|premium|avancado (gen) | layers (motor de templates)
   direction?: "auto";       // deixar a IA escolher tudo
@@ -3470,13 +3471,173 @@ async function runRefinePost(
     ? "Crie uma composição visualmente diferente da referência — nova disposição de elementos, mesma copy."
     : "Melhore a composição mantendo o conceito.");
 
-  await report(admin, jobId, 15, "Reunindo referências");
-  const handle = igHandle(ws.instagram ?? s(lead?.instagram));
   // Refs novas do usuário ou as gravadas no post de origem.
   const srcMeta: Record<string, unknown> = rec(src.meta) ? src.meta as Record<string, unknown> : {};
   const refs = input.refs ?? (Array.isArray(srcMeta.refs) ? srcMeta.refs as PostRef[] : undefined);
   const maxRefs = await cfgGet(ws, "social_max_refs", MAX_REFS);
   const refEntries = await prepareRefs(admin, refs, ws.user_id, `r${jobId.slice(0, 6)}`, maxRefs);
+  await report(admin, jobId, 15, "Reunindo referências");
+
+  // Arte gerada por modelo de imagem (engines "gen"|"ucf"|"intent") → a
+  // edição também é generativa: a peça volta ao modelo com a instrução +
+  // refs. Refs não autorizadas viram restrição explícita de preservação.
+  const srcEngine = s(srcMeta.engine, 20);
+  const modoRef: ArtMode = (["essencial", "premium", "avancado", "layers"].includes(String(input.modo))
+    ? input.modo : s((ws.preferencias ?? {}).modo_qualidade, 20) as ArtMode) || "premium";
+  if (["gen", "ucf", "intent"].includes(srcEngine) && modoRef !== "layers" && src.images?.[0]) {
+    // Edição generativa — 4 modalidades (§3): pontual = cirúrgica,
+    // refino = polimento sem mudar conteúdo, variacao = reinterpretação
+    // (post novo). A arte atual é SEMPRE o slot 0 dos input_references:
+    // base visual obrigatória, nunca regeneração a partir do prompt de
+    // criação (§4). UMA chamada gerativa, sem avaliação/retry pago (§13).
+    const editKind: EditFrame = isVariation ? "variacao"
+      : (s(input.edicao_tipo, 20) === "refino" ? "refino" : "pontual");
+    const t0 = Date.now();
+    const diag: string[] = [];
+    // TODA referência manual vira input do modelo — refs protegidas não
+    // são excluídas: entram com instrução explícita de fidelidade (§7).
+    const refInputs = refEntries.slice(0, 4).map((e) => e.urls[0]);
+    const protectedDesc = refEntries.filter((e) => !e.permite_ia)
+      .map((e) => `${e.finalidade}: ${e.uso}`).join("; ");
+    const askRemoveLogo = /\b(remov\w*|tirar|apagar|esconder|ocultar|eliminar)\b.{0,40}\blogo|\blogo\b.{0,40}\b(remov\w*|tirar|apagar|esconder|ocultar|eliminar)\b/i.test(instruction);
+    const logoMeta = rec(srcMeta.logo) ? srcMeta.logo as Record<string, unknown> : null;
+    const refsPurpose = refEntries.length
+      ? `User-supplied references sent after the artwork: ${refEntries.map((e, i) => `REF${i + 1} = ${e.uso.slice(0, 220)}`).join(" | ")}`
+      : "";
+    const instr = [
+      instruction,
+      refsPurpose,
+      protectedDesc ? `Protected references — reproduce them faithfully, never redraw or restyle: ${protectedDesc.slice(0, 600)}` : "",
+      logoMeta && !askRemoveLogo ? "The official logo is a protected brand asset: keep it exactly as it is — never redraw, restyle, duplicate or remove it." : "",
+      askRemoveLogo ? "The user explicitly asked to remove the logo — remove it cleanly." : "",
+    ].filter(Boolean).join("\n");
+    const renderRef = crypto.randomUUID().slice(0, 10);
+    // Cadeia de modelos: social_modelo_edicao (admin) primeiro, depois o
+    // tier configurado — edição agora respeita o seletor dedicado (§5).
+    const editModel = s(await cfgGet(ws, "social_modelo_edicao", ""), 80).trim();
+    const tierChain = (await cfgGet(ws, `social_img_${modoRef}`, ""))
+      .split(",").map((m) => m.trim()).filter(Boolean);
+    const candidates = [...new Set([...(editModel ? [editModel] : []), ...tierChain])];
+    await report(admin, jobId, 45, isVariation ? "Criando a variação" : "Aplicando a edição");
+    const gen = await editArtImage(src.images[0], instr, refInputs, modoRef, {
+      aspect: ASPECT_RATIO[formato] ?? "1:1",
+      quality: modoRef === "essencial" ? "medium" : "high",
+      candidates: candidates.length ? candidates : undefined,
+      frame: editKind,
+    }, diag);
+    if (!gen) {
+      throw new Error(`A edição falhou — nenhum modelo de imagem respondeu.${diag.length ? ` Detalhe: ${diag.join("; ").slice(0, 300)}` : ""}`);
+    }
+    modeloTrail.push(gen.modelo);
+    const artUrl = gen.url.startsWith("http") ? gen.url
+      : await uploadDataUrl(admin, gen.url, `social/${ws.user_id}/gen/${renderRef}ed.png`);
+    if (!artUrl) throw new Error("A edição gerou a imagem, mas o upload falhou — tente novamente.");
+    // Logo real por cima da arte editada — somente quando a origem usava
+    // composite por zona (método determinístico antigo). Artes com logo
+    // generativa (ref_gerativa) carregam a marca integrada na imagem — a
+    // instrução de preservação no prompt é a proteção delas (§8).
+    const editLogo = logoMeta && rec(logoMeta.zona)
+      ? await getWorkspaceLogo(admin, ws.id) : null;
+    const editZona = logoMeta && rec(logoMeta.zona)
+      ? logoMeta.zona as { x?: number; y?: number; w?: number }
+      : null;
+    const zona = {
+      x: Math.max(0, Math.min(92, editZona?.x ?? 80)),
+      y: Math.max(0, Math.min(92, editZona?.y ?? 86)),
+      w: Math.max(6, Math.min(22, editZona?.w ?? 12)),
+    };
+    let displayUrl = artUrl;
+    if (editLogo && !askRemoveLogo) {
+      const artRes = await fetch(artUrl, { signal: AbortSignal.timeout(20_000) }).catch(() => null);
+      const composed = artRes?.ok
+        ? await compositeLogoOnArt(Buffer.from(await artRes.arrayBuffer()), editLogo.url, zona)
+        : null;
+      if (composed) {
+        const pp = `social/${ws.user_id}/gen/${renderRef}ed-logo.png`;
+        const { error: upErr } = await admin.storage.from(BUCKET).upload(pp, composed, { contentType: "image/png", upsert: true });
+        if (!upErr) displayUrl = admin.storage.from(BUCKET).getPublicUrl(pp).data.publicUrl;
+      }
+    }
+    const editLayers: ArtLayer[] = [{ id: "art0", type: "image", src: artUrl, x: 0, y: 0, w: 100, h: 100, fit: "cover", locked: true, name: "Arte gerada" }];
+    if (editLogo && !askRemoveLogo) editLayers.push({ id: "logo0", type: "image", src: editLogo.url, fit: "contain", x: zona.x, y: zona.y, w: zona.w, name: "Logotipo" });
+    const coresRef = (kit?.cores ?? {}) as Record<string, unknown>;
+    const spec: ArtSpec = {
+      v: 1, slides: [{ layers: editLayers }],
+      palette: {
+        bg: s(coresRef.fundo_escuro) || "#171226",
+        fg: s(coresRef.texto) || "#f6f1ff",
+        accent: s(coresRef.destaque ?? coresRef.primaria) || "#ffc36b",
+      },
+    };
+    // Histórico de versões (§11): v0 = arte original na primeira edição;
+    // cada edição empilha uma versão restaurável — imagens anteriores
+    // nunca são sobrescritas.
+    const versoesPrev = Array.isArray(srcMeta.versoes)
+      ? srcMeta.versoes as Record<string, unknown>[] : [];
+    const v0 = { imagens: src.images, spec: oldSpec, origem: "original", criado_em: src.created_at ?? null };
+    const versoes = [...(versoesPrev.length ? versoesPrev : [v0]), {
+      imagens: [displayUrl], spec,
+      origem: editKind === "variacao" ? "variacao" : `edicao_${editKind}`,
+      criado_em: new Date().toISOString(), modelo: gen.modelo,
+      instrucao: s(input.prompt, 400) || null,
+    }].slice(-10);
+    // Rastreabilidade de edições (§14): prompt efetivo, modelo, refs,
+    // custo e tempo — tudo que investigação posterior precisa.
+    const edicoesPrev = Array.isArray(srcMeta.edicoes)
+      ? srcMeta.edicoes as Record<string, unknown>[] : [];
+    const edicaoRec = {
+      instrucao: s(input.prompt, 400) || null, modo: editKind,
+      modelo: gen.modelo, custo_usd: gen.costUsd ?? null,
+      dur_ms: Date.now() - t0, refs_enviadas: refInputs.length,
+      prompt_enviado: instr.slice(0, 1500), resultado: artUrl,
+      criado_em: new Date().toISOString(), erro: null,
+    };
+    const edicoes = [...edicoesPrev, edicaoRec].slice(-20);
+    const genMeta = {
+      engine: "gen" as const, modelo: gen.modelo,
+      custo_usd: gen.costUsd ?? null, modo: modoRef,
+      versoes, versao_atual: versoes.length - 1, edicoes,
+      editado_de: isVariation ? src.id : undefined,
+    };
+    await report(admin, jobId, 90, "Salvando a arte");
+    if (isVariation) {
+      const { data: post, error } = await admin.from("social_posts").insert({
+        workspace_id: ws.id, user_id: ws.user_id,
+        formato, tipo: s(src.tipo, 60) || "avulsa",
+        objetivo: s(src.objetivo, 300) || null,
+        conceito: s(src.conceito, 600) || null,
+        spec, images: [displayUrl],
+        caption: s(src.caption, 4000) || null,
+        hashtags: s(src.hashtags, 1000) || null,
+        roteiro: s(src.roteiro, 3000) || null,
+        direcao: s(src.direcao, 2000) || null,
+        status: "gerado",
+        meta: {
+          variacao_de: src.id,
+          engine: "gen", modelo: gen.modelo, custo_usd: gen.costUsd ?? null,
+          modo: modoRef,
+          versoes: [{ imagens: [displayUrl], spec, origem: "variacao", criado_em: new Date().toISOString(), modelo: gen.modelo, instrucao: s(input.prompt, 400) || null }],
+          versao_atual: 0,
+          edicoes: [edicaoRec],
+          ...(refEntries.length ? { refs } : {}),
+        },
+      }).select("id").single();
+      if (error || !post) throw new Error("Falha ao salvar a variação.");
+      await jobDone(admin, jobId, { postIds: [post.id] }, modeloTrail.join(", "));
+    } else {
+      // spec_editavel (layerize) ficou obsoleto — a nova arte tem spec
+      // próprio; remove para o editor abrir a versão certa.
+      const metaRest = { ...srcMeta };
+      delete metaRest.spec_editavel;
+      await admin.from("social_posts").update({
+        spec, images: [displayUrl], status: "revisao",
+        meta: { ...metaRest, ...genMeta, ...(refEntries.length ? { refs } : {}) },
+      }).eq("id", src.id);
+      await jobDone(admin, jobId, { postIds: [src.id] }, modeloTrail.join(", "));
+    }
+    return;
+  }
+  const handle = igHandle(ws.instagram ?? s(lead?.instagram));
   const igOn = input.ig_refs ?? (rec(srcMeta.config) && typeof srcMeta.config.ig_refs === "boolean"
     ? srcMeta.config.ig_refs : ws.preferencias?.ig_refs !== false);
   const igMediaData = handle && igOn && !refEntries.some(subjectRef) ? await igMedia(handle).catch(() => null) : null;
@@ -3499,130 +3660,6 @@ async function runRefinePost(
   const allowed = new Set(pool.map((p) => p.url));
   const imageList = pool.slice(0, 12).map((p, i) =>
     `IMG${i + 1}: ${p.url} — ${p.uso} — pode_alterar_ia: ${p.permite_ia ? "sim" : "não"}`).join("\n");
-
-  // Arte gerada por modelo de imagem (engine "gen") → a edição também é
-  // generativa: a peça volta ao modelo com a instrução + refs permitidas.
-  // Refs não autorizadas viram restrição explícita de preservação.
-  const srcEngine = s(srcMeta.engine, 20);
-  const modoRef: ArtMode = (["essencial", "premium", "avancado", "layers"].includes(String(input.modo))
-    ? input.modo : s((ws.preferencias ?? {}).modo_qualidade, 20) as ArtMode) || "premium";
-  if (srcEngine === "gen" && modoRef !== "layers" && src.images?.[0]
-      && !refEntries.some((r) => !r.permite_ia && (subjectRef(r) || r.obrigatoria || r.finalidade === "logo"))) {
-    const aiRefs = refEntries.filter((e) => e.permite_ia).map((e) => e.urls[0]);
-    // TODA referência manual sem autorização de modificação vira
-    // restrição de preservação — não só as obrigatórias (§1/§2): uma
-    // ref de assunto/estilo não obrigatória antes caía no limbo e o
-    // modelo podia redesenhá-la livremente.
-    const protectedDesc = refEntries.filter((e) => !e.permite_ia)
-      .map((e) => e.uso).join("; ");
-    const editRefUrls = refEntries.filter(subjectRef).map((e) => e.original).slice(0, 2);
-    const instr = [
-      instruction,
-      "Mantenha os textos exatos já existentes na arte, exceto quando a instrução pedir mudança neles.",
-      protectedDesc ? `NÃO altere nem recrie elementos vindos de referências protegidas: ${protectedDesc}` : "",
-      "Resultado: peça publicitária final revisada — nunca mockup, UI ou template.",
-    ].filter(Boolean).join(" ");
-    const renderRef = crypto.randomUUID().slice(0, 10);
-    const custoUsd: number[] = []; const modelos: string[] = [];
-    let artUrl: string | null = null;
-    let quality = 0;
-    let bestEdit: string | null = null;
-    for (let attempt = 1; attempt <= 2; attempt++) {
-      await report(admin, jobId, 30 + attempt * 25, isVariation ? "Criando a variação" : "Aplicando a edição");
-      const gen = await editArtImage(artUrl ?? src.images[0], instr, aiRefs.slice(0, 4), modoRef, {
-        aspect: ASPECT_RATIO[formato] ?? "1:1",
-        quality: modoRef === "essencial" ? "medium" : "high",
-        candidates: (await cfgGet(ws, `social_img_${modoRef}`, "")).split(",").map((m) => m.trim()).filter(Boolean) || undefined,
-      });
-      if (!gen) continue;
-      if (gen.costUsd != null) custoUsd.push(gen.costUsd);
-      modelos.push(gen.modelo);
-      const up = gen.url.startsWith("http") ? gen.url
-        : await uploadDataUrl(admin, gen.url, `social/${ws.user_id}/gen/${renderRef}ref${attempt}.png`);
-      if (!up) continue;
-      artUrl = up;
-      const rev = await visionDescribe(reviewPromptV3(`Edição pedida: ${s(input.prompt, 300)}${editRefUrls.length ? " A(s) imagem(ns) após a arte é/são a(s) referência(s) do usuário: o assunto deve continuar reconhecivelmente o mesmo — substituição é falha crítica." : ""}`), [artUrl, ...editRefUrls], 3072, undefined, true);
-      if (rev) modeloTrail.push(rev.modelo);
-      const pr = parseReviewV3(rev?.content ?? null);
-      if (pr && !pr.critical.length && (!bestEdit || pr.total > quality)) {
-        bestEdit = up;
-        quality = pr.total;
-      }
-      if (pr && pr.critical.length === 0 && pr.total >= 7.5) break;
-    }
-    artUrl = bestEdit;
-    if (!artUrl) throw new Error("Nenhuma edição passou pela revisão. A arte anterior foi preservada.");
-    // Logo real por cima da arte editada — mesma regra da geração: arquivo
-    // como camada independente (spec guarda arte limpa + camada de logo).
-    // Só aplica se a arte de origem já usava logo (meta.logo) — respeita
-    // a config "não usar logo" da criação original. Artes com logo
-    // generativa (metodo "ref_gerativa", sem zona) já carregam a marca
-    // integrada — re-compor sobreporia uma segunda logo.
-    const editLogo = rec(srcMeta.logo) && rec((srcMeta.logo as Record<string, unknown>).zona)
-      ? await getWorkspaceLogo(admin, ws.id) : null;
-    const editZona = rec(srcMeta.logo) && rec((srcMeta.logo as Record<string, unknown>).zona)
-      ? (srcMeta.logo as Record<string, unknown>).zona as { x?: number; y?: number; w?: number }
-      : null;
-    const zona = {
-      x: Math.max(0, Math.min(92, editZona?.x ?? 80)),
-      y: Math.max(0, Math.min(92, editZona?.y ?? 86)),
-      w: Math.max(6, Math.min(22, editZona?.w ?? 12)),
-    };
-    let displayUrl = artUrl;
-    if (editLogo) {
-      const artRes = await fetch(artUrl, { signal: AbortSignal.timeout(20_000) }).catch(() => null);
-      const composed = artRes?.ok
-        ? await compositeLogoOnArt(Buffer.from(await artRes.arrayBuffer()), editLogo.url, zona)
-        : null;
-      if (composed) {
-        const p = `social/${ws.user_id}/gen/${renderRef}ed-logo.png`;
-        const { error: upErr } = await admin.storage.from(BUCKET).upload(p, composed, { contentType: "image/png", upsert: true });
-        if (!upErr) displayUrl = admin.storage.from(BUCKET).getPublicUrl(p).data.publicUrl;
-      }
-    }
-    const editLayers: ArtLayer[] = [{ id: "art0", type: "image", src: artUrl, x: 0, y: 0, w: 100, h: 100, fit: "cover", locked: true, name: "Arte gerada" }];
-    if (editLogo) editLayers.push({ id: "logo0", type: "image", src: editLogo.url, fit: "contain", x: zona.x, y: zona.y, w: zona.w, name: "Logotipo" });
-    const coresRef = (kit?.cores ?? {}) as Record<string, unknown>;
-    const spec: ArtSpec = {
-      v: 1, slides: [{ layers: editLayers }],
-      palette: {
-        bg: s(coresRef.fundo_escuro) || "#171226",
-        fg: s(coresRef.texto) || "#f6f1ff",
-        accent: s(coresRef.destaque ?? coresRef.primaria) || "#ffc36b",
-      },
-    };
-    const genMeta = {
-      engine: "gen" as const, modelo: [...new Set(modelos)].join(","),
-      custo_usd: custoUsd.length ? +custoUsd.reduce((a, b) => a + b, 0).toFixed(4) : null,
-      avaliacao: quality || null, modo: modoRef, editado_de: isVariation ? src.id : undefined,
-    };
-    await report(admin, jobId, 90, "Salvando a arte");
-    if (isVariation) {
-      const { data: post, error } = await admin.from("social_posts").insert({
-        workspace_id: ws.id, user_id: ws.user_id,
-        formato, tipo: s(src.tipo, 60) || "avulsa",
-        objetivo: s(src.objetivo, 300) || null,
-        conceito: s(src.conceito, 600) || null,
-        spec, images: [displayUrl],
-        caption: s(src.caption, 4000) || null,
-        hashtags: s(src.hashtags, 1000) || null,
-        roteiro: s(src.roteiro, 3000) || null,
-        direcao: s(src.direcao, 2000) || null,
-        qualidade: quality ? Math.min(10, Math.max(0, +quality.toFixed(2))) : null,
-        status: "gerado",
-        meta: { variacao_de: src.id, ...genMeta, ...(refEntries.length ? { refs } : {}) },
-      }).select("id").single();
-      if (error || !post) throw new Error("Falha ao salvar a variação.");
-      await jobDone(admin, jobId, { postIds: [post.id] }, modeloTrail.join(", "));
-    } else {
-      await admin.from("social_posts").update({
-        spec, images: [displayUrl], status: "revisao",
-        meta: { ...srcMeta, ...genMeta, ...(refEntries.length ? { refs } : {}) },
-      }).eq("id", src.id);
-      await jobDone(admin, jobId, { postIds: [src.id] }, modeloTrail.join(", "));
-    }
-    return;
-  }
 
   // Mesma copy — reconstruída das camadas de texto do spec atual.
   const slidesCopy = oldSpec.slides.map((sl) => {

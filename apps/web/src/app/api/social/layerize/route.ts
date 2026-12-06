@@ -45,7 +45,7 @@ export async function POST(request: NextRequest) {
       error: "Esta arte contém imagens protegidas — a extração poderia alterá-las. Edite as camadas diretamente.",
     }, { status: 409 });
   }
-  if (engine !== "gen") {
+  if (!["gen", "ucf", "intent"].includes(engine)) {
     return NextResponse.json({ post }, { headers: { "Cache-Control": "no-store" } }); // já é editável
   }
   const artUrl = Array.isArray(post.images) ? post.images[0] : null;

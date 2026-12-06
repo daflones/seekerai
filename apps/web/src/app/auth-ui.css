@@ -2375,14 +2375,22 @@ button.so-mini:disabled { opacity: .45; cursor: default; }
   flex: 1; min-height: 34px; padding: 6px 12px; font-size: 12px; font-family: inherit;
   border: 1px solid #b387d133; background: var(--ink); color: var(--white); border-radius: 9px;
 }
+.so-ed-modes { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
+.so-ed-modes .so-chip-btn.on {
+  background: #9667ff33; color: var(--white); border-color: var(--violet);
+}
 .so-ed-sugg { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
 .so-ed-sugg em { font-style: normal; font-size: 10.5px; color: var(--fg2, #a08dbd); }
-.so-ed-varrow { display: flex; gap: 8px; }
+.so-ed-varrow { display: flex; gap: 8px; flex-wrap: wrap; }
 .so-ed-varrow img {
   width: 84px; height: 84px; object-fit: cover; border-radius: 10px;
   border: 1px solid var(--border); cursor: pointer; transition: border-color .15s;
 }
 .so-ed-varrow img:hover { border-color: var(--violet); }
+.so-ed-vers { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.so-ed-vers img { cursor: default; }
+.so-ed-vers span { font-size: 10px; color: var(--fg2, #a08dbd); }
+.so-ed-vers .so-chip-btn { font-size: 10px; padding: 2px 8px; }
 
 /* planejamento */
 .so-plangrid { display: grid; grid-template-columns: 1fr 265px; gap: 14px; align-items: start; }

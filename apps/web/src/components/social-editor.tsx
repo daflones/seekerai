@@ -30,19 +30,24 @@ interface Props {
   images?: string[];
   t: T;
   aiBusy?: boolean;
-  onRefine?(text: string): void;
+  onRefine?(text: string, modo: "pontual" | "refino"): void;
   refSlot?: ReactNode;
   variations?: { id: string; img: string | null }[];
   onPickVariation?(id: string): void;
+  versoes?: { img: string; origem: string }[];
+  versaoAtual?: number;
+  onRestoreVersao?(idx: number): void;
+  onZoomVersao?(img: string): void;
   onChange(next: ArtSpec): void;
 }
 
-export function SocialEditor({ spec, formato, images = [], t, aiBusy = false, onRefine, refSlot, variations = [], onPickVariation, onChange }: Props) {
+export function SocialEditor({ spec, formato, images = [], t, aiBusy = false, onRefine, refSlot, variations = [], onPickVariation, versoes = [], versaoAtual = -1, onRestoreVersao, onZoomVersao, onChange }: Props) {
   const [slideIdx, setSlideIdx] = useState(0);
   const [sel, setSel] = useState<string | null>(null);
   const [tab, setTab] = useState<InspTab>("conteudo");
   const [zoom, setZoom] = useState(100);
   const [aiText, setAiText] = useState("");
+  const [aiMode, setAiMode] = useState<"pontual" | "refino">("pontual");
   const aiRef = useRef<HTMLInputElement>(null);
   const past = useRef<ArtSpec[]>([]);
   const future = useRef<ArtSpec[]>([]);
@@ -109,8 +114,15 @@ export function SocialEditor({ spec, formato, images = [], t, aiBusy = false, on
   const sendAi = (text: string) => {
     const v = text.trim();
     if (!v || aiBusy || !onRefine) return;
-    onRefine(v);
+    onRefine(v, aiMode);
     setAiText("");
+  };
+
+  // Sugestões rápidas só preenchem o campo — nunca disparam chamada
+  // paga sozinhas (§12). O usuário confirma no botão/Enter.
+  const fillSugg = (text: string) => {
+    setAiText(text);
+    aiRef.current?.focus();
   };
 
   const TABS: { id: InspTab; label: string }[] = [
@@ -409,6 +421,16 @@ export function SocialEditor({ spec, formato, images = [], t, aiBusy = false, on
           <div className="so-ed-ai">
             <h4><Sparkles size={13} /> {t.askEdit}</h4>
             <p>{t.askEditSub}</p>
+            {/* Modalidades de edição com IA (§3): pontual = só o pedido;
+                refino = polimento sem mudar conteúdo. */}
+            <div className="so-ed-modes">
+              <button type="button" className={`so-chip-btn${aiMode === "pontual" ? " on" : ""}`}
+                disabled={aiBusy} title={t.edModePHint}
+                onClick={() => setAiMode("pontual")}>{t.edModeP}</button>
+              <button type="button" className={`so-chip-btn${aiMode === "refino" ? " on" : ""}`}
+                disabled={aiBusy} title={t.edModeRHint}
+                onClick={() => setAiMode("refino")}>{t.edModeR}</button>
+            </div>
             {refSlot}
             <div className="so-ed-aiin">
               <input ref={aiRef} value={aiText} placeholder={t.askEditPh} disabled={aiBusy}
@@ -421,11 +443,30 @@ export function SocialEditor({ spec, formato, images = [], t, aiBusy = false, on
             </div>
             <div className="so-ed-sugg">
               <em>{t.suggLbl}</em>
-              {[t.sugg1, t.sugg2, t.sugg3, t.sugg4].map((sug) => (
-                <button key={sug} className="so-chip-btn" disabled={aiBusy} onClick={() => sendAi(sug)}>{sug}</button>
+              {[t.sugg1, t.sugg2, t.sugg3, t.sugg4, t.sugg5, t.sugg6].map((sug) => (
+                <button key={sug} className="so-chip-btn" disabled={aiBusy} onClick={() => fillSugg(sug)}>{sug}</button>
               ))}
             </div>
           </div>
+          {versoes.length > 1 && (
+            <div className="so-ed-vars">
+              <h4>{t.versLbl} ({versoes.length})</h4>
+              <div className="so-ed-varrow">
+                {versoes.map((v, i) => (
+                  <div key={`${v.img}-${i}`} className="so-ed-vers">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={v.img} alt="" loading="lazy" style={{ cursor: "pointer" }}
+                      onClick={() => onZoomVersao?.(v.img)} />
+                    <span>v{i + 1}{i === versaoAtual ? ` · ${t.versNow}` : ""}</span>
+                    {i !== versaoAtual && onRestoreVersao && (
+                      <button className="so-chip-btn" disabled={aiBusy}
+                        onClick={() => onRestoreVersao(i)}>{t.versRestore}</button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
           {variations.length > 0 && (
             <div className="so-ed-vars">
               <h4>{t.varGen} ({variations.length})

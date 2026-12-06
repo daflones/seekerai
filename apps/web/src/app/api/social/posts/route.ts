@@ -33,6 +33,9 @@ const postSchema = z.object({
   planItemId: z.string().uuid().optional(),
   refinePostId: z.string().uuid().optional(),
   variacaoDe: z.string().uuid().optional(),
+  // Modalidade da edição com IA (§3): pontual (cirúrgica) | refino
+  // (polimento). Variação usa variacaoDe. Default: pontual.
+  edicao_tipo: z.enum(["pontual", "refino"]).optional(),
   // Referências visuais por geração — até 10 (o pipeline limita ao
   // máximo do modelo via SOCIAL_MAX_REFS).
   refs: z.array(z.object({
@@ -61,6 +64,8 @@ const patchSchema = z.object({
   // Comentário livre do cliente ("Não gostei — o que melhorar?") —
   // alimenta a memória criativa junto com os motivos selecionados.
   avaliacao_comentario: z.string().max(400).optional(),
+  // Restaurar versão do histórico (§11): índice em meta.versoes.
+  versao_idx: z.number().int().min(0).optional(),
 });
 
 export async function GET(request: NextRequest) {
@@ -141,6 +146,7 @@ export async function POST(request: NextRequest) {
       humanizacao: parsed.data.humanizacao,
       planItemId: parsed.data.planItemId,
       refinePostId: parsed.data.refinePostId, variacaoDe: parsed.data.variacaoDe,
+      edicao_tipo: parsed.data.edicao_tipo,
       refs: parsed.data.refs,
       refCount: count,
     },
@@ -168,7 +174,7 @@ export async function PUT(request: NextRequest) {
     return NextResponse.json({ error: "Layout inválido." }, { status: 400 });
   }
   const admin = createSupabaseAdminClient();
-  const { data: post } = await admin.from("social_posts").select("id,formato,images,meta")
+  const { data: post } = await admin.from("social_posts").select("id,formato,images,spec,meta")
     .eq("id", parsed.data.id).eq("user_id", session.user.id).maybeSingle();
   if (!post) return NextResponse.json({ error: "Post não encontrado." }, { status: 404 });
   const { w: W, h: H } = canvasSize(String(post.formato));
@@ -198,6 +204,19 @@ export async function PUT(request: NextRequest) {
   if (!meta.original_images && Array.isArray(post.images) && post.images.length) {
     meta.original_images = post.images;
   }
+  // Histórico de versões (§11) — edição manual também empilha versão;
+  // v0 = a arte original na primeira edição registrada.
+  const versoesPrev = Array.isArray(meta.versoes) ? meta.versoes as Record<string, unknown>[] : [];
+  const v0 = { imagens: post.images, spec: post.spec ?? null, origem: "original", criado_em: null };
+  const versoes = [...(versoesPrev.length ? versoesPrev : [v0]), {
+    imagens: images, spec, origem: "manual",
+    criado_em: new Date().toISOString(),
+  }].slice(-10);
+  meta.versoes = versoes;
+  meta.versao_atual = versoes.length - 1;
+  // O spec salvo É a versão editável vigente — senão o editor reabriria
+  // o layerize antigo.
+  meta.spec_editavel = spec;
   await admin.from("social_posts").update({ spec, images, status: "revisao", meta }).eq("id", post.id);
   return NextResponse.json({ images }, { headers: { "Cache-Control": "no-store" } });
 }
@@ -231,6 +250,33 @@ export async function PATCH(request: NextRequest) {
   const parsed = patchSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Dados inválidos." }, { status: 400 });
   const admin = createSupabaseAdminClient();
+  // Restaurar versão do histórico — volta imagens+spec da versão escolhida
+  // sem apagar o histórico (§11). Sempre disponível, mesmo sem avaliação.
+  if (parsed.data.versao_idx !== undefined) {
+    const { data: cur } = await admin.from("social_posts").select("meta,images,spec")
+      .eq("id", parsed.data.id).eq("user_id", session.user.id).maybeSingle();
+    const meta = (cur?.meta && typeof cur.meta === "object" ? cur.meta : {}) as Record<string, unknown>;
+    const versoes = Array.isArray(meta.versoes) ? meta.versoes as Record<string, unknown>[] : [];
+    const v = versoes[parsed.data.versao_idx];
+    if (!v || !Array.isArray(v.imagens) || !v.imagens.length) {
+      return NextResponse.json({ error: "Versão não encontrada." }, { status: 404 });
+    }
+    const upd: Record<string, unknown> = {
+      images: v.imagens,
+      meta: { ...meta, versao_atual: parsed.data.versao_idx },
+      status: "revisao",
+    };
+    if (v.spec && typeof v.spec === "object") {
+      upd.spec = v.spec;
+      (upd.meta as Record<string, unknown>).spec_editavel = v.spec;
+    } else {
+      delete (upd.meta as Record<string, unknown>).spec_editavel;
+    }
+    const { error } = await admin.from("social_posts").update(upd)
+      .eq("id", parsed.data.id).eq("user_id", session.user.id);
+    if (error) return NextResponse.json({ error: "Post não encontrado." }, { status: 404 });
+    return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
+  }
   let metaPatch: Record<string, unknown> | null = null;
   if (parsed.data.avaliacao) {
     const { data: cur } = await admin.from("social_posts").select("meta")

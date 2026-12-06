@@ -48,7 +48,7 @@ const OR_HEADERS = (key: string) => ({
  * `aspect_ratio`, `quality` (openai/gpt-image) e `output_format`. */
 async function orImagesCall(
   model: string, prompt: string, images: string[],
-  opts: { aspect?: string; quality?: "low" | "medium" | "high"; background?: "transparent" } = {},
+  opts: { aspect?: string; quality?: "low" | "medium" | "high"; background?: "transparent"; markup?: string } = {},
   timeoutMs = 150_000,
   diag?: (msg: string) => void,
 ): Promise<GenImage | null> {
@@ -63,6 +63,10 @@ async function orImagesCall(
   if (images.length) {
     body.input_references = images.slice(0, 16)
       .map((u) => ({ type: "image_url", image_url: { url: u } }));
+  }
+  // Overlay de anotação (edição localizada) — só gpt-image-2.6 honra.
+  if (opts.markup && /^openai\/gpt-image-2\.6/.test(model)) {
+    body.markup = { type: "image_url", image_url: { url: opts.markup } };
   }
   const data = await postJson(OR_IMAGES_URL, {
     method: "POST", headers: OR_HEADERS(key), body: JSON.stringify(body),
@@ -174,7 +178,7 @@ async function ideogramCall(
  * Image API unificada do OR com fallback pro chat multimodal. */
 async function orImageCall(
   model: string, prompt: string, images: string[],
-  opts: { aspect?: string; quality?: "low" | "medium" | "high"; background?: "transparent" } = {},
+  opts: { aspect?: string; quality?: "low" | "medium" | "high"; background?: "transparent"; markup?: string } = {},
   diag?: (msg: string) => void,
 ): Promise<GenImage | null> {
   if (model.startsWith("ideogram/")) {
@@ -190,7 +194,7 @@ async function orImageCall(
  * motivo da falha de cada modelo para surfacing no erro do job. */
 export async function genArtImage(
   prompt: string, refImages: string[], tier: ArtMode,
-  opts: { aspect?: string; quality?: "low" | "medium" | "high"; candidates?: string[]; background?: "transparent" } = {},
+  opts: { aspect?: string; quality?: "low" | "medium" | "high"; candidates?: string[]; background?: "transparent"; markup?: string } = {},
   diag?: string[],
 ): Promise<GenImage | null> {
   const models = opts.candidates?.length ? opts.candidates
@@ -203,18 +207,102 @@ export async function genArtImage(
   return null;
 }
 
+// ── Frames de edição — prompts dedicados por modalidade ─────
+// A arte atual é SEMPRE a primeira referência enviada ao modelo; os
+// frames definem o contrato de preservação de cada modalidade.
+
+const EDIT_FRAME_PONTUAL = [
+  "Act as a senior graphic designer, professional art director and precision",
+  "image editing specialist.",
+  "Edit the supplied existing social media artwork according to the user's",
+  "specific modification request.",
+  "The existing artwork is the primary visual source and must remain the",
+  "foundation of the result.",
+  "This is an image editing task, not a request to create an entirely new design.",
+  "Apply only the modifications explicitly requested by the user.",
+  "Preserve all unrelated visual elements as faithfully as possible, including:",
+  "overall composition, visual identity, typography, existing texts, layout,",
+  "colors, graphic elements, photography, products, people, facial features,",
+  "background, lighting, shadows, textures, perspective, proportions,",
+  "aspect ratio and visual hierarchy.",
+  "Do not unnecessarily redesign the artwork.",
+  "Do not introduce additional text, symbols, logos, decorative elements or",
+  "visual effects unless requested.",
+  "When changing text, preserve its existing typographic style, placement,",
+  "alignment, hierarchy and visual integration unless the user requests",
+  "otherwise.",
+  "When replacing a product or object using a reference image, faithfully",
+  "preserve the characteristics of the supplied reference and integrate it",
+  "naturally into the existing artwork.",
+  "Respect all restrictions related to protected reference images and official",
+  "brand assets. Do not modify official logos or protected brand elements",
+  "unless explicitly authorized.",
+  "Maintain a professional agency-level finish.",
+  "The result must look like a precise revision of the existing artwork,",
+  "rather than a newly generated and unrelated publication.",
+  "",
+  "USER EDIT REQUEST:",
+].join("\n");
+
+const EDIT_FRAME_REFINO = [
+  "Act as a senior art director doing a polish pass on an existing social",
+  "media advertisement.",
+  "The supplied artwork is final content — your task is to make it BETTER,",
+  "not different.",
+  "Improve: typographic refinement, layout integration, contrast,",
+  "photographic finish, graphic polish and overall craft.",
+  "Preserve exactly: all texts and copy, products, commercial information,",
+  "brand elements, the official logo, people, the subject and the core",
+  "composition.",
+  "Do not change wording, do not add or remove offers, prices or claims,",
+  "do not replace the product or the scene, do not redesign the piece.",
+  "The result must be recognizably the same advertisement — a refined",
+  "revision, not a new design.",
+  "",
+  "USER REFINEMENT NOTE (optional direction):",
+].join("\n");
+
+const EDIT_FRAME_VARIACAO = [
+  "Act as a senior art director creating a NEW visual interpretation of an",
+  "existing social media advertisement.",
+  "The supplied artwork defines the content: keep the same copy, commercial",
+  "information, brand identity, verified elements and publication goal.",
+  "You have creative freedom over: composition, framing, hierarchy, layout,",
+  "art direction and graphic elements — explore a distinctly different",
+  "arrangement.",
+  "Preserve: official logo fidelity, product truthfulness and the exact",
+  "wording of texts unless the user asks otherwise.",
+  "The result must be a fresh execution of the SAME publication — never",
+  "different facts, offers or brand.",
+  "",
+  "USER VARIATION NOTE (optional direction):",
+].join("\n");
+
+export type EditFrame = "pontual" | "refino" | "variacao";
+
+export function editFramePrompt(frame: EditFrame, instruction: string): string {
+  const base = frame === "refino" ? EDIT_FRAME_REFINO
+    : frame === "variacao" ? EDIT_FRAME_VARIACAO : EDIT_FRAME_PONTUAL;
+  return `${base}\n${instruction.trim() || "Improve the piece while honoring the rules above."}`;
+}
+
 /** Edição localizada/geral de uma arte já gerada — imagem original + refs
- * permitidas como entradas. */
+ * como entradas. `frame` escolhe o contrato de preservação (pontual =
+ * cirúrgico, refino = polimento, variacao = reinterpretação). `markup`
+ * é o overlay PNG de anotação do /images (edição localizada gpt-image-2.6). */
 export async function editArtImage(
   artUrl: string, instruction: string, refImages: string[], tier: ArtMode,
-  opts: { aspect?: string; quality?: "low" | "medium" | "high"; candidates?: string[] } = {},
+  opts: { aspect?: string; quality?: "low" | "medium" | "high"; candidates?: string[]; frame?: EditFrame; markup?: string } = {},
   diag?: string[],
 ): Promise<GenImage | null> {
+  const prompt = opts.frame
+    ? editFramePrompt(opts.frame, instruction)
+    : `You are editing an existing advertising design. Apply ONLY these corrections, preserving everything else: ${instruction}\nReturn the corrected final artwork.`;
   return genArtImage(
-    `You are editing an existing advertising design. Apply ONLY these corrections, preserving everything else: ${instruction}\nReturn the corrected final artwork.`,
+    prompt,
     [artUrl, ...refImages],
     tier,
-    opts,
+    { aspect: opts.aspect, quality: opts.quality, candidates: opts.candidates, markup: opts.markup },
     diag,
   );
 }

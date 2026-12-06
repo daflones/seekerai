@@ -37,6 +37,22 @@ interface WsRow {
 interface DiagRow { id: string; fontes: string[]; conteudo: Record<string, unknown>; confianca: string; created_at: string }
 interface KitRow { id: string; versao: number; status: string; kit: Record<string, unknown>; created_at: string }
 interface AssetRow { id: string; url: string; tipo: string; origem: string; finalidade: string; permite_ia: boolean; nome: string | null }
+// meta.versoes → linha de versões do editor (thumbs + restaurar).
+function versoesFromMeta(meta: unknown): { list: { img: string; origem: string }[]; atual: number } {
+  const m = (meta && typeof meta === "object" ? meta : {}) as Record<string, unknown>;
+  const arr = Array.isArray(m.versoes) ? m.versoes as Record<string, unknown>[] : [];
+  const list = arr
+    .map((v) => ({
+      img: Array.isArray(v.imagens) ? String(v.imagens[0] ?? "") : "",
+      origem: String(v.origem ?? ""),
+    }))
+    .filter((v) => v.img);
+  const atual = typeof m.versao_atual === "number"
+    ? Math.min(Math.max(0, m.versao_atual), Math.max(0, list.length - 1))
+    : list.length - 1;
+  return { list, atual };
+}
+
 interface PostRow {
   id: string; formato: string; tipo: string | null; objetivo: string | null;
   conceito: string | null; caption: string | null; hashtags: string | null;
@@ -168,7 +184,7 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
     ({ textos: true, logo: "kit", igrefs: true, human: "auto" });
 
   // edição
-  const [editPost, setEditPost] = useState<{ id: string; spec: ArtSpec; formato: string; images: string[]; refs: PostRef[] } | null>(null);
+  const [editPost, setEditPost] = useState<{ id: string; spec: ArtSpec; formato: string; images: string[]; refs: PostRef[]; versoes: { img: string; origem: string }[]; versaoAtual: number } | null>(null);
   const [saving, setSaving] = useState(false);
   const [savedAt, setSavedAt] = useState<number | null>(null);
   const [viewPost, setViewPost] = useState<PostRow | null>(null);
@@ -261,8 +277,10 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
       const r = await fetch(`/api/social/posts?id=${postId}`);
       const j = await r.json();
       if (r.ok && j.post?.spec) {
+        const vers = versoesFromMeta(j.post.meta);
         setEditPost((p) => p && p.id === postId
-          ? { ...p, spec: j.post.spec as ArtSpec, images: j.post.images ?? p.images }
+          ? { ...p, spec: j.post.spec as ArtSpec, images: j.post.images ?? p.images,
+              versoes: vers.list, versaoAtual: vers.atual }
           : p);
       }
     } catch { /* mantém */ }
@@ -447,10 +465,12 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
       const specEdit = j.post?.meta?.spec_editavel;
       const spec = specEdit ?? j.post?.spec;
       if (r.ok && spec) {
+        const vers = versoesFromMeta(j.post.meta);
         setEditPost({
           id: post.id, spec: spec as ArtSpec, formato: post.formato,
-          images: post.images,
+          images: j.post.images ?? post.images,
           refs: (Array.isArray(j.post.meta?.refs) ? j.post.meta.refs : []) as PostRef[],
+          versoes: vers.list, versaoAtual: vers.atual,
         });
         setSavedAt(null);
         setSection("criar");
@@ -1849,8 +1869,14 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
                       const p = d?.posts.find((x) => x.id === id);
                       if (p) void openEditor(p);
                     }}
-                    onRefine={(text) => void startJob("/api/social/posts", {
-                      workspaceId: ws.id, refinePostId: editPost.id, formato: editPost.formato, prompt: text,
+                    versoes={editPost.versoes}
+                    versaoAtual={editPost.versaoAtual}
+                    onRestoreVersao={(idx) => void patchPost(editPost.id, { versao_idx: idx })
+                      .then(() => refreshEditPost(editPost.id))}
+                    onZoomVersao={(img) => setZoomUrl(img)}
+                    onRefine={(text, modo) => void startJob("/api/social/posts", {
+                      workspaceId: ws.id, refinePostId: editPost.id, formato: editPost.formato,
+                      prompt: text, edicao_tipo: modo,
                       ...(editPost.refs.length ? { refs: editPost.refs } : {}),
                     })}
                     onChange={(next) => setEditPost((p) => (p ? { ...p, spec: next } : p))} />
