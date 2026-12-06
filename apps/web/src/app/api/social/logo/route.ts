@@ -19,13 +19,87 @@ const postSchema = z.object({
 
 const getRec = (v: unknown): v is Record<string, unknown> => Boolean(v) && typeof v === "object";
 
+// ── ZIP store-only (sem dependência) — baixa o conjunto de versões ────
+
+const CRC_TABLE = (() => {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    t[n] = c >>> 0;
+  }
+  return t;
+})();
+function crc32(b: Buffer) {
+  let c = 0xffffffff;
+  for (const byte of b) c = CRC_TABLE[(c ^ byte) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+function zipStore(files: { name: string; data: Buffer }[]): Buffer {
+  const parts: Buffer[] = [], central: Buffer[] = [];
+  let off = 0;
+  for (const f of files) {
+    const name = Buffer.from(f.name, "utf8");
+    const crc = crc32(f.data);
+    const lh = Buffer.alloc(30);
+    lh.writeUInt32LE(0x04034b50, 0); lh.writeUInt16LE(20, 4);
+    lh.writeUInt16LE(0x0800, 6); // UTF-8 flag
+    lh.writeUInt16LE(0, 8); lh.writeUInt16LE(0, 10); lh.writeUInt16LE(0, 12);
+    lh.writeUInt32LE(crc, 14); lh.writeUInt32LE(f.data.length, 18);
+    lh.writeUInt32LE(f.data.length, 22); lh.writeUInt16LE(name.length, 26);
+    parts.push(lh, name, f.data);
+    const ch = Buffer.alloc(46);
+    ch.writeUInt32LE(0x02014b50, 0); ch.writeUInt16LE(20, 4); ch.writeUInt16LE(20, 6);
+    ch.writeUInt16LE(0x0800, 8); ch.writeUInt16LE(0, 10); ch.writeUInt16LE(0, 12);
+    ch.writeUInt16LE(0, 14); ch.writeUInt32LE(crc, 16);
+    ch.writeUInt32LE(f.data.length, 20); ch.writeUInt32LE(f.data.length, 24);
+    ch.writeUInt16LE(name.length, 28); ch.writeUInt32LE(off, 42);
+    central.push(Buffer.concat([ch, name]));
+    off += 30 + name.length + f.data.length;
+  }
+  const cd = Buffer.concat(central);
+  const eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(0x06054b50, 0);
+  eocd.writeUInt16LE(files.length, 8); eocd.writeUInt16LE(files.length, 10);
+  eocd.writeUInt32LE(cd.length, 12); eocd.writeUInt32LE(off, 16);
+  return Buffer.concat([...parts, cd, eocd]);
+}
+
 export async function GET(request: NextRequest) {
   const session = await verifiedSession();
   if (!session) return NextResponse.json({ error: "Entre novamente." }, { status: 401 });
   const ws = request.nextUrl.searchParams.get("workspaceId");
   if (!ws) return NextResponse.json({ error: "workspaceId ausente." }, { status: 400 });
   const logo = await getWorkspaceLogo(createSupabaseAdminClient(), ws);
-  return NextResponse.json({ logo }, { headers: { "Cache-Control": "no-store" } });
+  if (!request.nextUrl.searchParams.get("zip")) {
+    return NextResponse.json({ logo }, { headers: { "Cache-Control": "no-store" } });
+  }
+  // Baixa o conjunto: original + transparente + variantes existentes.
+  if (!logo) return NextResponse.json({ error: "Sem logotipo." }, { status: 404 });
+  const meta = getRec(logo.meta) ? logo.meta : {};
+  const v2 = getRec(meta.logo_v2) ? meta.logo_v2 : {};
+  const vars = getRec(v2.variantes) ? v2.variantes : {};
+  const vurl = (v: unknown) => getRec(v) ? (typeof v.url === "string" ? v.url : null) : (typeof v === "string" ? v : null);
+  const files: { name: string; url: string }[] = [
+    { name: "logo-original.png", url: (meta.url_original as string) ?? logo.url },
+    { name: "logo-transparente.png", url: vurl(vars.transparente) ?? logo.url },
+    { name: "logo-branca.png", url: vurl(vars.branca) },
+    { name: "logo-preta.png", url: vurl(vars.preta) },
+  ].filter((f): f is { name: string; url: string } => Boolean(f.url));
+  const out: { name: string; data: Buffer }[] = [];
+  for (const f of files) {
+    const res = await fetch(f.url, { signal: AbortSignal.timeout(15_000) }).catch(() => null);
+    if (res?.ok) out.push({ name: f.name, data: Buffer.from(await res.arrayBuffer()) });
+  }
+  if (!out.length) return NextResponse.json({ error: "Falha ao montar o pacote." }, { status: 500 });
+  const zip = zipStore(out);
+  return new NextResponse(new Uint8Array(zip), {
+    headers: {
+      "Content-Type": "application/zip",
+      "Content-Disposition": `attachment; filename="logotipo-${ws.slice(0, 8)}.zip"`,
+      "Cache-Control": "no-store",
+    },
+  });
 }
 
 export async function POST(request: NextRequest) {

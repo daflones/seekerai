@@ -1405,6 +1405,47 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
                               <em>{logoInfo.meta.tem_alpha === true ? "α" : "sem-α"}</em>
                             </div>
                           </div>
+                          {/* Versões reais da marca — original + variantes
+                              derivadas com status individual (V2 manifesto). */}
+                          {(() => {
+                            const v2 = (logoInfo.meta.logo_v2 ?? {}) as Record<string, unknown>;
+                            const vars = (v2.variantes ?? {}) as Record<string, unknown>;
+                            const vOf = (k: string) => {
+                              const v = vars[k];
+                              if (typeof v === "string") return { url: v, status: "aprovada", motivo: "" };
+                              const o = (v ?? {}) as { url?: string; status?: string; motivo?: string };
+                              return { url: o.url ?? null, status: o.status ?? "indisponivel", motivo: o.motivo ?? "" };
+                            };
+                            const tiles = [
+                              { k: "original", label: t.logoOriginal, url: logoInfo.url_original ?? logoInfo.url, status: "aprovada", motivo: "" },
+                              { k: "transparente", label: t.logoTransparent, ...vOf("transparente") },
+                              { k: "branca", label: t.logoWhite, ...vOf("branca") },
+                              { k: "preta", label: t.logoBlack, ...vOf("preta") },
+                            ];
+                            return (
+                              <div className="so-logovars">
+                                <em>{t.logoVariants}</em>
+                                <div>
+                                  {tiles.map((tile) => (
+                                    <figure key={tile.k}
+                                      className={`so-logovar${tile.status === "indisponivel" || !tile.url ? " is-off" : ""}`}
+                                      title={tile.motivo || tile.label}>
+                                      {tile.url
+                                        ? <a href={tile.url} target="_blank" rel="noreferrer">
+                                            <img src={tile.url} alt={tile.label} />
+                                          </a>
+                                        : <span className="so-logovar-off">{t.logoStatusUnavailable}</span>}
+                                      <figcaption>
+                                        {tile.label}
+                                        {tile.status === "revisao" && <i>{t.logoStatusReview}</i>}
+                                        {(tile.status === "indisponivel" || !tile.url) && <i>{t.logoStatusUnavailable}</i>}
+                                      </figcaption>
+                                    </figure>
+                                  ))}
+                                </div>
+                              </div>
+                            );
+                          })()}
                           <p className="so-muted">
                             {t.logoOrigin}: {String(logoInfo.meta.origem ?? "—")}
                             {logoInfo.meta.resolucao && typeof logoInfo.meta.resolucao === "object"
@@ -1425,6 +1466,7 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
                               <button className="so-mini" disabled={busy} onClick={() => void logoAction("restore")}>{t.logoRestore}</button>
                             )}
                             <a className="so-mini" href={logoInfo.url_original ?? logoInfo.url} target="_blank" rel="noreferrer">↓</a>
+                            <a className="so-mini" href={`/api/social/logo?workspaceId=${ws.id}&zip=1`}>{t.logoDownloadAll}</a>
                           </div>
                           <label className="so-check">
                             <input type="checkbox" checked={logoInfo.protegida}

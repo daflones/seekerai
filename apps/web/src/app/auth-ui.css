@@ -2234,6 +2234,28 @@ button.so-mini:disabled { opacity: .45; cursor: default; }
 }
 .so-logocand img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .so-logocand:hover { border-color: var(--violet); }
+.so-logovars { margin-top: 12px; }
+.so-logovars > em { display: block; font-style: normal; font-size: 10.5px; color: #8f83a3; margin-bottom: 6px; }
+.so-logovars > div { display: flex; gap: 8px; flex-wrap: wrap; }
+.so-logovar {
+  margin: 0; width: 88px; border-radius: 10px; overflow: hidden;
+  border: 1px solid var(--border); background: #fff;
+  display: flex; flex-direction: column;
+}
+.so-logovar a, .so-logovar > span.so-logovar-off {
+  display: grid; place-items: center; height: 64px;
+  background: repeating-conic-gradient(#cfc8dd 0% 25%, #f5f2fa 0% 50%) 0 0 / 14px 14px;
+}
+.so-logovar img { max-width: 82%; max-height: 52px; object-fit: contain; display: block; }
+.so-logovar-off { font-style: normal; font-size: 9px; color: #a89bbf; padding: 4px; text-align: center; }
+.so-logovar figcaption {
+  font-size: 9.5px; color: #6f6480; padding: 4px 6px; display: flex;
+  flex-direction: column; gap: 1px; border-top: 1px solid var(--border);
+}
+.so-logovar figcaption i {
+  font-style: normal; font-size: 8.5px; color: #b06a00;
+}
+.so-logovar.is-off { opacity: .65; border-style: dashed; }
 .so-moodgrid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
 .so-moodgrid img {
   width: 100%; aspect-ratio: 1; object-fit: cover;
