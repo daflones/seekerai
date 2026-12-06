@@ -571,12 +571,6 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
         const res = applyCommands(editPost.spec, j.comandos);
         setEditPost((p) => (p ? { ...p, spec: res.spec } : p));
       }
-      // Extração proposta (elemento ainda rasterizado) → botão.
-      if (j.extracao?.elementoId) {
-        pushCopilot("a", t.coPropExtract, {
-          kind: "extract", ids: [j.extracao.elementoId], label: t.coActExtract,
-        });
-      }
       // Generativo: preenche a barra "Peça uma edição" — o usuário
       // revisa e confirma (é aí que ocorre a cobrança).
       if (j.generativo?.instrucao) {

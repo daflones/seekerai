@@ -182,11 +182,6 @@ export type CopilotCommand = z.infer<typeof copilotCommandSchema>;
 export const copilotReplySchema = z.object({
   mensagem: z.string().max(1200),
   comandos: z.array(copilotCommandSchema).max(24).default([]),
-  /** Proposta de extrair um elemento detectado para camada editável. */
-  extracao: z.object({
-    elementoId: z.string().min(1).max(60),
-    motivo: z.string().max(300).default(""),
-  }).optional(),
   generativo: z.object({
     instrucao: z.string().max(800),
     modo: z.enum(["pontual", "refino"]).default("pontual"),

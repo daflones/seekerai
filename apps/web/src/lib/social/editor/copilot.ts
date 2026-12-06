@@ -16,7 +16,6 @@ export interface CopilotResult {
   mensagem: string;
   comandos: CopilotCommand[];
   generativo?: CopilotReply["generativo"];
-  extracao?: CopilotReply["extracao"];
   modelo: string;
   aplicados: string[];
   ignorados: string[];
@@ -58,16 +57,14 @@ export async function runCopilot(input: {
   // modelo por uma honesta e roteia o caminho certo — se o alvo é um
   // elemento rasterizado conhecido, propõe extração; senão, generativo.
   let mensagem = reply.mensagem;
-  let extracao = reply.extracao;
   let generativo = reply.generativo;
   if (hadCmds && applied.length === 0) {
     const selEl = input.elementos?.find((e) => e.id === input.selecao?.elementId);
     mensagem = selEl
-      ? `Esse elemento ainda faz parte da imagem — não é uma camada editável. Posso transformá-lo em camada (extrair) ou alterá-lo direto com IA.`
+      ? "Esse elemento ainda faz parte da imagem — não é uma camada editável. Posso alterá-lo direto com IA (ou converta textos em camadas pelo botão acima do canvas)."
       : "Não consegui localizar a camada dessa alteração — nada foi modificado. Tente selecionar o elemento ou descrever qual camada quer mudar.";
-    if (selEl && !extracao && !generativo) {
-      extracao = { elementoId: selEl.id, motivo: "elemento rasterizado" };
-      generativo = { instrucao: input.mensagem.slice(0, 400), modo: "pontual", motivo: "edição direta sem extrair" };
+    if (!generativo) {
+      generativo = { instrucao: input.mensagem.slice(0, 400), modo: "pontual", motivo: "edição direta com IA" };
     }
   } else if (hadCmds && skipped.length) {
     mensagem += ` (${skipped.length} comando${skipped.length > 1 ? "s" : ""} ignorado${skipped.length > 1 ? "s" : ""}.)`;
@@ -77,7 +74,6 @@ export async function runCopilot(input: {
     mensagem,
     comandos: applied.length ? reply.comandos : [],
     generativo,
-    extracao,
     modelo: r.modelo,
     aplicados: applied,
     ignorados: skipped,
