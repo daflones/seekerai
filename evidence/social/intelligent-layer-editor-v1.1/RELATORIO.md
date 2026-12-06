@@ -72,5 +72,26 @@ Texto sem tipografia sobrevive; fonte desconhecida + peso "999" → clamp (não 
 - Finish reason/tokens: sem exposição no provider atual.
 - Contorno tipográfico detectado permanece não-renderizável (aviso).
 
+## V1.2 — Simplificação da decomposição e prioridade tipográfica
+
+### Causa do bug "texto extraído como imagem"
+`"Agora a brasa também é nossa"` virou camada imagem porque a rota encaminhava para recorte sharp qualquer elemento com `editabilidade !== "tipado"` ou `texto` ausente — classificação imperfeita do modelo bastava para o texto cair no recorte retangular (com fundo junto).
+
+### Correções
+- **`editor/routing.ts` (novo, puro/testável)** — `extractionRoute(el)` decide pela natureza, não pela editabilidade: texto → `text` (conteúdo ausente → `generative`, nunca recorte); forma → `shape` nativa (line/pill/circle/rect por geometria+papel); logo → asset oficial do workspace; efeito → `refuse` (é propriedade); foto/pessoa/produto/fundo → `generative` (edição com IA existente — sem falsos "recortes").
+- **Rota `extract` reescrita**: sem mais crop sharp para texto; só camadas nativas; `todosTextos` (§8) — "Transformar textos em camadas" converte TODOS os textos numa única chamada generativa (1 crédito); lote `elementoIds` preservado; extrações consecutivas mantidas.
+- **Verificação por região §9** (`regionCheck`): o interior dos bboxes precisa ter mudado (≥4 MAD) e a arte não pode divergir catastroficamente (>45 fora). Falha de recuperação → NADA criado + refund + sugestão de IA (fim da camada sobre texto original).
+- **Prompt especializado** (§5): engine de reconstrução gráfica, não detecção de objetos; fotografia = UM elemento composto para edição generativa; "TEXTO SEMPRE 'tipado'"; regra de ouro preservada; Brand Kit + UCF + catálogo intactos.
+- **Copiloto §11**: Caminho A (camada real → comandos), B (texto rasterizado → extracao OU generativo), C (foto/produto/pessoa/cenário → generativo direto, nunca extracao).
+- **UI §12**: botão "Transformar textos em camadas (N)" na toolbar; overlay só de elementos gráficos (texto/forma/logo/efeito — fotos não poluem o canvas); card por rota — foto/produto só tem "Editar com IA" que semeia a barra de refine; custo "1 crédito" nos hints.
+
+### Testes — 32/32 (mockados)
+Texto raster/tipado → `text`; texto sem conteúdo → `generative` (nunca recorte); foto→`generative`; forma fina→`line`, selo→`pill`; efeito→`refuse`; logo→`logo_asset`; `batchTextIds`; `regionCheck` com PNGs sintéticos (região alterada→removido, idêntica→falha).
+
+### Limitações restantes
+- `catastrophic` (outside MAD >45) é conservador — modelos regeneram pixels fora da região; acima de 25 vira aviso "revise visualmente".
+- Logo depende de `social_assets tipo=logo` existir; sem asset → aviso + IA.
+- Contorno tipográfico segue não-renderizável (aviso).
+
 ## Rollback
 `git checkout 2a338a2` ou tag `snapshot-intelligent-layer-editor` — a branch segue em `feature/intelligent-layer-editor`, sem merge.

@@ -227,3 +227,68 @@ describe("cachedAnalysis — versão do analyzer (§6)", () => {
     expect(cachedAnalysis(v2, "outra")).toBeNull(); // arte diferente
   });
 });
+
+// ── V1.2: roteamento por natureza do elemento (§3, §14) ─────
+import { batchTextIds, extractionRoute } from "./routing";
+import { regionCheck } from "./verification";
+
+describe("extractionRoute — texto NUNCA vira recorte (§2)", () => {
+  const base = { papel: "", bbox: { x: 5, y: 5, w: 90, h: 12 } };
+  it("texto tipado → camada text", () => {
+    expect(extractionRoute({ ...base, tipo: "texto", editabilidade: "tipado", texto: "Olá" }).kind).toBe("text");
+  });
+  it("texto marcado raster pelo modelo → ainda camada text", () => {
+    expect(extractionRoute({ ...base, tipo: "texto", editabilidade: "raster", texto: "Olá" }).kind).toBe("text");
+  });
+  it("texto sem conteúdo → generativo, NUNCA imagem/recorte", () => {
+    const r = extractionRoute({ ...base, tipo: "texto", editabilidade: "tipado", texto: "" });
+    expect(r.kind).toBe("generative");
+  });
+  it("foto/pessoa/produto → generativo (edição com IA)", () => {
+    for (const tipo of ["imagem", "pessoa", "produto"] as const) {
+      expect(extractionRoute({ ...base, tipo, editabilidade: "raster" }).kind).toBe("generative");
+    }
+  });
+  it("forma fina → line; selo → pill; efeito/fundo sem camada", () => {
+    expect(extractionRoute({ papel: "filete", bbox: { x: 0, y: 30, w: 100, h: 1 }, tipo: "forma", editabilidade: "tipado" }))
+      .toEqual({ kind: "shape", shape: "line" });
+    expect(extractionRoute({ papel: "selo", bbox: { x: 70, y: 5, w: 25, h: 10 }, tipo: "forma", editabilidade: "tipado" }))
+      .toEqual({ kind: "shape", shape: "pill" });
+    expect(extractionRoute({ ...base, tipo: "efeito", editabilidade: "raster" }).kind).toBe("refuse");
+    expect(extractionRoute({ ...base, tipo: "fundo", editabilidade: "fundo" }).kind).toBe("generative");
+  });
+  it("logo → asset oficial", () => {
+    expect(extractionRoute({ ...base, tipo: "logo", editabilidade: "raster" }).kind).toBe("logo_asset");
+  });
+});
+
+describe("batchTextIds — 'Transformar textos em camadas' (§8)", () => {
+  it("só textos com conteúdo", () => {
+    const ids = batchTextIds([
+      { id: "t1", tipo: "texto", texto: "A" },
+      { id: "t2", tipo: "texto", texto: "" },
+      { id: "f", tipo: "imagem" },
+      { id: "t3", tipo: "texto", texto: "B" },
+    ]);
+    expect(ids).toEqual(["t1", "t3"]);
+  });
+});
+
+describe("regionCheck — verificação por região (§9)", () => {
+  it("região alterada → removido; idêntica → falha", async () => {
+    const sharp = (await import("sharp")).default;
+    const mk = (withText: boolean) => sharp({
+      create: { width: 64, height: 64, channels: 3,
+        background: withText ? { r: 200, g: 40, b: 40 } : { r: 20, g: 20, b: 20 } },
+    }).composite(withText
+      ? [{ input: { create: { width: 40, height: 16, channels: 3, background: { r: 255, g: 255, b: 255 } } }, top: 24, left: 12 }]
+      : []).png().toBuffer();
+    const [orig, gen] = [await mk(true), await mk(false)];
+    const box = [{ x: 18, y: 37, w: 64, h: 26 }]; // ~ a faixa branca
+    const ok = await regionCheck(orig, gen, box);
+    expect(ok?.removed).toBe(true);
+    expect(ok?.inside_mad).toBeGreaterThan(50);
+    const same = await regionCheck(orig, orig, box);
+    expect(same?.removed).toBe(false);
+  });
+});

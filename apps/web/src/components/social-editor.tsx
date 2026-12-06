@@ -14,6 +14,7 @@ import {
 import type { Messages } from "@/lib/i18n/messages";
 import type { ArtLayer, ArtSpec } from "@/lib/social/layers";
 import { ART_FONTS } from "@/lib/social/fonts-list";
+import { OVERLAY_TYPES, batchTextIds, extractionRoute } from "@/lib/social/editor/routing";
 import { SocialSlideDom } from "./social-slide-dom";
 
 type T = Messages["studio"]["social"];
@@ -77,6 +78,8 @@ interface Props {
   copilotBusy?: boolean;
   onCopilotSend?(msg: string, ctx?: CopilotCtx): void;
   onCopilotAct?(act: CopilotAct): void;
+  /** Elemento fotográfico → edição generativa direta (semeia a barra). */
+  onSeedRefine?(texto: string): void;
   onEditarCamada?(layerId: string, instrucao: string): void;
   editandoCamada?: boolean;
   // Copiloto preenche a barra de edição — confirmação de cobrança do
@@ -85,7 +88,7 @@ interface Props {
   onChange(next: ArtSpec): void;
 }
 
-export function SocialEditor({ spec, formato, images = [], t, aiBusy = false, onRefine, refSlot, variations = [], onPickVariation, versoes = [], versaoAtual = -1, onRestoreVersao, onZoomVersao, elementos = [], elementosBusy = false, onIdentificar, selElemento, onSelectElemento, onExtrairElemento, extraindo = false, copilotMsgs = [], copilotBusy = false, onCopilotSend, onCopilotAct, onEditarCamada, editandoCamada = false, prefillRefine = "", onChange }: Props) {
+export function SocialEditor({ spec, formato, images = [], t, aiBusy = false, onRefine, refSlot, variations = [], onPickVariation, versoes = [], versaoAtual = -1, onRestoreVersao, onZoomVersao, elementos = [], elementosBusy = false, onIdentificar, selElemento, onSelectElemento, onExtrairElemento, extraindo = false, copilotMsgs = [], copilotBusy = false, onCopilotSend, onCopilotAct, onSeedRefine, onEditarCamada, editandoCamada = false, prefillRefine = "", onChange }: Props) {
   const [slideIdx, setSlideIdx] = useState(0);
   const [sel, setSel] = useState<string | null>(null);
   const [tab, setTab] = useState<InspTab>("conteudo");
@@ -269,6 +272,13 @@ export function SocialEditor({ spec, formato, images = [], t, aiBusy = false, on
                 {elementosBusy ? <Loader2 size={12} className="spin" /> : <ScanSearch size={12} />} {t.elIdentify}
               </button>
             )}
+            {elementos.length > 0 && onExtrairElemento && batchTextIds(elementos).length > 0 && (
+              <button className="st-btn st-btn-primary sm" disabled={extraindo || aiBusy}
+                title={`${t.elExtractHint} — ${t.elCreditsOne}`}
+                onClick={() => { setShowEls(true); onExtrairElemento(batchTextIds(elementos)); }}>
+                {extraindo ? <Loader2 size={12} className="spin" /> : <Type size={12} />} {t.elTextLayers} ({batchTextIds(elementos).length})
+              </button>
+            )}
             {onRefine && (
               <button className="st-btn st-btn-primary sm" disabled={aiBusy}
                 onClick={() => aiRef.current?.focus()}>
@@ -281,7 +291,7 @@ export function SocialEditor({ spec, formato, images = [], t, aiBusy = false, on
               <SocialSlideDom slide={slide} spec={spec} formato={formato}
                 width={canvasW} editing sel={sel} onSelect={setSel}
                 onPatchLayer={patchLayer} />
-              {showEls && elementos.filter((e) => e.tipo !== "fundo" && e.tipo !== "efeito").map((e) => (
+              {showEls && elementos.filter((e) => OVERLAY_TYPES.has(e.tipo)).map((e) => (
                 <button key={e.id} type="button"
                   className={`pe-elbox ${selElemento === e.id ? "on" : ""}`}
                   style={{
@@ -314,21 +324,28 @@ export function SocialEditor({ spec, formato, images = [], t, aiBusy = false, on
                 <em>{elSel.tipo} · {elKind(elSel)} · {Math.round(elSel.confianca * 100)}%</em>
                 <p>{elSel.descricao}</p>
                 <div className="pe-elacts">
-                  {elSel.editabilidade !== "fundo" && onExtrairElemento && (
+                  {["text", "shape", "logo_asset"].includes(extractionRoute(elSel).kind) && onExtrairElemento && (
                     <button className="st-btn st-btn-primary sm" disabled={extraindo || aiBusy}
-                      title={t.elExtractHint}
+                      title={`${t.elExtractHint} — ${t.elCreditsOne}`}
                       onClick={() => onExtrairElemento([elSel.id])}>
                       {extraindo ? <Loader2 size={11} className="spin" /> : <Layers size={11} />} {t.elExtract}
                     </button>
                   )}
-                  {elSel.editabilidade !== "fundo" && elGrupo.length > 1 && onExtrairElemento && (
+                  {extractionRoute(elSel).kind === "text" && elGrupo.length > 1 && onExtrairElemento && (
                     <button className="st-btn sm" disabled={extraindo || aiBusy}
-                      title={t.elExtractHint}
+                      title={`${t.elExtractHint} — ${t.elCreditsOne}`}
                       onClick={() => onExtrairElemento(elGrupo.map((e) => e.id))}>
                       <Layers size={11} /> {t.elExtractGroup} ({elGrupo.length})
                     </button>
                   )}
-                  {onCopilotSend && (
+                  {extractionRoute(elSel).kind === "generative" && onSeedRefine && (
+                    <button className="st-btn st-btn-primary sm" disabled={aiBusy}
+                      title={t.elGenHint}
+                      onClick={() => onSeedRefine(`${t.coEditThis}: ${elSel.descricao || elSel.nome} — `)}>
+                      <Sparkles size={11} /> {t.elEditAi}
+                    </button>
+                  )}
+                  {extractionRoute(elSel).kind !== "generative" && onCopilotSend && (
                     <button className="so-chip-btn" disabled={copilotBusy}
                       onClick={() => { setTab("copiloto"); sendCo(`${t.coEditThis}: ${elSel.nome}`); }}>
                       <Sparkles size={11} /> {t.elEditAi}

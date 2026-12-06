@@ -2015,6 +2015,7 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
                     copilotBusy={copilotBusy}
                     onCopilotSend={(msg, ctx) => void copilotSend(msg, ctx)}
                     onCopilotAct={copilotAct}
+                    onSeedRefine={(txt) => setRefineSeed(txt)}
                     onEditarCamada={(layerId, instr) => void editarCamada(layerId, instr)}
                     editandoCamada={editandoCamada}
                     prefillRefine={refineSeed}
