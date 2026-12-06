@@ -594,7 +594,10 @@ export async function runBrandKitJob(jobId: string): Promise<void> {
       : bkV === "v2" ? BRANDKIT_SYSTEM_V2
       : bkV === "v3" ? BRANDKIT_SYSTEM_V3 : BRANDKIT_SYSTEM_V4;
 
-    const res = await chatText({ system, user, maxTokens: 6500, prefer: "groq" });
+    // Timeout 150s: o strategist V4 responde ~4k tokens (~55s no pago —
+    // Groq rejeita o prompt V4 por TPM, 13.5k tokens) e estourava o
+    // default de 60s no servidor antes dos fallbacks completarem.
+    const res = await chatText({ system, user, maxTokens: 6500, prefer: "groq", timeoutMs: 150_000 });
     const kit = parseJson(res?.content);
     if (!kit?.cores) throw new Error("A identidade não saiu no formato esperado — tente novamente.");
     kit.schema_v = bkV;
