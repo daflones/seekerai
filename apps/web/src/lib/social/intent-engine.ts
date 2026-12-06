@@ -220,7 +220,7 @@ export function intentTechBlock(p: {
     p.comTextos
       ? "Textos publicitários: somente os textos exatos indicados na direção — ortografia perfeita em pt-BR."
       : "A arte NÃO contém texto publicitário.",
-    p.logo ? "Não desenhe logotipo — a marca oficial será aplicada depois como arquivo." : "",
+    p.logo ? "O logotipo oficial anexado como ÚLTIMA imagem de referência — reproduza-o com fidelidade total (não redesenhe nem altere cores, formas ou letras) integrado ao layout em zona limpa e legível, nunca cobrindo textos ou sujeitos da peça." : "",
     "Peça publicitária final — nunca mockup, interface de app ou template. Fotografias e produtos reais mantêm suas cores.",
   ].filter(Boolean).join("\n");
 }

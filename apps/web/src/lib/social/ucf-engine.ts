@@ -480,7 +480,7 @@ export function ucfTechBlock(p: {
       ? "Textos na arte: somente os textos exatos indicados na direção — ortografia perfeita em pt-BR."
       : "A arte NÃO contém títulos, legendas, CTAs ou textos publicitários.",
     p.logo === "arquivo"
-      ? "Não desenhe logotipo — a marca oficial será aplicada depois como arquivo."
+      ? "O logotipo oficial anexado como ÚLTIMA imagem de referência — reproduza-o com fidelidade total (não redesenhe nem altere cores, formas ou letras) integrado ao layout em zona limpa e legível, nunca cobrindo textos ou sujeitos da peça."
       : "Não invente logotipo, símbolos como se fossem oficiais, marca-d'água ou assinatura — o nome da marca só aparece como texto normal quando fizer parte dos textos autorizados.",
     "Peça final de social media — nunca mockup, interface de app ou template. Fotografias e produtos reais mantêm suas cores.",
   ].filter(Boolean).join("\n");

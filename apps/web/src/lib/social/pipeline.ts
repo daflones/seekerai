@@ -39,7 +39,7 @@ import { materializeProposal } from "./color-builder";
 import { renderTypoSpecimen } from "./typo-specimens";
 import { slideElement } from "./render";
 import { loadArtFonts } from "./fonts";
-import { compositeLogoOnArt, discoverBrandLogo, extractPaletteLocal, getWorkspaceLogo, applyLogoSmart } from "./logo";
+import { compositeLogoOnArt, discoverBrandLogo, extractPaletteLocal, getWorkspaceLogo } from "./logo";
 import { aHashPng, hammingHex } from "./phash";
 
 const BUCKET = "site-assets";
@@ -1702,7 +1702,8 @@ export async function runGenArt(params: {
     const promptEnviado = [intent.image_prompt, tecnico].join("\n\n");
     const genT0 = Date.now();
     const genDiag: string[] = [];
-    const gen = await genArtImage(promptEnviado, aiRefUrls, tier,
+    const gen = await genArtImage(promptEnviado,
+      logoUrl ? [...aiRefUrls, logoUrl] : aiRefUrls, tier,
       { aspect: ratio, quality: imgQuality }, genDiag);
     if (!gen) throw Object.assign(
       new Error("O modelo de imagem não retornou a arte — tente novamente."),
@@ -1735,10 +1736,8 @@ export async function runGenArt(params: {
     }
 
     const intentLayers: ArtLayer[] = [{ id: "art0", type: "image", src: artUrl, x: 0, y: 0, w: 100, h: 100, fit: "cover", locked: true, name: "Arte gerada" }];
-    if (logoUrl) {
-      intentLayers.push({ id: "logo0", type: "image", src: logoUrl, fit: "contain",
-        x: 82, y: 88, w: 12, name: "Logotipo", locked: false });
-    }
+    // Logo já integrada pelo gerador (última ref enviada) — sem camada
+    // extra de editor para não duplicar a marca sobre a arte.
     return {
       spec: { v: 1, slides: [{ layers: intentLayers }], palette },
       images: [artUrl], quality,
@@ -1802,7 +1801,11 @@ export async function runGenArt(params: {
     if (ucf.modelo) modeloTrail.push(ucf.modelo);
     const genT0 = Date.now();
     const genDiag: string[] = [];
-    const gen = await genArtImage(ucf.promptEnviado, aiRefUrls, tier,
+    // A logo oficial vai COMO REFERÊNCIA ao gerador (última imagem do
+    // payload — ver ucfTechBlock logo:"arquivo"): o modelo a integra ao
+    // layout em zona livre em vez do composite fixo por cima da arte.
+    const genRefs = logoUrl ? [...aiRefUrls, logoUrl] : aiRefUrls;
+    const gen = await genArtImage(ucf.promptEnviado, genRefs, tier,
       { aspect: ratio, quality: imgQuality }, genDiag);
     if (!gen) throw Object.assign(
       new Error("O modelo de imagem não retornou a arte — tente novamente."),
@@ -1832,27 +1835,11 @@ export async function runGenArt(params: {
       if (parsed) quality = Math.min(10, Math.max(0, parsed.total));
     }
 
-    // §9 Logo Engine V2 — a logo oficial é composta deterministicamente
-    // sobre a arte gerada (o modelo nunca a redesenha): zona e variante
-    // são medidas na própria arte, sem template fixo. O arquivo entregue
-    // carrega a marca de verdade — não é só uma camada do editor.
-    let artFinal = artUrl;
-    let logoComp: { zona: { x: number; y: number; w: number }; variante: string; score: number } | null = null;
-    if (logoUrl && buf) {
-      const comp = await applyLogoSmart(buf, { url: logoUrl, meta: logo?.meta ?? {} }).catch(() => null);
-      if (comp) {
-        const up = await uploadGen(`data:image/png;base64,${comp.art.toString("base64")}`, "ucf-a1-logo");
-        if (up) { artFinal = up; logoComp = comp; }
-      }
-    }
-
+    // A logo oficial foi enviada ao gerador como referência (genRefs) —
+    // o modelo a integra ao layout. Sem composite determinístico nem
+    // camada extra de editor (evitaria logo duplicada sobre a arte).
+    const artFinal = artUrl;
     const ucfLayers: ArtLayer[] = [{ id: "art0", type: "image", src: artFinal, x: 0, y: 0, w: 100, h: 100, fit: "cover", locked: true, name: "Arte gerada" }];
-    if (logoUrl && !logoComp) {
-      // fallback: composição não alcançou zona legível — mantém camada do
-      // editor no canto para o usuário posicionar manualmente.
-      ucfLayers.push({ id: "logo0", type: "image", src: logoUrl, fit: "contain",
-        x: 82, y: 88, w: 12, name: "Logotipo", locked: false });
-    }
     return {
       spec: { v: 1, slides: [{ layers: ucfLayers }], palette },
       images: [artFinal], quality,
@@ -1863,9 +1850,7 @@ export async function runGenArt(params: {
       },
       meta: {
         engine: "ucf", ucf_v: 1,
-        logo: logoComp
-          ? { zona: logoComp.zona, variante: logoComp.variante, metodo: "engine_v2", score: +logoComp.score.toFixed(2) }
-          : (logoUrl ? { zona: { x: 82, y: 88, w: 12 }, metodo: "camada_editor" } : null),
+        logo: logoUrl ? { metodo: "ref_gerativa", url: logoUrl } : null,
         modelo: [...new Set(modelos)].join(","),
         custo_usd: custoUsd.length ? +custoUsd.reduce((a, b) => a + b, 0).toFixed(4) : null,
         avaliacao: quality > 0 ? quality : "desativada",
@@ -2007,7 +1992,7 @@ export async function runGenArt(params: {
     colorDigest ? `Identidade cromática aprovada: ${s(colorDigest, 280)}` : "",
     !comTextos && "A arte não deve conter texto publicitário.",
     logoUrl
-      ? "A LOGO oficial já está aplicada na arte como arquivo real: reprove se ela estiver sobre texto, sobre rosto/produto, cortada ou ilegível."
+      ? "A LOGO oficial deve estar reproduzida com fidelidade na arte: reprove se estiver redesenhada, cortada, ilegível ou cobrindo texto/rosto/produto."
       : comLogo ? "" : "A arte NÃO deve conter logotipo nem marca d'água — reprove se houver.",
     `Referências obrigatórias (devem aparecer): ${refEntries.map((e, i) => e.obrigatoria ? `REF${i + 1}` : null).filter(Boolean).join(",") || "nenhuma"}.`,
     manualModelUrls.length
@@ -2062,20 +2047,9 @@ export async function runGenArt(params: {
     }
   }
 
-  /** Aplica a logo real sobre o PNG gerado (modo gen) — retorna a URL da
-   * arte COM a marca composta; o spec guarda a arte limpa + camada de logo
-   * separada para o editor. */
-  async function applyLogoPng(artUrl: string, tag: string): Promise<string | null> {
-    if (!logoUrl) return null;
-    const res = await fetch(artUrl, { signal: AbortSignal.timeout(20_000) }).catch(() => null);
-    if (!res?.ok) return null;
-    const out = await compositeLogoOnArt(Buffer.from(await res.arrayBuffer()), logoUrl, logoZona);
-    if (!out) return null;
-    const path = `social/${userId}/gen/${renderRef}${tag}-logo.png`;
-    const { error } = await admin.storage.from(BUCKET).upload(path, out, { contentType: "image/png", upsert: true });
-    if (error) return null;
-    return admin.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
-  }
+  // A logo oficial vai COMO REFERÊNCIA ao gerador (última imagem do
+  // payload) — o modelo a integra ao layout. Em modo composite (camadas
+  // montadas em código) ela permanece uma camada editável em logoZona.
   const logoLayer = (): ArtLayer => ({
     id: "logo0", type: "image", src: logoUrl!, fit: "contain",
     x: logoZona.x, y: logoZona.y, w: logoZona.w,
@@ -2253,7 +2227,7 @@ export async function runGenArt(params: {
             ? "Economia verbal: somente os textos listados — nenhum selo, badge, botão ou texto extra inventado. Nada de botões 3D, cards ou caixas de interface: o CTA (se houver) é tratado tipograficamente."
             : "",
           logoUrl
-            ? `NÃO inclua logotipo, símbolo ou marca d'água — a logo oficial é aplicada depois como arquivo real na zona {x:${logoZona.x},y:${logoZona.y},w:${logoZona.w}}%; mantenha essa área visualmente calma e livre de texto.`
+            ? "A ÚLTIMA imagem anexada é o logotipo oficial da marca — reproduza-o com fidelidade total (não redesenhe nem altere cores, formas ou letras) integrado ao layout em zona limpa e legível, nunca cobrindo textos ou sujeitos da peça."
             : comLogo ? ""
               : "NÃO inclua logotipo, símbolo ou marca d'água nenhum.",
           refRolesPrompt(refsManifest.filter((e) => e.destino === "modelo")
@@ -2266,10 +2240,11 @@ export async function runGenArt(params: {
             : "",
           fixes.length ? `Nova direção ou correções propostas pelo crítico: ${fixes.join("; ")}` : "",
         ].filter(Boolean).join("\n");
+        const genRefsV4 = logoUrl ? [...aiRefUrls, logoUrl] : aiRefUrls;
         const gen = !genFresh && artUrl
-          ? await editArtImage(artUrl, [strategy === "redesign" ? "Preserve o assunto e a fotografia; reconstrua apenas grafismos, tipografia e hierarquia." : "", ...fixes, comTextos ? slTexts : "Sem texto publicitário."].filter(Boolean).join("; "), aiRefUrls, tier,
+          ? await editArtImage(artUrl, [strategy === "redesign" ? "Preserve o assunto e a fotografia; reconstrua apenas grafismos, tipografia e hierarquia." : "", ...fixes, comTextos ? slTexts : "Sem texto publicitário.", logoUrl ? "Preserve o logotipo oficial da arte como está." : ""].filter(Boolean).join("; "), genRefsV4, tier,
             { aspect: ratio, quality: imgQuality, candidates: editCandidates }, genDiag)
-          : await genArtImage(prompt, aiRefUrls, tier,
+          : await genArtImage(prompt, genRefsV4, tier,
             { aspect: ratio, quality: imgQuality, candidates }, genDiag);
         if (!gen) {
           if (attempt >= Math.max(1, attemptCap) && !artUrl) {
@@ -2294,9 +2269,6 @@ export async function runGenArt(params: {
         if (!rr) continue;
         reviewUrl = rr.url;
       }
-      if (!composite && logoUrl) {
-        reviewUrl = (await applyLogoPng(artUrl, `-s${si}a${attempt}`)) ?? artUrl;
-      }
       if (!evalCfg.evalOn || (attempt > 1 && !evalCfg.reEval)) {
         // Avaliação desligada ou refinamento sem reavaliação — aceita a
         // arte como está (modo econômico; sai "pendente de avaliação").
@@ -2306,26 +2278,7 @@ export async function runGenArt(params: {
       const designRevUrls = (designLib?.urls ?? []).slice(0, 2);
       const rev = await visionDescribe(candidateReview, [reviewUrl, ...manualModelUrls, ...designRevUrls], 3072, reviewModel, true);
       if (rev) modeloTrail.push(rev.modelo);
-      let parsed = (promptV === "v3" || promptV === "v4" ? parseReviewV3 : parseReview)(rev?.content ?? null);
-      // Logo cobrindo conteúdo? Reposiciona (custo zero de geração) e
-      // reavalia a composição uma única vez.
-      if (parsed && !composite && logoUrl
-        && parsed.critical.some((c) => /logo|marca/i.test(c))) {
-        const zi = LOGO_ZONAS.indexOf(logoZona);
-        for (const alt of LOGO_ZONAS.slice(zi + 1).concat(LOGO_ZONAS.slice(0, zi)).slice(0, 1)) {
-          const originalZone = logoZona;
-          logoZona = alt;
-          const retry = await applyLogoPng(artUrl, `-s${si}a${attempt}r`);
-          if (!retry) { logoZona = originalZone; break; }
-          const rev2 = await visionDescribe(candidateReview, [retry, ...manualModelUrls], 3072, reviewModel, true);
-          if (rev2) modeloTrail.push(rev2.modelo);
-          const parsed2 = (promptV === "v3" || promptV === "v4" ? parseReviewV3 : parseReview)(rev2?.content ?? null);
-          if (parsed2 && (parsed2.critical.length < parsed.critical.length ||
-            (parsed2.critical.length === parsed.critical.length && parsed2.total >= parsed.total))) {
-            parsed = parsed2; reviewUrl = retry;
-          } else logoZona = originalZone;
-        }
-      }
+      const parsed = (promptV === "v3" || promptV === "v4" ? parseReviewV3 : parseReview)(rev?.content ?? null);
       versions.push({ slide: si + 1, attempt, image: reviewUrl, score: parsed?.total ?? null, critical: parsed?.critical ?? [], strategy: parsed?.strategy });
       if (!parsed) { if (bestUrl) break; continue; }
       strategy = parsed.strategy ?? "detail";
@@ -2438,7 +2391,7 @@ export async function runGenArt(params: {
     if (!layers.length) {
       layers.push({ id: "art0", type: "image", src: url, x: 0, y: 0, w: 100, h: 100, fit: "cover", locked: true, name: "Arte gerada" });
     }
-    if (logoUrl) layers.push(logoLayer());
+    // Logo já integrada na arte pelo gerador — sem camada extra (duplicaria).
     spec.slides.push({ layers });
   }
 
@@ -2451,7 +2404,7 @@ export async function runGenArt(params: {
       custo_usd: custoUsd.length ? +custoUsd.reduce((a, b) => a + b, 0).toFixed(4) : null,
       avaliacao: skipReview ? "pendente" : (quality || null), nota: quality > 0 ? quality : null, modo: tier, ...adMeta,
       phash, ...(repetida ? { repetida: true } : {}),
-      ...(logo ? { logo: { asset_id: logo.id, url: logo.url, zona: logoZona } } : {}),
+      ...(logo ? { logo: { asset_id: logo.id, url: logo.url, metodo: "ref_gerativa" } } : {}),
     },
   };
 }
@@ -3599,8 +3552,11 @@ async function runRefinePost(
     // Logo real por cima da arte editada — mesma regra da geração: arquivo
     // como camada independente (spec guarda arte limpa + camada de logo).
     // Só aplica se a arte de origem já usava logo (meta.logo) — respeita
-    // a config "não usar logo" da criação original.
-    const editLogo = rec(srcMeta.logo) ? await getWorkspaceLogo(admin, ws.id) : null;
+    // a config "não usar logo" da criação original. Artes com logo
+    // generativa (metodo "ref_gerativa", sem zona) já carregam a marca
+    // integrada — re-compor sobreporia uma segunda logo.
+    const editLogo = rec(srcMeta.logo) && rec((srcMeta.logo as Record<string, unknown>).zona)
+      ? await getWorkspaceLogo(admin, ws.id) : null;
     const editZona = rec(srcMeta.logo) && rec((srcMeta.logo as Record<string, unknown>).zona)
       ? (srcMeta.logo as Record<string, unknown>).zona as { x?: number; y?: number; w?: number }
       : null;
