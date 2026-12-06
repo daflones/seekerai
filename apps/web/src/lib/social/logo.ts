@@ -167,10 +167,13 @@ async function collectCandidates(
 // ── Tratamento ───────────────────────────────────────────────
 
 async function download(url: string): Promise<Buffer | null> {
-  const res = await fetch(url, { signal: AbortSignal.timeout(15_000) }).catch(() => null);
-  if (!res?.ok) return null;
-  const buf = Buffer.from(await res.arrayBuffer());
-  return buf.length > 200 ? buf : null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const res = await fetch(url, { signal: AbortSignal.timeout(15_000) }).catch(() => null);
+    if (!res?.ok) continue;
+    const buf = Buffer.from(await res.arrayBuffer());
+    if (buf.length > 200) return buf;
+  }
+  return null;
 }
 
 // (O chroma binário, o trim fixo e o hasRealAlpha de borda foram
