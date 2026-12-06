@@ -2,8 +2,10 @@ import { describe, it, expect } from "vitest";
 import sharp from "sharp";
 import {
   extractAdaptive, makeVariants, qualityCheck, bestLogoZone,
-  borderStats, alphaStats, classifyRaster, haloPixels, type Raster,
+  borderStats, alphaStats, classifyRaster, haloPixels,
+  hasRealAlpha, refineAlpha, estimateEdgeBg, type Raster,
 } from "./logo-engine";
+import { DEFAULT_LAB_BUDGET_USD, estimateRunCost, budgetExceeded } from "./logo-lab-budget";
 
 // Fixtures sintéticas via SVG→PNG — logo "O": anel dourado + texto dentro,
 // e variantes dos 20 cenários da bateria §11.
@@ -233,5 +235,74 @@ describe("logo-engine — posicionamento inteligente", () => {
     // canto inferior escuro → preferir logo branca
     expect(preferBranca).toBe(true);
     expect(zona.y).toBeGreaterThan(40); // metade escura
+  });
+});
+
+describe("logo-lab — pós-processamento adaptativo e orçamento (V3)", () => {
+  it("hasRealAlpha distingue opaco de transparente", async () => {
+    expect(await hasRealAlpha(await svgPng(LOGO_BLACK_ON_WHITE))).toBe(false);
+    expect(await hasRealAlpha(await svgPng(LOGO_TRANSPARENT))).toBe(true);
+  });
+
+  it("saída generativa JÁ transparente e limpa → refineAlpha não toca (§7)", async () => {
+    const r = await refineAlpha(await svgPng(LOGO_TRANSPARENT));
+    expect(r.metodo).toBe("alpha_nativo");
+    expect(r.ops[0]).toContain("nenhuma"); // não destruir um bom resultado
+    expect(await alphaAt(r.png, 2, 2)).toBe(0);
+    // marca vermelha intacta no centro
+    const [rr, gg, bb] = await rgbAt(r.png, Math.round(400 / 2), Math.round(400 / 2));
+    expect(rr).toBeGreaterThan(180); expect(gg).toBeLessThan(120); expect(bb).toBeLessThan(120);
+  });
+
+  it("saída opaca (fundo sólido controlado) → refineAlpha extrai o fundo", async () => {
+    const r = await refineAlpha(await svgPng(LOGO_BLACK_ON_WHITE));
+    expect(r.ops[0]).toContain("extractAdaptive");
+    expect(await alphaAt(r.png, 2, 2)).toBe(0);
+    expect(r.metodo).not.toBe("falhou");
+  });
+
+  it("transparente com halo herdado → só decontamina, sem reextrair (adaptativo)", async () => {
+    // disco escuro cercado por anel branco opaco = halo típico de recorte ruim
+    const haloed = await svgPng(`<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400">
+      <circle cx="200" cy="200" r="150" fill="#ffffff"/>
+      <circle cx="200" cy="200" r="110" fill="#1b3a5c"/>
+    </svg>`);
+    expect(await hasRealAlpha(haloed)).toBe(true);
+    const r = await refineAlpha(haloed);
+    expect(r.metodo).toBe("alpha_nativo");
+    // resíduo espesso → exteriorFill remove o anel; matting cobre o resto
+    expect(r.ops.join(" ")).toMatch(/exteriorFill|decontaminateEdges/);
+    expect(r.haloBefore).toBeGreaterThan(40);
+    expect(r.haloAfter).toBeLessThanOrEqual(15);
+    expect(r.antesContorno).toBeTruthy(); // estágio intermediário persistido (§10.4)
+    // marca escura preservada
+    const [rr, gg, bb] = await rgbAt(r.png, 200, 200);
+    expect(rr).toBeLessThan(80); expect(bb).toBeGreaterThan(60);
+  });
+
+  it("estimateEdgeBg devolve a cor dominante da borda (resíduo ou marca)", async () => {
+    // numa logo limpa, a cor dominante da borda É a cor da própria marca
+    // (#e53946) — o discriminador interior-vs-borda é quem decide se é
+    // resíduo; a função só reporta o que domina a borda.
+    const clean = await asRaster(await svgPng(LOGO_TRANSPARENT));
+    const edge = estimateEdgeBg(clean);
+    expect(edge).toBeTruthy();
+    expect(edge![0]).toBeGreaterThan(180); // vermelho do disco
+    expect(edge![1]).toBeLessThan(120);
+    // numa logo multicolorida sem cor dominante na borda → null
+    const busy = await asRaster(await svgPng(`<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400">
+      ${Array.from({ length: 16 }, (_, i) => `<rect x="${20 + (i % 4) * 95}" y="${20 + Math.floor(i / 4) * 95}" width="80" height="80" fill="hsl(${i * 40},70%,50%)"/>`).join("")}
+    </svg>`));
+    expect(estimateEdgeBg(busy)).toBeNull();
+  });
+
+  it("orçamento §9: estimativa por qualidade e bloqueio acima do teto", () => {
+    expect(DEFAULT_LAB_BUDGET_USD).toBe(0.15);
+    expect(estimateRunCost(0.11, "high")).toBeCloseTo(0.143, 3);
+    expect(estimateRunCost(0.14, "medium")).toBeCloseTo(0.14, 3);
+    expect(estimateRunCost(0.11, "low")).toBeCloseTo(0.066, 3);
+    expect(budgetExceeded(0.143, 0.15)).toBe(false);  // cabe → executa
+    expect(budgetExceeded(0.2, 0.15)).toBe(true);     // remove.bg → bloqueado
+    expect(budgetExceeded(0.169, 0.15)).toBe(true);   // gemini high → bloqueado
   });
 });

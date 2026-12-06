@@ -313,6 +313,147 @@ function haloResidue(r: Raster, bg: number[], limiar = 40): number {
   return n;
 }
 
+/** Estima a cor do fundo original removido pela cor DOMINANTE dos pixels
+ * opacos encostados na transparência — usado para decontaminar halos
+ * herdados (alpha_nativo) e no pós-processamento adaptativo do lab.
+ * Retorna null quando nenhuma cor domina a borda (logo já limpa). */
+export function estimateEdgeBg(r: Raster, minShare = 0.3): number[] | null {
+  const W = r.width, H = r.height, ch = r.channels;
+  const a = (x: number, y: number) =>
+    x >= 0 && y >= 0 && x < W && y < H ? r.data[(y * W + x) * ch + 3] : 255;
+  const buckets = new Map<number, { c: number[]; n: number }>();
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const idx = (y * W + x) * ch;
+    if (r.data[idx + 3] < 250) continue;
+    if (a(x - 1, y) > 40 && a(x + 1, y) > 40 && a(x, y - 1) > 40 && a(x, y + 1) > 40) continue;
+    const key = ((r.data[idx] >> 4) << 8) | ((r.data[idx + 1] >> 4) << 4) | (r.data[idx + 2] >> 4);
+    const b = buckets.get(key) ?? { c: [0, 0, 0], n: 0 };
+    b.c[0] += r.data[idx]; b.c[1] += r.data[idx + 1]; b.c[2] += r.data[idx + 2]; b.n++;
+    buckets.set(key, b);
+  }
+  const total = [...buckets.values()].reduce((s, b) => s + b.n, 0);
+  const top = [...buckets.values()].sort((p, q) => q.n - p.n)[0];
+  if (!top || !total || top.n / total < minShare) return null;
+  return top.c.map((v) => v / top.n);
+}
+
+/** Cor mediana do INTERIOR da marca (pixels opacos sem transparência ao
+ * redor) — o discriminador que impede tratar a própria cor da marca como
+ * "resíduo de fundo": numa logo limpa a borda É a cor da marca; num halo
+ * a borda é a cor do FUNDO antigo, diferente do interior. */
+function interiorMedian(r: Raster): number[] | null {
+  const W = r.width, H = r.height, ch = r.channels;
+  const a = (x: number, y: number) =>
+    x >= 0 && y >= 0 && x < W && y < H ? r.data[(y * W + x) * ch + 3] : 255;
+  const rs: number[] = [], gs: number[] = [], bs: number[] = [];
+  for (let y = 0; y < H; y += 2) for (let x = 0; x < W; x += 2) {
+    const idx = (y * W + x) * ch;
+    if (r.data[idx + 3] < 250) continue;
+    if (a(x - 1, y) < 250 || a(x + 1, y) < 250 || a(x, y - 1) < 250 || a(x, y + 1) < 250) continue;
+    rs.push(r.data[idx]); gs.push(r.data[idx + 1]); bs.push(r.data[idx + 2]);
+  }
+  if (rs.length < 20) return null;
+  rs.sort(); gs.sort(); bs.sort();
+  const m = rs.length >> 1;
+  return [rs[m], gs[m], bs[m]];
+}
+
+/** Preenche com alpha=0 regiões opacas COR-DE-FUNDO contíguas à
+ * transparência (resíduo espesso de recorte anterior — ex.: anel branco
+ * de vários pixels que o matting por camadas demoraria demais). Tol
+ * baixo para preservar pixels de transição (esses vão para o matting). */
+function exteriorFill(r: Raster, bg: number[], tol = 30): number {
+  const W = r.width, H = r.height, ch = r.channels;
+  const nearBg = (i: number) => dist3([r.data[i * ch], r.data[i * ch + 1], r.data[i * ch + 2]], bg) <= tol;
+  const queue: number[] = [];
+  const seen = new Uint8Array(W * H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = y * W + x;
+    if (r.data[i * ch + 3] < 250 || !nearBg(i)) continue;
+    const ax = x > 0 ? r.data[(i - 1) * ch + 3] : 0;
+    const bx = x < W - 1 ? r.data[(i + 1) * ch + 3] : 0;
+    const ay = y > 0 ? r.data[(i - W) * ch + 3] : 0;
+    const by = y < H - 1 ? r.data[(i + W) * ch + 3] : 0;
+    if (ax < 40 || bx < 40 || ay < 40 || by < 40) { queue.push(i); seen[i] = 1; }
+  }
+  let n = 0;
+  while (queue.length) {
+    const i = queue.pop()!;
+    if (r.data[i * ch + 3] < 40) continue;
+    r.data[i * ch + 3] = 0; n++;
+    const x = i % W, y = (i / W) | 0;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+      const nx = x + dx, ny = y + dy, ni = ny * W + nx;
+      if (nx < 0 || ny < 0 || nx >= W || ny >= H || seen[ni]) continue;
+      if (r.data[ni * ch + 3] >= 250 && nearBg(ni)) { seen[ni] = 1; queue.push(ni); }
+    }
+  }
+  return n;
+}
+
+/** true se o buffer tem alpha real — decide entre "só refinar" vs
+ * "precisa extrair fundo" no pós-processamento adaptativo. */
+export async function hasRealAlpha(png: Buffer): Promise<boolean> {
+  const { data, info } = await sharp(png).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  for (let i = 3; i < data.length; i += info.channels * 4) if (data[i] < 250) return true;
+  return false;
+}
+
+/** PÓS-PROCESSAMENTO ADAPTATIVO (V3) — o engine como auxiliar, não como
+ * segunda extração cega. Decide por evidência:
+ *  - saída JÁ transparente e limpa → não toca (proteção §7: não destruir
+ *    um bom resultado tentando melhorá-lo);
+ *  - transparente mas com halo residual → só decontaminação de borda;
+ *  - opaca (modelo sem alpha nativo / fundo controlado) → extração
+ *    adaptativa completa, opcionalmente com a cor de fundo conhecida.
+ * Retorna o master + a lista de operações realmente executadas. */
+export async function refineAlpha(
+  png: Buffer,
+  opts: { bgHint?: number[] } = {},
+): Promise<{
+  png: Buffer; ops: string[]; haloBefore: number; haloAfter: number; metodo: string;
+  /** PNG do estágio intermediário (já transparente, antes da decontaminação)
+   * — só presente quando o refine realmente alterou pixels; serve à
+   * inspeção por etapas do lab (§10.4). */
+  antesContorno?: Buffer;
+}> {
+  const ops: string[] = [];
+  if (!(await hasRealAlpha(png))) {
+    const r = await extractAdaptive(png);
+    if (!r || r.method === "sem_extracao") {
+      return { png, ops: ["sem_extracao — fundo não removível"], haloBefore: 0, haloAfter: 0, metodo: "falhou" };
+    }
+    ops.push(`extractAdaptive:${r.method}`);
+    return { png: r.png, ops, haloBefore: 0, haloAfter: await haloPixels(r.png, r.bg), metodo: r.method };
+  }
+  const { data, info } = await sharp(png).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const r: Raster = { data, width: info.width, height: info.height, channels: info.channels };
+  // Discriminador (§7): a cor dominante da borda só é RESÍDUO se difere
+  // do interior da marca — se for a própria cor da marca, a saída já está
+  // limpa e qualquer decontaminação erodiria o contorno real.
+  const bgEst = opts.bgHint ?? estimateEdgeBg(r);
+  const interior = interiorMedian(r);
+  const bg = bgEst && (!interior || dist3(bgEst, interior) > 60) ? bgEst : null;
+  const haloBefore = bg ? haloResidue(r, bg) : 0;
+  const antesContorno = bg && haloBefore > 40
+    ? await sharp(Buffer.from(r.data), { raw: { width: r.width, height: r.height, channels: 4 } }).png().toBuffer()
+    : undefined;
+  if (bg && haloBefore > 40) {
+    const filled = exteriorFill(r, bg, 30);
+    if (filled) ops.push(`exteriorFill:${filled}px cor-de-fundo`);
+    if (haloResidue(r, bg) > 40) {
+      decontaminateEdges(r, bg);
+      ops.push(`decontaminateEdges(bg≈${hex(bg)})`);
+    }
+  }
+  despeckle(r);
+  if (ops.length) ops.push("despeckle");
+  const haloAfter = bg ? haloResidue(r, bg) : 0;
+  const out = await sharp(Buffer.from(r.data), { raw: { width: r.width, height: r.height, channels: 4 } })
+    .png().toBuffer();
+  return { png: out, ops: ops.length ? ops : ["nenhuma — saída já limpa"], haloBefore, haloAfter, metodo: "alpha_nativo", antesContorno };
+}
+
 /** Métrica de halo para testes/lab: decodifica o PNG final e conta
  * pixels opacos cor-de-fundo encostados em transparência (resíduo de
  * recorte). bg = cor do fundo removido (o ExtractResult expõe `bg`). */
@@ -544,24 +685,14 @@ export async function extractAdaptive(
     // franja branca): estima a cor do fundo original pela cor DOMINANTE
     // dos pixels opacos encostados na transparência — se uma cor de fundo
     // dominar a borda, era o fundo removido → decontamina igual.
+    // Discriminador: a cor só é resíduo se DIFERE do interior da marca —
+    // numa logo limpa a borda dominante é a própria cor da marca e
+    // decontaminar contra ela erodiria o contorno real.
     {
-      const W = r.width, H = r.height, ch = r.channels;
-      const a = (x: number, y: number) =>
-        x >= 0 && y >= 0 && x < W && y < H ? r.data[(y * W + x) * ch + 3] : 255;
-      const buckets = new Map<number, { c: number[]; n: number }>();
-      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-        const idx = (y * W + x) * ch;
-        if (r.data[idx + 3] < 250) continue;
-        if (a(x - 1, y) > 40 && a(x + 1, y) > 40 && a(x, y - 1) > 40 && a(x, y + 1) > 40) continue;
-        const key = ((r.data[idx] >> 4) << 8) | ((r.data[idx + 1] >> 4) << 4) | (r.data[idx + 2] >> 4);
-        const b = buckets.get(key) ?? { c: [0, 0, 0], n: 0 };
-        b.c[0] += r.data[idx]; b.c[1] += r.data[idx + 1]; b.c[2] += r.data[idx + 2]; b.n++;
-        buckets.set(key, b);
-      }
-      const top = [...buckets.values()].sort((p, q) => q.n - p.n)[0];
-      const edgePx = [...buckets.values()].reduce((s, b) => s + b.n, 0);
-      if (top && edgePx > 0 && top.n / edgePx > 0.3) {
-        const estBg = top.c.map((v) => v / top.n);
+      const estBg = estimateEdgeBg(r);
+      const interior = interiorMedian(r);
+      if (estBg && (!interior || dist3(estBg, interior) > 60)) {
+        exteriorFill(r, estBg, 30);
         decontaminateEdges(r, estBg);
         const halo = haloResidue(r, estBg);
         if (halo > 40) warnings.push(`${halo} pixel(s) claros residuais na borda — possível halo de recorte anterior`);

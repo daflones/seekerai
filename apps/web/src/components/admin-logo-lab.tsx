@@ -3,26 +3,31 @@
 import { useEffect, useState } from "react";
 import { AlertTriangle, Check, Download, FlaskConical, Loader2, Play } from "lucide-react";
 
-// Logo Lab — compara o motor determinístico com provedores externos de
-// recorte/alpha-matting. Cada provedor só é chamado por clique manual
-// (controle de custo). Resultados lado a lado sobre vários fundos com
-// zoom de borda e download dos PNGs reais.
+// Logo Lab V3 — compara o motor determinístico com restauração generativa
+// (GPT Image Sunburst / Gemini 3 Pro Image via OpenRouter). Cada provedor
+// só é chamado por clique manual e respeita o orçamento por execução.
+// Inspeção forense por etapas: original → bruta da IA → pós-contorno →
+// master → variantes. BRIA/BiRefNet/remove.bg preservados como futuros.
 
-type Provider = { id: string; nome: string; custoEst: number; env: string | null; notas: string; configurado: boolean; tipo: "extracao" | "generativo" };
+type Provider = { id: string; nome: string; custoEst: number; env: string | null; notas: string; configurado: boolean; tipo: "extracao" | "generativo"; futuro?: boolean };
+type Preset = { id: string; nome: string };
 type LogoAsset = { id: string; nome: string; url: string; workspace_id: string };
 type RunRecord = {
-  ts: string; metodo: string; tipo: string; modelo: string | null;
-  hashOriginal: string; hashResultado: string; tempoMs: number;
+  ts: string; metodo: string; tipo: string; modelo: string | null; preset?: string | null;
+  hashOriginal: string; hashMaster?: string; hashResultado?: string; tempoMs: number;
   custoEstimado: number; custoReal: number | null; status: string;
   haloPx: number; transparenciaNativa: boolean; confianca: number;
 };
 type RunResult = {
-  providerId: string; nome: string; tempoMs: number; custoEst: number; custoReal?: number | null;
-  metodo: string; modelo?: string | null; status?: string;
+  providerId: string; nome: string; tempoMs: number; custoEstimado?: number; custoEst?: number; custoReal?: number | null;
+  metodo: string; modelo?: string | null; status?: string; preset?: string | null; prompt?: string | null;
   transparenciaNativa?: boolean; alphaCoverage?: number; haloPx?: number; confianca?: number;
+  corFundoControlada?: string | null; posProcessamento?: string[]; quality?: string;
   warnings: string[]; erro?: string;
-  png: string | null; branca: string | null; brancaStatus?: string;
-  preta: string | null; pretaStatus?: string;
+  png: string | null; bruta?: string | null; antesContorno?: string | null;
+  branca: string | null; preta: string | null;
+  statusVariantes?: { branca?: string; preta?: string };
+  brancaStatus?: string; pretaStatus?: string;
 };
 
 const BGS: { id: string; label: string; css: React.CSSProperties }[] = [
@@ -39,28 +44,84 @@ const BGS: { id: string; label: string; css: React.CSSProperties }[] = [
   { id: "colorido", label: "Colorido", css: { background: "linear-gradient(135deg,#e63946,#f4a261,#2a9d8f,#264653)" } },
 ];
 
-const VARIANTS: { key: "png" | "branca" | "preta"; label: string }[] = [
-  { key: "png", label: "Transparente (cores orig.)" },
+// Etapas de inspeção (§10.4): bruta → pós-contorno → master → variantes.
+const STAGES: { key: "bruta" | "antesContorno" | "png" | "branca" | "preta"; label: string }[] = [
+  { key: "bruta", label: "Bruta da IA" },
+  { key: "antesContorno", label: "Pós-contorno" },
+  { key: "png", label: "Master transp." },
   { key: "branca", label: "Branca" },
   { key: "preta", label: "Preta" },
 ];
+const GRID = `170px repeat(${STAGES.length}, 1fr)`;
+
+function Tile({ src, label, bgCss, zoom, status, download }: {
+  src: string | null; label: string; bgCss: React.CSSProperties; zoom: number;
+  status?: string | null; download?: string;
+}) {
+  const compact = !src && status && status !== "aprovada" && status !== "revisao";
+  if (compact) {
+    return (
+      <div style={{
+        border: "1px dashed var(--border)", borderRadius: 8, padding: "8px 10px",
+        fontSize: 11, color: "#999", maxWidth: 170,
+      }}>
+        {status === "nao_gerada" ? "não gerada" : status === "indisponivel"
+          ? "incompatível — identidade depende das cores" : status}
+      </div>
+    );
+  }
+  return (
+    <div>
+      <div style={{ ...bgCss, borderRadius: 8, minHeight: 130, display: "flex", alignItems: "center", justifyContent: "center", overflow: "auto" }}>
+        {src
+          // eslint-disable-next-line @next/next/no-img-element
+          ? <img src={src} alt={label} style={{ width: `${zoom}%`, maxWidth: "none", imageRendering: zoom >= 400 ? "pixelated" : "auto" }} />
+          : <span className="so-muted" style={{ fontSize: 11 }}>{status === "revisao" ? "em revisão" : "—"}</span>}
+      </div>
+      <div style={{ display: "flex", gap: 6, marginTop: 4, alignItems: "center" }}>
+        {src && (
+          <a href={src} download={download ?? `logo-${label}.png`}
+            className="button button-glass button-small" style={{ fontSize: 11 }}>
+            <Download size={11} /> PNG
+          </a>
+        )}
+        {status === "revisao" && <span style={{ fontSize: 11, color: "#e0a050" }}>em revisão</span>}
+        {status === "aprovada" && <span style={{ fontSize: 11, color: "#6cc070" }}><Check size={10} /> aprovada</span>}
+      </div>
+    </div>
+  );
+}
 
 export function AdminLogoLab() {
   const [providers, setProviders] = useState<Provider[]>([]);
+  const [presets, setPresets] = useState<Preset[]>([]);
   const [logos, setLogos] = useState<LogoAsset[]>([]);
   const [runs, setRuns] = useState<RunRecord[]>([]);
+  const [orcamento, setOrcamento] = useState(0.15);
   const [url, setUrl] = useState("");
   const [bg, setBg] = useState("quadriculado");
+  const [bgCustom, setBgCustom] = useState("#3a5a8c");
+  const [useCustomBg, setUseCustomBg] = useState(false);
   const [zoom, setZoom] = useState(100);
   const [busy, setBusy] = useState<string | null>(null);
   const [results, setResults] = useState<RunResult[]>([]);
   const [err, setErr] = useState("");
+  // controles experimentais (§10.3)
+  const [preset, setPreset] = useState("faithful-v1");
+  const [customPrompt, setCustomPrompt] = useState("");
+  const [quality, setQuality] = useState<"low" | "medium" | "high">("high");
+  const [nativoAlpha, setNativoAlpha] = useState(true);
+  const [bgColor, setBgColor] = useState("#2ee6a8");
+  const [postProcess, setPostProcess] = useState<"auto" | "none" | "full">("auto");
+  const [genVariantes, setGenVariantes] = useState(true);
 
   useEffect(() => {
     void fetch("/api/admin/logo-lab").then((r) => r.json()).then((j) => {
       setProviders(j.providers ?? []);
+      setPresets(j.presets ?? []);
       setLogos(j.logos ?? []);
       setRuns(j.runs ?? []);
+      if (j.orcamentoUsd) setOrcamento(j.orcamentoUsd);
     }).catch(() => setErr("Falha ao carregar laboratório"));
   }, []);
 
@@ -69,7 +130,11 @@ export function AdminLogoLab() {
     setErr(""); setBusy(p.id);
     const j = await fetch("/api/admin/logo-lab", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ provider: p.id, url }),
+      body: JSON.stringify({
+        provider: p.id, url, preset,
+        customPrompt: preset === "custom" ? customPrompt : undefined,
+        opts: { quality, nativoAlpha, bgColor, postProcess, genVariantes },
+      }),
     }).then((r) => r.json()).catch(() => ({ error: "falha de rede" }));
     setBusy(null);
     if (j.error) { setErr(`${p.nome}: ${j.error}`); return; }
@@ -78,7 +143,9 @@ export function AdminLogoLab() {
     }]);
   }
 
-  const bgCss = BGS.find((b) => b.id === bg)?.css ?? {};
+  const bgCss = useCustomBg ? { background: bgCustom } : (BGS.find((b) => b.id === bg)?.css ?? {});
+  const estAtual = (p: Provider) => p.tipo === "generativo"
+    ? p.custoEst * (quality === "high" ? 1.3 : quality === "low" ? 0.6 : 1) : p.custoEst;
 
   return (
     <div style={{ display: "grid", gap: 20 }}>
@@ -105,41 +172,112 @@ export function AdminLogoLab() {
         </div>
       </section>
 
+      {/* controles experimentais (§10.3) */}
+      <section className="ai-card" style={{ padding: 16 }}>
+        <h3 style={{ margin: "0 0 10px" }}>Configuração do experimento</h3>
+        <div style={{ display: "flex", gap: 14, flexWrap: "wrap", fontSize: 12, alignItems: "flex-end" }}>
+          <label style={{ display: "grid", gap: 4 }}>
+            Preset de prompt
+            <select value={preset} onChange={(e) => setPreset(e.target.value)}
+              style={{ padding: "6px 8px", borderRadius: 7, border: "1px solid var(--border)", background: "var(--surface)", color: "inherit" }}>
+              {presets.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
+              {!presets.length && <option value="faithful-v1">Faithful Logo Restoration V1</option>}
+            </select>
+          </label>
+          <label style={{ display: "grid", gap: 4 }}>
+            Qualidade (GPT)
+            <select value={quality} onChange={(e) => setQuality(e.target.value as "low" | "medium" | "high")}
+              style={{ padding: "6px 8px", borderRadius: 7, border: "1px solid var(--border)", background: "var(--surface)", color: "inherit" }}>
+              <option value="low">low (~×0.6 custo)</option>
+              <option value="medium">medium</option>
+              <option value="high">high (~×1.3 custo)</option>
+            </select>
+          </label>
+          <label style={{ display: "flex", gap: 6, alignItems: "center" }}>
+            <input type="checkbox" checked={nativoAlpha} onChange={(e) => setNativoAlpha(e.target.checked)} />
+            Alpha nativo (GPT)
+          </label>
+          <label style={{ display: "grid", gap: 4 }}>
+            Fundo sólido (sem alpha)
+            <input type="color" value={bgColor} onChange={(e) => setBgColor(e.target.value)}
+              style={{ width: 44, height: 30, border: "1px solid var(--border)", borderRadius: 6, background: "var(--surface)" }} />
+          </label>
+          <label style={{ display: "grid", gap: 4 }}>
+            Pós-processamento
+            <select value={postProcess} onChange={(e) => setPostProcess(e.target.value as "auto" | "none" | "full")}
+              style={{ padding: "6px 8px", borderRadius: 7, border: "1px solid var(--border)", background: "var(--surface)", color: "inherit" }}>
+              <option value="auto">adaptativo (auto)</option>
+              <option value="none">nenhum (bruta → master)</option>
+              <option value="full">completo (extractAdaptive)</option>
+            </select>
+          </label>
+          <label style={{ display: "flex", gap: 6, alignItems: "center" }}>
+            <input type="checkbox" checked={genVariantes} onChange={(e) => setGenVariantes(e.target.checked)} />
+            Gerar variantes mono
+          </label>
+          <span className="so-muted" style={{ marginLeft: "auto" }}>
+            Orçamento/execução: <b>US$ {orcamento.toFixed(2)}</b>
+          </span>
+        </div>
+        {preset === "custom" && (
+          <textarea value={customPrompt} onChange={(e) => setCustomPrompt(e.target.value)}
+            placeholder="Prompt personalizado de restauração…"
+            rows={6}
+            style={{ marginTop: 10, width: "100%", padding: "8px 10px", borderRadius: 8, border: "1px solid var(--border)", background: "var(--surface)", color: "inherit", fontFamily: "monospace", fontSize: 12 }} />
+        )}
+      </section>
+
       {/* providers */}
       <section className="ai-card" style={{ padding: 16 }}>
         <h3 style={{ margin: "0 0 10px" }}>Métodos</h3>
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-          {providers.map((p) => (
-            <div key={p.id} style={{ border: "1px solid var(--border)", borderRadius: 10, padding: 12, minWidth: 220, flex: "1 1 220px" }}>
-              <strong>{p.nome}</strong>
-              <span style={{
-                display: "inline-block", marginLeft: 6, fontSize: 10, padding: "2px 6px",
-                borderRadius: 6, background: p.tipo === "generativo" ? "#4a3a8a" : "#2d4a3a", color: "#fff",
-              }}>{p.tipo === "generativo" ? "generativo" : "extração"}</span>
-              <p className="so-muted" style={{ margin: "6px 0", fontSize: 12 }}>{p.notas}</p>
-              <p style={{ margin: "6px 0", fontSize: 12 }}>
-                Custo est.: <b>{p.custoEst ? `US$ ${p.custoEst.toFixed(2)}` : "grátis"}</b>
-                {p.env && !p.configurado && <> · <AlertTriangle size={11} /> {p.env} ausente</>}
-              </p>
-              <button type="button" className="button button-primary button-small"
-                disabled={!p.configurado || busy !== null} onClick={() => void run(p)}>
-                {busy === p.id ? <Loader2 size={13} className="spin" /> : <Play size={13} />}
-                {busy === p.id ? "Processando…" : p.id === "engine" ? "Rodar (grátis)" : `Testar (~US$ ${p.custoEst.toFixed(2)})`}
-              </button>
-            </div>
-          ))}
+          {providers.map((p) => {
+            const est = estAtual(p);
+            const over = est > orcamento;
+            return (
+              <div key={p.id} style={{
+                border: "1px solid var(--border)", borderRadius: 10, padding: 12,
+                minWidth: 220, flex: "1 1 220px", opacity: p.futuro ? 0.55 : 1,
+              }}>
+                <strong>{p.nome}</strong>
+                <span style={{
+                  display: "inline-block", marginLeft: 6, fontSize: 10, padding: "2px 6px",
+                  borderRadius: 6, background: p.tipo === "generativo" ? "#4a3a8a" : "#2d4a3a", color: "#fff",
+                }}>{p.tipo === "generativo" ? "generativo" : "extração"}</span>
+                {p.futuro && <span style={{ fontSize: 10, marginLeft: 4, color: "#999" }}>(futuro)</span>}
+                <p className="so-muted" style={{ margin: "6px 0", fontSize: 12 }}>{p.notas}</p>
+                <p style={{ margin: "6px 0", fontSize: 12 }}>
+                  Custo est.: <b style={over ? { color: "#e88" } : undefined}>{est ? `US$ ${est.toFixed(3)}` : "grátis"}</b>
+                  {over && <> · <AlertTriangle size={11} /> acima do orçamento</>}
+                  {p.env && !p.configurado && <> · <AlertTriangle size={11} /> {p.env} ausente (Integrações)</>}
+                </p>
+                <button type="button" className="button button-primary button-small"
+                  disabled={!p.configurado || busy !== null || over} onClick={() => void run(p)}>
+                  {busy === p.id ? <Loader2 size={13} className="spin" /> : <Play size={13} />}
+                  {busy === p.id ? "Processando…" : p.id === "engine" ? "Rodar (grátis)" : `Testar (~US$ ${est.toFixed(2)})`}
+                </button>
+              </div>
+            );
+          })}
         </div>
         {err && <p style={{ color: "#e88", fontSize: 13, marginTop: 10 }}><AlertTriangle size={12} /> {err}</p>}
       </section>
 
       {/* controles de visualização */}
       {results.length > 0 && (
-        <section className="ai-card" style={{ padding: 12, display: "flex", gap: 16, flexWrap: "wrap", alignItems: "center" }}>
+        <section className="ai-card" style={{ padding: 12, display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
           <span style={{ fontSize: 13 }}>Fundo:</span>
           {BGS.map((b) => (
-            <button key={b.id} type="button" className={`button button-small ${bg === b.id ? "button-primary" : "button-glass"}`}
-              onClick={() => setBg(b.id)}>{b.label}</button>
+            <button key={b.id} type="button"
+              className={`button button-small ${bg === b.id && !useCustomBg ? "button-primary" : "button-glass"}`}
+              onClick={() => { setBg(b.id); setUseCustomBg(false); }}>{b.label}</button>
           ))}
+          <label style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 12 }}>
+            <input type="checkbox" checked={useCustomBg} onChange={(e) => setUseCustomBg(e.target.checked)} />
+            Personalizado
+            <input type="color" value={bgCustom} onChange={(e) => { setBgCustom(e.target.value); setUseCustomBg(true); }}
+              style={{ width: 30, height: 24, border: "1px solid var(--border)", borderRadius: 5, background: "var(--surface)" }} />
+          </label>
           <span style={{ fontSize: 13, marginLeft: 12 }}>Zoom:</span>
           {[100, 200, 400].map((z) => (
             <button key={z} type="button" className={`button button-small ${zoom === z ? "button-primary" : "button-glass"}`}
@@ -148,73 +286,63 @@ export function AdminLogoLab() {
         </section>
       )}
 
-      {/* comparação lado a lado */}
+      {/* comparação lado a lado por etapas */}
       {results.length > 0 && (
         <section className="ai-card" style={{ padding: 16 }}>
-          {/* linha do original */}
-          <div style={{ display: "grid", gridTemplateColumns: `180px repeat(${VARIANTS.length}, 1fr)`, gap: 10, marginBottom: 8 }}>
+          <div style={{ display: "grid", gridTemplateColumns: GRID, gap: 10, marginBottom: 8 }}>
             <div />
-            {VARIANTS.map((v) => <strong key={v.key} style={{ fontSize: 12 }}>{v.label}</strong>)}
+            {STAGES.map((s) => <strong key={s.key} style={{ fontSize: 12 }}>{s.label}</strong>)}
           </div>
-          <div style={{ display: "grid", gridTemplateColumns: `180px repeat(${VARIANTS.length}, 1fr)`, gap: 10, alignItems: "start", marginBottom: 18 }}>
-            <strong>Original</strong>
-            {VARIANTS.map((v) => (
-              <div key={v.key} style={{ ...bgCss, borderRadius: 8, minHeight: 140, display: "flex", alignItems: "center", justifyContent: "center", overflow: "auto" }}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={url} alt="original" style={{ width: `${zoom}%`, maxWidth: "none", imageRendering: zoom >= 400 ? "pixelated" : "auto" }} />
-              </div>
-            ))}
+          {/* original — referência única, não repetida nas colunas */}
+          <div style={{ display: "grid", gridTemplateColumns: GRID, gap: 10, alignItems: "start", marginBottom: 18 }}>
+            <strong style={{ fontSize: 13 }}>Original</strong>
+            <Tile src={url} label="original" bgCss={bgCss} zoom={zoom} download="logo-original.png" />
+            {STAGES.slice(1).map((s) => <div key={s.key} />)}
           </div>
 
           {results.map((r) => (
             <div key={r.providerId} style={{ marginBottom: 18 }}>
-              <div style={{ display: "grid", gridTemplateColumns: `180px repeat(${VARIANTS.length}, 1fr)`, gap: 10, alignItems: "start" }}>
+              <div style={{ display: "grid", gridTemplateColumns: GRID, gap: 10, alignItems: "start" }}>
                 <div>
-                  <strong>{r.nome}</strong>
+                  <strong style={{ fontSize: 13 }}>{r.nome}</strong>
                   {r.status === "reconstruida_pendente" && (
                     <div style={{ fontSize: 11, color: "#c9a0e0", marginTop: 4 }}>
                       <AlertTriangle size={10} /> reconstruída por IA — pendente de revisão manual
                     </div>
                   )}
                   <div className="so-muted" style={{ fontSize: 12, marginTop: 6 }}>
-                    {r.tempoMs}ms · {r.custoReal != null ? `US$ ${r.custoReal.toFixed(3)} real` : r.custoEst ? `US$ ${r.custoEst.toFixed(2)} est.` : "grátis"}
+                    {r.tempoMs}ms · {r.custoReal != null ? `US$ ${r.custoReal.toFixed(3)} real` : (r.custoEstimado ?? r.custoEst) ? `US$ ${(r.custoEstimado ?? r.custoEst)!.toFixed(3)} est.` : "grátis"}
                     {r.modelo && <> · {r.modelo.split("/")[1] ?? r.modelo}</>}
-                    {r.metodo && !r.modelo && <> · {r.metodo}</>}
-                    {r.transparenciaNativa === false && <> · transparência pós-processada</>}
+                    {r.preset && <> · {r.preset}</>}
+                    {r.quality && <> · {r.quality}</>}
+                    {r.transparenciaNativa === false && <> · transp. pós-proc.</>}
+                    {r.corFundoControlada && <> · fundo {r.corFundoControlada}</>}
                     {typeof r.alphaCoverage === "number" && <> · alpha {(r.alphaCoverage * 100).toFixed(0)}%</>}
                     {typeof r.haloPx === "number" && <> · halo {r.haloPx}px</>}
                     {typeof r.confianca === "number" && <> · qc {r.confianca.toFixed(2)}</>}
                   </div>
+                  {r.posProcessamento?.length ? (
+                    <div className="so-muted" style={{ fontSize: 11, marginTop: 4 }}>
+                      pós-proc: {r.posProcessamento.join(" → ")}
+                    </div>
+                  ) : null}
+                  {r.prompt && (
+                    <details style={{ marginTop: 6, fontSize: 11 }}>
+                      <summary className="so-muted" style={{ cursor: "pointer" }}>prompt enviado</summary>
+                      <pre style={{ whiteSpace: "pre-wrap", fontSize: 10, maxHeight: 160, overflow: "auto", background: "var(--surface)", padding: 8, borderRadius: 6 }}>{r.prompt}</pre>
+                    </details>
+                  )}
                   {r.warnings?.map((w, i) => (
                     <div key={i} style={{ fontSize: 11, color: "#e0a050", marginTop: 4 }}><AlertTriangle size={10} /> {w}</div>
                   ))}
                 </div>
-                {VARIANTS.map((v) => {
-                  const src = r[v.key];
-                  const st = v.key === "branca" ? r.brancaStatus : v.key === "preta" ? r.pretaStatus : null;
+                {STAGES.map((s) => {
+                  const src = s.key === "png" ? r.png : r[s.key] ?? null;
+                  const st = s.key === "branca" ? (r.statusVariantes?.branca ?? r.brancaStatus)
+                    : s.key === "preta" ? (r.statusVariantes?.preta ?? r.pretaStatus) : null;
                   return (
-                    <div key={v.key} style={{ position: "relative" }}>
-                      <div style={{ ...bgCss, borderRadius: 8, minHeight: 140, display: "flex", alignItems: "center", justifyContent: "center", overflow: "auto" }}>
-                        {src
-                          // eslint-disable-next-line @next/next/no-img-element
-                          ? <img src={src} alt={v.label} style={{ width: `${zoom}%`, maxWidth: "none", imageRendering: zoom >= 400 ? "pixelated" : "auto" }} />
-                          : <span className="so-muted" style={{ fontSize: 12 }}>{st === "indisponivel" ? "indisponível" : "—"}</span>}
-                      </div>
-                      <div style={{ display: "flex", gap: 6, marginTop: 4, alignItems: "center" }}>
-                        {src && (
-                          <a href={src} download={`logo-${r.providerId}-${v.key}.png`}
-                            className="button button-glass button-small" style={{ fontSize: 11 }}>
-                            <Download size={11} /> PNG
-                          </a>
-                        )}
-                        {st && st !== "aprovada" && (
-                          <span style={{ fontSize: 11, color: st === "revisao" ? "#e0a050" : "#999" }}>
-                            {st === "revisao" ? "em revisão" : "indisponível"}
-                          </span>
-                        )}
-                        {st === "aprovada" && <span style={{ fontSize: 11, color: "#6cc070" }}><Check size={10} /> aprovada</span>}
-                      </div>
-                    </div>
+                    <Tile key={s.key} src={src} label={`${r.providerId}-${s.key}`} bgCss={bgCss} zoom={zoom}
+                      status={st} download={`logo-${r.providerId}-${s.key}.png`} />
                   );
                 })}
               </div>
@@ -234,7 +362,8 @@ export function AdminLogoLab() {
                   <th style={{ padding: "4px 8px" }}>data</th>
                   <th style={{ padding: "4px 8px" }}>método</th>
                   <th style={{ padding: "4px 8px" }}>modelo</th>
-                  <th style={{ padding: "4px 8px" }}>hash orig→res</th>
+                  <th style={{ padding: "4px 8px" }}>preset</th>
+                  <th style={{ padding: "4px 8px" }}>hash orig→master</th>
                   <th style={{ padding: "4px 8px" }}>tempo</th>
                   <th style={{ padding: "4px 8px" }}>custo</th>
                   <th style={{ padding: "4px 8px" }}>halo</th>
@@ -248,7 +377,8 @@ export function AdminLogoLab() {
                     <td style={{ padding: "4px 8px", whiteSpace: "nowrap" }}>{r.ts?.slice(0, 16).replace("T", " ")}</td>
                     <td style={{ padding: "4px 8px" }}>{r.metodo}</td>
                     <td style={{ padding: "4px 8px" }}>{r.modelo ? (r.modelo.split("/")[1] ?? r.modelo) : "—"}</td>
-                    <td style={{ padding: "4px 8px", fontFamily: "monospace" }}>{r.hashOriginal}→{r.hashResultado}</td>
+                    <td style={{ padding: "4px 8px" }}>{r.preset ?? "—"}</td>
+                    <td style={{ padding: "4px 8px", fontFamily: "monospace" }}>{r.hashOriginal}→{r.hashMaster ?? r.hashResultado}</td>
                     <td style={{ padding: "4px 8px" }}>{r.tempoMs}ms</td>
                     <td style={{ padding: "4px 8px" }}>{r.custoReal != null ? `$${r.custoReal.toFixed(3)}` : r.custoEstimado ? `~$${r.custoEstimado.toFixed(2)}` : "0"}</td>
                     <td style={{ padding: "4px 8px" }}>{r.haloPx}px</td>

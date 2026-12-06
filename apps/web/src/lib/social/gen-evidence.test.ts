@@ -2,7 +2,9 @@ import { it } from "vitest";
 import sharp from "sharp";
 import { writeFileSync, mkdirSync, rmSync, existsSync, readFileSync } from "fs";
 import { createClient } from "@supabase/supabase-js";
-import { extractAdaptive, makeVariants, qualityCheck, bestLogoZone, haloPixels } from "./logo-engine";
+import { extractAdaptive, makeVariants, qualityCheck, bestLogoZone, haloPixels, type ExtractResult } from "./logo-engine";
+
+type EvidOut = { r: ExtractResult; v: Awaited<ReturnType<typeof makeVariants>> };
 const OUT = process.cwd() + "/../../evidence/social/logo-engine-v2";
 
 const cases: [string, string][] = [
@@ -62,7 +64,7 @@ it("evidencias", { timeout: 180_000 }, async () => {
     mkdirSync(`${OUT}/${d}`, { recursive: true });
   }
   const linhas: string[] = [];
-  const logos: { name: string; r: any; v: any }[] = [];
+  const logos: ({ name: string } & EvidOut)[] = [];
   for (const [name, svg] of cases) {
     const res = await evidencia(name, await sharp(Buffer.from(svg)).png().toBuffer(), linhas);
     if (res) logos.push({ name, ...res });
@@ -75,7 +77,7 @@ it("evidencias", { timeout: 180_000 }, async () => {
     const { data: assets } = await sb.from("social_assets").select("id,url,nome,workspace_id,meta")
       .eq("tipo", "logo").order("created_at", { ascending: false }).limit(14);
     const seen = new Set<string>();
-    const byWs = new Map<string, { name: string; r: any; v: any }>();
+    const byWs = new Map<string, { name: string } & EvidOut>();
     for (const a of assets ?? []) {
       const tag = `real-${String(a.nome ?? a.id).replace(/[^a-z0-9]+/gi, "-").toLowerCase().slice(0, 34)}`;
       if (seen.has(tag)) continue; seen.add(tag);
