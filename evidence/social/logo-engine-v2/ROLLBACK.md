@@ -33,6 +33,19 @@ Arquivos tocados pela V2 (todos novos ou isolados):
 - `src/lib/social/pipeline.ts` — `applyLogoSmart` → revert restaura camada fixa do editor
 - `src/app/api/social/logo/route.ts` — endpoint ZIP → revert remove
 - `src/components/social-studio.tsx`, `messages.ts`, `auth-ui.css` — UI/i18n → revert remove painel
+- `src/app/admin/logo-lab/page.tsx`, `src/app/api/admin/logo-lab/route.ts`,
+  `src/components/admin-logo-lab.tsx` — laboratório → **novos** (deletar)
+- `src/components/private-shell.tsx` — item de menu "Logo Lab" → revert remove
+
+### 2.1 Logo Lab — dados
+
+- `app_settings.logo_lab_runs` — registros de auditoria dos testes.
+  Limpar: `DELETE FROM app_settings WHERE key='logo_lab_runs';`
+- Storage `logo-lab/*` — PNGs de teste enviados pelo lab (não toca assets
+  oficiais). Remover a pasta se o lab for desfeito.
+- Providers pagos (BRIA/remove.bg/fal/OpenRouter) só são chamados por
+  clique manual do admin — sem uso, sem custo; desinstalar = apagar os
+  arquivos do lab e as chaves de app_settings (se dedicadas).
 
 ### 2. Dados escritos pela V2 (após uso real)
 

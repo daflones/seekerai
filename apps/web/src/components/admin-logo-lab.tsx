@@ -8,11 +8,18 @@ import { AlertTriangle, Check, Download, FlaskConical, Loader2, Play } from "luc
 // (controle de custo). Resultados lado a lado sobre vários fundos com
 // zoom de borda e download dos PNGs reais.
 
-type Provider = { id: string; nome: string; custoEst: number; env: string | null; notas: string; configurado: boolean };
+type Provider = { id: string; nome: string; custoEst: number; env: string | null; notas: string; configurado: boolean; tipo: "extracao" | "generativo" };
 type LogoAsset = { id: string; nome: string; url: string; workspace_id: string };
+type RunRecord = {
+  ts: string; metodo: string; tipo: string; modelo: string | null;
+  hashOriginal: string; hashResultado: string; tempoMs: number;
+  custoEstimado: number; custoReal: number | null; status: string;
+  haloPx: number; transparenciaNativa: boolean; confianca: number;
+};
 type RunResult = {
-  providerId: string; nome: string; tempoMs: number; custoEst: number;
-  metodo: string; alphaCoverage?: number; haloPx?: number; confianca?: number;
+  providerId: string; nome: string; tempoMs: number; custoEst: number; custoReal?: number | null;
+  metodo: string; modelo?: string | null; status?: string;
+  transparenciaNativa?: boolean; alphaCoverage?: number; haloPx?: number; confianca?: number;
   warnings: string[]; erro?: string;
   png: string | null; branca: string | null; brancaStatus?: string;
   preta: string | null; pretaStatus?: string;
@@ -41,6 +48,7 @@ const VARIANTS: { key: "png" | "branca" | "preta"; label: string }[] = [
 export function AdminLogoLab() {
   const [providers, setProviders] = useState<Provider[]>([]);
   const [logos, setLogos] = useState<LogoAsset[]>([]);
+  const [runs, setRuns] = useState<RunRecord[]>([]);
   const [url, setUrl] = useState("");
   const [bg, setBg] = useState("quadriculado");
   const [zoom, setZoom] = useState(100);
@@ -52,6 +60,7 @@ export function AdminLogoLab() {
     void fetch("/api/admin/logo-lab").then((r) => r.json()).then((j) => {
       setProviders(j.providers ?? []);
       setLogos(j.logos ?? []);
+      setRuns(j.runs ?? []);
     }).catch(() => setErr("Falha ao carregar laboratório"));
   }, []);
 
@@ -60,7 +69,7 @@ export function AdminLogoLab() {
     setErr(""); setBusy(p.id);
     const j = await fetch("/api/admin/logo-lab", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: p.id === "engine" ? "engine" : "provider", provider: p.id, url }),
+      body: JSON.stringify({ provider: p.id, url }),
     }).then((r) => r.json()).catch(() => ({ error: "falha de rede" }));
     setBusy(null);
     if (j.error) { setErr(`${p.nome}: ${j.error}`); return; }
@@ -103,6 +112,10 @@ export function AdminLogoLab() {
           {providers.map((p) => (
             <div key={p.id} style={{ border: "1px solid var(--border)", borderRadius: 10, padding: 12, minWidth: 220, flex: "1 1 220px" }}>
               <strong>{p.nome}</strong>
+              <span style={{
+                display: "inline-block", marginLeft: 6, fontSize: 10, padding: "2px 6px",
+                borderRadius: 6, background: p.tipo === "generativo" ? "#4a3a8a" : "#2d4a3a", color: "#fff",
+              }}>{p.tipo === "generativo" ? "generativo" : "extração"}</span>
               <p className="so-muted" style={{ margin: "6px 0", fontSize: 12 }}>{p.notas}</p>
               <p style={{ margin: "6px 0", fontSize: 12 }}>
                 Custo est.: <b>{p.custoEst ? `US$ ${p.custoEst.toFixed(2)}` : "grátis"}</b>
@@ -158,9 +171,16 @@ export function AdminLogoLab() {
               <div style={{ display: "grid", gridTemplateColumns: `180px repeat(${VARIANTS.length}, 1fr)`, gap: 10, alignItems: "start" }}>
                 <div>
                   <strong>{r.nome}</strong>
+                  {r.status === "reconstruida_pendente" && (
+                    <div style={{ fontSize: 11, color: "#c9a0e0", marginTop: 4 }}>
+                      <AlertTriangle size={10} /> reconstruída por IA — pendente de revisão manual
+                    </div>
+                  )}
                   <div className="so-muted" style={{ fontSize: 12, marginTop: 6 }}>
-                    {r.tempoMs}ms · {r.custoEst ? `US$ ${r.custoEst.toFixed(2)}` : "grátis"}
-                    {r.metodo && <> · {r.metodo}</>}
+                    {r.tempoMs}ms · {r.custoReal != null ? `US$ ${r.custoReal.toFixed(3)} real` : r.custoEst ? `US$ ${r.custoEst.toFixed(2)} est.` : "grátis"}
+                    {r.modelo && <> · {r.modelo.split("/")[1] ?? r.modelo}</>}
+                    {r.metodo && !r.modelo && <> · {r.metodo}</>}
+                    {r.transparenciaNativa === false && <> · transparência pós-processada</>}
                     {typeof r.alphaCoverage === "number" && <> · alpha {(r.alphaCoverage * 100).toFixed(0)}%</>}
                     {typeof r.haloPx === "number" && <> · halo {r.haloPx}px</>}
                     {typeof r.confianca === "number" && <> · qc {r.confianca.toFixed(2)}</>}
@@ -200,6 +220,45 @@ export function AdminLogoLab() {
               </div>
             </div>
           ))}
+        </section>
+      )}
+
+      {/* histórico de auditoria dos testes */}
+      {runs.length > 0 && (
+        <section className="ai-card" style={{ padding: 16 }}>
+          <h3 style={{ margin: "0 0 10px" }}>Histórico de testes (auditoria)</h3>
+          <div style={{ overflowX: "auto" }}>
+            <table style={{ width: "100%", fontSize: 12, borderCollapse: "collapse" }}>
+              <thead>
+                <tr style={{ textAlign: "left", color: "var(--muted, #999)" }}>
+                  <th style={{ padding: "4px 8px" }}>data</th>
+                  <th style={{ padding: "4px 8px" }}>método</th>
+                  <th style={{ padding: "4px 8px" }}>modelo</th>
+                  <th style={{ padding: "4px 8px" }}>hash orig→res</th>
+                  <th style={{ padding: "4px 8px" }}>tempo</th>
+                  <th style={{ padding: "4px 8px" }}>custo</th>
+                  <th style={{ padding: "4px 8px" }}>halo</th>
+                  <th style={{ padding: "4px 8px" }}>alpha</th>
+                  <th style={{ padding: "4px 8px" }}>status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {runs.map((r, i) => (
+                  <tr key={i} style={{ borderTop: "1px solid var(--border)" }}>
+                    <td style={{ padding: "4px 8px", whiteSpace: "nowrap" }}>{r.ts?.slice(0, 16).replace("T", " ")}</td>
+                    <td style={{ padding: "4px 8px" }}>{r.metodo}</td>
+                    <td style={{ padding: "4px 8px" }}>{r.modelo ? (r.modelo.split("/")[1] ?? r.modelo) : "—"}</td>
+                    <td style={{ padding: "4px 8px", fontFamily: "monospace" }}>{r.hashOriginal}→{r.hashResultado}</td>
+                    <td style={{ padding: "4px 8px" }}>{r.tempoMs}ms</td>
+                    <td style={{ padding: "4px 8px" }}>{r.custoReal != null ? `$${r.custoReal.toFixed(3)}` : r.custoEstimado ? `~$${r.custoEstimado.toFixed(2)}` : "0"}</td>
+                    <td style={{ padding: "4px 8px" }}>{r.haloPx}px</td>
+                    <td style={{ padding: "4px 8px" }}>{r.transparenciaNativa ? "nativa" : "pós-proc."}</td>
+                    <td style={{ padding: "4px 8px", color: r.status === "reconstruida_pendente" ? "#c9a0e0" : "#e0a050" }}>{r.status}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </section>
       )}
     </div>

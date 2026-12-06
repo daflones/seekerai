@@ -58,3 +58,50 @@ imagem candidata
 ## Recomendação
 
 Se/quando aprovar custo por extração difícil: **BRIA RMBG (~$0.04)** como fornecedor primário (melhor preço com alpha matting de qualidade) ou **remove.bg (~$0.20)** se preferir fornecedor mais estabelecido. Integração = 1 fetch na action `ai_extract` + flags no manifesto. Estimativa de uso real: <5% das logos (as `complexa` que hoje ficam sem tratamento).
+
+---
+
+# Logo Lab (`/admin/logo-lab`) — implementado 2026-12-06
+
+Laboratório comparativo de extração, **admin-only**, nada dispara sozinho —
+cada método roda por clique do usuário.
+
+## Métodos
+
+| id | tipo | custo est. | chave |
+|---|---|---|---|
+| `engine` | extração | grátis | — |
+| `bria` | extração | ~$0.04 | `BRIA_API_KEY` (app_settings) |
+| `removebg` | extração | ~$0.20 | `REMOVEBG_API_KEY` |
+| `birefnet` | extração | ~$0.02 | `FAL_KEY` (fal.ai) |
+| `genai-sunburst` | **generativo** | ~$0.13 | `OPENROUTER_API_KEY` (já configurada) |
+| `genai-gemini` | **generativo** | ~$0.136 | idem |
+
+Extensão futura: adicionar entrada em `PROVIDERS` na route — providers de
+extração implementam `fn(url,key)→Buffer`; generativos usam `genArtImage`
+com `candidates:[modelo]`.
+
+## Método generativo (restauração fiel)
+
+Prompt fixo `RESTORE_PROMPT` (route.ts): restauração por designer sênior —
+preserva geometria/tipografia/cores/espaços negativos, remove só o fundo,
+transparência nativa quando suportada, sem mockup/texto extra.
+
+Fluxo: imagem original → `genArtImage` (OpenRouter, quality=high) →
+- se saída tem alpha real → usa direto (`transparenciaNativa: true`)
+- se opaca → `extractAdaptive` pós-processa (`transparenciaNativa: false`)
+→ `makeVariants` gera branca/preta do mesmo master (geometria idêntica)
+→ status `reconstruida_pendente` — NUNCA aprovada nem oficial.
+
+## Auditoria (`app_settings.logo_lab_runs`, cap 60)
+
+Por teste: método, tipo, modelo, prompt, hash sha256 do original e do
+resultado, tempo, custo estimado/real (usage.cost do provider), status,
+haloPx, warnings, transparenciaNativa, variantesMesmoMaster, confiança QC,
+fonte, URLs dos PNGs no storage (`logo-lab/<ts>-<metodo>-*.png`).
+
+## UI
+
+Grade: original + transparente + branca + preta × método. Fundos:
+branco/preto/cinza/quadriculado/colorido. Zoom 100/200/400%.
+Download dos PNGs reais (URLs do storage). Tabela de histórico.
