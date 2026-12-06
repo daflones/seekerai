@@ -65,12 +65,14 @@ const deadCdn = (v: unknown) => typeof v === "string" && /cdninstagram\.com|fbcd
 async function scFetch(path: string): Promise<Record<string, unknown> | null> {
   const keys = [await getSecret("SCRAPECREATORS_API_KEY"), await getSecret("SCRAPECREATORS_API_KEY_2")]
     .filter((k): k is string => Boolean(k));
+  if (!keys.length) { console.warn("[ig] scFetch: SCRAPECREATORS_API_KEY ausente no ambiente"); return null; }
   for (const key of keys) {
     const res = await fetch(`${SC}${path}`, {
       headers: { "x-api-key": key, accept: "application/json" },
       signal: AbortSignal.timeout(30_000),
-    }).catch(() => null);
+    }).catch((e) => { console.warn("[ig] scFetch erro de rede:", String(e).slice(0, 160)); return null; });
     if (res?.ok) return await res.json().catch(() => null);
+    console.warn("[ig] scFetch HTTP", res?.status, path.slice(0, 60));
   }
   return null;
 }
@@ -168,9 +170,13 @@ export async function igMedia(handle: string): Promise<IgMedia | null> {
   }
   media.captions = media.captions.slice(0, 10);
   // URLs do CDN expiram em dias — espelha tudo no nosso bucket.
+  const preMirror = media.images.length;
   media.images = (await Promise.all(
     media.images.map((u, i) => mirrorImage(admin, u, h, i)),
   )).filter((u): u is string => Boolean(u));
+  if (preMirror && !media.images.length) {
+    console.warn(`[ig] mirrorImage falhou para ${preMirror} URLs (@${h}) — possível bloqueio de egress ao CDN do Instagram ou storage`);
+  }
   if (!media.images.length && !media.captions.length) {
     return (hit?.media as IgMedia) ?? null;
   }
