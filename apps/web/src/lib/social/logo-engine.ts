@@ -18,9 +18,13 @@ const hex = (c: number[]) => "#" + c.slice(0, 3).map((v) => Math.round(v).toStri
 
 // ── Análise do raster ────────────────────────────────────────
 
-/** Estatísticas da faixa de borda — define o modelo do fundo. */
+/** Estatísticas da faixa de borda — define o modelo do fundo.
+ * Retorna TAMBÉM os candidatos alternativos de cor de fundo (uma marca
+ * que encosta nas bordas polui a faixa — a cor real do fundo pode ser
+ * a 2ª ou 3ª mais frequente). */
 export function borderStats(r: Raster, bandFrac = 0.07): {
   dominant: number[]; uniform: number; variance: number; colors: number;
+  candidates: { color: number[]; share: number }[];
 } {
   const band = Math.max(2, Math.round(Math.min(r.width, r.height) * bandFrac));
   const buckets = new Map<number, { c: number[]; n: number }>();
@@ -36,9 +40,12 @@ export function borderStats(r: Raster, bandFrac = 0.07): {
       buckets.set(key, b);
     }
   }
-  if (!total) return { dominant: [255, 255, 255], uniform: 0, variance: 0, colors: 0 };
+  if (!total) return { dominant: [255, 255, 255], uniform: 0, variance: 0, colors: 0, candidates: [] };
   const top = [...buckets.values()].sort((a, b) => b.n - a.n);
   const dom = top[0].c.map((v) => v / top[0].n);
+  const candidates = top.slice(0, 5).map((g) => ({
+    color: g.c.map((v) => v / g.n), share: g.n / total,
+  }));
   // uniformidade: quanto da borda está perto da cor dominante
   let ok = 0, dev = 0;
   for (let y = 0; y < r.height; y += 2) {
@@ -55,7 +62,7 @@ export function borderStats(r: Raster, bandFrac = 0.07): {
     dominant: dom,
     uniform: total ? ok / total : 0,
     variance: total ? dev / total : 0,
-    colors: buckets.size,
+    colors: buckets.size, candidates,
   };
 }
 
@@ -174,6 +181,56 @@ function softenEdges(r: Raster, filled: Uint8Array, bg: number[], tol: number, s
       }
     }
   }
+}
+
+/** Suavização unificada por UNMIXING LINEAR — aplica a rampa de alpha em
+ * toda fronteira transparente↔opaca (contorno externo E recortes
+ * internos). Para cada pixel opaco encostado num transparente, estima
+ * quanto da cor do fundo ele carrega: a = 255·(d−tol)/soft. Preserva o
+ * antialiasing original (pixels de transição ficam parciais) em vez de
+ * binarizar — cobre bordas de letras, arabescos e counters. */
+function softenEdgesAll(r: Raster, bg: number[], tol: number, soft: number): void {
+  const W = r.width, H = r.height, ch = r.channels;
+  const transp = (x: number, y: number) =>
+    x >= 0 && y >= 0 && x < W && y < H && r.data[(y * W + x) * ch + 3] === 0;
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const idx = (y * W + x) * ch;
+      if (r.data[idx + 3] === 0) continue;
+      if (!transp(x - 1, y) && !transp(x + 1, y) && !transp(x, y - 1) && !transp(x, y + 1)) continue;
+      const d = dist3([r.data[idx], r.data[idx + 1], r.data[idx + 2]], bg);
+      if (d > tol + soft) continue;
+      const a = Math.round(255 * Math.min(1, Math.max(0, (d - tol) / soft || 1)));
+      if (a >= r.data[idx + 3]) continue;
+      r.data[idx + 3] = Math.max(0, a);
+      const f = Math.max(0.05, a / 255);
+      for (let c = 0; c < 3; c++) {
+        r.data[idx + c] = Math.max(0, Math.min(255,
+          Math.round((r.data[idx + c] - (1 - f) * bg[c]) / f)));
+      }
+    }
+  }
+}
+
+/** Detecta pequenos componentes isolados fora da massa principal —
+ * resíduo de recorte OU detalhe intencional disperso. Não remove
+ * automaticamente; apenas conta para sinalização de revisão. */
+function countOrphanDetails(r: Raster): number {
+  const { comps } = labelComponents(r.width, r.height,
+    (i) => r.data[i * r.channels + 3] >= 60);
+  if (comps.length < 2) return 0;
+  const sizes = comps.map((c) => c.area);
+  const maxI = sizes.indexOf(Math.max(...sizes));
+  const M = comps[maxI];
+  const pad = Math.max(8, (M.x1 - M.x0) * 0.08);
+  let orphans = 0;
+  for (let i = 0; i < comps.length; i++) {
+    if (i === maxI) continue;
+    const c = comps[i];
+    const inside = c.cx >= M.x0 - pad && c.cx <= M.x1 + pad && c.cy >= M.y0 - pad && c.cy <= M.y1 + pad;
+    if (!inside && c.area < Math.max(150, M.area * 0.01)) orphans++;
+  }
+  return orphans;
 }
 
 /** Rotulação genérica de componentes conectados (4-viz) sob um predicado.
@@ -352,15 +409,31 @@ export async function extractAdaptive(
       warnings.push("alpha parcial: bordas transparentes mas interior opaco — verificar quadrado interno");
     }
     despeckle(r);
-  } else if (kind === "isolada_solido" || kind === "isolada_gradiente") {
-    const bg = border.dominant;
-    const tol = kind === "isolada_solido" ? 30 : 60;
-    const soft = kind === "isolada_solido" ? 40 : 70;
-    const filled = floodFillFromBorder(r, bg, tol);
-    const fillRatio = filled.reduce((a, b) => a + b, 0) / (r.width * r.height);
-    if (fillRatio < 0.03 || fillRatio > 0.97) {
-      warnings.push(fillRatio < 0.03 ? "fundo quase ausente — nada a remover" : "remoção cobriria quase tudo — abortada por segurança");
+  } else {
+    // V2.2 — tentativa-e-validação em vez de gate de uniformidade:
+    // uma marca encostando na borda polui a faixa amostral; por isso
+    // testamos cada CANDIDATO de cor de fundo (top 5 da borda) ×
+    // tolerância crescente, e aceitamos o primeiro preenchimento que
+    // cobre uma fração contígua e sã da imagem. Funciona igual para
+    // marca colada na borda, fundo gradiente e borda poluída.
+    let filled: Uint8Array | null = null;
+    let bg = border.dominant, tol = 30, soft = 45;
+    for (const cand of border.candidates) {
+      if (cand.share < 0.10) break; // cor rara na borda → não é fundo
+      for (const [t, s] of [[30, 45], [55, 80], [95, 125]] as const) {
+        const f = floodFillFromBorder(r, cand.color, t);
+        const n = f.reduce((a, b) => a + b, 0);
+        const ratio = n / (r.width * r.height);
+        // aceita se removeu uma fatia contígua significativa sem devorar tudo
+        if (ratio >= 0.05 && ratio <= 0.975) {
+          filled = f; bg = cand.color; tol = t; soft = s; break;
+        }
+      }
+      if (filled) break;
+    }
+    if (!filled) {
       method = "sem_extracao";
+      warnings.push("nenhuma cor de borda formou fundo contíguo removível — imagem complexa/foto; candidata mantida sem remoção");
     } else {
       for (let i = 0; i < r.width * r.height; i++) if (filled[i]) r.data[i * 4 + 3] = 0;
       // análise topológica: decide região interna por ESTRUTURA, não por
@@ -370,13 +443,15 @@ export async function extractAdaptive(
       if (interior.ambiguous) {
         warnings.push(`${interior.ambiguous} região(ões) interna(s) ambígua(s) preservada(s) — revisar manualmente`);
       }
-      softenEdges(r, filled, bg, tol, soft);
+      // borda suave em TODA fronteira transparente↔opaca (externa E
+      // recortes internos) — preserva antialiasing por unmixing linear.
+      softenEdgesAll(r, bg, tol, soft);
       despeckle(r);
-      method = kind === "isolada_solido" ? "floodfill" : "gradiente";
+      const orphan = countOrphanDetails(r);
+      if (orphan) warnings.push(`${orphan} elemento(s) isolado(s) pequeno(s) fora da massa principal — parte da identidade ou resíduo? Revisar.`);
+      method = border.variance > 30 ? "gradiente" : "floodfill";
       holesPreserved = interior.kept > 0;
     }
-  } else {
-    warnings.push("fundo não-uniforme (cena/foto) — extração automática não confiável; candidata mantida sem remoção");
   }
 
   const a1 = alphaStats(r);
