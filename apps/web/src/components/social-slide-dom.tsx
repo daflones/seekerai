@@ -3,9 +3,10 @@
 // Preview DOM do slide do Social Studio — renderiza o MESMO ArtSpec que
 // o satori usa pro PNG. Com `editing`, cada camada é clicável e
 // arrastável; a alça no canto redimensiona largura/altura.
-import { useRef, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import type { ArtLayer, ArtSlide, ArtSpec } from "@/lib/social/layers";
 import { canvasSize } from "@/lib/social/layers";
+import { ensureWebFont } from "@/lib/social/webfonts";
 
 // Preview usa famílias próximas às carregadas no render — fidelidade
 // visual razoável sem baixar Google Fonts no cliente.
@@ -58,6 +59,25 @@ export function SocialSlideDom({ slide, spec, formato, width, editing, sel, onSe
     id: string; mode: "move" | "resize" | "resizeh";
     startX: number; startY: number; el0: { x: number; y: number; w?: number; h?: number };
   } | null>(null);
+
+  // Carrega de verdade as famílias do catálogo usadas nas camadas —
+  // PREVIEW_FONTS só cobre algumas e o resto caía num fallback fixo.
+  const [loadedFonts, setLoadedFonts] = useState<Set<string>>(new Set());
+  const wanted = slide.layers
+    .filter((l) => l.type === "text" && l.font)
+    .map((l) => l.font as string);
+  useEffect(() => {
+    for (const f of wanted) {
+      void ensureWebFont(f, [300, 400, 500, 600, 700, 800, 900], true).then((ok) => {
+        if (ok) setLoadedFonts((s) => (s.has(f) ? s : new Set(s).add(f)));
+      });
+    }
+  }, [wanted.join("|")]); // eslint-disable-line react-hooks/exhaustive-deps
+  const famStyle = (f?: string): string => {
+    if (!f) return "'DM Sans Variable', 'DM Sans', sans-serif";
+    if (loadedFonts.has(f)) return `"${f}", ${PREVIEW_FONTS[f] ?? "sans-serif"}`;
+    return PREVIEW_FONTS[f] ?? `'DM Sans Variable', 'DM Sans', sans-serif`;
+  };
 
   function down(e: ReactPointerEvent, l: ArtLayer, mode: "move" | "resize" | "resizeh") {
     if (!editing || l.locked) return;
@@ -165,7 +185,7 @@ export function SocialSlideDom({ slide, spec, formato, width, editing, sel, onSe
                 letterSpacing: l.letterSpacing !== undefined ? l.letterSpacing * k : role.letterSpacing ? (role.letterSpacing as number) * k : undefined,
                 textTransform: l.uppercase ? "uppercase" : (role.textTransform as CSSProperties["textTransform"]),
                 whiteSpace: "pre-wrap", wordBreak: "break-word",
-                fontFamily: PREVIEW_FONTS[l.font ?? ""] ?? "'DM Sans Variable', 'DM Sans', sans-serif",
+                fontFamily: famStyle(l.font),
                 ...selStyle(l.id),
               }}>
               {l.text}
