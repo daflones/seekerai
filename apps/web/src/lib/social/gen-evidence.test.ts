@@ -1,6 +1,6 @@
 import { it } from "vitest";
 import sharp from "sharp";
-import { writeFileSync, mkdirSync, rmSync, readdirSync } from "fs";
+import { writeFileSync, mkdirSync, rmSync, existsSync, readFileSync } from "fs";
 import { createClient } from "@supabase/supabase-js";
 import { extractAdaptive, makeVariants, qualityCheck, bestLogoZone } from "./logo-engine";
 const OUT = process.cwd() + "/../../evidence/social/logo-engine-v2";
@@ -27,13 +27,39 @@ async function evidencia(name: string, orig: Buffer, linhas: string[]) {
       await sharp({ create: { width: r.w, height: r.h, channels: 4, background: bg } })
         .composite([{ input: r.png }]).png().toBuffer());
   }
+  // quadriculado clássico de transparência (xadrez cinza) — evidência
+  // visual direta do alpha real, em resolução integral.
+  const cell = Math.max(10, Math.round(Math.min(r.w, r.h) / 24));
+  const sq = Buffer.alloc(cell * cell * 4);
+  for (let i = 0; i < cell * cell; i++) { sq[i * 4] = sq[i * 4 + 1] = sq[i * 4 + 2] = 210; sq[i * 4 + 3] = 255; }
+  const checker = await sharp({
+    create: { width: r.w, height: r.h, channels: 4, background: { r: 245, g: 245, b: 245 } },
+  }).composite([{ input: await sharp(sq, { raw: { width: cell, height: cell, channels: 4 } })
+      .png().toBuffer(), tile: true }, { input: r.png }]).png().toBuffer();
+  writeFileSync(`${OUT}/${pasta}/${name}-quadriculado.png`, checker);
   linhas.push(`| ${name} | ${r.method} | ${(r.alphaCoverage * 100).toFixed(0)}% | ${r.interiorRemoved}/${r.interiorKept}/${r.interiorAmbiguous} | ${qc.confiancaLocal.toFixed(2)} | branca:${v.branca.status} preta:${v.preta.status} | ${[...qc.problemas, ...r.warnings].join(";") || "—"} |`);
   return { r, v };
 }
 
+// vitest não carrega .env automaticamente — precisamos das credenciais
+// Supabase para processar logos reais do storage (só leitura).
+function loadEnv() {
+  for (const p of [`${process.cwd()}/../../.env`, `${process.cwd()}/.env.local`, `${process.cwd()}/.env`]) {
+    if (!existsSync(p)) continue;
+    for (const line of readFileSync(p, "utf8").split("\n")) {
+      const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/);
+      if (m && !process.env[m[1]]) process.env[m[1]] = m[2].replace(/^["']|["']$/g, "");
+    }
+  }
+}
+
 it("evidencias", { timeout: 180_000 }, async () => {
-  rmSync(OUT, { recursive: true, force: true });
-  for (const d of ["originais", "aprovadas", "revisao", "rejeitados", "composicao"]) mkdirSync(`${OUT}/${d}`, { recursive: true });
+  loadEnv();
+  // limpa só as pastas de imagem — documentos (.md) e propostas são preservados
+  for (const d of ["originais", "aprovadas", "revisao", "rejeitados", "composicao"]) {
+    rmSync(`${OUT}/${d}`, { recursive: true, force: true });
+    mkdirSync(`${OUT}/${d}`, { recursive: true });
+  }
   const linhas: string[] = [];
   const logos: { name: string; r: any; v: any }[] = [];
   for (const [name, svg] of cases) {
