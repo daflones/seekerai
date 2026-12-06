@@ -306,3 +306,70 @@ describe("logo-lab — pós-processamento adaptativo e orçamento (V3)", () => {
     expect(budgetExceeded(0.169, 0.15)).toBe(true);   // gemini high → bloqueado
   });
 });
+
+describe("logo V3 — empacotamento e contratos de produção", () => {
+  it("ZIP store-only: estrutura válida e dados íntegros", async () => {
+    const { zipStore, crc32 } = await import("../zip-store");
+    const f1 = Buffer.from("PNGDATA-1".repeat(40));
+    const f2 = Buffer.from("PNGDATA-2".repeat(64));
+    const zip = zipStore([
+      { name: "logo-original.png", data: f1 },
+      { name: "logo-transparente.png", data: f2 },
+    ]);
+    // assinaturas
+    expect(zip.readUInt32LE(0)).toBe(0x04034b50);                       // local header
+    expect(zip.readUInt32LE(zip.length - 22)).toBe(0x06054b50);        // EOCD
+    expect(zip.readUInt16LE(zip.length - 22 + 10)).toBe(2);            // 2 entradas
+    // primeiro arquivo: nome + dados íntegros logo após o header
+    const nameLen = zip.readUInt16LE(26);
+    expect(zip.subarray(30, 30 + nameLen).toString()).toBe("logo-original.png");
+    const d1 = zip.subarray(30 + nameLen, 30 + nameLen + f1.length);
+    expect(d1.equals(f1)).toBe(true);
+    // CRC registrado confere com o conteúdo
+    expect(zip.readUInt32LE(14)).toBe(crc32(f1));
+    // segundo local header começa após o primeiro arquivo
+    const off2 = 30 + nameLen + f1.length;
+    expect(zip.readUInt32LE(off2)).toBe(0x04034b50);
+    const nameLen2 = zip.readUInt16LE(off2 + 26);
+    expect(zip.subarray(off2 + 30, off2 + 30 + nameLen2).toString()).toBe("logo-transparente.png");
+    expect(zip.subarray(off2 + 30 + nameLen2, off2 + 30 + nameLen2 + f2.length).equals(f2)).toBe(true);
+  });
+
+  it("variante em 'revisao' nunca vira 'aprovada' silenciosamente", async () => {
+    // marca 2-cores com knockout → revisao; o gate do UCF (applyLogoSmart)
+    // só compõe variantes com status 'aprovada' — garantido por status.
+    const r = await extractAdaptive(await svgPng(LOGO_MULTICOLOR));
+    const v = await makeVariants(r!.png);
+    for (const st of [v.branca.status, v.preta.status]) {
+      expect(["revisao", "indisponivel"]).toContain(st); // dúvida → não oferece
+    }
+  });
+});
+
+describe("logo V3 — contratos de segurança (guardas estáticas)", () => {
+  it("rota do cliente filtra por usuário e rate-limita ações", async () => {
+    const { readFileSync } = await import("fs");
+    const { resolve } = await import("path");
+    const src = readFileSync(
+      resolve(__dirname, "../../app/api/social/logo/route.ts"), "utf8");
+    // isolamento de workspace: workspace só é acessado pelo dono
+    expect(src).toContain('.eq("user_id", session.user.id)');
+    // rate limit em ações (inclui remove_bg = chamada paga)
+    expect(src).toContain('authRateLimit("app-action"');
+    // aprovação manual existe como ação explícita
+    expect(src).toContain('"approve"');
+  });
+
+  it("motor V3 usa apenas GPT Sunburst + Faithful V1 + fallback gratuito", async () => {
+    const { readFileSync } = await import("fs");
+    const { resolve } = await import("path");
+    const src = readFileSync(resolve(__dirname, "./logo.ts"), "utf8");
+    expect(src).toContain('openai/gpt-image-2.6-sunburst');      // único modelo de produção
+    expect(src).toContain("PROMPT_FAITHFUL_V1");                 // preset oficial
+    expect(src).not.toContain("gemini-3-pro-image");             // Gemini só no lab
+    expect(src).toContain("v3_rodando_em");                      // anti-duplicidade
+    expect(src).toContain("reconstruida_ia");                    // IA nunca auto-oficial
+    // orçamento consultado antes da chamada paga
+    expect(src.indexOf("budgetExceeded(est, orcamento)")).toBeLessThan(src.indexOf("processLogoFileGenerative(admin"));
+  });
+});

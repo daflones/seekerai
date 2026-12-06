@@ -5,6 +5,7 @@ import { allowedOrigin } from "@/lib/auth/validation";
 import { authRateLimit } from "@/lib/auth/rate-limit";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { discoverBrandLogo, getWorkspaceLogo, tryRemoveBackground, ingestManualLogo } from "@/lib/social/logo";
+import { zipStore } from "@/lib/zip-store";
 
 // Logotipo da marca — discovery automático, aprovação, upload manual,
 // extração adaptativa (Logo Engine V2) e restauração do original.
@@ -19,51 +20,6 @@ const postSchema = z.object({
 
 const getRec = (v: unknown): v is Record<string, unknown> => Boolean(v) && typeof v === "object";
 
-// ── ZIP store-only (sem dependência) — baixa o conjunto de versões ────
-
-const CRC_TABLE = (() => {
-  const t = new Uint32Array(256);
-  for (let n = 0; n < 256; n++) {
-    let c = n;
-    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-    t[n] = c >>> 0;
-  }
-  return t;
-})();
-function crc32(b: Buffer) {
-  let c = 0xffffffff;
-  for (const byte of b) c = CRC_TABLE[(c ^ byte) & 0xff] ^ (c >>> 8);
-  return (c ^ 0xffffffff) >>> 0;
-}
-function zipStore(files: { name: string; data: Buffer }[]): Buffer {
-  const parts: Buffer[] = [], central: Buffer[] = [];
-  let off = 0;
-  for (const f of files) {
-    const name = Buffer.from(f.name, "utf8");
-    const crc = crc32(f.data);
-    const lh = Buffer.alloc(30);
-    lh.writeUInt32LE(0x04034b50, 0); lh.writeUInt16LE(20, 4);
-    lh.writeUInt16LE(0x0800, 6); // UTF-8 flag
-    lh.writeUInt16LE(0, 8); lh.writeUInt16LE(0, 10); lh.writeUInt16LE(0, 12);
-    lh.writeUInt32LE(crc, 14); lh.writeUInt32LE(f.data.length, 18);
-    lh.writeUInt32LE(f.data.length, 22); lh.writeUInt16LE(name.length, 26);
-    parts.push(lh, name, f.data);
-    const ch = Buffer.alloc(46);
-    ch.writeUInt32LE(0x02014b50, 0); ch.writeUInt16LE(20, 4); ch.writeUInt16LE(20, 6);
-    ch.writeUInt16LE(0x0800, 8); ch.writeUInt16LE(0, 10); ch.writeUInt16LE(0, 12);
-    ch.writeUInt16LE(0, 14); ch.writeUInt32LE(crc, 16);
-    ch.writeUInt32LE(f.data.length, 20); ch.writeUInt32LE(f.data.length, 24);
-    ch.writeUInt16LE(name.length, 28); ch.writeUInt32LE(off, 42);
-    central.push(Buffer.concat([ch, name]));
-    off += 30 + name.length + f.data.length;
-  }
-  const cd = Buffer.concat(central);
-  const eocd = Buffer.alloc(22);
-  eocd.writeUInt32LE(0x06054b50, 0);
-  eocd.writeUInt16LE(files.length, 8); eocd.writeUInt16LE(files.length, 10);
-  eocd.writeUInt32LE(cd.length, 12); eocd.writeUInt32LE(off, 16);
-  return Buffer.concat([...parts, cd, eocd]);
-}
 
 export async function GET(request: NextRequest) {
   const session = await verifiedSession();
@@ -186,10 +142,22 @@ export async function POST(request: NextRequest) {
   }
 
   if (action === "restore") {
-    const orig = typeof meta.url_original === "string" ? meta.url_original : null;
+    // §5 — prioriza a OFICIAL ANTERIOR (logo aprovada antes de uma
+    // restauração por IA); senão, volta ao arquivo original preservado.
+    const prev = getRec(meta.oficial_anterior) && typeof meta.oficial_anterior.url === "string"
+      ? meta.oficial_anterior : null;
+    const orig = prev?.url ?? (typeof meta.url_original === "string" ? meta.url_original : null);
     if (!orig) return NextResponse.json({ error: "Não há original registrado." }, { status: 400 });
     await admin.from("social_assets").update({
-      url: orig, meta: { ...meta, fundo: "original", historico: [...hist(), "restaurada a versão original"] },
+      url: orig as string,
+      meta: {
+        ...meta,
+        status: prev && typeof prev.status === "string" ? prev.status : meta.status,
+        fundo: prev ? meta.fundo : "original",
+        logo_v2: getRec(prev?.logo_v2) ? prev!.logo_v2 : meta.logo_v2,
+        reconstruida_ia: false,
+        historico: [...hist(), prev ? "restaurada a versão oficial anterior" : "restaurada a versão original"],
+      },
     }).eq("id", active.id);
     return NextResponse.json({ logo: await getWorkspaceLogo(admin, ws.id) }, { headers: { "Cache-Control": "no-store" } });
   }

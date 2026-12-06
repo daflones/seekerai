@@ -1422,27 +1422,30 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
                               { k: "branca", label: t.logoWhite, ...vOf("branca") },
                               { k: "preta", label: t.logoBlack, ...vOf("preta") },
                             ];
+                            // §2 — só exibe variantes monocromáticas APROVADAS;
+                            // "revisao"/"indisponivel" não são entregues ao
+                            // usuário — uma nota discreta recomenda a original.
+                            const monoOculta = ["branca", "preta"].some((k) => vOf(k).status !== "aprovada");
+                            const visiveis = tiles.filter((tile) =>
+                              tile.k === "original" || tile.k === "transparente" || tile.status === "aprovada");
                             return (
                               <div className="so-logovars">
                                 <em>{t.logoVariants}</em>
                                 <div>
-                                  {tiles.map((tile) => (
+                                  {visiveis.map((tile) => (
                                     <figure key={tile.k}
-                                      className={`so-logovar${tile.status === "indisponivel" || !tile.url ? " is-off" : ""}`}
+                                      className={`so-logovar${!tile.url ? " is-off" : ""}`}
                                       title={tile.motivo || tile.label}>
                                       {tile.url
                                         ? <a href={tile.url} target="_blank" rel="noreferrer">
                                             <img src={tile.url} alt={tile.label} />
                                           </a>
                                         : <span className="so-logovar-off">{t.logoStatusUnavailable}</span>}
-                                      <figcaption>
-                                        {tile.label}
-                                        {tile.status === "revisao" && <i>{t.logoStatusReview}</i>}
-                                        {(tile.status === "indisponivel" || !tile.url) && <i>{t.logoStatusUnavailable}</i>}
-                                      </figcaption>
+                                      <figcaption>{tile.label}</figcaption>
                                     </figure>
                                   ))}
                                 </div>
+                                {monoOculta && <p className="so-logovars-hint">{t.logoMonoHint}</p>}
                               </div>
                             );
                           })()}

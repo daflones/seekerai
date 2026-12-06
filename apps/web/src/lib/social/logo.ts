@@ -10,7 +10,10 @@ import { createHash } from "crypto";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { igHandle, igProfile, igMedia } from "@/lib/social/instagram";
 import { visionDescribe } from "@/lib/social/ai";
-import { extractAdaptive, makeVariants, qualityCheck, bestLogoZone, type ExtractResult, type LogoQC } from "@/lib/social/logo-engine";
+import { genArtImage } from "@/lib/social/artgen";
+import { extractAdaptive, makeVariants, qualityCheck, bestLogoZone, refineAlpha, type ExtractResult, type LogoQC, type LogoKind } from "@/lib/social/logo-engine";
+import { PROMPT_FAITHFUL_V1, techInstructions } from "@/lib/social/logo-prompts";
+import { DEFAULT_LAB_BUDGET_USD, estimateRunCost, budgetExceeded } from "@/lib/social/logo-lab-budget";
 
 type Admin = ReturnType<typeof createSupabaseAdminClient>;
 
@@ -417,9 +420,110 @@ export async function getWorkspaceLogo(
   };
 }
 
-/** Reprocessa o recorte da logo com o motor adaptativo V2 — sempre a
- * partir do arquivo ORIGINAL preservado, nunca sobre o já tratado.
- * Regenera transparente + variantes + QC e atualiza o manifesto. */
+// ── Logo Engine V3 — restauração generativa oficial ─────────────────
+// Configuração oficial (spec V3 §3): GPT Image 2.6 Sunburst + Faithful
+// Logo Restoration V1 + qualidade high + alpha nativo + pós-processamento
+// adaptativo + variantes derivadas do MESMO master. UMA chamada paga por
+// solicitação de tratamento — sem retries nem segundo modelo (§6).
+const V3_MODEL = "openai/gpt-image-2.6-sunburst";
+const V3_CUSTO_EST = 0.11; // base observada no lab (quality high ≈ ×1.3)
+
+async function prodBudget(admin: Admin): Promise<number> {
+  const { data } = await admin.from("app_settings").select("value").eq("key", "logo_engine_budget_usd").maybeSingle();
+  const v = typeof data?.value === "number" ? data.value : parseFloat(String(data?.value ?? ""));
+  return Number.isFinite(v) && v > 0 ? v : DEFAULT_LAB_BUDGET_USD;
+}
+
+async function alphaCoverageOf(png: Buffer): Promise<{ coverage: number; soft: number }> {
+  const { data, info } = await sharp(png).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  let t = 0, soft = 0;
+  for (let i = 3; i < data.length; i += info.channels) {
+    if (data[i] < 250) { t++; if (data[i] > 30) soft++; }
+  }
+  const n = data.length / info.channels;
+  return { coverage: n ? t / n : 0, soft: t ? soft / t : 0 };
+}
+
+/** Processamento generativo V3: restaura → refineAlpha adaptativo →
+ * variantes derivadas → QC → upload (original + bruta + master + variantes).
+ * Retorna o mesmo formato do pipeline determinístico + manifesto V3. */
+async function processLogoFileGenerative(
+  admin: Admin, userId: string, raw: Buffer, srcUrl: string,
+  opts: { ref?: string } = {},
+): Promise<(ProcessedLogo & { v3: Record<string, unknown> }) | null> {
+  const prompt = `${PROMPT_FAITHFUL_V1}\n\n${techInstructions({ nativoAlpha: true })}`;
+  const gen = await genArtImage(prompt, [srcUrl], "premium", {
+    candidates: [V3_MODEL], quality: "high", background: "transparent",
+  });
+  if (!gen) return null;
+  const bruta = gen.url.startsWith("data:")
+    ? Buffer.from(gen.url.slice(gen.url.indexOf(",") + 1), "base64")
+    : Buffer.from(new Uint8Array(await (await fetch(gen.url)).arrayBuffer()));
+  if (bruta.length < 200) return null;
+
+  // pós-processamento ADAPTATIVO — saída já transparente e limpa não é tocada
+  const ref = await refineAlpha(bruta);
+  if (ref.metodo === "falhou") return null;
+  const master = ref.png;
+  const alpha = await alphaCoverageOf(master);
+  if (alpha.coverage < 0.02) return null;
+  const mi = await sharp(master).metadata();
+  if (!mi.width || !mi.height) return null;
+
+  const hash = createHash("sha256").update(raw).digest("hex").slice(0, 16);
+  const variants = await makeVariants(master).catch(() => null);
+  const qc = await qualityCheck(master).catch(() => null);
+  if (!qc) return null;
+
+  const tag = opts.ref ?? crypto.randomUUID().slice(0, 10);
+  const base = `social/${userId}/logo/${tag}`;
+  const [urlOrig, urlBruta, urlMain, urlBranca, urlPreta] = await Promise.all([
+    uploadBuf(admin, `${base}-orig.png`, raw, "image/png"),
+    uploadBuf(admin, `${base}-bruta.png`, bruta, "image/png"),
+    uploadBuf(admin, `${base}.png`, master, "image/png"),
+    variants?.branca.png ? uploadBuf(admin, `${base}-branca.png`, variants.branca.png, "image/png") : Promise.resolve(null),
+    variants?.preta.png ? uploadBuf(admin, `${base}-preta.png`, variants.preta.png, "image/png") : Promise.resolve(null),
+  ]);
+  if (!urlMain) return null;
+
+  const ex: ExtractResult = {
+    png: master, w: mi.width, h: mi.height,
+    method: ref.metodo === "alpha_nativo" ? "alpha_nativo" : "floodfill",
+    alphaCoverage: alpha.coverage, softEdgeRatio: alpha.soft,
+    holesPreserved: true, interiorRemoved: 0, interiorKept: 0, interiorAmbiguous: 0,
+    bg: [255, 255, 255], kind: "isolada_transparente" as LogoKind,
+    warnings: ref.ops,
+  };
+  return {
+    png: master, w: mi.width, h: mi.height, ex, qc, hash,
+    urls: { original: urlOrig, transparente: urlMain, branca: urlBranca, preta: urlPreta },
+    variantes: variants ? {
+      branca: { status: variants.branca.status, motivo: variants.branca.motivo },
+      preta: { status: variants.preta.status, motivo: variants.preta.motivo },
+    } : null,
+    v3: {
+      versao: 3, modelo: gen.modelo, preset: "faithful-v1",
+      custo_estimado: estimateRunCost(V3_CUSTO_EST, "high"),
+      custo_real: gen.costUsd,
+      hash_original: hash,
+      hash_bruta: createHash("sha256").update(bruta).digest("hex").slice(0, 16),
+      hash_master: createHash("sha256").update(master).digest("hex").slice(0, 16),
+      transparencia_nativa: ref.metodo === "alpha_nativo",
+      pos_processamento: ref.ops,
+      halo_px: ref.haloAfter,
+      url_bruta: urlBruta,
+      status: "reconstruida_pendente",
+      criado_em: new Date().toISOString(),
+    },
+  };
+}
+
+/** "Solicitar tratamento" (remove_bg) — fluxo oficial V3: UMA restauração
+ * generativa (GPT Sunburst + Faithful V1, alpha nativo) com orçamento
+ * conferido antes e carimbo anti-duplicidade; se a generativa não puder
+ * rodar, cai no motor determinístico (grátis). Resultado de IA entra como
+ * "pendente" — só vira oficial após aprovação do usuário; a oficial
+ * anterior fica preservada em meta.oficial_anterior (§5). */
 export async function tryRemoveBackground(
   admin: Admin, assetId: string, userId: string,
 ): Promise<{ url: string } | { error: string }> {
@@ -431,22 +535,65 @@ export async function tryRemoveBackground(
   const raw = await download(srcUrl);
   if (!raw) return { error: "Não consegui baixar a logo." };
   try {
-    const p = await processLogoFile(admin, userId, raw, { ref: assetId.slice(0, 8) });
-    if (!p) return { error: "Não consegui processar a imagem." };
-    if (p.ex.method === "sem_extracao") {
-      return { error: "O fundo não é uniforme o bastante para remoção automática confiável — a marca permaneceu preservada. Envie uma versão transparente ou uma foto melhor." };
+    // §6 — proteção contra cobrança duplicada (clique repetido):
+    // carimbo "em andamento" ANTES de qualquer chamada paga; expira em 90s.
+    const rodando = s(meta.v3_rodando_em);
+    if (rodando && Date.now() - Date.parse(rodando) < 90_000) {
+      return { error: "Já existe um tratamento em andamento — aguarde alguns segundos." };
     }
+
+    const orcamento = await prodBudget(admin);
+    const est = estimateRunCost(V3_CUSTO_EST, "high");
+    let g: (ProcessedLogo & { v3: Record<string, unknown> }) | null = null;
+    let genError = "";
+    if (budgetExceeded(est, orcamento)) {
+      genError = `estimativa US$ ${est.toFixed(3)} acima do orçamento US$ ${orcamento.toFixed(2)}`;
+    } else {
+      await admin.from("social_assets").update({
+        meta: { ...meta, v3_rodando_em: new Date().toISOString() },
+      }).eq("id", assetId);
+      g = await processLogoFileGenerative(admin, userId, raw, srcUrl, { ref: assetId.slice(0, 8) })
+        .catch((e) => { genError = e instanceof Error ? e.message : "falha generativa"; return null; });
+    }
+
+    // Fallback determinístico (grátis) — nunca um segundo modelo pago.
+    const p = g ?? await processLogoFile(admin, userId, raw, { ref: assetId.slice(0, 8) });
+    if (!p) {
+      await admin.from("social_assets").update({ meta: { ...meta, v3_rodando_em: null } }).eq("id", assetId);
+      return { error: genError ? `Restauração por IA indisponível (${genError}) e o motor local falhou.` : "Não consegui processar a imagem." };
+    }
+    if (!g && p.ex.method === "sem_extracao") {
+      await admin.from("social_assets").update({ meta: { ...meta, v3_rodando_em: null } }).eq("id", assetId);
+      return { error: `${genError ? genError + ". " : ""}O fundo não é uniforme o bastante para remoção automática confiável — a marca permaneceu preservada. Envie uma versão transparente ou uma foto melhor.` };
+    }
+
+    const hist = Array.isArray(meta.historico) ? meta.historico : [];
     await admin.from("social_assets").update({
       url: p.urls.transparente,
       meta: {
-        ...meta, fundo: p.ex.alphaCoverage > 0.02 ? "transparente" : meta.fundo,
+        ...meta,
+        // Reconstruída por IA → pendente de aprovação; o determinístico
+        // mantém o status anterior (não rebaixa logo aprovada).
+        status: g ? "pendente" : meta.status,
+        reconstruida_ia: Boolean(g),
+        oficial_anterior: g ? {
+          url: a.url, status: meta.status ?? null,
+          logo_v2: meta.logo_v2 ?? null,
+          preservado_em: new Date().toISOString(),
+        } : (meta.oficial_anterior ?? null),
+        v3_rodando_em: null,
+        fundo: p.ex.alphaCoverage > 0.02 ? "transparente" : meta.fundo,
         url_original: meta.url_original ?? a.url,
         tem_alpha: p.ex.alphaCoverage > 0.02,
         precisa_tratamento: p.ex.alphaCoverage <= 0.02,
         resolucao: { w: p.w, h: p.h },
-        logo_v2: logoManifest(p, { reprocessado: true }),
-        historico: [...(Array.isArray(meta.historico) ? meta.historico : []),
-          `reprocessado com motor adaptativo: ${p.ex.method}`, ...p.ex.warnings],
+        logo_v2: logoManifest(p, { reprocessado: true, ...(g ? { metodo: `genai+${p.ex.method}` } : {}) }),
+        logo_v3: g?.v3 ?? null,
+        historico: [...hist,
+          g ? "restaurada por IA (faithful-v1) — pendente de revisão manual"
+            : `reprocessado com motor adaptativo: ${p.ex.method}`,
+          ...(genError && !g ? [`restauração IA indisponível: ${genError}`] : []),
+          ...p.ex.warnings],
       },
     }).eq("id", assetId);
     return { url: p.urls.transparente! };
