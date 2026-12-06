@@ -71,10 +71,16 @@ export async function POST(request: NextRequest) {
     }
     const mime = sniffImageMime(buf) ?? "image/png";
     const artInput = `data:${mime};base64,${buf.toString("base64")}`;
-    const r = await analyzeArtwork(artInput, String(post.formato ?? "feed"));
+    const diag: string[] = [];
+    const r = await analyzeArtwork(artInput, String(post.formato ?? "feed"), diag);
     if (!r) {
       await admin.rpc("refund_credit_action", { p_user: session.user.id, p_request_ref: requestRef });
-      return NextResponse.json({ error: "A análise falhou — tente novamente." }, { status: 503 });
+      // diag expõe qual elos da cadeia falharam (sem chave, sem JSON,
+      // schema) — diagnóstico visível na resposta de erro.
+      return NextResponse.json({
+        error: `A análise falhou${diag.length ? ` — ${diag.slice(0, 4).join("; ")}` : " — tente novamente."}`,
+        diag,
+      }, { status: 503 });
     }
     const analise: CachedAnalysis = { ...r.analysis, art_url: artUrl, modelo: r.modelo, ts: Date.now() };
     const { data: updated } = await admin.from("social_posts")

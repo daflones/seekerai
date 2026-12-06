@@ -194,7 +194,7 @@ export function parseJson<T = Record<string, unknown>>(raw: string | null | unde
  * `requireJson`: saída truncada/não-JSON (ex.: modelo com reasoning
  * esgotando max_tokens) cai para o próximo modelo em vez de devolver
  * conteúdo que o avaliador não consegue parsear. */
-export async function visionDescribe(prompt: string, imageUrls: string[], maxTokens = 400, model?: string, requireJson = false): Promise<ChatResult | null> {
+export async function visionDescribe(prompt: string, imageUrls: string[], maxTokens = 400, model?: string, requireJson = false, diag?: string[]): Promise<ChatResult | null> {
   const content = [
     { type: "text", text: prompt },
     ...imageUrls.map((url) => ({ type: "image_url", image_url: { url } })),
@@ -205,10 +205,13 @@ export async function visionDescribe(prompt: string, imageUrls: string[], maxTok
     const data = await orChat([{ role: "user", content }], model, maxTokens, 45_000);
     const out = firstContent(data);
     if (ok(out)) return { content: out!, modelo: model };
+    diag?.push(`${model.replace(/^.*\//, "")}: ${data ? "sem JSON" : "falhou"}`);
   }
   const nv = await nvidiaChat("You describe images precisely and concisely.", prompt, maxTokens, 45_000, imageUrls);
   const out = firstContent(nv);
-  return ok(out) ? { content: out!, modelo: NVIDIA_TEXT_MODEL } : null;
+  if (ok(out)) return { content: out!, modelo: NVIDIA_TEXT_MODEL };
+  diag?.push(`nvidia: ${nv ? "sem JSON" : "falhou"}`);
+  return null;
 }
 
 /** Geração de imagem: NVIDIA FLUX (grátis) → OpenRouter (pago). */

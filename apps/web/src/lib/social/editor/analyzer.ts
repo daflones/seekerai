@@ -12,6 +12,7 @@ import { artAnalysisSchema, type ArtAnalysis, type CachedAnalysis } from "./sche
 export interface AnalysisResult {
   analysis: ArtAnalysis;
   modelo: string;
+  diag: string[];
 }
 
 /** Verificação determinística pós-análise: dedup de ids, bbox sana,
@@ -40,14 +41,17 @@ export function verifyAnalysis(a: ArtAnalysis): ArtAnalysis {
   return { ...a, elementos, avisos: [...new Set(avisos)].slice(0, 10) };
 }
 
-export async function analyzeArtwork(artUrl: string, formato: string): Promise<AnalysisResult | null> {
+export async function analyzeArtwork(artUrl: string, formato: string, diag?: string[]): Promise<AnalysisResult | null> {
   const model = (await getAppSetting("social_modelo_analise", "")) || undefined;
-  const r = await visionDescribe(analyzerPrompt(formato), [artUrl], 3200, model, true);
+  const r = await visionDescribe(analyzerPrompt(formato), [artUrl], 3200, model, true, diag);
   if (!r?.content) return null;
   const raw = parseJson<unknown>(r.content);
   const parsed = artAnalysisSchema.safeParse(raw);
-  if (!parsed.success) return null;
-  return { analysis: verifyAnalysis(parsed.data), modelo: r.modelo };
+  if (!parsed.success) {
+    diag?.push(`${r.modelo.replace(/^.*\//, "")}: schema rejeitou (${parsed.error.issues.slice(0, 3).map((i) => i.path.join(".")).join(", ") || "?"})`);
+    return null;
+  }
+  return { analysis: verifyAnalysis(parsed.data), modelo: r.modelo, diag: diag ?? [] };
 }
 
 export function cachedAnalysis(meta: Record<string, unknown> | null | undefined, artUrl: string): CachedAnalysis | null {
