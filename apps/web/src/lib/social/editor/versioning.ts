@@ -21,11 +21,14 @@ export function pushVersion(
 ): VersionEntry[] {
   const prev = Array.isArray(meta.versoes) ? meta.versoes as VersionEntry[] : [];
   const v0: VersionEntry = { imagens: prevState.imagens, spec: prevState.spec, origem: "original", criado_em: prevState.criado_em ?? null };
-  return [...(prev.length ? prev : [v0]), {
+  const all = [...(prev.length ? prev : [v0]), {
     imagens: next.imagens, spec: next.spec, origem: next.origem,
     criado_em: new Date().toISOString(),
     modelo: next.modelo ?? null, instrucao: next.instrucao ?? null,
-  }].slice(-10);
+  }];
+  // O original (v0) NUNCA sai do histórico — o limite de 10 protege
+  // só as versões recentes (§35).
+  return all.length > 10 ? [all[0], ...all.slice(-9)] : all;
 }
 
 export function pushEdit(

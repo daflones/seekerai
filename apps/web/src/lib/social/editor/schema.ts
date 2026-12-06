@@ -73,17 +73,26 @@ export const artElementSchema = z.object({
   // "fundo"   → parte do fundo — remoção exige recuperação generativa
   editabilidade: cenum(["tipado", "raster", "fundo"] as const, "raster"),
   acao_sugerida: cenum(elementActions, "manter"),
+  grupo: z.string().max(60).optional(), // agrupa runs/elementos relacionados
+  ordem_z: cnum(0, 60),
+  rotacao: cnum(-30, 30),
   // Tipografia estimada (quando tipo === "texto")
   texto: z.string().max(600).optional(),
   cor: z.string().max(40).optional(),
   tamanho_px: cnum(6, 400),
   peso: cnum(100, 900),
+  estilo: cenum(["normal", "italico", "obliquo"] as const, "normal").optional(),
   alinhamento: z.preprocess(
     (v) => (["left", "center", "right"].includes(String(v)) ? v : undefined),
     z.enum(["left", "center", "right"]).optional(),
   ),
   caixa_alta: cbool,
+  espacamento: cnum(-4, 40),      // letterSpacing px @1080
+  entrelinhas: cnum(0.8, 3),      // lineHeight razão
+  contorno: z.string().max(60).optional(),   // stroke "2px #000" aproximado
+  sombra: z.string().max(60).optional(),     // "x y blur cor"
   fonte_sugerida: z.string().max(60).optional(),
+  fontes_alternativas: z.array(z.string().max(60)).max(4).optional(),
 });
 
 export type ArtElement = z.infer<typeof artElementSchema>;
@@ -169,6 +178,11 @@ export type CopilotCommand = z.infer<typeof copilotCommandSchema>;
 export const copilotReplySchema = z.object({
   mensagem: z.string().max(1200),
   comandos: z.array(copilotCommandSchema).max(24).default([]),
+  /** Proposta de extrair um elemento detectado para camada editável. */
+  extracao: z.object({
+    elementoId: z.string().min(1).max(60),
+    motivo: z.string().max(300).default(""),
+  }).optional(),
   generativo: z.object({
     instrucao: z.string().max(800),
     modo: z.enum(["pontual", "refino"]).default("pontual"),

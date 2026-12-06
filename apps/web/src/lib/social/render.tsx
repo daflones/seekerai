@@ -45,7 +45,12 @@ function textEl(l: ArtLayer, W: number, H: number): CSSProperties {
     ...role,
     fontSize: px(l.size, W, H, 36),
     fontWeight: l.weight ?? (role.fontWeight as number | undefined) ?? 500,
+    fontStyle: l.italic ? "italic" : "normal",
     color: normFill(l.color) ?? "#ffffff",
+    textShadow: (() => {
+      const [sx, sy, sb, sc] = l.textShadow ? l.textShadow.split(/\s+/) : [];
+      return l.textShadow ? `${px(Number(sx), W, H)}px ${px(Number(sy), W, H)}px ${px(Number(sb), W, H)}px ${normFill(sc) ?? "#00000066"}` : undefined;
+    })(),
     textAlign: l.align ?? "left",
     ...(l.align === "center" ? { justifyContent: "center" } : l.align === "right" ? { justifyContent: "flex-end" } : {}),
     lineHeight: l.lineHeight ?? (role.lineHeight as number | undefined) ?? 1.2,

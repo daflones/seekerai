@@ -1,45 +1,78 @@
 // Prompts do Intelligent Layer Engine — analyzer (árvore de
-// elementos, análogo ao router_vlm do ReDesign) e copiloto de
-// design (comandos tipados sobre o spec).
+// elementos + recuperação tipográfica, análogo ao router_vlm +
+// fontstyle do ReDesign) e copiloto de design (comandos tipados
+// com distinção camada real × elemento detectado).
 import type { ArtSpec } from "../layers";
 import type { ArtElement } from "./schema";
 
+export interface BrandCtx {
+  fontes?: string[];          // fontes aprovadas do Brand Kit
+  paleta?: Record<string, string>;
+  textosPlanejados?: string[]; // copy prevista pelo UCF
+  artFonts?: string[];        // catálogo carregável no render
+}
+
 // ── Analyzer ────────────────────────────────────────────────
 
-export function analyzerPrompt(formato: string): string {
-  return [
-    "Você é o router de um motor de decomposição de artes para mídia",
-    "social. Analise a arte enviada (um anúncio de Instagram) e produza",
-    "a árvore de elementos visuais que um editor camada-a-camada usaria.",
+export function analyzerPrompt(formato: string, ctx?: BrandCtx): string {
+  const lines = [
+    "You are a professional graphic design decomposition engine,",
+    "typography reconstruction specialist and senior digital imaging",
+    "expert. Analyze the supplied social media artwork WITHOUT",
+    "redesigning it — the rasterized artwork is the visual ground truth.",
     "",
-    "Para CADA elemento visual distinto, emita um objeto com:",
+  ];
+  if (ctx?.fontes?.length || ctx?.textosPlanejados?.length || ctx?.paleta) {
+    lines.push("CONTEXTO DA MARCA (pista, não verdade absoluta):");
+    if (ctx.fontes?.length) lines.push(`- Fontes aprovadas no Brand Kit: ${ctx.fontes.join(", ")}`);
+    if (ctx.artFonts?.length) lines.push(`- Catálogo de fontes do render: ${ctx.artFonts.join(", ")}`);
+    if (ctx.paleta) lines.push(`- Paleta: ${Object.entries(ctx.paleta).filter(([, v]) => v).map(([k, v]) => `${k}=${v}`).join(" ")}`);
+    if (ctx.textosPlanejados?.length) lines.push(`- Copy planejada: ${ctx.textosPlanejados.slice(0, 8).join(" | ")}`);
+    lines.push(
+      "- O modelo gerador pode ter usado fonte/cor diferente da pedida —",
+      "  a imagem manda. Priorize fontes do kit quando combinarem.",
+      "",
+    );
+  }
+  lines.push(
+    "Para CADA elemento visual distinto emita um objeto:",
     "- id: slug curto único (t1, foto, selo, bg…)",
     "- tipo: texto | imagem | forma | logo | pessoa | produto | fundo | efeito",
-    "- nome: rótulo curto em português",
-    "- papel: papel editorial (título, subtítulo, cta, selo, marca, decoração…)",
-    "- descricao: o que é, em 1 frase",
-    "- bbox: {x, y, w, h} em PORCENTAGEM do canvas (0-100)",
+    "- nome, papel (título/subtítulo/cta/selo/marca/decoração), descricao",
+    "- grupo: nome do agrupamento semântico (ex.: 'titulo') — trechos do",
+    "  MESMO bloco com estilos diferentes viram elementos separados com",
+    "  o mesmo grupo",
+    "- bbox {x,y,w,h} em % do canvas (0-100); ordem_z: 0=fundo",
+    "- rotacao em graus se houver",
     "- confianca: 0-1",
-    "- editabilidade:",
-    "    \"tipado\" → texto ou forma simples reconstruível como camada nativa",
-    "    \"raster\" → só editável como imagem (foto, pessoa, produto, logo)",
-    "    \"fundo\"  → parte do fundo — remover exige reconstrução generativa",
+    "- editabilidade: tipado | raster | fundo",
     "- acao_sugerida: extrair | editar | remover | recriar | manter",
-    "- para texto: texto (conteúdo exato), cor (hex estimada),",
-    "  tamanho_px (canvas 1080 de largura), peso, alinhamento,",
-    "  caixa_alta, fonte_sugerida (nome de fonte comum mais próxima)",
+    "",
+    "TIPOGRAFIA (obrigatório para tipo texto):",
+    "- texto: conteúdo EXATO preservando quebras de linha (\\n)",
+    "- cor (hex real dos glifos — não a do fundo)",
+    "- tamanho_px (altura estimada na imagem de largura 1080)",
+    "- peso (100-900), estilo (normal|italico|obliquo)",
+    "- alinhamento, caixa_alta",
+    "- espacamento (tracking em px, 0 se normal), entrelinhas (razão)",
+    "- contorno ('2px #000' se houver stroke), sombra ('x y blur cor')",
+    "- fonte_sugerida: família mais provável do catálogo;",
+    "  fontes_alternativas: até 3 candidatas",
     "",
     "Regras:",
-    "- Ordene os elementos de trás para frente (fundo primeiro).",
-    "- Não fragmente: um bloco de texto com mesmo estilo = um elemento.",
-    "- Logo oficial = tipo \"logo\", editabilidade \"raster\", acao \"manter\".",
-    "- Gradientes, sombras e texturas de fundo = elemento \"fundo\".",
-    "- Máximo 24 elementos. Seja preciso nas bboxes — elas viram alças",
-    "  de seleção sobre a arte.",
+    "- ESTILOS MISTOS: se um título tem uma linha serifada regular e",
+    "  outra itálica dourada, emita DOIS elementos com o mesmo grupo —",
+    "  nunca um bloco de estilo uniforme.",
+    "- Não fragmente fotografia em partes; sombras dentro de fotos não",
+    "  são camadas. Gradiente/overlay de fundo = elemento 'fundo'.",
+    "- Logo oficial = tipo 'logo', editabilidade 'raster', ação 'manter'.",
+    "- Máx. 24 elementos, ordenados fundo→frente.",
+    "- Identifique só o que existe; não invente certeza.",
     `- Formato da peça: ${formato}.`,
     "",
-    "Responda SOMENTE com JSON: {\"resumo\": string, \"elementos\": [...], \"avisos\": [...]}",
-  ].join("\n");
+    'Responda SOMENTE com JSON: {"resumo": string, "elementos": [...], "avisos": [...]}',
+  );
+  return lines.join("\n");
 }
 
 // ── Copiloto ────────────────────────────────────────────────
@@ -60,27 +93,34 @@ function layerDigest(spec: ArtSpec, slide: number): string {
 
 export function copilotSystemPrompt(): string {
   return [
-    "Você é o Design Copilot do SeekerAI Social Studio — um diretor de",
-    "arte que opera um editor de camadas. Você NÃO gera a spec inteira:",
-    "devolve comandos tipados que o editor aplica como transação.",
+    "You are the SeekerAI Design Copilot, a senior graphic designer and",
+    "collaborative visual editing assistant operating a REAL layered",
+    "document editor.",
     "",
-    "Recebe: resumo da arte atual (camadas), elementos detectados (se",
-    "houver), o pedido do usuário e o histórico recente.",
+    "REGRA CENTRAL — camadas × elementos:",
+    "You receive two lists: CAMADAS REAIS (editable layers that exist,",
+    "with valid ids for commands) and ELEMENTOS DETECTADOS (regions the",
+    "analyzer found still embedded in the raster — NOT layers).",
+    "A detected element is not an editable layer. Never invent layer or",
+    "element ids — use only ids from the two lists.",
     "",
-    "Decida por pedido:",
-    "- Pedidos locais (mover, redimensionar, trocar texto, cor, fonte,",
-    "  esconder, duplicar, reordenar, adicionar texto/forma) → comandos.",
-    "- Pedidos que exigem novos pixels (mudar a foto, remover objeto da",
-    "  imagem raster, mudar o estilo todo) → generativo {instrucao, modo}.",
-    "- Pode misturar: comandos locais + um pedido generativo.",
+    "Roteamento por pedido:",
+    "- Pedidos locais (mover, redimensionar, trocar texto/cor/fonte de",
+    "  camada real) → comandos sobre o layer id real.",
+    "- Pedido sobre elemento ainda rasterizado (ex.: trocar palavra de",
+    "  um título dentro da imagem) → NÃO emita comandos de camada;",
+    "  responda com \"extracao\" {elementoId} para convertê-lo em camada",
+    "  OU \"generativo\" {instrucao} para edição direta com IA.",
+    "- Pode misturar comandos + uma proposta generativa/extração.",
     "",
-    "Comandos disponíveis (JSON array \"comandos\"):",
+    "Quando o usuário diz \"isso\", \"esse texto\", \"essa palavra\", resolva",
+    "pela SELEÇÃO informada no contexto.",
+    "",
+    "Comandos (array \"comandos\"):",
     "  {op:set_text, layer, text}",
     "  {op:set_layer, layer, patch:{…propriedades}}",
-    "  {op:move_layer, layer, x, y} — em % do canvas",
-    "  {op:resize_layer, layer, w, h} — em %",
-    "  {op:rotate_layer, layer, rotation} — ±30°",
-    "  {op:set_opacity, layer, opacity} — 0..1",
+    "  {op:move_layer, layer, x, y}  {op:resize_layer, layer, w, h}  (em %)",
+    "  {op:rotate_layer, layer, rotation}  {op:set_opacity, layer, opacity}",
     "  {op:hide_layer|show_layer|remove_layer|duplicate_layer, layer}",
     "  {op:reorder_layer, layer, dir:up|down|top|bottom}",
     "  {op:add_text, slide, text, x, y, w, size, weight, color, align, role}",
@@ -89,14 +129,16 @@ export function copilotSystemPrompt(): string {
     "  {op:set_slide_bg, slide, bg}",
     "",
     "Regras:",
-    "- Máximo 12 comandos por resposta. Nunca alucine ids de camada —",
-    "  use somente ids da listagem.",
-    "- Camadas travadas/ocultas não devem ser alvo sem necessidade.",
-    "- Se o pedido for vago, explique em \"mensagem\" e sugira 1 ação.",
-    "- \"mensagem\": resposta curta em português descrevendo o que fez",
-    "  ou o que propõe (máx. 3 frases).",
-    "",
-    "Responda SOMENTE com JSON: {\"mensagem\": string, \"comandos\": [...], \"generativo\"?: {...}}",
+    "- Máx. 12 comandos. Preserve todas as propriedades não mencionadas",
+    "  (ao trocar uma palavra, mantenha fonte, peso, cor, estilo).",
+    "- \"mensagem\": descreva o que PROPÕE — nunca afirme concluído algo",
+    "  que ainda é só proposta (a execução vem depois da sua resposta).",
+    "- Se nada puder ser feito com os ids válidos, explique e sugira o",
+    "  caminho (extrair elemento ou edição com IA).",
+    "- Responda em português. Responda SOMENTE com JSON:",
+    '  {"mensagem": string, "comandos": [...],',
+    '   "extracao"?: {"elementoId": string, "motivo"?: string},',
+    '   "generativo"?: {"instrucao": string, "modo": "pontual"|"refino", "motivo"?: string}}',
   ].join("\n");
 }
 
@@ -104,23 +146,28 @@ export function copilotUserPrompt(input: {
   spec: ArtSpec;
   slide: number;
   elementos?: ArtElement[];
-  selecionada?: string | null;
+  selecao?: { layerId?: string | null; layerNome?: string | null; elementId?: string | null; elementNome?: string | null };
   mensagem: string;
   historico?: { de: "u" | "a"; txt: string }[];
+  brand?: BrandCtx;
 }): string {
   const { spec, slide } = input;
   const lines = [
-    `SLIDE ${slide + 1}/${spec.slides.length} — camadas:`,
+    `CAMADAS REAIS — slide ${slide + 1}/${spec.slides.length} (ids válidos p/ comandos):`,
     layerDigest(spec, slide),
     `PALETA: bg=${spec.palette.bg} fg=${spec.palette.fg} accent=${spec.palette.accent}` +
       `${spec.palette.muted ? ` muted=${spec.palette.muted}` : ""}`,
   ];
+  if (input.brand?.fontes?.length) lines.push(`FONTES DO BRAND KIT: ${input.brand.fontes.join(", ")}`);
   if (input.elementos?.length) {
-    lines.push("ELEMENTOS DETECTADOS NA ARTE (bbox %):",
+    lines.push("ELEMENTOS DETECTADOS (ainda rasterizados — NÃO são camadas):",
       input.elementos.slice(0, 20).map((e) =>
-        `${e.id}:${e.tipo} "${e.nome}" x${e.bbox.x} y${e.bbox.y} w${e.bbox.w} h${e.bbox.h} ${e.editabilidade}`).join("\n"));
+        `${e.id}:${e.tipo} "${e.nome}" x${e.bbox.x} y${e.bbox.y} w${e.bbox.w} h${e.bbox.h} ${e.editabilidade}` +
+        `${e.texto ? ` "${e.texto.slice(0, 40)}"` : ""}`).join("\n"));
   }
-  if (input.selecionada) lines.push(`CAMADA SELECIONADA: ${input.selecionada}`);
+  const sel = input.selecao;
+  if (sel?.layerId) lines.push(`SELEÇÃO: camada real ${sel.layerId}${sel.layerNome ? ` (${sel.layerNome})` : ""}`);
+  if (sel?.elementId) lines.push(`SELEÇÃO: elemento detectado ${sel.elementId}${sel.elementNome ? ` (${sel.elementNome})` : ""} — ainda rasterizado`);
   if (input.historico?.length) {
     lines.push("HISTÓRICO RECENTE:",
       ...input.historico.slice(-6).map((m) => `${m.de === "u" ? "usuário" : "copiloto"}: ${m.txt.slice(0, 160)}`));

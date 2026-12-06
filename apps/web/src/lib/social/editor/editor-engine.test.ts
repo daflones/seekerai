@@ -127,3 +127,32 @@ describe("verifyAnalysis", () => {
     expect(a.avisos.some((w) => w.includes("duplicidade"))).toBe(true);
   });
 });
+
+describe("mapFontToCatalog", () => {
+  const catalog = ["Montserrat", "Playfair Display", "Inter", "Bebas Neue"];
+  it("casa exato, substring e alternativas", async () => {
+    const { mapFontToCatalog } = await import("./analyzer");
+    expect(mapFontToCatalog("montserrat", catalog)).toBe("Montserrat");
+    expect(mapFontToCatalog("Playfair Display SC", catalog)).toBe("Playfair Display");
+    expect(mapFontToCatalog("Bebas", catalog)).toBe("Bebas Neue");
+    expect(mapFontToCatalog("Comic Sans MS", catalog)).toBeNull();
+    expect(mapFontToCatalog(null, catalog)).toBeNull();
+  });
+});
+
+describe("pushVersion — original nunca sai do histórico", () => {
+  it("v0 sobrevive ao limite de 10 versões", async () => {
+    const { pushVersion } = await import("./versioning");
+    let meta: Record<string, unknown> = {};
+    for (let i = 0; i < 12; i++) {
+      meta = {
+        versoes: pushVersion(meta,
+          { imagens: ["a.png"], spec: null, criado_em: "t0" },
+          { imagens: ["a.png"], spec: { i }, origem: "extracao" }),
+      };
+    }
+    const vs = meta.versoes as { origem: string }[];
+    expect(vs.length).toBe(10);
+    expect(vs[0].origem).toBe("original");
+  });
+});

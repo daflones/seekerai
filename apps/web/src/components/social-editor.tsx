@@ -33,7 +33,22 @@ export interface EditorElement {
   confianca: number;
   editabilidade: "tipado" | "raster" | "fundo";
   acao_sugerida: string;
+  grupo?: string;
   texto?: string;
+}
+
+// Ação sugerida pelo copiloto — extração de elemento detectado ou
+// instrução generativa pré-preenchida. O clique é sempre do usuário.
+export type CopilotAct =
+  | { kind: "extract"; ids: string[]; label: string }
+  | { kind: "gen"; instrucao: string; label: string };
+
+export interface CopilotCtx {
+  slideIdx: number;
+  selecao?: {
+    layerId?: string | null; layerNome?: string | null;
+    elementId?: string | null; elementNome?: string | null;
+  };
 }
 
 interface Props {
@@ -56,11 +71,12 @@ interface Props {
   onIdentificar?(): void;
   selElemento?: string | null;
   onSelectElemento?(id: string | null): void;
-  onExtrairElemento?(id: string): void;
+  onExtrairElemento?(ids: string[]): void;
   extraindo?: boolean;
-  copilotMsgs?: { de: "u" | "a"; txt: string }[];
+  copilotMsgs?: { de: "u" | "a"; txt: string; act?: CopilotAct }[];
   copilotBusy?: boolean;
-  onCopilotSend?(msg: string): void;
+  onCopilotSend?(msg: string, ctx?: CopilotCtx): void;
+  onCopilotAct?(act: CopilotAct): void;
   onEditarCamada?(layerId: string, instrucao: string): void;
   editandoCamada?: boolean;
   // Copiloto preenche a barra de edição — confirmação de cobrança do
@@ -69,7 +85,7 @@ interface Props {
   onChange(next: ArtSpec): void;
 }
 
-export function SocialEditor({ spec, formato, images = [], t, aiBusy = false, onRefine, refSlot, variations = [], onPickVariation, versoes = [], versaoAtual = -1, onRestoreVersao, onZoomVersao, elementos = [], elementosBusy = false, onIdentificar, selElemento, onSelectElemento, onExtrairElemento, extraindo = false, copilotMsgs = [], copilotBusy = false, onCopilotSend, onEditarCamada, editandoCamada = false, prefillRefine = "", onChange }: Props) {
+export function SocialEditor({ spec, formato, images = [], t, aiBusy = false, onRefine, refSlot, variations = [], onPickVariation, versoes = [], versaoAtual = -1, onRestoreVersao, onZoomVersao, elementos = [], elementosBusy = false, onIdentificar, selElemento, onSelectElemento, onExtrairElemento, extraindo = false, copilotMsgs = [], copilotBusy = false, onCopilotSend, onCopilotAct, onEditarCamada, editandoCamada = false, prefillRefine = "", onChange }: Props) {
   const [slideIdx, setSlideIdx] = useState(0);
   const [sel, setSel] = useState<string | null>(null);
   const [tab, setTab] = useState<InspTab>("conteudo");
@@ -173,6 +189,16 @@ export function SocialEditor({ spec, formato, images = [], t, aiBusy = false, on
   ];
 
   const elSel = selElemento ? elementos.find((e) => e.id === selElemento) ?? null : null;
+  // Contexto real de seleção para o copiloto: camada editável ×
+  // elemento detectado são coisas diferentes (§30 da spec V1.1).
+  const elGrupo = elSel?.grupo ? elementos.filter((e) => e.grupo === elSel.grupo) : [];
+  const sendCo = (txt: string) => onCopilotSend?.(txt, {
+    slideIdx,
+    selecao: {
+      layerId: sel, layerNome: layer?.name ?? null,
+      elementId: elSel?.id ?? null, elementNome: elSel?.nome ?? null,
+    },
+  });
   const elKind = (e: EditorElement) =>
     e.editabilidade === "tipado" ? t.elKindTipado : e.editabilidade === "raster" ? t.elKindRaster : t.elKindFundo;
 
@@ -278,13 +304,20 @@ export function SocialEditor({ spec, formato, images = [], t, aiBusy = false, on
                   {elSel.editabilidade !== "fundo" && onExtrairElemento && (
                     <button className="st-btn st-btn-primary sm" disabled={extraindo || aiBusy}
                       title={t.elExtractHint}
-                      onClick={() => onExtrairElemento(elSel.id)}>
+                      onClick={() => onExtrairElemento([elSel.id])}>
                       {extraindo ? <Loader2 size={11} className="spin" /> : <Layers size={11} />} {t.elExtract}
+                    </button>
+                  )}
+                  {elSel.editabilidade !== "fundo" && elGrupo.length > 1 && onExtrairElemento && (
+                    <button className="st-btn sm" disabled={extraindo || aiBusy}
+                      title={t.elExtractHint}
+                      onClick={() => onExtrairElemento(elGrupo.map((e) => e.id))}>
+                      <Layers size={11} /> {t.elExtractGroup} ({elGrupo.length})
                     </button>
                   )}
                   {onCopilotSend && (
                     <button className="so-chip-btn" disabled={copilotBusy}
-                      onClick={() => { setTab("copiloto"); onCopilotSend(`${t.coEditThis}: ${elSel.nome}`); }}>
+                      onClick={() => { setTab("copiloto"); sendCo(`${t.coEditThis}: ${elSel.nome}`); }}>
                       <Sparkles size={11} /> {t.elEditAi}
                     </button>
                   )}
@@ -319,7 +352,15 @@ export function SocialEditor({ spec, formato, images = [], t, aiBusy = false, on
               <div className="pe-copilot-msgs">
                 {!copilotMsgs.length && <p className="pe-empty-insp">{t.coEmpty}</p>}
                 {copilotMsgs.map((m, i) => (
-                  <div key={i} className={`pe-comsg ${m.de}`}><p>{m.txt}</p></div>
+                  <div key={i} className={`pe-comsg ${m.de}`}>
+                    <p>{m.txt}</p>
+                    {m.act && onCopilotAct && (
+                      <button className="st-btn sm" disabled={copilotBusy || extraindo || aiBusy}
+                        onClick={() => onCopilotAct(m.act!)}>
+                        {m.act.kind === "extract" ? <Layers size={11} /> : <Sparkles size={11} />} {m.act.label}
+                      </button>
+                    )}
+                  </div>
                 ))}
                 {copilotBusy && <div className="pe-comsg a"><Loader2 size={12} className="spin" /></div>}
               </div>
@@ -328,11 +369,11 @@ export function SocialEditor({ spec, formato, images = [], t, aiBusy = false, on
                   onChange={(e) => setCoText(e.target.value)}
                   onKeyDown={(e) => {
                     if (e.key === "Enter" && coText.trim() && onCopilotSend) {
-                      onCopilotSend(coText.trim()); setCoText("");
+                      sendCo(coText.trim()); setCoText("");
                     }
                   }} />
                 <button className="st-btn st-btn-primary sm" disabled={copilotBusy || !coText.trim()}
-                  onClick={() => { if (coText.trim() && onCopilotSend) { onCopilotSend(coText.trim()); setCoText(""); } }}>
+                  onClick={() => { if (coText.trim() && onCopilotSend) { sendCo(coText.trim()); setCoText(""); } }}>
                   {copilotBusy ? <Loader2 size={13} className="spin" /> : <Send size={13} />}
                 </button>
               </div>

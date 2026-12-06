@@ -62,17 +62,21 @@ export interface ArtLayer {
   locked?: boolean;
   aiEdit?: boolean;         // texto liberado pra ajuste pela IA no refine
   conf?: number;            // confiança da extração (0..1 — layerize/ocr)
+  group?: string;           // grupo semântico (título com runs mistos etc.)
+  elementId?: string;       // elemento detectado que originou a camada
   // texto
   text?: string;
   role?: "brand" | "kicker" | "title" | "subtitle" | "body" | "badge" | "cta" | "foot";
   font?: string;            // chave de ART_FONTS
   size?: number;            // px no canvas 1080
   weight?: number;          // 300..900
+  italic?: boolean;
   color?: string;
   align?: "left" | "center" | "right";
   lineHeight?: number;      // razão (1.1 etc.)
   letterSpacing?: number;   // px @1080
   uppercase?: boolean;
+  textShadow?: string;      // "x y blur color" — sombra do próprio texto
   // imagem
   src?: string;
   fit?: "cover" | "contain";
@@ -156,6 +160,8 @@ export function sanitizeLayer(raw: unknown): ArtLayer | null {
     hidden: o.hidden === true || undefined,
     locked: o.locked === true || undefined,
     aiEdit: o.aiEdit === true || undefined,
+    group: TXT(o.group, 60),
+    elementId: TXT(o.elementId, 60),
   };
   if (type === "text") {
     layer.text = TXT(o.text, 600);
@@ -163,11 +169,13 @@ export function sanitizeLayer(raw: unknown): ArtLayer | null {
     layer.font = TXT(o.font, 40);
     layer.size = NUM(o.size, 10, 220, 36);
     layer.weight = NUM(o.weight, 300, 900);
+    layer.italic = o.italic === true || undefined;
     layer.color = safeFill(o.color);
     layer.align = ALIGN(o.align);
     layer.lineHeight = NUM(o.lineHeight, 0.9, 2.4);
     layer.letterSpacing = NUM(o.letterSpacing, -4, 30);
     layer.uppercase = o.uppercase === true || undefined;
+    layer.textShadow = SHADOW(o.textShadow);
     if (!layer.text) return null;
   } else if (type === "image") {
     layer.src = IMG(o.src);

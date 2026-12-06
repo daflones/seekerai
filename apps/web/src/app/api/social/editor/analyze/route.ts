@@ -6,6 +6,7 @@ import { authRateLimit } from "@/lib/auth/rate-limit";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { BillingError, reserveCredits } from "@/lib/social/jobs";
 import { analyzeArtwork, cachedAnalysis } from "@/lib/social/editor/analyzer";
+import { loadBrandCtx } from "@/lib/social/editor/context";
 import type { CachedAnalysis } from "@/lib/social/editor/schema";
 import { fetchImageBytes } from "@/lib/social/editor/storage";
 import { sniffImageMime } from "@/lib/social/layers";
@@ -72,7 +73,8 @@ export async function POST(request: NextRequest) {
     const mime = sniffImageMime(buf) ?? "image/png";
     const artInput = `data:${mime};base64,${buf.toString("base64")}`;
     const diag: string[] = [];
-    const r = await analyzeArtwork(artInput, String(post.formato ?? "feed"), diag);
+    const ctx = await loadBrandCtx(admin, post, meta).catch(() => undefined);
+    const r = await analyzeArtwork(artInput, String(post.formato ?? "feed"), ctx, diag);
     if (!r) {
       await admin.rpc("refund_credit_action", { p_user: session.user.id, p_request_ref: requestRef });
       // diag expõe qual elos da cadeia falharam (sem chave, sem JSON,

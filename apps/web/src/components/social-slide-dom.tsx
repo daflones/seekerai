@@ -154,7 +154,12 @@ export function SocialSlideDom({ slide, spec, formato, width, editing, sel, onSe
                 ...base, ...role,
                 fontSize: Math.max(6, (l.size ?? 36) * k),
                 fontWeight: l.weight ?? (role.fontWeight as number | undefined) ?? 500,
+                fontStyle: l.italic ? "italic" : "normal",
                 color: l.color ?? "#fff",
+                ...(l.textShadow ? (() => {
+                  const [sx, sy, sb, sc] = l.textShadow.split(/\s+/);
+                  return { textShadow: `${(Number(sx) || 0) * k}px ${(Number(sy) || 0) * k}px ${(Number(sb) || 0) * k}px ${sc ?? "#0006"}` };
+                })() : {}),
                 textAlign: l.align ?? "left",
                 lineHeight: l.lineHeight ?? (role.lineHeight as number | undefined) ?? 1.2,
                 letterSpacing: l.letterSpacing !== undefined ? l.letterSpacing * k : role.letterSpacing ? (role.letterSpacing as number) * k : undefined,

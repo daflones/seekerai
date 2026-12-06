@@ -5,6 +5,7 @@ import { allowedOrigin } from "@/lib/auth/validation";
 import { authRateLimit } from "@/lib/auth/rate-limit";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { runCopilot } from "@/lib/social/editor/copilot";
+import { loadBrandCtx } from "@/lib/social/editor/context";
 import { artElementSchema } from "@/lib/social/editor/schema";
 import { sanitizeSpec } from "@/lib/social/layers";
 
@@ -20,7 +21,14 @@ const schema = z.object({
   postId: z.string().uuid(),
   spec: z.unknown(),
   slideIdx: z.number().int().min(0).max(9).default(0),
-  selecionada: z.string().max(60).nullish(),
+  // Seleção atual: camada real × elemento detectado são coisas
+  // diferentes — o copiloto precisa dos dois contextos (§30).
+  selecao: z.object({
+    layerId: z.string().max(60).nullish(),
+    layerNome: z.string().max(120).nullish(),
+    elementId: z.string().max(60).nullish(),
+    elementNome: z.string().max(120).nullish(),
+  }).nullish(),
   mensagem: z.string().min(1).max(1200),
   elementos: z.array(artElementSchema).max(40).optional(),
   historico: z.array(z.object({
@@ -45,16 +53,19 @@ export async function POST(request: NextRequest) {
   if (!spec) return NextResponse.json({ error: "Spec inválida." }, { status: 400 });
 
   const admin = createSupabaseAdminClient();
-  const { data: post } = await admin.from("social_posts").select("id")
+  const { data: post } = await admin.from("social_posts").select("id,workspace_id,spec,meta")
     .eq("id", parsed.data.postId).eq("user_id", session.user.id).maybeSingle();
   if (!post) return NextResponse.json({ error: "Post não encontrado." }, { status: 404 });
 
+  const brand = await loadBrandCtx(admin, post, post.meta as Record<string, unknown> | null)
+    .catch(() => undefined);
   const r = await runCopilot({
     spec, slide: parsed.data.slideIdx,
     elementos: parsed.data.elementos,
-    selecionada: parsed.data.selecionada ?? null,
+    selecao: parsed.data.selecao ?? undefined,
     mensagem: parsed.data.mensagem,
     historico: parsed.data.historico,
+    brand,
   });
   if (!r) {
     return NextResponse.json({ error: "O copiloto não respondeu — tente de novo." }, { status: 503 });

@@ -6,7 +6,7 @@ import "server-only";
 // o overlay do editor, a conversão elemento→camada e o copiloto.
 // Cacheada em meta.analise por art_url — rerodar custa outra análise.
 import { getAppSetting, parseJson, visionDescribe } from "../ai";
-import { analyzerPrompt } from "./prompts";
+import { analyzerPrompt, type BrandCtx } from "./prompts";
 import { artAnalysisSchema, type ArtAnalysis, type CachedAnalysis } from "./schema";
 
 export interface AnalysisResult {
@@ -41,9 +41,28 @@ export function verifyAnalysis(a: ArtAnalysis): ArtAnalysis {
   return { ...a, elementos, avisos: [...new Set(avisos)].slice(0, 10) };
 }
 
-export async function analyzeArtwork(artUrl: string, formato: string, diag?: string[]): Promise<AnalysisResult | null> {
+/** Casa a família sugerida pelo vision com uma fonte do catálogo
+ * renderizável — matching por substring normalizado nos dois sentidos
+ * (fontstyle_reconstruct do ReDesign). Retorna a própria string se já
+ * for uma fonte válida; null se nada casar. */
+export function mapFontToCatalog(sugerida: string | null | undefined, catalog: readonly string[]): string | null {
+  if (!sugerida) return null;
+  const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const alvo = norm(sugerida);
+  for (const f of catalog) {
+    const nf = norm(f);
+    if (nf === alvo) return f;
+  }
+  for (const f of catalog) {
+    const nf = norm(f);
+    if (nf.length >= 4 && (alvo.includes(nf) || nf.includes(alvo))) return f;
+  }
+  return null;
+}
+
+export async function analyzeArtwork(artUrl: string, formato: string, ctx?: BrandCtx, diag?: string[]): Promise<AnalysisResult | null> {
   const model = (await getAppSetting("social_modelo_analise", "")) || undefined;
-  const r = await visionDescribe(analyzerPrompt(formato), [artUrl], 3200, model, true, diag);
+  const r = await visionDescribe(analyzerPrompt(formato, ctx), [artUrl], 3200, model, true, diag);
   if (!r?.content) return null;
   const raw = parseJson<unknown>(r.content);
   const parsed = artAnalysisSchema.safeParse(raw);
@@ -51,7 +70,17 @@ export async function analyzeArtwork(artUrl: string, formato: string, diag?: str
     diag?.push(`${r.modelo.replace(/^.*\//, "")}: schema rejeitou (${parsed.error.issues.slice(0, 3).map((i) => i.path.join(".")).join(", ") || "?"})`);
     return null;
   }
-  return { analysis: verifyAnalysis(parsed.data), modelo: r.modelo, diag: diag ?? [] };
+  // Fonte sugerida → catálogo real (fonte real quando já bate).
+  const catalog = ctx?.artFonts ?? [];
+  const analysis = verifyAnalysis(parsed.data);
+  for (const e of analysis.elementos) {
+    if (e.tipo === "texto" && e.fonte_sugerida) {
+      const m = mapFontToCatalog(e.fonte_sugerida, catalog)
+        ?? (e.fontes_alternativas ?? []).map((f) => mapFontToCatalog(f, catalog)).find(Boolean);
+      if (m) e.fonte_sugerida = m;
+    }
+  }
+  return { analysis, modelo: r.modelo, diag: diag ?? [] };
 }
 
 export function cachedAnalysis(meta: Record<string, unknown> | null | undefined, artUrl: string): CachedAnalysis | null {

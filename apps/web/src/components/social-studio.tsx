@@ -17,7 +17,7 @@ import {
 import type { Messages } from "@/lib/i18n/messages";
 import type { Lang, Locale } from "@/lib/i18n/shared";
 import type { ArtSpec } from "@/lib/social/layers";
-import { SocialEditor, type EditorElement } from "./social-editor";
+import { SocialEditor, type CopilotAct, type CopilotCtx, type EditorElement } from "./social-editor";
 import { applyCommands } from "@/lib/social/editor/commands";
 import { RefPicker, type PostRef, type RefSources } from "./social-ref-picker";
 import { TypoStudio } from "./social-typo";
@@ -193,7 +193,7 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
   const [selElemento, setSelElemento] = useState<string | null>(null);
   const [elementosBusy, setElementosBusy] = useState(false);
   const [extraindo, setExtraindo] = useState(false);
-  const [copilotMsgs, setCopilotMsgs] = useState<{ de: "u" | "a"; txt: string }[]>([]);
+  const [copilotMsgs, setCopilotMsgs] = useState<{ de: "u" | "a"; txt: string; act?: CopilotAct }[]>([]);
   const [copilotBusy, setCopilotBusy] = useState(false);
   const [editandoCamada, setEditandoCamada] = useState(false);
   const [refineSeed, setRefineSeed] = useState("");
@@ -507,61 +507,82 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
     } finally { setElementosBusy(false); }
   }
 
-  // "Extrair elemento": elemento → camada editável + fundo
-  // reconstruído generativamente (1 crédito social_post).
-  async function extrairElemento(elId: string) {
-    if (!editPost) return;
+  const pushCopilot = (de: "u" | "a", txt: string, act?: CopilotAct) =>
+    setCopilotMsgs((m) => [...m, { de, txt, act }].slice(-12));
+
+  // "Extrair elemento(s)": elemento(s) → camada(s) editável(eis) +
+  // fundo reconstruído generativamente (1 crédito social_post por
+  // chamada — grupo sai numa única remoção). Avisos honestos da rota
+  // (fundo não recuperado, contorno ignorado) aparecem no copiloto.
+  async function extrairElemento(ids: string[]) {
+    if (!editPost || !ids.length) return;
     setExtraindo(true); setError("");
     try {
       const r = await fetch("/api/social/editor/extract", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ postId: editPost.id, elementoId: elId }),
+        body: JSON.stringify({ postId: editPost.id, elementoIds: ids }),
       });
       const j = await r.json();
       if (!r.ok) { setError(typeof j.error === "string" ? j.error : t.fail); return; }
       const spec = j.post?.meta?.spec_editavel;
       if (spec) setEditPost((p) => (p ? { ...p, spec: spec as ArtSpec } : p));
       setSelElemento(null);
+      if (j.aviso) pushCopilot("a", String(j.aviso));
       if (wsId) void loadDetail(wsId);
     } finally { setExtraindo(false); }
   }
 
+  // Ação sugerida pelo copiloto (extração de elemento rasterizado ou
+  // instrução generativa) — dispara só no clique do usuário.
+  function copilotAct(act: CopilotAct) {
+    if (act.kind === "extract") void extrairElemento(act.ids);
+    else setRefineSeed(act.instrucao);
+  }
+
   // Design Copilot: pedido → comandos tipados aplicados como
-  // transação (undoável); roteamento generativo preenche a barra
-  // de edição — a confirmação de cobrança é do fluxo normal.
-  async function copilotSend(msg: string) {
+  // transação (undoável); propostas de extração/generativo viram
+  // botões — o copiloto nunca afirma sucesso que não aconteceu.
+  async function copilotSend(msg: string, ctx?: CopilotCtx) {
     if (!editPost) return;
-    const pushMsg = (de: "u" | "a", txt: string) =>
-      setCopilotMsgs((m) => [...m, { de, txt }].slice(-12));
     setCopilotBusy(true);
-    pushMsg("u", msg);
+    pushCopilot("u", msg);
     try {
       const r = await fetch("/api/social/editor/copilot", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          postId: editPost.id, spec: editPost.spec, slideIdx: 0,
+          postId: editPost.id, spec: editPost.spec,
+          slideIdx: ctx?.slideIdx ?? 0,
+          selecao: ctx?.selecao,
           mensagem: msg, elementos: elementos.slice(0, 20),
           historico: copilotMsgs.slice(-6),
         }),
       });
       const j = await r.json();
       if (!r.ok) {
-        pushMsg("a", typeof j.error === "string" ? j.error : t.fail);
+        pushCopilot("a", typeof j.error === "string" ? j.error : t.fail);
         return;
       }
       let reply = String(j.mensagem ?? "");
       if (Array.isArray(j.ignorados) && j.ignorados.length) {
         reply += ` (${t.coSkipped}: ${j.ignorados.slice(0, 3).join(", ")})`;
       }
-      pushMsg("a", reply);
+      pushCopilot("a", reply);
       if (Array.isArray(j.comandos) && j.comandos.length) {
         const res = applyCommands(editPost.spec, j.comandos);
         setEditPost((p) => (p ? { ...p, spec: res.spec } : p));
       }
+      // Extração proposta (elemento ainda rasterizado) → botão.
+      if (j.extracao?.elementoId) {
+        pushCopilot("a", t.coPropExtract, {
+          kind: "extract", ids: [j.extracao.elementoId], label: t.coActExtract,
+        });
+      }
       // Generativo: preenche a barra "Peça uma edição" — o usuário
       // revisa e confirma (é aí que ocorre a cobrança).
       if (j.generativo?.instrucao) {
-        pushMsg("a", `${t.coGen} ${j.generativo.instrucao}`);
+        pushCopilot("a", `${t.coGen} ${j.generativo.instrucao}`, {
+          kind: "gen", instrucao: j.generativo.instrucao, label: t.coActGen,
+        });
         setRefineSeed(j.generativo.instrucao);
       }
     } finally { setCopilotBusy(false); }
@@ -1988,11 +2009,12 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
                     onIdentificar={() => void identificarElementos()}
                     selElemento={selElemento}
                     onSelectElemento={setSelElemento}
-                    onExtrairElemento={(id) => void extrairElemento(id)}
+                    onExtrairElemento={(ids) => void extrairElemento(ids)}
                     extraindo={extraindo}
                     copilotMsgs={copilotMsgs}
                     copilotBusy={copilotBusy}
-                    onCopilotSend={(msg) => void copilotSend(msg)}
+                    onCopilotSend={(msg, ctx) => void copilotSend(msg, ctx)}
+                    onCopilotAct={copilotAct}
                     onEditarCamada={(layerId, instr) => void editarCamada(layerId, instr)}
                     editandoCamada={editandoCamada}
                     prefillRefine={refineSeed}
