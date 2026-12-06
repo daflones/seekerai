@@ -6,9 +6,11 @@
 // a marca com IA.
 
 import sharp from "sharp";
+import { createHash } from "crypto";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { igHandle, igProfile, igMedia } from "@/lib/social/instagram";
 import { visionDescribe } from "@/lib/social/ai";
+import { extractAdaptive, makeVariants, qualityCheck, bestLogoZone, type ExtractResult, type LogoQC } from "@/lib/social/logo-engine";
 
 type Admin = ReturnType<typeof createSupabaseAdminClient>;
 
@@ -168,93 +170,114 @@ async function download(url: string): Promise<Buffer | null> {
   return buf.length > 200 ? buf : null;
 }
 
-/** Verifica alfa REAL — uma imagem quadrada salva como PNG não é
- * "transparente" só por ser PNG. Checa a faixa da borda por pixels
- * com alpha < 250. */
-async function hasRealAlpha(buf: Buffer): Promise<boolean> {
-  try {
-    const { data: px, info } = await sharp(buf, { failOn: "none" })
-      .ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-    const ch = info.channels;
-    const band = Math.max(2, Math.round(Math.min(info.width, info.height) * 0.06));
-    for (let y = 0; y < info.height; y += 2) {
-      for (let x = 0; x < info.width; x += 2) {
-        if (x >= band && x < info.width - band && y >= band && y < info.height - band) continue;
-        if (px[(y * info.width + x) * ch + 3] < 250) return true;
-      }
-    }
-    return false;
-  } catch { return false; }
-}
-
-/** Núcleo da remoção segura de fundo sólido — usada pelo discovery
- * (fundo "solido" → tenta automaticamente) e pela ação manual. */
-async function removeSolidBg(raw: Buffer): Promise<Buffer | null> {
-  const img = sharp(raw, { failOn: "none" }).ensureAlpha().png();
-  const { data: px, info } = await img.raw().toBuffer({ resolveWithObject: true });
-  const ch = info.channels; // rgba
-  const corner = (x: number, y: number) => {
-    const i = (y * info.width + x) * ch;
-    return [px[i], px[i + 1], px[i + 2]];
-  };
-  const corners = [corner(0, 0), corner(info.width - 1, 0), corner(0, info.height - 1), corner(info.width - 1, info.height - 1)];
-  const near = (c: number[], t: number[]) => c.every((v, i) => Math.abs(v - t[i]) <= 22);
-  if (!corners.every((c) => near(c, corners[0]))) return null;
-  const bg = corners[0];
-  const band = Math.max(2, Math.round(Math.min(info.width, info.height) * 0.05));
-  let borderPx = 0, borderOk = 0;
-  for (let y = 0; y < info.height; y += 2) {
-    for (let x = 0; x < info.width; x += 2) {
-      if (x >= band && x < info.width - band && y >= band && y < info.height - band) continue;
-      borderPx++;
-      if (near(corner(x, y), bg)) borderOk++;
-    }
-  }
-  if (borderPx === 0 || borderOk / borderPx < 0.92) return null;
-  for (let i = 0; i < px.length; i += ch) {
-    if (Math.abs(px[i] - bg[0]) <= 26 && Math.abs(px[i + 1] - bg[1]) <= 26 && Math.abs(px[i + 2] - bg[2]) <= 26) px[i + 3] = 0;
-  }
-  const W = info.width, H = info.height;
-  const alpha = (x: number, y: number) => px[(y * W + x) * ch + 3];
-  let holes = 0;
-  for (let y = 1; y < H - 1; y += 2) {
-    for (let x = 1; x < W - 1; x += 2) {
-      if (alpha(x, y) === 0 && alpha(x - 1, y) > 0 && alpha(x + 1, y) > 0 && alpha(x, y - 1) > 0 && alpha(x, y + 1) > 0) holes += 4;
-    }
-  }
-  if (holes / (W * H) > 0.02) return null;
-  return sharp(px, { raw: { width: info.width, height: info.height, channels: ch as 1 | 2 | 3 | 4 } })
-    .trim({ threshold: 6 }).png().toBuffer();
-}
-
-/** Recorta a região da logo (quando embutida), apara margens uniformes e
- * normaliza para PNG ≤ 640px — sem tocar em letra, cor ou proporção. */
-async function treatLogo(
-  buf: Buffer, regiao?: { x: number; y: number; w: number; h: number },
-): Promise<{ png: Buffer; w: number; h: number } | null> {
-  try {
-    let img = sharp(buf, { failOn: "none" }).rotate();
-    const meta = await img.metadata();
-    if (!meta.width || !meta.height) return null;
-    if (regiao) {
-      const x = Math.round(meta.width * Math.max(0, regiao.x - 3) / 100);
-      const y = Math.round(meta.height * Math.max(0, regiao.y - 3) / 100);
-      const w = Math.round(meta.width * Math.min(100, regiao.w + 6) / 100);
-      const h = Math.round(meta.height * Math.min(100, regiao.h + 6) / 100);
-      if (w > 30 && h > 30) img = img.extract({ left: x, top: y, width: Math.min(w, meta.width - x), height: Math.min(h, meta.height - y) });
-    }
-    // Apara margens uniformes (papel branco ao redor da marca etc).
-    img = img.trim({ threshold: 18 });
-    img = img.resize({ width: 640, height: 640, fit: "inside", withoutEnlargement: true });
-    const { data, info } = await img.png().toBuffer({ resolveWithObject: true });
-    return { png: data, w: info.width, h: info.height };
-  } catch { return null; }
-}
+// (O chroma binário, o trim fixo e o hasRealAlpha de borda foram
+// substituídos pelo motor adaptativo de src/lib/social/logo-engine.ts —
+// floodfill a partir das bordas + borda suave + preservação de interiores.)
 
 async function uploadBuf(admin: Admin, path: string, buf: Buffer, ct: string): Promise<string | null> {
   const { error } = await admin.storage.from(BUCKET).upload(path, buf, { contentType: ct, upsert: true });
   if (error) return null;
   return admin.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+}
+
+// ── Logo Engine V2 — pipeline determinístico ─────────────────
+
+export interface ProcessedLogo {
+  png: Buffer; w: number; h: number;
+  ex: ExtractResult; qc: LogoQC;
+  hash: string;
+  urls: { original: string | null; transparente: string | null; branca: string | null; preta: string | null };
+}
+
+/** Extrai → variante → QC → upload de todos os assets derivados. */
+async function processLogoFile(
+  admin: Admin, userId: string, raw: Buffer,
+  opts: { regiao?: { x: number; y: number; w: number; h: number }; ref?: string } = {},
+): Promise<ProcessedLogo | null> {
+  const ex = await extractAdaptive(raw, { regiao: opts.regiao });
+  if (!ex || ex.w < 40 || ex.h < 40) return null;
+  const hash = createHash("sha256").update(raw).digest("hex").slice(0, 16);
+  const temAlpha = ex.alphaCoverage > 0.02;
+  const variants = temAlpha ? await makeVariants(ex.png).catch(() => null) : null;
+  const qc = await qualityCheck(ex.png).catch(() => null);
+  if (!qc) return null;
+  const ref = opts.ref ?? crypto.randomUUID().slice(0, 10);
+  const base = `social/${userId}/logo/${ref}`;
+  const [urlOrig, urlMain, urlBranca, urlPreta] = await Promise.all([
+    uploadBuf(admin, `${base}-orig.png`, raw, "image/png"),
+    uploadBuf(admin, `${base}.png`, ex.png, "image/png"),
+    variants ? uploadBuf(admin, `${base}-branca.png`, variants.branca, "image/png") : Promise.resolve(null),
+    variants ? uploadBuf(admin, `${base}-preta.png`, variants.preta, "image/png") : Promise.resolve(null),
+  ]);
+  if (!urlMain) return null;
+  return {
+    png: ex.png, w: ex.w, h: ex.h, ex, qc, hash,
+    urls: { original: urlOrig, transparente: urlMain, branca: urlBranca, preta: urlPreta },
+  };
+}
+
+/** Manifesto versionado gravado em social_assets.meta.logo_v2. */
+function logoManifest(p: ProcessedLogo, extra: Record<string, unknown> = {}) {
+  return {
+    versao: 2, hash: p.hash,
+    metodo: p.ex.method, tipo_imagem: p.ex.kind,
+    dimensoes: { w: p.w, h: p.h },
+    alpha_coverage: Number(p.ex.alphaCoverage.toFixed(3)),
+    borda_suave: Number(p.ex.softEdgeRatio.toFixed(4)),
+    warnings: p.ex.warnings,
+    qc: {
+      confianca_local: Number(p.qc.confiancaLocal.toFixed(3)),
+      contraste_claro: Number(p.qc.contrastClaro.toFixed(3)),
+      contraste_escuro: Number(p.qc.contrastEscuro.toFixed(3)),
+      nitidez: Number(p.qc.nitidez.toFixed(3)),
+      cores: p.qc.cores, problemas: p.qc.problemas,
+    },
+    variantes: {
+      transparente: p.urls.transparente, branca: p.urls.branca, preta: p.urls.preta,
+    },
+    criado_em: new Date().toISOString(),
+    ...extra,
+  };
+}
+
+/** Ingestão completa de uma logo enviada MANUALMENTE — fonte oficial de
+ * maior prioridade, mas ainda passa pelo tratamento/variantes/QC. */
+export async function ingestManualLogo(params: {
+  workspaceId: string; userId: string; raw: Buffer;
+  nome: string; origem: string; origem_url: string; aprovada?: boolean;
+}): Promise<{ assetId: string; url: string } | { error: string }> {
+  const { workspaceId, userId, raw, nome, origem, origem_url } = params;
+  const admin = createSupabaseAdminClient();
+  const p = await processLogoFile(admin, userId, raw);
+  if (!p) return { error: "Não consegui processar a imagem enviada." };
+  const { data: prev } = await admin.from("social_assets").select("id,meta")
+    .eq("workspace_id", workspaceId).eq("tipo", "logo").order("created_at", { ascending: false });
+  for (const row of prev ?? []) {
+    const m = rec(row.meta) ? row.meta : {};
+    if (m.status === "aprovada" || m.status === "pendente") {
+      await admin.from("social_assets").update({ meta: { ...m, status: "substituida" } }).eq("id", row.id);
+    }
+  }
+  const meta: Record<string, unknown> = {
+    status: params.aprovada === false ? "pendente" : "aprovada",
+    protegida: true, confianca: 1, marca: nome,
+    origem, origem_url,
+    url_original: p.urls.original ?? origem_url,
+    resolucao: { w: p.w, h: p.h }, formato: "png",
+    tem_alpha: p.ex.alphaCoverage > 0.02,
+    precisa_tratamento: p.ex.alphaCoverage <= 0.02,
+    coletado_em: new Date().toISOString(),
+    historico: [`enviada manualmente (${origem})`, `extração: ${p.ex.method}`, ...p.ex.warnings],
+    logo_v2: logoManifest(p),
+  };
+  const { data: asset } = await admin.from("social_assets").insert({
+    workspace_id: workspaceId, user_id: userId,
+    url: p.urls.transparente, tipo: "logo", origem: "upload",
+    finalidade: "logo", permite_ia: false,
+    nome: `Logotipo — ${s(nome, 60)}`, meta,
+  }).select("id").single();
+  if (!asset) return { error: "Falha ao registrar o asset." };
+  return { assetId: asset.id, url: p.urls.transparente! };
 }
 
 // ── Discovery principal ──────────────────────────────────────
@@ -294,33 +317,19 @@ export async function discoverBrandLogo(params: {
   const best = ranked[0];
   if (!best?.v) return null;
 
-  // Download + tratamento (recorte se a logo estiver dentro de uma arte).
+  // Download + tratamento via Logo Engine V2 (extração adaptativa:
+  // alpha nativo / floodfill com borda suave / crop de região / sem
+  // remoção forçada em cena). Substitui o chroma binário antigo.
   const raw = await download(best.c.url);
   if (!raw) return null;
   const regiao = best.c.dentroDeArte || best.v.regiao ? best.v.regiao : undefined;
-  let treated = await treatLogo(raw, regiao);
-  if (!treated || treated.w < 40 || treated.h < 40) return null;
-
-  // Fundo sólido detectado pela visão → remove automaticamente com o
-  // chroma seguro (mesma rotina da ação manual). Fundo "cena" (foto,
-  // textura) NÃO recebe remoção grosseira — fica marcada p/ decisão.
-  let bgRemoved = false;
-  if (best.v.fundo === "solido") {
-    const alpha = await removeSolidBg(treated.png).catch(() => null);
-    if (alpha && (await hasRealAlpha(alpha))) {
-      treated = { png: alpha, w: treated.w, h: treated.h };
-      bgRemoved = true;
-    }
-  }
-  const temAlpha = bgRemoved || (await hasRealAlpha(treated.png));
-
-  const ref = crypto.randomUUID().slice(0, 10);
-  const base = `social/${userId}/logo/${ref}`;
-  const [urlOrig, urlLogo] = await Promise.all([
-    uploadBuf(admin, `${base}-orig.png`, raw, "image/png"),
-    uploadBuf(admin, `${base}.png`, treated.png, "image/png"),
-  ]);
-  if (!urlLogo) return null;
+  const p = await processLogoFile(admin, userId, raw, { regiao });
+  if (!p) return null;
+  const treated = { png: p.png, w: p.w, h: p.h };
+  const temAlpha = p.ex.alphaCoverage > 0.02;
+  const bgRemoved = p.ex.method === "floodfill" || p.ex.method === "gradiente";
+  const urlLogo = p.urls.transparente!;
+  const urlOrig = p.urls.original;
 
   // Encerra a logo anterior ativa (sem apagar — histórico fica no meta).
   const { data: prev } = await admin.from("social_assets").select("id,meta")
@@ -335,9 +344,10 @@ export async function discoverBrandLogo(params: {
   const historico = [
     `coletada de ${best.c.origem}`,
     regiao ? `recortada da região ${Math.round(regiao.x)},${Math.round(regiao.y)} ${Math.round(regiao.w)}x${Math.round(regiao.h)}%` : "imagem inteira",
-    "margens aparadas + normalizada PNG",
-    ...(bgRemoved ? ["fundo sólido removido (chroma simples) — alfa verificado"] : []),
+    `extração adaptativa: ${p.ex.method} (${p.ex.kind})`,
+    ...(bgRemoved ? ["fundo removido por floodfill + borda suave — alfa verificado"] : []),
     ...(!temAlpha ? ["SEM alfa real — imagem opaca; use 'remover fundo' ou envie PNG transparente"] : []),
+    ...p.ex.warnings,
   ];
   const meta: Record<string, unknown> = {
     status: "pendente",
@@ -358,6 +368,7 @@ export async function discoverBrandLogo(params: {
     coletado_em: new Date().toISOString(),
     historico,
     candidatas: candidatas.slice(0, 8),
+    logo_v2: logoManifest(p, { visao: { confianca: best.v.confianca, qualidade: best.v.qualidade, fundo: best.v.fundo } }),
   };
   const { data: asset } = await admin.from("social_assets").insert({
     workspace_id: workspaceId, user_id: userId,
@@ -398,36 +409,75 @@ export async function getWorkspaceLogo(
   };
 }
 
-/** Remove fundo sólido simples da logo: se os 4 cantos compartilham a mesma
- * cor (±tolerância), torna essa cor transparente pixel a pixel. Retorna a
- * nova URL ou null quando o fundo não é uniforme o bastante. */
+/** Reprocessa o recorte da logo com o motor adaptativo V2 — sempre a
+ * partir do arquivo ORIGINAL preservado, nunca sobre o já tratado.
+ * Regenera transparente + variantes + QC e atualiza o manifesto. */
 export async function tryRemoveBackground(
   admin: Admin, assetId: string, userId: string,
 ): Promise<{ url: string } | { error: string }> {
   const { data: a } = await admin.from("social_assets").select("url,workspace_id,meta")
     .eq("id", assetId).maybeSingle();
   if (!a) return { error: "Logo não encontrada." };
-  const raw = await download(a.url);
+  const meta = rec(a.meta) ? a.meta : {};
+  const srcUrl = s(meta.url_original) || a.url; // reprocessa do original
+  const raw = await download(srcUrl);
   if (!raw) return { error: "Não consegui baixar a logo." };
   try {
-    const out = await removeSolidBg(raw);
-    if (!out) {
-      // Distingue "fundo não sólido" de "cor do fundo integra o desenho"
-      // via a mesma checagem de borda que o removeSolidBg faz interno —
-      // aqui reportamos a limitação genérica (sem IA pesada local).
-      return { error: "O fundo não é uma cor sólida uniforme, ou integra o desenho da marca — remoção automática prejudicaria a logo. Envie uma versão transparente manualmente." };
+    const p = await processLogoFile(admin, userId, raw, { ref: assetId.slice(0, 8) });
+    if (!p) return { error: "Não consegui processar a imagem." };
+    if (p.ex.method === "sem_extracao") {
+      return { error: "O fundo não é uniforme o bastante para remoção automática confiável — a marca permaneceu preservada. Envie uma versão transparente ou uma foto melhor." };
     }
-    const url = await uploadBuf(admin, `social/${userId}/logo/${assetId.slice(0, 8)}-alpha.png`, out, "image/png");
-    if (!url) return { error: "Falha no upload." };
-    const meta = rec(a.meta) ? a.meta : {};
     await admin.from("social_assets").update({
-      url, meta: { ...meta, fundo: "transparente", url_original: meta.url_original ?? a.url,
-        historico: [...(Array.isArray(meta.historico) ? meta.historico : []), "fundo sólido removido (chroma simples)"] },
+      url: p.urls.transparente,
+      meta: {
+        ...meta, fundo: p.ex.alphaCoverage > 0.02 ? "transparente" : meta.fundo,
+        url_original: meta.url_original ?? a.url,
+        tem_alpha: p.ex.alphaCoverage > 0.02,
+        precisa_tratamento: p.ex.alphaCoverage <= 0.02,
+        resolucao: { w: p.w, h: p.h },
+        logo_v2: logoManifest(p, { reprocessado: true }),
+        historico: [...(Array.isArray(meta.historico) ? meta.historico : []),
+          `reprocessado com motor adaptativo: ${p.ex.method}`, ...p.ex.warnings],
+      },
     }).eq("id", assetId);
-    return { url };
+    return { url: p.urls.transparente! };
   } catch (e) {
     return { error: e instanceof Error ? e.message : "Falha ao processar." };
   }
+}
+
+/** Composição inteligente para o UCF: escolhe a zona medindo detalhe e
+ * contraste da arte gerada + seleciona a variante (branca/preta/original)
+ * mais legível — sem templates fixos e sem IA. Retorna a arte com a logo
+ * composta ou null se nenhuma zona atingir o mínimo. */
+export async function applyLogoSmart(
+  artBuf: Buffer,
+  logo: { url: string; meta: Record<string, unknown> },
+): Promise<{ art: Buffer; zona: { x: number; y: number; w: number }; variante: string; score: number } | null> {
+  const v2 = rec(logo.meta.logo_v2) ? logo.meta.logo_v2 : {};
+  const vars = rec(v2.variantes) ? v2.variantes : {};
+  // luminância da marca (QC guardou contrastes — inverte p/ luma aprox)
+  const qc = rec(v2.qc) ? v2.qc : {};
+  const claro = typeof qc.contraste_claro === "number" ? qc.contraste_claro : 0.3;
+  const escuro = typeof qc.contraste_escuro === "number" ? qc.contraste_escuro : 0.3;
+  const logoLuma = Math.max(0, Math.min(255, 245 - claro * 255 + (1 - escuro) * 0));
+
+  const { zona, score, preferBranca } = await bestLogoZone(artBuf, logoLuma).catch(() => ({ zona: null as never, score: 0, preferBranca: false }));
+  if (!zona || score < 0.35) return null; // sem zona legível → não cola a marca às cegas
+
+  // escolhe a variante: zona escura → branca/original-clara; zona clara → preta/original
+  const transparente = s(vars.transparente) || logo.url;
+  const branca = s(vars.branca), preta = s(vars.preta);
+  let pick = transparente, nome = "original";
+  if (preferBranca && branca && claro > 0.25) { pick = branca; nome = "branca"; }
+  else if (!preferBranca && preta && escuro > 0.25) { pick = preta; nome = "preta"; }
+  // se a original já tem o contraste certo sobre a zona, prefere a oficial
+  if ((preferBranca && escuro > 0.35) || (!preferBranca && claro > 0.35)) { pick = transparente; nome = "original"; }
+
+  const out = await compositeLogoOnArt(artBuf, pick, zona);
+  if (!out) return null;
+  return { art: out, zona, variante: nome, score };
 }
 
 /** Compõe a logo sobre a arte gerada (pós-geração, arquivo real como camada

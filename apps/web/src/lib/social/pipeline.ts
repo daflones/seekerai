@@ -39,7 +39,7 @@ import { materializeProposal } from "./color-builder";
 import { renderTypoSpecimen } from "./typo-specimens";
 import { slideElement } from "./render";
 import { loadArtFonts } from "./fonts";
-import { compositeLogoOnArt, discoverBrandLogo, extractPaletteLocal, getWorkspaceLogo } from "./logo";
+import { compositeLogoOnArt, discoverBrandLogo, extractPaletteLocal, getWorkspaceLogo, applyLogoSmart } from "./logo";
 import { aHashPng, hammingHex } from "./phash";
 
 const BUCKET = "site-assets";
@@ -1832,14 +1832,30 @@ export async function runGenArt(params: {
       if (parsed) quality = Math.min(10, Math.max(0, parsed.total));
     }
 
-    const ucfLayers: ArtLayer[] = [{ id: "art0", type: "image", src: artUrl, x: 0, y: 0, w: 100, h: 100, fit: "cover", locked: true, name: "Arte gerada" }];
-    if (logoUrl) {
+    // §9 Logo Engine V2 — a logo oficial é composta deterministicamente
+    // sobre a arte gerada (o modelo nunca a redesenha): zona e variante
+    // são medidas na própria arte, sem template fixo. O arquivo entregue
+    // carrega a marca de verdade — não é só uma camada do editor.
+    let artFinal = artUrl;
+    let logoComp: { zona: { x: number; y: number; w: number }; variante: string; score: number } | null = null;
+    if (logoUrl && buf) {
+      const comp = await applyLogoSmart(buf, { url: logoUrl, meta: logo?.meta ?? {} }).catch(() => null);
+      if (comp) {
+        const up = await uploadGen(`data:image/png;base64,${comp.art.toString("base64")}`, "ucf-a1-logo");
+        if (up) { artFinal = up; logoComp = comp; }
+      }
+    }
+
+    const ucfLayers: ArtLayer[] = [{ id: "art0", type: "image", src: artFinal, x: 0, y: 0, w: 100, h: 100, fit: "cover", locked: true, name: "Arte gerada" }];
+    if (logoUrl && !logoComp) {
+      // fallback: composição não alcançou zona legível — mantém camada do
+      // editor no canto para o usuário posicionar manualmente.
       ucfLayers.push({ id: "logo0", type: "image", src: logoUrl, fit: "contain",
         x: 82, y: 88, w: 12, name: "Logotipo", locked: false });
     }
     return {
       spec: { v: 1, slides: [{ layers: ucfLayers }], palette },
-      images: [artUrl], quality,
+      images: [artFinal], quality,
       reviewNotes: ucfNotes,
       intentCopy: {
         caption: ucf.creative.legenda, hashtags: ucf.creative.hashtags.join(" "),
@@ -1847,6 +1863,9 @@ export async function runGenArt(params: {
       },
       meta: {
         engine: "ucf", ucf_v: 1,
+        logo: logoComp
+          ? { zona: logoComp.zona, variante: logoComp.variante, metodo: "engine_v2", score: +logoComp.score.toFixed(2) }
+          : (logoUrl ? { zona: { x: 82, y: 88, w: 12 }, metodo: "camada_editor" } : null),
         modelo: [...new Set(modelos)].join(","),
         custo_usd: custoUsd.length ? +custoUsd.reduce((a, b) => a + b, 0).toFixed(4) : null,
         avaliacao: quality > 0 ? quality : "desativada",

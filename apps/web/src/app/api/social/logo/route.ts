@@ -4,10 +4,10 @@ import { verifiedSession } from "@/lib/auth/session";
 import { allowedOrigin } from "@/lib/auth/validation";
 import { authRateLimit } from "@/lib/auth/rate-limit";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import { discoverBrandLogo, getWorkspaceLogo, tryRemoveBackground } from "@/lib/social/logo";
+import { discoverBrandLogo, getWorkspaceLogo, tryRemoveBackground, ingestManualLogo } from "@/lib/social/logo";
 
 // Logotipo da marca — discovery automático, aprovação, upload manual,
-// remoção de fundo (chroma simples) e restauração do original.
+// extração adaptativa (Logo Engine V2) e restauração do original.
 
 const postSchema = z.object({
   workspaceId: z.string().uuid(),
@@ -72,24 +72,20 @@ export async function POST(request: NextRequest) {
 
   if (action === "upload" || action === "select") {
     if (!parsed.data.url) return NextResponse.json({ error: "URL ausente." }, { status: 400 });
-    // Registra a imagem escolhida/enviada como a logo ativa (substitui a atual).
-    const { data: prev } = await admin.from("social_assets").select("id,meta")
-      .eq("workspace_id", ws.id).eq("tipo", "logo");
-    for (const p of prev ?? []) {
-      const m = getRec(p.meta) ? p.meta : {};
-      if (["pendente", "aprovada"].includes(String(m.status))) {
-        await admin.from("social_assets").update({ meta: { ...m, status: "substituida" } }).eq("id", p.id);
-      }
-    }
-    const { data: asset, error } = await admin.from("social_assets").insert({
-      workspace_id: ws.id, user_id: ws.user_id, url: parsed.data.url,
-      tipo: "logo", origem: action === "upload" ? "upload" : "instagram",
-      finalidade: "logo", permite_ia: false,
-      nome: `Logotipo — ${String(ws.nome).slice(0, 60)}`,
-      meta: { status: "aprovada", protegida: true, origem: action, url_original: parsed.data.url,
-        coletado_em: new Date().toISOString(), historico: [action === "upload" ? "enviada pelo usuário" : "selecionada entre as candidatas"] },
-    }).select("id").single();
-    if (error || !asset) return NextResponse.json({ error: "Falha ao salvar a logo." }, { status: 500 });
+    // Logo Engine V2: upload manual e seleção de candidata passam pelo
+    // pipeline completo (extração adaptativa + variantes + QC) — nada
+    // entra cru. Manual tem prioridade oficial (aprovada direto).
+    const res = await fetch(parsed.data.url, { signal: AbortSignal.timeout(15_000) }).catch(() => null);
+    if (!res?.ok) return NextResponse.json({ error: "Não consegui baixar a imagem." }, { status: 422 });
+    const raw = Buffer.from(await res.arrayBuffer());
+    if (raw.length < 200) return NextResponse.json({ error: "Imagem inválida." }, { status: 422 });
+    const r = await ingestManualLogo({
+      workspaceId: ws.id, userId: ws.user_id, raw,
+      nome: String(ws.nome).slice(0, 60),
+      origem: action === "upload" ? "upload manual" : "candidata selecionada",
+      origem_url: parsed.data.url,
+    });
+    if ("error" in r) return NextResponse.json({ error: r.error }, { status: 422 });
     return NextResponse.json({ logo: await getWorkspaceLogo(admin, ws.id) }, { headers: { "Cache-Control": "no-store" } });
   }
 
