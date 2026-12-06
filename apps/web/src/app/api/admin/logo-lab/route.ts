@@ -27,7 +27,7 @@ async function requireAdmin() {
 }
 
 // ── Prompt do método generativo (restauração fiel, não redesign) ──
-export const RESTORE_PROMPT = `Act as a senior brand identity designer and professional logo restoration specialist.
+const RESTORE_PROMPT = `Act as a senior brand identity designer and professional logo restoration specialist.
 
 Use the attached image as the sole visual reference.
 
@@ -72,9 +72,14 @@ const PROVIDERS = [
     notas: "Referência estabelecida. POST api.remove.bg/v1.0/removebg.",
   },
   {
-    id: "birefnet", nome: "BiRefNet (fal.ai)", custoEst: 0.02, env: "FAL_KEY",
+    id: "birefnet", nome: "BiRefNet (fal.ai)", custoEst: 0.01, env: "FAL_KEY",
     tipo: "extracao" as const,
-    notas: "SOTA open (dichotomous segmentation) via fila serverless fal.ai.",
+    notas: "SOTA open (dichotomous segmentation) via fila fal.ai — mesma FAL_KEY do BRIA-fal.",
+  },
+  {
+    id: "bria-fal", nome: "BRIA RMBG (via fal.ai)", custoEst: 0.01, env: "FAL_KEY",
+    tipo: "extracao" as const,
+    notas: "BRIA RMBG hospedada na fal.ai (fal-ai/bria/background/remove) — não precisa de conta BRIA separada.",
   },
   {
     id: "genai-sunburst", nome: "IA generativa · GPT Image Sunburst", custoEst: 0.13,
@@ -122,8 +127,10 @@ async function callRemoveBg(url: string, key: string): Promise<Buffer> {
   return Buffer.from(new Uint8Array(await res.arrayBuffer()));
 }
 
-async function callBiRefNet(url: string, key: string): Promise<Buffer> {
-  const submit = await fetch("https://queue.fal.run/fal-ai/birefnet", {
+/** Fila fal.ai genérica — modelos image_url→image.url (BiRefNet, BRIA…).
+ * Uma FAL_KEY cobre todos os modelos fal: birefnet, bria/background/remove… */
+async function callFal(url: string, key: string, model: string): Promise<Buffer> {
+  const submit = await fetch(`https://queue.fal.run/${model}`, {
     method: "POST",
     headers: { Authorization: `Key ${key}`, "Content-Type": "application/json" },
     body: JSON.stringify({ image_url: url }),
@@ -132,7 +139,7 @@ async function callBiRefNet(url: string, key: string): Promise<Buffer> {
   if (!submit.ok) throw new Error(`fal.ai ${submit.status}: ${(await submit.text()).slice(0, 200)}`);
   const q = (await submit.json()) as { status_url?: string; response_url?: string; image?: { url?: string } };
   if (q.image?.url) return Buffer.from(new Uint8Array(await (await fetch(q.image.url)).arrayBuffer()));
-  if (!q.response_url) throw new Error("fal.ai: sem response_url");
+  if (!q.response_url) throw new Error(`fal.ai (${model}): sem response_url`);
   for (let i = 0; i < 40; i++) {
     await new Promise((r) => setTimeout(r, 1500));
     const res = await fetch(q.response_url, {
@@ -141,10 +148,15 @@ async function callBiRefNet(url: string, key: string): Promise<Buffer> {
     if (!res.ok) continue;
     const j = (await res.json()) as { image?: { url?: string }; status?: string };
     if (j.image?.url) return Buffer.from(new Uint8Array(await (await fetch(j.image.url)).arrayBuffer()));
-    if (j.status === "FAILED" || j.status === "ERROR") throw new Error("BiRefNet: job falhou");
+    if (j.status === "FAILED" || j.status === "ERROR") throw new Error(`${model}: job falhou`);
   }
-  throw new Error("BiRefNet: timeout aguardando fila");
+  throw new Error(`${model}: timeout aguardando fila`);
 }
+
+const FAL_MODELS: Record<string, string> = {
+  birefnet: "fal-ai/birefnet",
+  "bria-fal": "fal-ai/bria/background/remove",
+};
 
 /** true se o PNG tem alpha real (algum pixel translúcido) — decide se a
  * saída generativa precisa de pós-processamento determinístico de fundo. */
@@ -265,7 +277,8 @@ export async function POST(request: NextRequest) {
       engineMeta = { metodoEngine: r.method, alphaCoverage: r.alphaCoverage, bg: r.bg };
     } else {
       const key = (await getSecret(p.env!))!;
-      const fn = p.id === "bria" ? callBria : p.id === "removebg" ? callRemoveBg : callBiRefNet;
+      const fn = p.id === "bria" ? callBria : p.id === "removebg" ? callRemoveBg
+        : (u: string, k: string) => callFal(u, k, FAL_MODELS[p.id] ?? p.id);
       png = await fn(url, key);
     }
 
