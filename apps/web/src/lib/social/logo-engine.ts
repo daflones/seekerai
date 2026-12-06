@@ -176,38 +176,133 @@ function softenEdges(r: Raster, filled: Uint8Array, bg: number[], tol: number, s
   }
 }
 
-/** Remove microcomponentes isolados (sujeira do recorte) preservando
- * detalhes legítimos — só corta blobs < max(6px, 0.02% do maior blob). */
-function despeckle(r: Raster): number {
-  const W = r.width, H = r.height, ch = r.channels;
-  const comp = new Int32Array(W * H).fill(-1);
-  const sizes: number[] = [];
+/** Rotulação genérica de componentes conectados (4-viz) sob um predicado.
+ * Retorna o mapa de labels e as estatísticas de cada componente. */
+function labelComponents(
+  W: number, H: number, ok: (i: number) => boolean,
+): { labels: Int32Array; comps: { area: number; x0: number; y0: number; x1: number; y1: number; cx: number; cy: number }[] } {
+  const labels = new Int32Array(W * H).fill(-1);
+  const comps: { area: number; x0: number; y0: number; x1: number; y1: number; cx: number; cy: number }[] = [];
   const stack = new Int32Array(W * H);
-  let nc = 0;
   for (let s = 0; s < W * H; s++) {
-    if (comp[s] >= 0 || r.data[s * ch + 3] < 30) continue;
-    let head = 0, tail = 0; stack[tail++] = s; comp[s] = nc; let n = 0;
+    if (labels[s] >= 0 || !ok(s)) continue;
+    const id = comps.length;
+    let head = 0, tail = 0; stack[tail++] = s; labels[s] = id;
+    const c = { area: 0, x0: W, y0: H, x1: 0, y1: 0, cx: 0, cy: 0 };
     while (head < tail) {
-      const i = stack[head++]; n++;
+      const i = stack[head++]; c.area++;
       const x = i % W, y = (i / W) | 0;
+      if (x < c.x0) c.x0 = x; if (x > c.x1) c.x1 = x;
+      if (y < c.y0) c.y0 = y; if (y > c.y1) c.y1 = y;
+      c.cx += x; c.cy += y;
       for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
         const nx = x + dx, ny = y + dy;
         if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
         const j = ny * W + nx;
-        if (comp[j] < 0 && r.data[j * ch + 3] >= 30) { comp[j] = nc; stack[tail++] = j; }
+        if (labels[j] < 0 && ok(j)) { labels[j] = id; stack[tail++] = j; }
       }
     }
-    sizes.push(n); nc++;
+    c.cx /= c.area; c.cy /= c.area;
+    comps.push(c);
   }
-  if (!nc) return 0;
-  const maxC = Math.max(...sizes);
+  return { labels, comps };
+}
+
+/** Remove microcomponentes isolados (sujeira do recorte) preservando
+ * detalhes legítimos — só corta blobs < max(6px, 0.02% do maior blob). */
+function despeckle(r: Raster): number {
+  const { labels, comps } = labelComponents(r.width, r.height,
+    (i) => r.data[i * r.channels + 3] >= 30);
+  if (!comps.length) return 0;
+  const maxC = Math.max(...comps.map((c) => c.area));
   const minSz = Math.max(6, Math.round(maxC * 0.0002));
   let removed = 0;
-  for (let c = 0; c < nc; c++) {
-    if (sizes[c] >= minSz) continue;
-    for (let i = 0; i < W * H; i++) if (comp[i] === c) { r.data[i * ch + 3] = 0; removed++; }
+  for (let c = 0; c < comps.length; c++) {
+    if (comps[c].area >= minSz) continue;
+    for (let i = 0; i < labels.length; i++) if (labels[i] === c) { r.data[i * r.channels + 3] = 0; removed++; }
   }
   return removed;
+}
+
+/** Análise topológica de regiões internas — o que o flood-fill não alcança.
+ *
+ * Regiões internas "cor de fundo" (dist <= tol do fundo, cercadas pela
+ * marca) são classificadas por topologia, não por cor:
+ *
+ *  - FUNDO: a região interna CONTÉM componentes da marca dentro de si
+ *    (ex.: letras "DM" soltas no miolo de um anel) → o branco é papel, não
+ *    conteúdo → remove.
+ *  - FUNDO: a região é cercada por um componente fino/anelar (fillRatio
+ *    do componente < 0.80 — interior da letra O, de um anel, de um furo
+ *    numa forma) → é espaço negativo → remove.
+ *  - CONTEÚDO: a região está dentro de um componente sólido (fillRatio
+ *    alto — texto branco sobre placa azul) → pertence à marca → preserva.
+ *  - INSEGURO (componentes adjacentes de cores múltiplas): preserva e
+ *    sinaliza para revisão — nunca decide pela cor sozinho.
+ *
+ * Retorna quantas regiões viraram alpha=0 e quantas foram sinalizadas. */
+function analyzeInterior(
+  r: Raster, bg: number[], tol: number,
+): { removed: number; kept: number; ambiguous: number } {
+  const W = r.width, H = r.height, ch = r.channels;
+  const isMark = (i: number) => r.data[i * ch + 3] >= 30;
+  const isBgInside = (i: number) => !isMark(i) ||
+    dist3([r.data[i * ch], r.data[i * ch + 1], r.data[i * ch + 2]], bg) <= tol;
+  // Regiões internas = pixels cor-de-fundo NÃO preenchidos pelo floodfill.
+  const { labels: bLabels, comps: bComps } = labelComponents(W, H,
+    (i) => r.data[i * ch + 3] >= 30 && isBgInside(i));
+  if (!bComps.length) return { removed: 0, kept: 0, ambiguous: 0 };
+  const { labels: mLabels, comps: mComps } = labelComponents(W, H, isMark);
+  const markFill = mComps.map((c) => c.area / Math.max(1, (c.x1 - c.x0 + 1) * (c.y1 - c.y0 + 1)));
+
+  // Componentes de marca cujo centroide cai dentro de uma região interna
+  // → a região é "mãe" desses componentes = fundo.
+  const containsMark = new Set<number>();
+  for (let m = 0; m < mComps.length; m++) {
+    const c = mComps[m];
+    const bi = Math.round(c.cy) * W + Math.round(c.cx);
+    if (bLabels[bi] >= 0) containsMark.add(bLabels[bi]);
+  }
+
+  let removed = 0, kept = 0, ambiguous = 0;
+  const toClear: number[] = [];
+  for (let b = 0; b < bComps.length; b++) {
+    const reg = bComps[b];
+    if (reg.area < 12) { toClear.push(b); continue; } // microfuro = ruído
+    if (containsMark.has(b)) { toClear.push(b); continue; } // contém marca → fundo
+    // componentes de marca adjacentes (fronteira 8-viz da região)
+    const adj = new Set<number>();
+    for (let y = reg.y0; y <= reg.y1; y++) {
+      for (let x = reg.x0; x <= reg.x1; x++) {
+        const i = y * W + x;
+        if (bLabels[i] !== b) continue;
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]] as const) {
+          const nx = x + dx, ny = y + dy;
+          if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+          const m = mLabels[ny * W + nx];
+          if (m >= 0) adj.add(m);
+        }
+      }
+    }
+    const enclosing = [...adj].sort((a, z) => mComps[z].area - mComps[a].area);
+    if (!enclosing.length) { ambiguous++; continue; }
+    if (enclosing.length > 1 &&
+        mComps[enclosing[0]].area / Math.max(1, reg.area + mComps[enclosing[0]].area) < 0.8 &&
+        markFill[enclosing[0]] < 0.9) {
+      // fronteira compartilhada entre componentes distintos sem dominância
+      // clara → ambíguo: preserva e sinaliza.
+      ambiguous++; continue;
+    }
+    const M = enclosing[0];
+    if (markFill[M] < 0.80) { toClear.push(b); continue; } // anel/traço fino → espaço negativo
+    kept++; // dentro de massa sólida → conteúdo intencional
+  }
+  for (const b of toClear) {
+    for (let i = 0; i < bLabels.length; i++) {
+      if (bLabels[i] === b) { r.data[i * ch + 3] = 0; removed++; }
+    }
+  }
+  return { removed, kept, ambiguous };
 }
 
 export interface ExtractResult {
@@ -216,6 +311,9 @@ export interface ExtractResult {
   alphaCoverage: number;   // % transparente real no resultado
   softEdgeRatio: number;   // % de alpha parcial (borda suave)
   holesPreserved: boolean; // regiões internas cor-de-fundo preservadas
+  interiorRemoved: number; // pixels internos removidos por análise topológica
+  interiorKept: number;    // regiões internas preservadas como conteúdo
+  interiorAmbiguous: number; // regiões inseguras → preservadas p/ revisão
   bg: number[]; kind: LogoKind;
   warnings: string[];
 }
@@ -246,6 +344,7 @@ export async function extractAdaptive(
 
   let method: ExtractResult["method"] = "sem_extracao";
   let holesPreserved = false;
+  let interior = { removed: 0, kept: 0, ambiguous: 0 };
 
   if (kind === "isolada_transparente") {
     method = "alpha_nativo"; // já transparente — só limpa sujeira
@@ -264,15 +363,17 @@ export async function extractAdaptive(
       method = "sem_extracao";
     } else {
       for (let i = 0; i < r.width * r.height; i++) if (filled[i]) r.data[i * 4 + 3] = 0;
+      // análise topológica: decide região interna por ESTRUTURA, não por
+      // cor — espaços negativos (miolo de O, anel) saem; conteúdo claro
+      // dentro de massa sólida (texto em placa) permanece.
+      interior = analyzeInterior(r, bg, tol + soft);
+      if (interior.ambiguous) {
+        warnings.push(`${interior.ambiguous} região(ões) interna(s) ambígua(s) preservada(s) — revisar manualmente`);
+      }
       softenEdges(r, filled, bg, tol, soft);
       despeckle(r);
       method = kind === "isolada_solido" ? "floodfill" : "gradiente";
-      // regiões internas preservadas = pixels opacos de cor ≈ fundo
-      let interiorBg = 0;
-      for (let i = 0; i < r.width * r.height; i += 7) {
-        if (!filled[i] && dist3(px(r, i % r.width, (i / r.width) | 0), bg) <= tol) interiorBg++;
-      }
-      holesPreserved = interiorBg > 0;
+      holesPreserved = interior.kept > 0;
     }
   } else {
     warnings.push("fundo não-uniforme (cena/foto) — extração automática não confiável; candidata mantida sem remoção");
@@ -307,30 +408,99 @@ export async function extractAdaptive(
     method, kind, bg: border.dominant,
     alphaCoverage: totalCoverage,
     softEdgeRatio: opaqueCount ? soft / opaqueCount : 0,
-    holesPreserved, warnings,
+    holesPreserved,
+    interiorRemoved: interior.removed, interiorKept: interior.kept,
+    interiorAmbiguous: interior.ambiguous,
+    warnings,
   };
 }
 
 // ── Variantes ────────────────────────────────────────────────
 
+export type VariantStatus = "aprovada" | "revisao" | "indisponivel";
+export interface VariantResult { png: Buffer | null; status: VariantStatus; motivo: string }
 export interface LogoVariants {
-  transparente: Buffer;   // cores originais + alpha real
-  branca: Buffer;         // monocromática clara p/ fundos escuros
-  preta: Buffer;          // monocromática escura p/ fundos claros
+  transparente: Buffer;
+  branca: VariantResult;
+  preta: VariantResult;
 }
 
-/** Gera as 3 variantes derivadas a partir do PNG transparente. */
+/** Conversão monocromática ESTRUTURAL — não pinta tudo de uma cor.
+ *
+ * Regra profissional de versão 1-cor: a massa dominante da marca recebe
+ * a cor alvo; os grupos de cor subordinados (detalhes contrastantes —
+ * ex.: texto claro dentro de placa escura) viram KNOCKOUT (alpha=0),
+ * preservando letras e separações como espaço vazado. É o inverso do
+ * erro anterior: a estrutura aparece por subtração, não por tinta.
+ *
+ * Gate de fidelidade: se o knockout elimina fração grande da marca ou
+ * a marca tem múltiplas cores de peso semelhante (DUO), a conversão
+ * descaracteriza → status "revisao"/"indisponivel" em vez de entregar
+ * uma variante defeituosa. */
 export async function makeVariants(transparentPng: Buffer): Promise<LogoVariants> {
   const { data, info } = await sharp(transparentPng, { failOn: "none" })
     .ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-  const mk = async (rgb: [number, number, number]) => {
-    const d = Buffer.from(data);
-    for (let i = 0; i < d.length; i += info.channels) {
-      if (d[i + 3] < 10) continue;
-      d[i] = rgb[0]; d[i + 1] = rgb[1]; d[i + 2] = rgb[2];
+  const W = info.width, H = info.height, ch = info.channels;
+
+  // Agrupa pixels opacos por cor quantizada → grupos ordenados por área.
+  const groups = new Map<number, { c: number[]; n: number }>();
+  let opaqueN = 0;
+  for (let i = 0; i + 3 < data.length; i += ch) {
+    const a = data[i + 3];
+    if (a < 30) continue;
+    opaqueN++;
+    const key = ((data[i] >> 4) << 8) | ((data[i + 1] >> 4) << 4) | (data[i + 2] >> 4);
+    const g = groups.get(key) ?? { c: [0, 0, 0], n: 0 };
+    g.c[0] += data[i]; g.c[1] += data[i + 1]; g.c[2] += data[i + 2]; g.n++;
+    groups.set(key, g);
+  }
+  const sorted = [...groups.entries()]
+    .map(([k, g]) => ({ k, c: g.c.map((v) => v / g.n), n: g.n }))
+    .sort((a, b) => b.n - a.n);
+  const dom = sorted[0];
+  const domShare = opaqueN ? dom.n / opaqueN : 1;
+  // grupos com peso visual relevante (>8% dos pixels opacos)
+  const substantial = sorted.filter((g) => g.n / Math.max(1, opaqueN) > 0.08);
+  const multicolorEqual = substantial.length >= 2 &&
+    substantial[1].n / Math.max(1, dom.n) > 0.45; // segunda cor quase tão grande
+
+  const groupOf = (i: number) =>
+    ((data[i] >> 4) << 8) | ((data[i + 1] >> 4) << 4) | (data[i + 2] >> 4);
+
+  const mk = async (rgb: [number, number, number]): Promise<VariantResult> => {
+    if (!opaqueN) return { png: null, status: "indisponivel", motivo: "sem pixels opacos" };
+    if (multicolorEqual && substantial.length >= 3) {
+      return { png: null, status: "indisponivel",
+        motivo: `${substantial.length} cores de peso semelhante — conversão mono descaracterizaria a marca; envie a versão monocromática oficial` };
     }
-    return sharp(d, { raw: { width: info.width, height: info.height, channels: 4 } }).png().toBuffer();
+    const d = Buffer.from(data);
+    const domKey = dom.k;
+    // knockout: grupos subordinados relevantes viram alpha=0 (letra/detalhe
+    // contrastante vaza o fundo — estrutura preservada por subtração).
+    let knockout = 0, painted = 0;
+    for (let i = 0; i + 3 < d.length; i += ch) {
+      if (d[i + 3] < 30) continue;
+      if (groupOf(i) === domKey || groups.get(groupOf(i))!.n / opaqueN <= 0.02) {
+        d[i] = rgb[0]; d[i + 1] = rgb[1]; d[i + 2] = rgb[2]; painted++;
+      } else {
+        d[i + 3] = 0; knockout++;
+      }
+    }
+    const koFrac = knockout / opaqueN;
+    // Gate de fidelidade estrutural
+    if (koFrac > 0.55 || (multicolorEqual && koFrac > 0.35)) {
+      return { png: null, status: "indisponivel",
+        motivo: `conversão removeria ${Math.round(koFrac * 100)}% da marca — estrutura se perderia; envie a versão oficial` };
+    }
+    const png = await sharp(d, { raw: { width: W, height: H, channels: 4 } }).png().toBuffer();
+    // qualquer knockout real → marca multicolorida derivada → revisar;
+    // 1-cor pura → direto.
+    const status: VariantStatus = koFrac > 0.01 || substantial.length >= 2 ? "revisao" : "aprovada";
+    return { png, status, motivo: status === "revisao"
+      ? "marca multicolorida — variante derivada por knockout; confira antes de aprovar"
+      : "conversão 1-cor direta" };
   };
+
   return {
     transparente: transparentPng,
     branca: await mk([255, 255, 255]),

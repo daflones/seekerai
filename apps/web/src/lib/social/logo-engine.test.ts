@@ -39,8 +39,29 @@ describe("logo-engine — extração adaptativa", () => {
     expect(r!.method).toBe("floodfill");
     expect(await alphaAt(r!.png, 2, 2)).toBe(0);            // canto: fundo transparente real
     expect(r!.alphaCoverage).toBeGreaterThan(0.2);          // fração real de alpha
-    // o anel é opaco no centro da imagem
-    expect(await alphaAt(r!.png, Math.round(r!.w / 2), Math.round(r!.h * 0.15))).toBeGreaterThan(200);
+    // o aro é opaco perto do topo (traço na borda do bbox aparado)
+    expect(await alphaAt(r!.png, Math.round(r!.w / 2), Math.round(r!.h * 0.07))).toBeGreaterThan(200);
+    // §5 topologia: o miolo BRANCO do anel é fundo → removido (anel ≠ disco)
+    expect(r!.interiorRemoved).toBeGreaterThan(0);
+    expect(await alphaAt(r!.png, Math.round(r!.w / 2), Math.round(r!.h / 2))).toBe(0);
+    // e as letras DM sobrevivem como componentes opacos no miolo
+    const { data, info } = await sharp(r!.png).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    let markMid = 0;
+    for (let y = Math.round(info.height * 0.35); y < info.height * 0.65; y++)
+      for (let x = Math.round(info.width * 0.35); x < info.width * 0.65; x++)
+        if (data[(y * info.width + x) * info.channels + 3] > 200) markMid++;
+    expect(markMid).toBeGreaterThan(300); // DM intacto
+  });
+
+  it("espaços vazados de letras (O, A) viram transparentes", async () => {
+    const r = await extractAdaptive(await svgPng(LOGO_WHITE_ON_BLACK));
+    // dentro do "O" de NOMA deve haver buraco real
+    expect(r!.interiorRemoved).toBeGreaterThan(0);
+    // mas a logo não virou um bloco transparente: há pixels opacos das letras
+    const { data, info } = await sharp(r!.png).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    let opaque = 0;
+    for (let i = 3; i < data.length; i += info.channels) if (data[i] > 200) opaque++;
+    expect(opaque).toBeGreaterThan(500);
   });
 
   it("logo branca sobre fundo escuro → fundo removido", async () => {
@@ -81,20 +102,57 @@ describe("logo-engine — extração adaptativa", () => {
     expect(r).toBeTruthy();
   });
 
-  it("borda suave: alpha parcial existe (sem serrilhado binário)", async () => {
+  it("borda suave presente OU aresta limpa (sem halo de fundo)", async () => {
     const r = await extractAdaptive(await svgPng(LOGO_BLACK_ON_WHITE));
-    expect(r!.softEdgeRatio).toBeGreaterThan(0);
+    // Após trim a marca pode tocar a borda — o que NÃO pode é sobrar
+    // pixel de cor-de-fundo opaco colado na marca (halo). Verificamos
+    // que pixels quase-brancos não existem adjacente ao anel externo:
+    const { data, info } = await sharp(r!.png).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    let whiteOpaque = 0;
+    for (let i = 0; i + 3 < data.length; i += info.channels) {
+      if (data[i + 3] > 200 && data[i] > 240 && data[i + 1] > 240 && data[i + 2] > 240) whiteOpaque++;
+    }
+    expect(whiteOpaque).toBe(0); // nenhum branco residual opaco na marca
   });
 });
 
 describe("logo-engine — variantes e QC", () => {
-  it("variantes branca/preta preservam alpha", async () => {
+  it("variantes branca/preta preservam alpha E estrutura (anel ≠ disco)", async () => {
     const r = await extractAdaptive(await svgPng(LOGO_BLACK_ON_WHITE));
     const v = await makeVariants(r!.png);
-    expect(await alphaAt(v.branca, 2, 2)).toBe(0);
-    expect(await alphaAt(v.preta, 2, 2)).toBe(0);
-    const [br, bg2, bb] = await rgbAt(v.branca, Math.round(r!.w / 2), Math.round(r!.h / 2));
-    expect(br + bg2 + bb).toBeGreaterThan(700); // pixel da marca branco
+    expect(v.branca.status).toBe("aprovada");
+    expect(v.branca.png).toBeTruthy();
+    // centro do anel = espaço negativo → transparente, NÃO disco sólido
+    expect(await alphaAt(v.branca.png!, Math.round(r!.w / 2), Math.round(r!.h / 2))).toBe(0);
+    expect(await alphaAt(v.preta.png!, 2, 2)).toBe(0);
+    // o aro em si é opaco e branco
+    const aro = await alphaAt(v.branca.png!, Math.round(r!.w / 2), Math.round(r!.h * 0.07));
+    expect(aro).toBeGreaterThan(200);
+  });
+
+  it("MAR: placa vira mono mas letras viram knockout (estrutura por subtração)", async () => {
+    const r = await extractAdaptive(await svgPng(LOGO_WHITE_INSIDE));
+    const v = await makeVariants(r!.png);
+    expect(v.branca.png).toBeTruthy();
+    // na variante branca, letras MAR devem ser TRANSPARENTES (knockout)
+    const { data, info } = await sharp(v.branca.png!).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    let letterHoles = 0, plaqueWhite = 0;
+    for (let y = 0; y < info.height; y++) for (let x = 0; x < info.width; x++) {
+      const i = (y * info.width + x) * info.channels;
+      if (data[i + 3] < 30 && x > info.width * 0.2 && x < info.width * 0.8 && y > info.height * 0.3 && y < info.height * 0.7) letterHoles++;
+      if (data[i + 3] > 200 && data[i] > 240) plaqueWhite++;
+    }
+    expect(letterHoles).toBeGreaterThan(50);  // as letras existem como vazado
+    expect(plaqueWhite).toBeGreaterThan(500); // a placa é branca sólida
+    expect(v.branca.status).toBe("revisao");   // marca 2-cores → revisar
+  });
+
+  it("DUO multicolorida → mono marcada indisponivel (não entrega defeito)", async () => {
+    const r = await extractAdaptive(await svgPng(LOGO_MULTICOLOR));
+    const v = await makeVariants(r!.png);
+    expect(v.branca.png).toBeNull();
+    expect(v.branca.status).toBe("indisponivel");
+    expect(v.preta.status).toBe("indisponivel");
   });
 
   it("QC: logo nítida → confiança local alta; borrada → problema", async () => {

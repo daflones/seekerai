@@ -187,6 +187,7 @@ export interface ProcessedLogo {
   ex: ExtractResult; qc: LogoQC;
   hash: string;
   urls: { original: string | null; transparente: string | null; branca: string | null; preta: string | null };
+  variantes: { branca: { status: string; motivo: string }; preta: { status: string; motivo: string } } | null;
 }
 
 /** Extrai → variante → QC → upload de todos os assets derivados. */
@@ -203,16 +204,21 @@ async function processLogoFile(
   if (!qc) return null;
   const ref = opts.ref ?? crypto.randomUUID().slice(0, 10);
   const base = `social/${userId}/logo/${ref}`;
+  // Variante "indisponivel" não sobe — nunca entregamos arquivo defeituoso.
   const [urlOrig, urlMain, urlBranca, urlPreta] = await Promise.all([
     uploadBuf(admin, `${base}-orig.png`, raw, "image/png"),
     uploadBuf(admin, `${base}.png`, ex.png, "image/png"),
-    variants ? uploadBuf(admin, `${base}-branca.png`, variants.branca, "image/png") : Promise.resolve(null),
-    variants ? uploadBuf(admin, `${base}-preta.png`, variants.preta, "image/png") : Promise.resolve(null),
+    variants?.branca.png ? uploadBuf(admin, `${base}-branca.png`, variants.branca.png, "image/png") : Promise.resolve(null),
+    variants?.preta.png ? uploadBuf(admin, `${base}-preta.png`, variants.preta.png, "image/png") : Promise.resolve(null),
   ]);
   if (!urlMain) return null;
   return {
     png: ex.png, w: ex.w, h: ex.h, ex, qc, hash,
     urls: { original: urlOrig, transparente: urlMain, branca: urlBranca, preta: urlPreta },
+    variantes: variants ? {
+      branca: { status: variants.branca.status, motivo: variants.branca.motivo },
+      preta: { status: variants.preta.status, motivo: variants.preta.motivo },
+    } : null,
   };
 }
 
@@ -233,7 +239,9 @@ function logoManifest(p: ProcessedLogo, extra: Record<string, unknown> = {}) {
       cores: p.qc.cores, problemas: p.qc.problemas,
     },
     variantes: {
-      transparente: p.urls.transparente, branca: p.urls.branca, preta: p.urls.preta,
+      transparente: { url: p.urls.transparente, status: "aprovada" },
+      branca: { url: p.urls.branca, status: p.variantes?.branca.status ?? "indisponivel", motivo: p.variantes?.branca.motivo ?? "" },
+      preta: { url: p.urls.preta, status: p.variantes?.preta.status ?? "indisponivel", motivo: p.variantes?.preta.motivo ?? "" },
     },
     criado_em: new Date().toISOString(),
     ...extra,
@@ -466,9 +474,15 @@ export async function applyLogoSmart(
   const { zona, score, preferBranca } = await bestLogoZone(artBuf, logoLuma).catch(() => ({ zona: null as never, score: 0, preferBranca: false }));
   if (!zona || score < 0.35) return null; // sem zona legível → não cola a marca às cegas
 
-  // escolhe a variante: zona escura → branca/original-clara; zona clara → preta/original
-  const transparente = s(vars.transparente) || logo.url;
-  const branca = s(vars.branca), preta = s(vars.preta);
+  // escolhe a variante: zona escura → branca/original-clara; zona clara →
+  // preta/original — MAS só variantes com status "aprovada" podem entrar
+  // automaticamente (integridade > contraste). "revisao"/"indisponivel"
+  // nunca são compostas nas artes.
+  const vurl = (v: unknown) => rec(v) ? s(v.url) : s(v); // compat: objeto novo ou string antiga
+  const vok = (v: unknown) => !rec(v) || s(v.status) === "aprovada"; // string antiga = aprovada
+  const transparente = vurl(vars.transparente) || logo.url;
+  const branca = vok(vars.branca) ? vurl(vars.branca) : "";
+  const preta = vok(vars.preta) ? vurl(vars.preta) : "";
   let pick = transparente, nome = "original";
   if (preferBranca && branca && claro > 0.25) { pick = branca; nome = "branca"; }
   else if (!preferBranca && preta && escuro > 0.25) { pick = preta; nome = "preta"; }
