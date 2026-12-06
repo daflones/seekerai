@@ -499,6 +499,16 @@ a.lead-action { text-decoration: none; }
 .pe-elcard em { font-style: normal; font-size: 10.5px; color: var(--muted); }
 .pe-elcard p { margin: 0; font-size: 11.5px; color: var(--muted); }
 .pe-elacts { display: flex; gap: 6px; align-items: center; margin-top: 4px; flex-wrap: wrap; }
+.pe-ellist {
+  display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-top: 8px;
+}
+.pe-ellist em { font-style: normal; font-size: 10px; color: var(--muted); margin-right: 2px; }
+.pe-elchip {
+  font-size: 10px; padding: 2px 8px; border-radius: 99px; cursor: pointer;
+  border: 1px solid #b387d144; background: transparent; color: var(--muted);
+}
+.pe-elchip:hover { border-color: #a57cff; color: var(--white); }
+.pe-elchip.on { border-color: #a57cff; background: #a57cff1e; color: var(--white); }
 /* Copiloto de design */
 .pe-copilot { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
 .pe-copilot-msgs {

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { resolveDocCaps } from "./capabilities";
 import { applyCommands, parseCopilotReply } from "./commands";
-import { verifyAnalysis } from "./analyzer";
+import { cachedAnalysis, verifyAnalysis } from "./analyzer";
+import { artAnalysisSchema } from "./schema";
 import type { ArtSpec } from "../layers";
 
 const spec: ArtSpec = {
@@ -154,5 +155,75 @@ describe("pushVersion — original nunca sai do histórico", () => {
     const vs = meta.versoes as { origem: string }[];
     expect(vs.length).toBe(10);
     expect(vs[0].origem).toBe("original");
+  });
+});
+
+// ── Regressão V1.1: cobertura da identificação (§11) ────────
+describe("artAnalysisSchema — tipografia opcional não elimina elemento", () => {
+  const el = (over: Record<string, unknown>) => ({
+    id: "t1", tipo: "texto", nome: "Título", papel: "título",
+    descricao: "", bbox: { x: 5, y: 5, w: 90, h: 12 }, confianca: 0.9,
+    editabilidade: "tipado", acao_sugerida: "extrair",
+    texto: "Crocante por fora,", ...over,
+  });
+  it("texto sem nenhuma propriedade tipográfica extra sobrevive", () => {
+    const r = artAnalysisSchema.safeParse({ resumo: "", elementos: [el({})], avisos: [] });
+    expect(r.success).toBe(true);
+    expect(r.data?.elementos.length).toBe(1);
+    expect(r.data?.elementos[0].texto).toBe("Crocante por fora,");
+  });
+  it("fonte desconhecida / tracking / sombra ausentes não derrubam o elemento", () => {
+    const r = artAnalysisSchema.safeParse({
+      resumo: "", avisos: [],
+      elementos: [el({ fonte_sugerida: "Foo Black Ultra", peso: "999", espacamento: null })],
+    });
+    expect(r.data?.elementos.length).toBe(1);
+    expect(r.data?.elementos[0].peso).toBe(900); // clamp, não descarte
+  });
+  it("estilos mistos: dois runs do mesmo grupo sobrevivem", () => {
+    const r = artAnalysisSchema.safeParse({
+      resumo: "", avisos: [],
+      elementos: [
+        el({ id: "t1", grupo: "titulo", texto: "Crocante por fora,", estilo: "normal" }),
+        el({ id: "t2", grupo: "titulo", texto: "irresistível sempre", estilo: "italico" }),
+      ],
+    });
+    expect(r.data?.elementos.length).toBe(2);
+    expect(r.data?.elementos.every((e) => e.grupo === "titulo")).toBe(true);
+  });
+  it("resposta parcialmente válida: elementos bons sobrevivem", () => {
+    const r = artAnalysisSchema.safeParse({
+      resumo: "", avisos: [],
+      elementos: [el({}), { lixo: true }, el({ id: "f1", tipo: "forma", texto: undefined })],
+    });
+    expect(r.data?.elementos.length).toBe(2);
+  });
+});
+
+describe("verifyAnalysis — cobertura (§8)", () => {
+  const base = { resumo: "", avisos: [] as string[] };
+  const foto = { id: "f", tipo: "imagem" as const, nome: "prato", papel: "", descricao: "", bbox: { x: 10, y: 40, w: 80, h: 40 }, confianca: 0.9, editabilidade: "raster" as const, acao_sugerida: "manter" as const };
+  it("copy planejada sem texto detectado → alerta de omissão", () => {
+    const a = verifyAnalysis({ ...base, elementos: [foto] }, { textos: 2 });
+    expect(a.avisos.some((w) => w.includes("incompleta"))).toBe(true);
+  });
+  it("um único objeto fotográfico → cobertura baixa", () => {
+    const a = verifyAnalysis({ ...base, elementos: [foto] });
+    expect(a.avisos.some((w) => w.includes("cobertura baixa"))).toBe(true);
+  });
+  it("peça com textos + foto não gera alerta de omissão", () => {
+    const t = { ...foto, id: "t1", tipo: "texto" as const, texto: "Olá" };
+    const a = verifyAnalysis({ ...base, elementos: [foto, t] }, { textos: 1 });
+    expect(a.avisos.some((w) => w.includes("incompleta"))).toBe(false);
+  });
+});
+
+describe("cachedAnalysis — versão do analyzer (§6)", () => {
+  it("análise de versão antiga não é servida como nova", async () => {
+    const meta = { analise: { art_url: "u", elementos: [{ id: "t1" }], modelo: "m", ts: 1 } };
+    expect(cachedAnalysis(meta, "u")).toBeNull(); // sem an_v → v1, stale
+    const v2 = { analise: { ...meta.analise, an_v: 2 } };
+    expect(cachedAnalysis(v2, "u")?.elementos.length).toBe(1);
+    expect(cachedAnalysis(v2, "outra")).toBeNull(); // arte diferente
   });
 });

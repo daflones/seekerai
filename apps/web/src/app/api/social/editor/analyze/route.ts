@@ -5,7 +5,7 @@ import { allowedOrigin } from "@/lib/auth/validation";
 import { authRateLimit } from "@/lib/auth/rate-limit";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { BillingError, reserveCredits } from "@/lib/social/jobs";
-import { analyzeArtwork, cachedAnalysis } from "@/lib/social/editor/analyzer";
+import { analyzeArtwork, cachedAnalysis, ANALYZER_V } from "@/lib/social/editor/analyzer";
 import { loadBrandCtx } from "@/lib/social/editor/context";
 import type { CachedAnalysis } from "@/lib/social/editor/schema";
 import { fetchImageBytes } from "@/lib/social/editor/storage";
@@ -84,7 +84,21 @@ export async function POST(request: NextRequest) {
         diag,
       }, { status: 503 });
     }
-    const analise: CachedAnalysis = { ...r.analysis, art_url: artUrl, modelo: r.modelo, ts: Date.now() };
+    const analise: CachedAnalysis = {
+      ...r.analysis, art_url: artUrl, modelo: r.modelo, ts: Date.now(),
+      an_v: ANALYZER_V,
+      // Diagnóstico admin: quantos elementos o modelo emitiu vs.
+      // quantos validaram, por tipo + resposta bruta truncada (§10).
+      diag: {
+        recebidos: r.stats.recebidos, validados: r.stats.validados,
+        descartados: r.stats.descartados,
+        textos: r.analysis.elementos.filter((e) => e.tipo === "texto").length,
+        graficos: r.analysis.elementos.filter((e) => e.tipo === "forma" || e.tipo === "efeito").length,
+        fotos: r.analysis.elementos.filter((e) => e.tipo === "imagem" || e.tipo === "pessoa" || e.tipo === "produto").length,
+        modelo: r.modelo, an_v: ANALYZER_V,
+      },
+      raw: r.raw,
+    };
     const { data: updated } = await admin.from("social_posts")
       .update({ meta: { ...meta, analise } }).eq("id", post.id).select("id").single();
     void updated;

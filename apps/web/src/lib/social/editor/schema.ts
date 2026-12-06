@@ -112,11 +112,15 @@ export const artAnalysisSchema = z.object({
 
 export type ArtAnalysis = z.infer<typeof artAnalysisSchema>;
 
-/** Análise cacheada em meta.analise — chaveada pela URL da arte. */
+/** Análise cacheada em meta.analise — chaveada pela URL da arte +
+ * versão do analyzer (`an_v`); `diag`/`raw` são diagnóstico admin. */
 export interface CachedAnalysis extends ArtAnalysis {
   art_url: string;
   modelo: string;
   ts: number;
+  an_v?: number;
+  diag?: Record<string, unknown>;
+  raw?: string;
 }
 
 // ── Comandos do copiloto (tool registry adaptado) ───────────

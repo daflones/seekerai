@@ -295,6 +295,19 @@ export function SocialEditor({ spec, formato, images = [], t, aiBusy = false, on
                 </button>
               ))}
             </div>
+            {showEls && elementos.length > 0 && (
+              <div className="pe-ellist">
+                <em>{elementos.length} {t.elFound}</em>
+                {elementos.map((e) => (
+                  <button key={e.id} type="button"
+                    className={`pe-elchip ${selElemento === e.id ? "on" : ""}`}
+                    title={`${e.nome} · ${elKind(e)}`}
+                    onClick={() => { onSelectElemento?.(e.id === selElemento ? null : e.id); setSel(null); }}>
+                    {e.nome}
+                  </button>
+                ))}
+              </div>
+            )}
             {showEls && elSel && (
               <div className="pe-elcard">
                 <strong>{elSel.nome}</strong>

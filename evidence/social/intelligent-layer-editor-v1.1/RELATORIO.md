@@ -49,5 +49,28 @@ Escopo: correções estruturais dos bugs encontrados no teste real ("Quiosque Du
 - `contorno` (stroke de texto) detectado mas não renderizável — reportado como aviso.
 - Teste real em dev server fica com o usuário (chamadas pagas fora do dev).
 
+## Correção de regressão — identificação V1.1 (teste Dumare)
+
+### Causa raiz (auditoria forense em `meta.analise`, sem chamada paga)
+- `1c2436ee` (ts …906, **pós-V1.1**): `meta.analise` persistiu **2 elementos** — só "plato de comida" + fundo. Análises anteriores (`0fbcf60c`, `4354214b`) tinham 4–5 elementos **com textos e fontes**, mesmo modelo (`openai/gpt-4o-mini`).
+- Os elementos sumiram **na geração**, não na validação: o schema já era tolerante por elemento e toda tipografia é opcional. O prompt V1.1 tornou a tipografia "obrigatória" por texto + "não invente certeza" → o modelo preferiu omitir os textos a produzir propriedades incertas, regredindo para descrição do objeto.
+- Limitação declarada: resposta bruta, finish_reason e tokens não eram persistidos nem expostos por `visionDescribe` — agora são (ver abaixo).
+
+### Correção
+- **`analyzerPrompt` reescrito em 2 etapas numa chamada**: Etapa A — inventário completo (topo/centro/base, frente/fundo, overlays, grupos tipográficos, filetes/ornamentos, fotos, fundo; "decomposição de design ≠ reconhecimento de objetos"); Etapa B — enriquecimento por tipo (tipografia completa só para textos, *best effort*). **Regra de ouro: propriedade incerta nunca elimina o elemento — omite-se a propriedade.** "Peça profissional quase sempre tem 4+ elementos; texto visível ⇒ elementos texto."
+- `maxTokens` 3200 → 4096 (evita JSON truncado com inventário + tipografia).
+- **`verifyAnalysis` com cobertura**: copy UCF esperada sem texto detectado → aviso de omissão; ≤1 elemento não-fundo → "cobertura baixa"; área coberta <6% → aviso. UCF é alerta, nunca inventa elemento.
+- **Cache versionado**: `ANALYZER_V = 2` gravado em `meta.analise.an_v`; caches antigos (sem `an_v`) não são servidos como análise nova — reanálise só ocorre no clique do usuário, nunca automática.
+- **Diagnóstico admin em `meta.analise.diag`**: recebidos/validados/descartados, por tipo (textos/gráficos/fotos), modelo, `an_v`; `raw` = resposta bruta truncada a 3.000 chars. Tokens/finish_reason indisponíveis — `ChatResult` não expõe usage.
+- **Frontend**: lista discreta de todos os elementos (`.pe-ellist`/`.pe-elchip`) com contagem total e seleção independente de sobreposição; não se confunde com camadas editáveis.
+
+### Testes de regressão (mockados, sem chamadas pagas) — 24/24
+Texto sem tipografia sobrevive; fonte desconhecida + peso "999" → clamp (não descarte); estilos mistos no mesmo grupo; resposta parcialmente válida; omissão tipográfica → aviso; objeto único → cobertura baixa; cache v1 → stale; dedup/sobreposição (existentes).
+
+### Limitações restantes
+- `gpt-4o-mini` pode subdecompor peças muito densas — o aviso de "análise possivelmente incompleta" é a trilha honesta; rerun é manual (1 crédito).
+- Finish reason/tokens: sem exposição no provider atual.
+- Contorno tipográfico detectado permanece não-renderizável (aviso).
+
 ## Rollback
 `git checkout 2a338a2` ou tag `snapshot-intelligent-layer-editor` — a branch segue em `feature/intelligent-layer-editor`, sem merge.
