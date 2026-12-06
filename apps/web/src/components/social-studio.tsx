@@ -17,7 +17,8 @@ import {
 import type { Messages } from "@/lib/i18n/messages";
 import type { Lang, Locale } from "@/lib/i18n/shared";
 import type { ArtSpec } from "@/lib/social/layers";
-import { SocialEditor } from "./social-editor";
+import { SocialEditor, type EditorElement } from "./social-editor";
+import { applyCommands } from "@/lib/social/editor/commands";
 import { RefPicker, type PostRef, type RefSources } from "./social-ref-picker";
 import { TypoStudio } from "./social-typo";
 import { ColorStudio } from "./social-color";
@@ -187,6 +188,15 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
   const [editPost, setEditPost] = useState<{ id: string; spec: ArtSpec; formato: string; images: string[]; refs: PostRef[]; versoes: { img: string; origem: string }[]; versaoAtual: number } | null>(null);
   const [saving, setSaving] = useState(false);
   const [savedAt, setSavedAt] = useState<number | null>(null);
+  // Intelligent Layer Editor: elementos detectados + copiloto.
+  const [elementos, setElementos] = useState<EditorElement[]>([]);
+  const [selElemento, setSelElemento] = useState<string | null>(null);
+  const [elementosBusy, setElementosBusy] = useState(false);
+  const [extraindo, setExtraindo] = useState(false);
+  const [copilotMsgs, setCopilotMsgs] = useState<{ de: "u" | "a"; txt: string }[]>([]);
+  const [copilotBusy, setCopilotBusy] = useState(false);
+  const [editandoCamada, setEditandoCamada] = useState(false);
+  const [refineSeed, setRefineSeed] = useState("");
   const [viewPost, setViewPost] = useState<PostRow | null>(null);
   const [zoomUrl, setZoomUrl] = useState<string | null>(null);
   const [layerizing, setLayerizing] = useState(false);
@@ -473,10 +483,104 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
           versoes: vers.list, versaoAtual: vers.atual,
         });
         setSavedAt(null);
+        setElementos([]); setSelElemento(null); setCopilotMsgs([]);
         setSection("criar");
         setViewPost(null);
       } else setError(t.fail);
     } finally { setBusy(false); }
+  }
+
+  // ── Intelligent Layer Editor ─────────────────────────────
+  // "Identificar elementos": analyzer multimodal → árvore de
+  // elementos cacheada no post (cobrança social_text só na 1ª vez).
+  async function identificarElementos() {
+    if (!editPost) return;
+    setElementosBusy(true); setError("");
+    try {
+      const r = await fetch("/api/social/editor/analyze", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ postId: editPost.id }),
+      });
+      const j = await r.json();
+      if (!r.ok) { setError(typeof j.error === "string" ? j.error : t.fail); return; }
+      setElementos(Array.isArray(j.analise?.elementos) ? j.analise.elementos : []);
+    } finally { setElementosBusy(false); }
+  }
+
+  // "Extrair elemento": elemento → camada editável + fundo
+  // reconstruído generativamente (1 crédito social_post).
+  async function extrairElemento(elId: string) {
+    if (!editPost) return;
+    setExtraindo(true); setError("");
+    try {
+      const r = await fetch("/api/social/editor/extract", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ postId: editPost.id, elementoId: elId }),
+      });
+      const j = await r.json();
+      if (!r.ok) { setError(typeof j.error === "string" ? j.error : t.fail); return; }
+      const spec = j.post?.meta?.spec_editavel;
+      if (spec) setEditPost((p) => (p ? { ...p, spec: spec as ArtSpec } : p));
+      setSelElemento(null);
+      if (wsId) void loadDetail(wsId);
+    } finally { setExtraindo(false); }
+  }
+
+  // Design Copilot: pedido → comandos tipados aplicados como
+  // transação (undoável); roteamento generativo preenche a barra
+  // de edição — a confirmação de cobrança é do fluxo normal.
+  async function copilotSend(msg: string) {
+    if (!editPost) return;
+    const pushMsg = (de: "u" | "a", txt: string) =>
+      setCopilotMsgs((m) => [...m, { de, txt }].slice(-12));
+    setCopilotBusy(true);
+    pushMsg("u", msg);
+    try {
+      const r = await fetch("/api/social/editor/copilot", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          postId: editPost.id, spec: editPost.spec, slideIdx: 0,
+          mensagem: msg, elementos: elementos.slice(0, 20),
+          historico: copilotMsgs.slice(-6),
+        }),
+      });
+      const j = await r.json();
+      if (!r.ok) {
+        pushMsg("a", typeof j.error === "string" ? j.error : t.fail);
+        return;
+      }
+      let reply = String(j.mensagem ?? "");
+      if (Array.isArray(j.ignorados) && j.ignorados.length) {
+        reply += ` (${t.coSkipped}: ${j.ignorados.slice(0, 3).join(", ")})`;
+      }
+      pushMsg("a", reply);
+      if (Array.isArray(j.comandos) && j.comandos.length) {
+        const res = applyCommands(editPost.spec, j.comandos);
+        setEditPost((p) => (p ? { ...p, spec: res.spec } : p));
+      }
+      // Generativo: preenche a barra "Peça uma edição" — o usuário
+      // revisa e confirma (é aí que ocorre a cobrança).
+      if (j.generativo?.instrucao) {
+        pushMsg("a", `${t.coGen} ${j.generativo.instrucao}`);
+        setRefineSeed(j.generativo.instrucao);
+      }
+    } finally { setCopilotBusy(false); }
+  }
+
+  // Edição generativa isolada de camada raster (1 crédito social_post).
+  async function editarCamada(layerId: string, instrucao: string) {
+    if (!editPost) return;
+    setEditandoCamada(true); setError("");
+    try {
+      const r = await fetch("/api/social/editor/layer-edit", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ postId: editPost.id, layerId, instrucao }),
+      });
+      const j = await r.json();
+      if (!r.ok) { setError(typeof j.error === "string" ? j.error : t.fail); return; }
+      if (j.spec) setEditPost((p) => (p ? { ...p, spec: j.spec as ArtSpec } : p));
+      if (wsId) void loadDetail(wsId);
+    } finally { setEditandoCamada(false); }
   }
 
   async function saveEdit() {
@@ -1879,6 +1983,19 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
                       prompt: text, edicao_tipo: modo,
                       ...(editPost.refs.length ? { refs: editPost.refs } : {}),
                     })}
+                    elementos={elementos}
+                    elementosBusy={elementosBusy}
+                    onIdentificar={() => void identificarElementos()}
+                    selElemento={selElemento}
+                    onSelectElemento={setSelElemento}
+                    onExtrairElemento={(id) => void extrairElemento(id)}
+                    extraindo={extraindo}
+                    copilotMsgs={copilotMsgs}
+                    copilotBusy={copilotBusy}
+                    onCopilotSend={(msg) => void copilotSend(msg)}
+                    onEditarCamada={(layerId, instr) => void editarCamada(layerId, instr)}
+                    editandoCamada={editandoCamada}
+                    prefillRefine={refineSeed}
                     onChange={(next) => setEditPost((p) => (p ? { ...p, spec: next } : p))} />
                 </div>
               ) : (

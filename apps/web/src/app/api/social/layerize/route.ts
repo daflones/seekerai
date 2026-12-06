@@ -6,6 +6,7 @@ import { authRateLimit } from "@/lib/auth/rate-limit";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { BillingError, reserveCredits } from "@/lib/social/jobs";
 import { extractArtLayers } from "@/lib/social/artgen";
+import { resolveDocCaps } from "@/lib/social/editor/capabilities";
 import { sniffImageMime, type ArtLayer, type ArtSpec } from "@/lib/social/layers";
 
 // "Tornar editável": roda o Ideogram Layerize sobre a arte gerada por
@@ -36,16 +37,17 @@ export async function POST(request: NextRequest) {
   if (!post) return NextResponse.json({ error: "Post não encontrado." }, { status: 404 });
 
   const meta = (post.meta ?? {}) as Record<string, unknown>;
+  const caps = resolveDocCaps(post);
   if (meta.spec_editavel) {
     return NextResponse.json({ post }, { headers: { "Cache-Control": "no-store" } });
   }
-  const engine = String(meta.engine ?? "");
-  if (engine === "composite") {
+  // "protected": extração poderia alterar refs oficiais — edita direto.
+  if (caps.kind === "protected") {
     return NextResponse.json({
       error: "Esta arte contém imagens protegidas — a extração poderia alterá-las. Edite as camadas diretamente.",
     }, { status: 409 });
   }
-  if (!["gen", "ucf", "intent"].includes(engine)) {
+  if (!caps.canLayerize) {
     return NextResponse.json({ post }, { headers: { "Cache-Control": "no-store" } }); // já é editável
   }
   const artUrl = Array.isArray(post.images) ? post.images[0] : null;

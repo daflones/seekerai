@@ -4,11 +4,12 @@
 // bloquear, reordenar, remover), canvas com drag/resize + zoom e undo,
 // inspector de propriedades em abas e barra "Peça uma edição" (refine
 // via IA) com variações geradas. O spec editado volta pro pai (PUT).
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   AlignCenter, AlignLeft, AlignRight, ArrowDown, ArrowUp, Eye, EyeOff,
   Image as ImageIcon, Loader2, Lock, LockOpen, Redo2, Shapes,
   Sparkles, Trash2, Type, Undo2, Send, ChevronLeft, ChevronRight,
+  Layers, ScanSearch, X,
 } from "lucide-react";
 import type { Messages } from "@/lib/i18n/messages";
 import type { ArtLayer, ArtSpec } from "@/lib/social/layers";
@@ -22,7 +23,18 @@ const SHADOW_PRESET = "0 8 26 #00000066";
 let nid = 100;
 const newId = () => `u${++nid}`;
 
-type InspTab = "conteudo" | "estilo" | "efeitos" | "avancado";
+type InspTab = "conteudo" | "estilo" | "efeitos" | "avancado" | "copiloto";
+
+// Elemento detectado pelo analyzer — espelha schema.ts sem puxar zod
+// pro bundle do cliente.
+export interface EditorElement {
+  id: string; tipo: string; nome: string; papel: string; descricao: string;
+  bbox: { x: number; y: number; w: number; h: number };
+  confianca: number;
+  editabilidade: "tipado" | "raster" | "fundo";
+  acao_sugerida: string;
+  texto?: string;
+}
 
 interface Props {
   spec: ArtSpec;
@@ -38,17 +50,44 @@ interface Props {
   versaoAtual?: number;
   onRestoreVersao?(idx: number): void;
   onZoomVersao?(img: string): void;
+  // Intelligent Layer Engine
+  elementos?: EditorElement[];
+  elementosBusy?: boolean;
+  onIdentificar?(): void;
+  selElemento?: string | null;
+  onSelectElemento?(id: string | null): void;
+  onExtrairElemento?(id: string): void;
+  extraindo?: boolean;
+  copilotMsgs?: { de: "u" | "a"; txt: string }[];
+  copilotBusy?: boolean;
+  onCopilotSend?(msg: string): void;
+  onEditarCamada?(layerId: string, instrucao: string): void;
+  editandoCamada?: boolean;
+  // Copiloto preenche a barra de edição — confirmação de cobrança do
+  // usuário acontece no fluxo normal de refine.
+  prefillRefine?: string;
   onChange(next: ArtSpec): void;
 }
 
-export function SocialEditor({ spec, formato, images = [], t, aiBusy = false, onRefine, refSlot, variations = [], onPickVariation, versoes = [], versaoAtual = -1, onRestoreVersao, onZoomVersao, onChange }: Props) {
+export function SocialEditor({ spec, formato, images = [], t, aiBusy = false, onRefine, refSlot, variations = [], onPickVariation, versoes = [], versaoAtual = -1, onRestoreVersao, onZoomVersao, elementos = [], elementosBusy = false, onIdentificar, selElemento, onSelectElemento, onExtrairElemento, extraindo = false, copilotMsgs = [], copilotBusy = false, onCopilotSend, onEditarCamada, editandoCamada = false, prefillRefine = "", onChange }: Props) {
   const [slideIdx, setSlideIdx] = useState(0);
   const [sel, setSel] = useState<string | null>(null);
   const [tab, setTab] = useState<InspTab>("conteudo");
   const [zoom, setZoom] = useState(100);
   const [aiText, setAiText] = useState("");
   const [aiMode, setAiMode] = useState<"pontual" | "refino">("pontual");
+  const [showEls, setShowEls] = useState(false);
+  const [coText, setCoText] = useState("");
+  const [leText, setLeText] = useState("");
   const aiRef = useRef<HTMLInputElement>(null);
+  const lastSeed = useRef("");
+  useEffect(() => {
+    if (prefillRefine && prefillRefine !== lastSeed.current) {
+      lastSeed.current = prefillRefine;
+      setAiText(prefillRefine);
+      aiRef.current?.focus();
+    }
+  }, [prefillRefine]);
   const past = useRef<ArtSpec[]>([]);
   const future = useRef<ArtSpec[]>([]);
   const [, force] = useState(0);
@@ -130,7 +169,12 @@ export function SocialEditor({ spec, formato, images = [], t, aiBusy = false, on
     { id: "estilo", label: t.tabEstilo },
     { id: "efeitos", label: t.tabEfeitos },
     { id: "avancado", label: t.tabAvancado },
+    ...(onCopilotSend ? [{ id: "copiloto" as InspTab, label: t.coTab }] : []),
   ];
+
+  const elSel = selElemento ? elementos.find((e) => e.id === selElemento) ?? null : null;
+  const elKind = (e: EditorElement) =>
+    e.editabilidade === "tipado" ? t.elKindTipado : e.editabilidade === "raster" ? t.elKindRaster : t.elKindFundo;
 
   return (
     <div className="so-ed">
@@ -189,6 +233,16 @@ export function SocialEditor({ spec, formato, images = [], t, aiBusy = false, on
               {[50, 75, 100, 125, 150].map((z) => <option key={z} value={z}>{z}%</option>)}
             </select>
             <span className="so-ed-flex" />
+            {onIdentificar && (
+              <button className="st-btn sm" disabled={elementosBusy || aiBusy}
+                title={t.elIdentifyHint}
+                onClick={() => {
+                  if (elementos.length) { setShowEls(!showEls); return; }
+                  setShowEls(true); onIdentificar();
+                }}>
+                {elementosBusy ? <Loader2 size={12} className="spin" /> : <ScanSearch size={12} />} {t.elIdentify}
+              </button>
+            )}
             {onRefine && (
               <button className="st-btn st-btn-primary sm" disabled={aiBusy}
                 onClick={() => aiRef.current?.focus()}>
@@ -197,9 +251,47 @@ export function SocialEditor({ spec, formato, images = [], t, aiBusy = false, on
             )}
           </div>
           <div className="pe-canvas-wrap" style={{ width: canvasW }}>
-            <SocialSlideDom slide={slide} spec={spec} formato={formato}
-              width={canvasW} editing sel={sel} onSelect={setSel}
-              onPatchLayer={patchLayer} />
+            <div className="pe-elwrap" style={{ position: "relative" }}>
+              <SocialSlideDom slide={slide} spec={spec} formato={formato}
+                width={canvasW} editing sel={sel} onSelect={setSel}
+                onPatchLayer={patchLayer} />
+              {showEls && elementos.filter((e) => e.tipo !== "fundo" && e.tipo !== "efeito").map((e) => (
+                <button key={e.id} type="button"
+                  className={`pe-elbox ${selElemento === e.id ? "on" : ""}`}
+                  style={{
+                    left: `${e.bbox.x}%`, top: `${e.bbox.y}%`,
+                    width: `${e.bbox.w}%`, height: `${e.bbox.h}%`,
+                  }}
+                  title={`${e.nome} · ${elKind(e)}`}
+                  onPointerDown={(ev) => { ev.stopPropagation(); onSelectElemento?.(e.id === selElemento ? null : e.id); setSel(null); }}
+                >
+                  <span>{e.nome}</span>
+                </button>
+              ))}
+            </div>
+            {showEls && elSel && (
+              <div className="pe-elcard">
+                <strong>{elSel.nome}</strong>
+                <em>{elSel.tipo} · {elKind(elSel)} · {Math.round(elSel.confianca * 100)}%</em>
+                <p>{elSel.descricao}</p>
+                <div className="pe-elacts">
+                  {elSel.editabilidade !== "fundo" && onExtrairElemento && (
+                    <button className="st-btn st-btn-primary sm" disabled={extraindo || aiBusy}
+                      title={t.elExtractHint}
+                      onClick={() => onExtrairElemento(elSel.id)}>
+                      {extraindo ? <Loader2 size={11} className="spin" /> : <Layers size={11} />} {t.elExtract}
+                    </button>
+                  )}
+                  {onCopilotSend && (
+                    <button className="so-chip-btn" disabled={copilotBusy}
+                      onClick={() => { setTab("copiloto"); onCopilotSend(`${t.coEditThis}: ${elSel.nome}`); }}>
+                      <Sparkles size={11} /> {t.elEditAi}
+                    </button>
+                  )}
+                  <button className="pe-reset" onClick={() => onSelectElemento?.(null)}><X size={11} /></button>
+                </div>
+              </div>
+            )}
           </div>
           {spec.slides.length > 1 && (
             <div className="pe-thumbs">
@@ -222,7 +314,30 @@ export function SocialEditor({ spec, formato, images = [], t, aiBusy = false, on
               <button key={id} className={`so-ed-tab ${tab === id ? "on" : ""}`} onClick={() => setTab(id)}>{label}</button>
             ))}
           </div>
-          {!layer ? (
+          {tab === "copiloto" ? (
+            <div className="pe-copilot">
+              <div className="pe-copilot-msgs">
+                {!copilotMsgs.length && <p className="pe-empty-insp">{t.coEmpty}</p>}
+                {copilotMsgs.map((m, i) => (
+                  <div key={i} className={`pe-comsg ${m.de}`}><p>{m.txt}</p></div>
+                ))}
+                {copilotBusy && <div className="pe-comsg a"><Loader2 size={12} className="spin" /></div>}
+              </div>
+              <div className="so-ed-aiin">
+                <input value={coText} placeholder={t.coPh} disabled={copilotBusy}
+                  onChange={(e) => setCoText(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && coText.trim() && onCopilotSend) {
+                      onCopilotSend(coText.trim()); setCoText("");
+                    }
+                  }} />
+                <button className="st-btn st-btn-primary sm" disabled={copilotBusy || !coText.trim()}
+                  onClick={() => { if (coText.trim() && onCopilotSend) { onCopilotSend(coText.trim()); setCoText(""); } }}>
+                  {copilotBusy ? <Loader2 size={13} className="spin" /> : <Send size={13} />}
+                </button>
+              </div>
+            </div>
+          ) : !layer ? (
             <div className="pe-empty-insp">
               <p>{t.selLayerHint}</p>
             </div>
@@ -245,6 +360,24 @@ export function SocialEditor({ spec, formato, images = [], t, aiBusy = false, on
                             <img src={u} alt="" />
                           </button>
                         ))}
+                      </div>
+                    </div>
+                  )}
+                  {layer.type === "image" && onEditarCamada && (
+                    <div className="pe-field"><span>{t.lyAiEdit}</span>
+                      <div className="so-ed-aiin">
+                        <input value={leText} placeholder={t.lyAiPh} disabled={editandoCamada || aiBusy}
+                          onChange={(e) => setLeText(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" && leText.trim()) {
+                              onEditarCamada(layer.id, leText.trim()); setLeText("");
+                            }
+                          }} />
+                        <button className="st-btn sm" disabled={editandoCamada || aiBusy || !leText.trim()}
+                          title={t.lyAiCost}
+                          onClick={() => { if (leText.trim()) { onEditarCamada(layer.id, leText.trim()); setLeText(""); } }}>
+                          {editandoCamada ? <Loader2 size={12} className="spin" /> : <Sparkles size={12} />}
+                        </button>
                       </div>
                     </div>
                   )}

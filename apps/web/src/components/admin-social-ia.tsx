@@ -59,6 +59,8 @@ const SECTIONS: { title: string; desc?: string; fields: FieldDef[] }[] = [
       { key: "social_modelo_copy", label: "Copywriting", placeholder: "vazio = padrão" },
       { key: "social_modelo_review", label: "Avaliação visual", placeholder: "vazio = cadeia visão padrão" },
       { key: "social_modelo_edicao", label: "Edição de arte", placeholder: "vazio = mesma cadeia do modo" },
+      { key: "social_modelo_analise", label: "Análise de elementos", placeholder: "vazio = cadeia visão padrão" },
+      { key: "social_modelo_copiloto", label: "Copiloto de design", placeholder: "vazio = Groq → cadeia padrão" },
     ],
   },
   {
