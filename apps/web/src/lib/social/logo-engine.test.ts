@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import sharp from "sharp";
 import {
   extractAdaptive, makeVariants, qualityCheck, bestLogoZone,
-  borderStats, alphaStats, classifyRaster, type Raster,
+  borderStats, alphaStats, classifyRaster, haloPixels, type Raster,
 } from "./logo-engine";
 
 // Fixtures sintéticas via SVG→PNG — logo "O": anel dourado + texto dentro,
@@ -160,6 +160,63 @@ describe("logo-engine — variantes e QC", () => {
     const qc = await qualityCheck(r!.png);
     expect(qc.confiancaLocal).toBeGreaterThan(0.55);
     expect(qc.cores.length).toBeGreaterThan(0);
+  });
+});
+
+describe("logo-engine — decontaminação de borda (anti-halo)", () => {
+  it("NENHUM pixel opaco cor-de-fundo adjacente à transparência (halo = 0)", async () => {
+    // SVG renderiza com antialiasing real — a borda tem pixels cinza de
+    // transição; após a extração nenhum pode ficar opaco e esbranquiçado.
+    const r = await extractAdaptive(await svgPng(LOGO_BLACK_ON_WHITE));
+    expect(r).toBeTruthy();
+    const halo = await haloPixels(r!.png, r!.bg);
+    expect(halo).toBeLessThanOrEqual(10); // tolerância p/ cantos isolados
+  });
+
+  it("pixels de borda recuperam a COR da marca, não cinza do fundo", async () => {
+    const r = await extractAdaptive(await svgPng(LOGO_BLACK_ON_WHITE));
+    const { data, info } = await sharp(r!.png).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    // pixels semi-transparentes de borda devem ser ESCUROS (cor da marca
+    // decontaminada), nunca acinzentados — é isso que elimina o halo
+    // branco quando a logo vai para um fundo escuro.
+    let partial = 0, darkPartial = 0;
+    for (let i = 0; i + 3 < data.length; i += info.channels) {
+      const a = data[i + 3];
+      if (a > 20 && a < 240) {
+        partial++;
+        if (data[i] < 110 && data[i + 1] < 110 && data[i + 2] < 110) darkPartial++;
+      }
+    }
+    expect(partial).toBeGreaterThan(50);            // antialiasing preservado
+    expect(darkPartial / partial).toBeGreaterThan(0.9); // todos escuros
+  });
+
+  it("placa clara legítima ≠ halo: #f0f0f0 sobre branco sobrevive inteira", async () => {
+    // elemento claro da marca (próximo mas ≠ do fundo): a decontaminação
+    // não pode devorá-lo e a métrica de halo não pode acusá-lo — é o que
+    // diferencia "filete/contorno claro intencional" de resíduo.
+    const plaque = `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400">
+      <rect width="400" height="400" fill="#ffffff"/>
+      <rect x="80" y="120" width="240" height="160" rx="20" fill="#f0f0f0"/>
+      <text x="200" y="225" font-size="64" font-family="sans-serif" text-anchor="middle" fill="#1b3a5c">OK</text>
+    </svg>`;
+    const r = await extractAdaptive(await svgPng(plaque));
+    expect(r).toBeTruthy();
+    const halo = await haloPixels(r!.png, r!.bg);
+    expect(halo).toBeLessThanOrEqual(10);
+    // a placa clara continua presente e opaca
+    const { data, info } = await sharp(r!.png).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    let lightOpaque = 0;
+    for (let i = 0; i + 3 < data.length; i += info.channels) {
+      if (data[i + 3] > 200 && data[i] > 220 && data[i + 1] > 220 && data[i + 2] > 220) lightOpaque++;
+    }
+    expect(lightOpaque).toBeGreaterThan(5000); // placa 240×160 preservada
+  });
+
+  it("halo também é zerado em logo clara sobre fundo escuro", async () => {
+    const r = await extractAdaptive(await svgPng(LOGO_WHITE_ON_BLACK));
+    const halo = await haloPixels(r!.png, r!.bg, 60); // bg #0d1b2a escuro
+    expect(halo).toBeLessThanOrEqual(10);
   });
 });
 

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Activity, ChevronDown, CircleDollarSign, ClipboardList, Compass, Globe, Headset, Images, LayoutDashboard, LogOut, MessageCircle, PanelsTopLeft, Radar, Shapes, ShieldCheck, Sparkles, UserRound, Users, Wrench, Zap } from "lucide-react";
+import { Activity, ChevronDown, CircleDollarSign, ClipboardList, Compass, Globe, Headset, Images, LayoutDashboard, LogOut, MessageCircle, PanelsTopLeft, Radar, Scissors, Shapes, ShieldCheck, Sparkles, UserRound, Users, Wrench, Zap } from "lucide-react";
 import { WorkspaceShell } from "./workspace-shell";
 import { Brand } from "./brand";
 import { LocaleSwitcher } from "./locale-switcher";
@@ -30,6 +30,7 @@ const ADMIN_NAV = [
   { href: "/admin", label: "Dashboard", icon: LayoutDashboard, exact: true },
   { href: "/admin/ia", label: "Agente IA", icon: Sparkles },
   { href: "/admin/social-ia", label: "Social IA", icon: Images },
+  { href: "/admin/logo-lab", label: "Logo Lab", icon: Scissors },
   { href: "/admin/usuarios", label: "Usuários", icon: Users },
   { href: "/admin/onboarding", label: "Onboarding", icon: ClipboardList },
   { href: "/admin/financeiro", label: "Financeiro", icon: CircleDollarSign },

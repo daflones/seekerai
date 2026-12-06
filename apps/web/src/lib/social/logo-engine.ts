@@ -183,33 +183,142 @@ function softenEdges(r: Raster, filled: Uint8Array, bg: number[], tol: number, s
   }
 }
 
-/** Suavização unificada por UNMIXING LINEAR — aplica a rampa de alpha em
- * toda fronteira transparente↔opaca (contorno externo E recortes
- * internos). Para cada pixel opaco encostado num transparente, estima
- * quanto da cor do fundo ele carrega: a = 255·(d−tol)/soft. Preserva o
- * antialiasing original (pixels de transição ficam parciais) em vez de
- * binarizar — cobre bordas de letras, arabescos e counters. */
-function softenEdgesAll(r: Raster, bg: number[], tol: number, soft: number): void {
-  const W = r.width, H = r.height, ch = r.channels;
-  const transp = (x: number, y: number) =>
-    x >= 0 && y >= 0 && x < W && y < H && r.data[(y * W + x) * ch + 3] === 0;
-  for (let y = 0; y < H; y++) {
-    for (let x = 0; x < W; x++) {
-      const idx = (y * W + x) * ch;
-      if (r.data[idx + 3] === 0) continue;
-      if (!transp(x - 1, y) && !transp(x + 1, y) && !transp(x, y - 1) && !transp(x, y + 1)) continue;
-      const d = dist3([r.data[idx], r.data[idx + 1], r.data[idx + 2]], bg);
-      if (d > tol + soft) continue;
-      const a = Math.round(255 * Math.min(1, Math.max(0, (d - tol) / soft || 1)));
-      if (a >= r.data[idx + 3]) continue;
-      r.data[idx + 3] = Math.max(0, a);
-      const f = Math.max(0.05, a / 255);
-      for (let c = 0; c < 3; c++) {
-        r.data[idx + c] = Math.max(0, Math.min(255,
-          Math.round((r.data[idx + c] - (1 - f) * bg[c]) / f)));
-      }
-    }
+/** α mínimo para o qual ainda existe cor de 1º plano válida no modelo
+ * C = α·F + (1−α)·B — o "defringe" clássico: se um pixel de fronteira é
+ * mistura de marca e fundo, esta é a cobertura máxima de fundo possível.
+ * Usado quando não há pixel de interior próximo para estimar F (traços
+ * finos de 1–2px onde tudo é fronteira). */
+function alphaMinBlend(C: number[], B: number[]): number {
+  let a = 0;
+  for (let c = 0; c < 3; c++) {
+    if (B[c] > C[c]) a = Math.max(a, 1 - C[c] / B[c]);
+    else if (B[c] < C[c]) a = Math.max(a, 1 - (255 - C[c]) / (255 - B[c]));
   }
+  return Math.min(1, a);
+}
+
+/** DECONTAMINAÇÃO DE BORDA (alpha matting local) — substitui a rampa de
+ * distância: resolve C = α·F + (1−α)·B por projeção de mínimos quadrados.
+ *
+ * Para cada pixel opaco encostado em transparência (anel 1) e depois no
+ * anel seguinte (anel 2, para smear JPEG mais espesso):
+ *   1. F̂ = mediana dos vizinhos de INTERIOR (opacos, sem transparente ao
+ *      redor) num raio de 2 — a cor real da marca naquele ponto.
+ *   2. α = proj(C−B, F̂−B) — quanto do pixel é marca vs. fundo.
+ *   3. RGB := F = (C − (1−α)·B)/α  → recupera a cor PROFUNDA da marca,
+ *      não um cinza esbranquiçado — elimina o halo branco sobre fundo
+ *      escuro (o caso NOMO/Barr Burger).
+ *
+ * Casos tratados:
+ *   - F̂ ≈ B (contorno branco legítimo sobre fundo claro, ex.: filete
+ *     branco da Barr Burger): indistinguível de halo → PRESERVA e conta
+ *     como ambíguo (revisão), não destrói elemento da identidade.
+ *   - Sem interior próximo (traço fino): usa alphaMinBlend — cobertura
+ *     máxima de fundo possível, mantendo F no gamut.
+ *   - α ≥ 0.97 → contaminação desprezível, pixel intacto.
+ *   - α ≤ 0.04 → era fundo puro → alpha 0.
+ * Retorna quantos pixels de contorno claro restaram ambíguos. */
+function decontaminateEdges(r: Raster, bg: number[]): number {
+  const W = r.width, H = r.height, ch = r.channels;
+  const a = (x: number, y: number) =>
+    x >= 0 && y >= 0 && x < W && y < H ? r.data[(y * W + x) * ch + 3] : -1;
+  const hasTransp = (x: number, y: number, lim: number) =>
+    a(x - 1, y) >= 0 && a(x - 1, y) < lim || a(x + 1, y) >= 0 && a(x + 1, y) < lim ||
+    a(x, y - 1) >= 0 && a(x, y - 1) < lim || a(x, y + 1) >= 0 && a(x, y + 1) < lim;
+  // F̂ = mediana dos vizinhos de INTERIOR (opacos, sem transparente ao
+  // redor) num raio dado. Em borda borrada (JPEG) o raio 2 só acha o
+  // cinza da transição — parece marca clara mas é smear; o raio 4 alcança
+  // a marca profunda real.
+  const localFg = (x: number, y: number, rad: number): number[] | null => {
+    const rs: number[] = [], gs: number[] = [], bs: number[] = [];
+    for (let dy = -rad; dy <= rad; dy++) for (let dx = -rad; dx <= rad; dx++) {
+      const nx = x + dx, ny = y + dy, na = a(nx, ny);
+      if (na < 250 || hasTransp(nx, ny, 250)) continue;
+      const ni = (ny * W + nx) * ch;
+      rs.push(r.data[ni]); gs.push(r.data[ni + 1]); bs.push(r.data[ni + 2]);
+    }
+    if (!rs.length) return null;
+    rs.sort(); gs.sort(); bs.sort();
+    const m = rs.length >> 1;
+    return [rs[m], gs[m], bs[m]];
+  };
+  let ambiguousLight = 0;
+  for (let pass = 0; pass < 3; pass++) {
+    // pixels elegíveis: opacos encostados em (semi)transparência
+    const ring: number[] = [];
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const i = y * W + x;
+      if (r.data[i * ch + 3] < 250) continue;
+      if (hasTransp(x, y, 250)) ring.push(i);
+    }
+    if (!ring.length) break;
+    const edits: [number, number, number, number, number][] = [];
+    for (const i of ring) {
+      const x = i % W, y = (i / W) | 0, idx = i * ch;
+      const C = [r.data[idx], r.data[idx + 1], r.data[idx + 2]];
+      let F = localFg(x, y, 2);
+      if (F && dist3(F, bg) <= 120) {
+        // interior local claro demais — pode ser elemento claro legítimo
+        // OU smear de borda: procura marca profunda mais adentro antes
+        // de declarar ambíguo.
+        const deep = localFg(x, y, 4);
+        if (deep && dist3(deep, bg) > 120) F = deep;
+      }
+      let alpha: number;
+      if (F && dist3(F, bg) > 25) {
+        // projeção LS de (C−B) sobre (F̂−B)
+        let num = 0, den = 0;
+        for (let c = 0; c < 3; c++) { num += (C[c] - bg[c]) * (F[c] - bg[c]); den += (F[c] - bg[c]) * (F[c] - bg[c]); }
+        alpha = Math.min(1, Math.max(0, num / Math.max(1e-6, den)));
+      } else if (F && dist3(F, bg) <= 25) {
+        // borda clara sobre fundo claro: legítimo ou halo — ambíguo
+        ambiguousLight++;
+        continue;
+      } else {
+        alpha = alphaMinBlend(C, bg); // traço fino sem interior próximo
+      }
+      if (alpha >= 0.97) continue;           // sem contaminação relevante
+      if (alpha <= 0.04) { edits.push([idx, 0, 0, 0, 0]); continue; }
+      // recupera a cor profunda da marca: F = (C − (1−α)·B)/α
+      const frgb = [0, 0, 0];
+      for (let c = 0; c < 3; c++) frgb[c] = Math.max(0, Math.min(255, Math.round((C[c] - (1 - alpha) * bg[c]) / alpha)));
+      edits.push([idx, frgb[0], frgb[1], frgb[2], Math.round(alpha * 255)]);
+    }
+    for (const [idx, R, G, B, A] of edits) {
+      r.data[idx] = R; r.data[idx + 1] = G; r.data[idx + 2] = B; r.data[idx + 3] = A;
+    }
+    if (!edits.length) break;
+  }
+  return ambiguousLight;
+}
+
+/** Métrica de HALO: pixels claros e opacos encostados em transparência —
+ * o defeito relatado na reprovação visual. Serve ao QC e aos testes de
+ * contaminação: um recorte profissional tem ~0. `bg` é a cor do fundo
+ * removido; o pixel só conta se for "claro tipo fundo" (não qualquer
+ * elemento claro da marca — para isso exigimos dist ao bg < limiar). */
+function haloResidue(r: Raster, bg: number[], limiar = 40): number {
+  const W = r.width, H = r.height, ch = r.channels;
+  const alphaAt = (x: number, y: number) =>
+    x >= 0 && y >= 0 && x < W && y < H ? r.data[(y * W + x) * ch + 3] : 255;
+  let n = 0;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const idx = (y * W + x) * ch;
+    if (r.data[idx + 3] < 250) continue;
+    const nearT = alphaAt(x - 1, y) < 40 || alphaAt(x + 1, y) < 40 ||
+      alphaAt(x, y - 1) < 40 || alphaAt(x, y + 1) < 40;
+    if (!nearT) continue;
+    if (dist3([r.data[idx], r.data[idx + 1], r.data[idx + 2]], bg) <= limiar) n++;
+  }
+  return n;
+}
+
+/** Métrica de halo para testes/lab: decodifica o PNG final e conta
+ * pixels opacos cor-de-fundo encostados em transparência (resíduo de
+ * recorte). bg = cor do fundo removido (o ExtractResult expõe `bg`). */
+export async function haloPixels(png: Buffer, bg: number[], limiar = 40): Promise<number> {
+  const { data, info } = await sharp(png).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  return haloResidue({ data, width: info.width, height: info.height, channels: info.channels }, bg, limiar);
 }
 
 /** Detecta pequenos componentes isolados fora da massa principal —
@@ -326,7 +435,30 @@ function analyzeInterior(
   for (let b = 0; b < bComps.length; b++) {
     const reg = bComps[b];
     if (reg.area < 12) { toClear.push(b); continue; } // microfuro = ruído
-    if (containsMark.has(b)) { toClear.push(b); continue; } // contém marca → fundo
+    if (containsMark.has(b)) {
+      // Contém marca → fundo SÓ se enclausurada (miolo do anel DM:
+      // perímetro 100% cercado pelo aro). Se a fronteira da região olha
+      // para o exterior transparente, ela é a SUPERFÍCIE da marca —
+      // placa clara com texto — não um bolso de papel. Remove-la aqui
+      // apagaria a marca inteira (bug da placa #f0f0f0).
+      let exposed = 0, perimeter = 0;
+      for (let y = reg.y0; y <= reg.y1; y++) {
+        for (let x = reg.x0; x <= reg.x1; x++) {
+          const i = y * W + x;
+          if (bLabels[i] !== b) continue;
+          for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+            const nx = x + dx, ny = y + dy;
+            if (nx < 0 || ny < 0 || nx >= W || ny >= H) { exposed++; perimeter++; continue; }
+            const ni = ny * W + nx;
+            if (bLabels[ni] === b) continue; // vizinho da própria região
+            perimeter++;
+            if (r.data[ni * ch + 3] < 30) exposed++;
+          }
+        }
+      }
+      if (perimeter && exposed / perimeter > 0.05) { kept++; continue; } // face externa → é a marca
+      toClear.push(b); continue; // bolso enclausurado → papel
+    }
     // componentes de marca adjacentes (fronteira 8-viz da região)
     const adj = new Set<number>();
     for (let y = reg.y0; y <= reg.y1; y++) {
@@ -408,6 +540,33 @@ export async function extractAdaptive(
     if (alpha0.opaque > 0.5 && border.uniform >= 0.9) {
       warnings.push("alpha parcial: bordas transparentes mas interior opaco — verificar quadrado interno");
     }
+    // Halo herdado de um recorte anterior (PNG "transparente" baixado com
+    // franja branca): estima a cor do fundo original pela cor DOMINANTE
+    // dos pixels opacos encostados na transparência — se uma cor de fundo
+    // dominar a borda, era o fundo removido → decontamina igual.
+    {
+      const W = r.width, H = r.height, ch = r.channels;
+      const a = (x: number, y: number) =>
+        x >= 0 && y >= 0 && x < W && y < H ? r.data[(y * W + x) * ch + 3] : 255;
+      const buckets = new Map<number, { c: number[]; n: number }>();
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        const idx = (y * W + x) * ch;
+        if (r.data[idx + 3] < 250) continue;
+        if (a(x - 1, y) > 40 && a(x + 1, y) > 40 && a(x, y - 1) > 40 && a(x, y + 1) > 40) continue;
+        const key = ((r.data[idx] >> 4) << 8) | ((r.data[idx + 1] >> 4) << 4) | (r.data[idx + 2] >> 4);
+        const b = buckets.get(key) ?? { c: [0, 0, 0], n: 0 };
+        b.c[0] += r.data[idx]; b.c[1] += r.data[idx + 1]; b.c[2] += r.data[idx + 2]; b.n++;
+        buckets.set(key, b);
+      }
+      const top = [...buckets.values()].sort((p, q) => q.n - p.n)[0];
+      const edgePx = [...buckets.values()].reduce((s, b) => s + b.n, 0);
+      if (top && edgePx > 0 && top.n / edgePx > 0.3) {
+        const estBg = top.c.map((v) => v / top.n);
+        decontaminateEdges(r, estBg);
+        const halo = haloResidue(r, estBg);
+        if (halo > 40) warnings.push(`${halo} pixel(s) claros residuais na borda — possível halo de recorte anterior`);
+      }
+    }
     despeckle(r);
   } else {
     // V2.2 — tentativa-e-validação em vez de gate de uniformidade:
@@ -443,12 +602,16 @@ export async function extractAdaptive(
       if (interior.ambiguous) {
         warnings.push(`${interior.ambiguous} região(ões) interna(s) ambígua(s) preservada(s) — revisar manualmente`);
       }
-      // borda suave em TODA fronteira transparente↔opaca (externa E
-      // recortes internos) — preserva antialiasing por unmixing linear.
-      softenEdgesAll(r, bg, tol, soft);
+      // decontaminação de borda (alpha matting local): resolve C = αF+(1−α)B
+      // e reescreve o pixel com a COR DA MARCA + alpha real — elimina o
+      // halo claro sobre fundos escuros sem erodir a geometria.
+      const ambLight = decontaminateEdges(r, bg);
+      if (ambLight) warnings.push(`${ambLight} pixel(s) de contorno claro sobre fundo claro — halo ou elemento legítimo? Revisar.`);
       despeckle(r);
       const orphan = countOrphanDetails(r);
       if (orphan) warnings.push(`${orphan} elemento(s) isolado(s) pequeno(s) fora da massa principal — parte da identidade ou resíduo? Revisar.`);
+      const halo = haloResidue(r, bg);
+      if (halo > 40) warnings.push(`${halo} pixel(s) claros residuais na borda — possível halo do fundo removido`);
       method = border.variance > 30 ? "gradiente" : "floodfill";
       holesPreserved = interior.kept > 0;
     }

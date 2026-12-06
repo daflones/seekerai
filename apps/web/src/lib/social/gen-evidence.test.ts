@@ -2,7 +2,7 @@ import { it } from "vitest";
 import sharp from "sharp";
 import { writeFileSync, mkdirSync, rmSync, existsSync, readFileSync } from "fs";
 import { createClient } from "@supabase/supabase-js";
-import { extractAdaptive, makeVariants, qualityCheck, bestLogoZone } from "./logo-engine";
+import { extractAdaptive, makeVariants, qualityCheck, bestLogoZone, haloPixels } from "./logo-engine";
 const OUT = process.cwd() + "/../../evidence/social/logo-engine-v2";
 
 const cases: [string, string][] = [
@@ -37,7 +37,8 @@ async function evidencia(name: string, orig: Buffer, linhas: string[]) {
   }).composite([{ input: await sharp(sq, { raw: { width: cell, height: cell, channels: 4 } })
       .png().toBuffer(), tile: true }, { input: r.png }]).png().toBuffer();
   writeFileSync(`${OUT}/${pasta}/${name}-quadriculado.png`, checker);
-  linhas.push(`| ${name} | ${r.method} | ${(r.alphaCoverage * 100).toFixed(0)}% | ${r.interiorRemoved}/${r.interiorKept}/${r.interiorAmbiguous} | ${qc.confiancaLocal.toFixed(2)} | branca:${v.branca.status} preta:${v.preta.status} | ${[...qc.problemas, ...r.warnings].join(";") || "—"} |`);
+  const halo = await haloPixels(r.png, r.bg);
+  linhas.push(`| ${name} | ${r.method} | ${(r.alphaCoverage * 100).toFixed(0)}% | ${r.interiorRemoved}/${r.interiorKept}/${r.interiorAmbiguous} | ${qc.confiancaLocal.toFixed(2)} | halo:${halo}px | branca:${v.branca.status} preta:${v.preta.status} | ${[...qc.problemas, ...r.warnings].join(";") || "—"} |`);
   return { r, v };
 }
 
@@ -113,5 +114,5 @@ it("evidencias", { timeout: 180_000 }, async () => {
     }
   }
 
-  writeFileSync(`${OUT}/RESULTADOS.md`, `# Evidências Logo Engine V2.2\n\nOrganização: originais/ · aprovadas/ · revisao/ · rejeitados/ · composicao/\n\n| caso | método | alpha | interior rem/kept/amb | QC | variantes | notas |\n|---|---|---|---|---|---|---|\n${linhas.join("\n")}\n`);
+  writeFileSync(`${OUT}/RESULTADOS.md`, `# Evidências Logo Engine V2.2\n\nOrganização: originais/ · aprovadas/ · revisao/ · rejeitados/ · composicao/\n\n| caso | método | alpha | interior rem/kept/amb | QC | halo | variantes | notas |\n|---|---|---|---|---|---|---|---|\n${linhas.join("\n")}\n`);
 });
