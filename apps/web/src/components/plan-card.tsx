@@ -69,7 +69,7 @@ export function PlanCardView({
     <div className="plan-card-bottom">
       {preview
         ? <button type="button" disabled className={`button plan-cta cta-${content.buttonStyle}`}>{L(content.cta)}<ArrowUpRight size={15} /></button>
-        : <Link href={`/cadastro?plano=${plan.slug}&metodo=${method}&periodo=${period}`} className={`button plan-cta cta-${content.buttonStyle}`}>{L(content.cta)}<ArrowUpRight size={15} /></Link>}
+        : <Link href={`/comecar?plano=${plan.slug}&metodo=${method}&periodo=${period}`} className={`button plan-cta cta-${content.buttonStyle}`}>{L(content.cta)}<ArrowUpRight size={15} /></Link>}
       <span className="plan-card-microcopy">{plan.slug === "gratis" ? freeNote : paidNote}</span>
     </div>
   </article>;

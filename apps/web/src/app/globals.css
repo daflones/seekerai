@@ -828,3 +828,41 @@ select option { background: var(--panel); color: var(--white); }
 .ai-chat-form button { flex-shrink: 0; width: 42px; height: 42px; border-radius: 10px; border: 0; background: linear-gradient(125deg, var(--violet), var(--violet)); color: #fff; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; transition: opacity .15s; }
 .ai-chat-form button:disabled { opacity: .45; cursor: default; }
 .ai-chat-form button:not(:disabled):hover { filter: brightness(1.12); }
+
+/* ── AiOrb · orbe animada dos copilotos ── */
+.ai-orb {
+  display: inline-block; position: relative; flex-shrink: 0;
+  border-radius: 50%; overflow: hidden; isolation: isolate;
+  background: radial-gradient(circle at 34% 30%, #cab1ff, #7b3ff2 55%, #311573 100%);
+  box-shadow: 0 0 14px #9667ff59, inset 0 -3px 6px #1c0f3d99, inset 0 2px 4px #ffffff3d;
+  animation: ai-orb-morph 7s ease-in-out infinite alternate;
+}
+.ai-orb::before, .ai-orb i {
+  content: ""; position: absolute; inset: -45%; z-index: -1;
+  filter: blur(1.5px) saturate(1.35);
+}
+.ai-orb::before {
+  background: conic-gradient(from 200deg, #7b3ff2, #e0d0ff, #9667ff, #69e8cc99, #5b21b6, #7b3ff2);
+  animation: ai-orb-spin 14s linear infinite reverse;
+}
+.ai-orb i {
+  display: block;
+  background: conic-gradient(from 0deg, #9667ff, #69e8cc, #c4a7ff, #5b21b6, #9667ff);
+  mix-blend-mode: screen;
+  animation: ai-orb-spin 9s linear infinite;
+}
+.ai-orb::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit;
+  background:
+    radial-gradient(ellipse 62% 40% at 34% 20%, #ffffffb0, transparent 72%),
+    radial-gradient(circle at 50% 50%, transparent 58%, #00000036);
+}
+@keyframes ai-orb-spin { to { transform: rotate(360deg); } }
+@keyframes ai-orb-morph {
+  0%   { border-radius: 50% 50% 48% 52% / 52% 50% 50% 48%; transform: scale(1); }
+  50%  { transform: scale(1.045); }
+  100% { border-radius: 52% 48% 50% 50% / 48% 52% 48% 52%; transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ai-orb, .ai-orb::before, .ai-orb i { animation: none; }
+}

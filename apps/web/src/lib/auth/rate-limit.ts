@@ -4,7 +4,13 @@ import { createSupabaseAdminClient } from "../supabase/admin";
 
 export async function authRateLimit(action: string, account: string, headers: Headers) {
   const secret = process.env.AUTH_RATE_LIMIT_SECRET;
-  if (!secret) throw new Error("Rate limit indisponível.");
+  if (!secret) {
+    // Dev sem auth provisionada (mesmo bypass DEV_NO_CAPTCHA): não trava o fluxo local.
+    if (process.env.NODE_ENV === "development" && process.env.SEEKERAI_E2E_CAPTCHA !== "1") {
+      return { allowed: true, retryAfter: 0 };
+    }
+    throw new Error("Rate limit indisponível.");
+  }
   const ip = process.env.TRUST_PROXY_HEADERS === "true"
     ? headers.get("x-forwarded-for")?.split(",")[0].trim().slice(0, 64) || "unknown"
     : "shared";

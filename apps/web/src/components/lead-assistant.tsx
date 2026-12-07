@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Bot, Loader2, Send, Sparkles, X } from "lucide-react";
+import { Loader2, Send, X } from "lucide-react";
+import { AiOrb } from "./ai-orb";
 import { callAction, type LeadRow } from "@/lib/app-client";
 import { getMessages, type Messages } from "@/lib/i18n/messages";
 import type { Lang } from "@/lib/i18n/shared";
@@ -79,13 +80,13 @@ export function LeadAssistant({ lead, serviceName, lang = "pt", statusLabel, t }
     <button type="button" className={`assist-fab${open ? " open" : ""}`}
       aria-label={open ? tt.close : tt.open}
       onClick={() => setOpen((o) => !o)}>
-      {open ? <X size={20} /> : <Sparkles size={20} />}
+      {open ? <X size={20} /> : <AiOrb size={20} />}
       {!open && <span>{tt.fab}</span>}
     </button>
 
     {open && <aside className="assist-panel" aria-label={tt.title}>
       <header className="assist-head">
-        <Bot size={17} />
+        <AiOrb size={22} />
         <div>
           <strong>{tt.title}</strong>
           <small>{lead.nome} · {statusLabel ?? lead.status}</small>

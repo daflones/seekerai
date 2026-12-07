@@ -45,7 +45,7 @@ export default async function PortfolioPublicPage({ params }: { params: Promise<
     <footer className="pf-public-foot">
       <span>Página criada com</span>
       <Link href="/" className="pf-public-brand">SeekerAi</Link>
-      <Link href="/cadastro" className="text-link">Crie o seu →</Link>
+      <Link href="/comecar" className="text-link">Crie o seu →</Link>
     </footer>
   </div>;
 }

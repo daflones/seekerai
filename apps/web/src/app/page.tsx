@@ -76,7 +76,7 @@ function LandingBlock({ block, ov, lang, builder }: { block: LandingBlock; ov: L
             <article key={i}><h3>{item.title}</h3><p>{item.text}</p></article>
           ))}</div>
         )}
-        {c.ctaLabel && <div className="lp-custom-cta"><Link href={c.ctaHref || "/cadastro"} className="button button-primary">{c.ctaLabel}<ArrowUpRight size={16} /></Link></div>}
+        {c.ctaLabel && <div className="lp-custom-cta"><Link href={c.ctaHref || "/comecar"} className="button button-primary">{c.ctaLabel}<ArrowUpRight size={16} /></Link></div>}
       </div>
     </section>
   );
@@ -180,7 +180,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ b
             })()}</span></h1>
             <p {...P("hero.desc")}>{T("hero.desc", l.heroDescription)}</p>
             <div className="lp-hero-actions">
-              <Link href="/cadastro" className="button button-primary"><span {...P("hero.ctaPrimary")}>{T("hero.ctaPrimary", l.primaryCta)}</span><ArrowUpRight size={17} /></Link>
+              <Link href="/comecar" className="button button-primary"><span {...P("hero.ctaPrimary")}>{T("hero.ctaPrimary", l.primaryCta)}</span><ArrowUpRight size={17} /></Link>
               <a href="#como-funciona" className="button button-glass"><Play size={14} /><span {...P("hero.ctaPreview")}>{T("hero.ctaPreview", l.previewCta)}</span></a>
             </div>
             <div className="lp-hero-speed"><Timer size={15} /><span {...P("hero.speed")}>{T("hero.speed", l.heroSpeed)}</span></div>
@@ -220,7 +220,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ b
       ? <Pricing plans={pricing.plans} source={pricing.source} locale={loc} t={t.pricing} discountPct={discountPct} />
       : <section id="planos" className="section pricing-section">
           <div className="section-heading centered"><span className="eyebrow" {...P("pricing.eyebrow")}>{T("pricing.eyebrow", t.pricing.eyebrow)}</span><h2>{T("pricing.titleA", t.pricing.titleA)}<br /><span className="muted-heading" {...P("pricing.titleB")}>{T("pricing.titleB", t.pricing.titleB)}</span></h2><p {...P("pricing.sub")}>{T("pricing.sub", t.pricing.sub)}</p></div>
-          <div className="pricing-cta"><Link href="/cadastro" className="button button-primary"><span {...P("pricing.cta")}>{T("pricing.cta", h.ctab)}</span> <ArrowUpRight size={16} /></Link><p className="pricing-note"><ShieldCheck size={15} /><span {...P("pricing.note")}>{T("pricing.note", h.ctanote)}</span></p></div>
+          <div className="pricing-cta"><Link href="/comecar" className="button button-primary"><span {...P("pricing.cta")}>{T("pricing.cta", h.ctab)}</span> <ArrowUpRight size={16} /></Link><p className="pricing-note"><ShieldCheck size={15} /><span {...P("pricing.note")}>{T("pricing.note", h.ctanote)}</span></p></div>
         </section>}</div>,
 
     faq: (
@@ -233,7 +233,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ b
         <h2><span {...P("final.title")}>{T("final.title", l.closeTitle)}</span><br /><span className="gradient-text" {...P("final.accent")}>{T("final.accent", l.closeAccent)}</span></h2>
         <p {...P("final.desc")}>{T("final.desc", l.closeDescription)}</p>
         <ul className="cta-benefits"><li><Check size={13} /><span {...P("final.b0")}>{T("final.b0", h.re2)}</span></li><li><Check size={13} /><span {...P("final.b1")}>{T("final.b1", h.re3)}</span></li></ul>
-        <div className="lp-close-actions"><Link href="/cadastro" className="button button-primary"><span {...P("final.cta")}>{T("final.cta", l.primaryCta)}</span></Link>{showPlans && <a href="#planos" className="button button-glass">{l.plansCta}</a>}</div>
+        <div className="lp-close-actions"><Link href="/comecar" className="button button-primary"><span {...P("final.cta")}>{T("final.cta", l.primaryCta)}</span></Link>{showPlans && <a href="#planos" className="button button-glass">{l.plansCta}</a>}</div>
         <span className="cta-speed"><Timer size={14} /><span {...P("final.speed")}>{T("final.speed", l.closeSpeed)}</span></span>
         <span className="final-note" {...P("final.note")}>{T("final.note", h.ctanote)}</span>
         <span className="cta-wordmark" aria-hidden="true" {...P("final.wordmark")}>{T("final.wordmark", "seekerai.")}</span>
@@ -258,8 +258,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ b
         {!builder && <LandingBackground />}
         {ordered}{!builder && <LandingHover />}
       </main>
-      <footer className="footer" {...P("sec:footer")}><div className="container"><div className="footer-top"><div><Brand /><p><span {...P("foot.slogan1")}>{T("foot.slogan1", h.footSlogan1)}</span><br /><span {...P("foot.slogan2")}>{T("foot.slogan2", h.footSlogan2)}</span></p></div><div className="footer-links"><a href="#como-funciona" {...P("foot.how")}>{T("foot.how", h.footHow)}</a>{(SHOW_LANDING_PRICES ? pricing.plans.length > 0 : true) && <a href="#planos" {...P("foot.plans")}>{T("foot.plans", h.footPlans)}</a>}<Link href="/explorar" {...P("foot.demo")}>{T("foot.demo", h.footDemo)} <ArrowUpRight size={12} /></Link></div><div className="footer-links"><Link href="/termos" {...P("foot.terms")}>{T("foot.terms", h.footTerms)}</Link><Link href="/privacidade" {...P("foot.privacy")}>{T("foot.privacy", h.footPrivacy)}</Link><Link href="/cadastro" {...P("foot.early")}>{T("foot.early", h.footEarly)}</Link></div></div><div className="footer-bottom"><span>© {new Date().getFullYear()} SeekerAi. <span {...P("foot.copy")}>{T("foot.copy", h.footCopy)}</span></span><LocaleSwitcher current={loc} /><span><span className="status-dot" /><span {...P("foot.building")}>{T("foot.building", h.footBuilding)}</span></span></div></div></footer>
-      <div className="mobile-sticky-cta" {...P("sec:sticky")}><Link href="/cadastro" className="button button-primary"><span {...P("sticky.cta")}>{T("sticky.cta", l.primaryCta)}</span></Link></div>
+      <footer className="footer" {...P("sec:footer")}><div className="container"><div className="footer-top"><div><Brand /><p><span {...P("foot.slogan1")}>{T("foot.slogan1", h.footSlogan1)}</span><br /><span {...P("foot.slogan2")}>{T("foot.slogan2", h.footSlogan2)}</span></p></div><div className="footer-links"><a href="#como-funciona" {...P("foot.how")}>{T("foot.how", h.footHow)}</a>{(SHOW_LANDING_PRICES ? pricing.plans.length > 0 : true) && <a href="#planos" {...P("foot.plans")}>{T("foot.plans", h.footPlans)}</a>}<Link href="/explorar" {...P("foot.demo")}>{T("foot.demo", h.footDemo)} <ArrowUpRight size={12} /></Link></div><div className="footer-links"><Link href="/termos" {...P("foot.terms")}>{T("foot.terms", h.footTerms)}</Link><Link href="/privacidade" {...P("foot.privacy")}>{T("foot.privacy", h.footPrivacy)}</Link><Link href="/comecar" {...P("foot.early")}>{T("foot.early", h.footEarly)}</Link></div></div><div className="footer-bottom"><span>© {new Date().getFullYear()} SeekerAi. <span {...P("foot.copy")}>{T("foot.copy", h.footCopy)}</span></span><LocaleSwitcher current={loc} /><span><span className="status-dot" /><span {...P("foot.building")}>{T("foot.building", h.footBuilding)}</span></span></div></div></footer>
+      <div className="mobile-sticky-cta" {...P("sec:sticky")}><Link href="/comecar" className="button button-primary"><span {...P("sticky.cta")}>{T("sticky.cta", l.primaryCta)}</span></Link></div>
       {builder && <LandingBuilderBridge lang={lang} />}
     </>
   );

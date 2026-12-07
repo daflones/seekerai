@@ -20,6 +20,16 @@ async function adoptSession(supabase: ServerClient, session: { access_token: str
   if (session) await supabase.auth.setSession({ access_token: session.access_token, refresh_token: session.refresh_token });
 }
 
+// Em dev, os tokens voltam no corpo para o client do browser adotar a
+// sessão via setSession (Set-Cookie de fetch pode ser interceptado por
+// AV/extensão em localhost). Em produção a resposta fica como antes —
+// os cookies httpOnly do client SSR bastam.
+function sessionPayload(session: { access_token: string; refresh_token: string } | null) {
+  return DEV_NO_CAPTCHA && session
+    ? { access_token: session.access_token, refresh_token: session.refresh_token }
+    : undefined;
+}
+
 function reply(body: object, status = 200, extra: Record<string, string> = {}) {
   return NextResponse.json(body, { status, headers: { "Cache-Control": "no-store", ...extra } });
 }
@@ -77,7 +87,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ ac
       if (profile.role === "admin" && next === "/app") next = "/admin";
       if (profile.role !== "admin" && (next === "/admin" || next.startsWith("/admin/"))) next = "/app";
       if (!profile.consentimento_em || !profile.onboarding_concluido) next = `/completar-cadastro?next=${encodeURIComponent(next)}`;
-      return reply({ redirect: next });
+      return reply({ redirect: next, session: sessionPayload(data.session) });
     }
 
     if (action === "signup") {
@@ -93,8 +103,22 @@ export async function POST(request: NextRequest, context: { params: Promise<{ ac
           data: { full_name: input.name },
         },
       });
-      if (DEV_NO_CAPTCHA && !error) await adoptSession(supabase, data.session);
       if (error && !["user_already_exists", "email_exists"].includes(error.code || "")) return authError(error.code);
+      if (DEV_NO_CAPTCHA && !data.session) {
+        // Dev sem captcha: admin signUp não devolve sessão e o GoTrue
+        // exige captcha no signIn — magiclink admin + verifyOtp adota
+        // a sessão (verifyOtp grava os cookies no client SSR). Cobre
+        // conta nova sem sessão E e-mail que já tinha conta (o signUp
+        // ofuscado devolve user=null, mas o e-mail basta pro magiclink).
+        const { data: link } = await createSupabaseAdminClient().auth.admin.generateLink({ type: "magiclink", email: input.email });
+        const tokenHash = (link?.properties as { hashed_token?: string } | undefined)?.hashed_token;
+        if (tokenHash) {
+          const { data: s } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: "magiclink" });
+          if (s.session) data.session = s.session;
+        }
+      }
+      if (DEV_NO_CAPTCHA && !error) await adoptSession(supabase, data.session);
+      const userId = data.user?.id ?? data.session?.user?.id;
       if (data.user?.identities?.length) {
         const admin = createSupabaseAdminClient();
         const { error: consentError } = await admin.rpc("record_registration_consent", {
@@ -106,9 +130,20 @@ export async function POST(request: NextRequest, context: { params: Promise<{ ac
             : reply({ signupStatus: "signin_required" });
         }
       }
+      // Quiz pré-cadastro: grava junto ao profile (jsonb — o quiz não
+      // bloqueia o cadastro se a escrita falhar). Em dev, a sessão
+      // adotada cobre também e-mail que já tinha conta.
+      if (userId && input.quiz && Object.keys(input.quiz).length) {
+        await createSupabaseAdminClient().from("profiles")
+          .update({ signup_quiz: input.quiz, signup_quiz_em: new Date().toISOString() })
+          .eq("id", userId)
+          .then(() => {}, () => {});
+      }
       // Com confirmação de e-mail desligada, o signUp já devolve sessão
-      // (cookies gravados pelo client SSR) — entra direto no app.
-      if (data.session) return reply({ redirect: next, signupStatus: "ready" });
+      // (cookies gravados pelo client SSR) — entra direto no app. Os
+      // tokens também voltam no corpo: o client do browser adota a
+      // sessão via setSession, sem depender do Set-Cookie do fetch.
+      if (data.session) return reply({ redirect: next, signupStatus: "ready", session: sessionPayload(data.session) });
       return reply({ signupStatus: "signin_required" });
     }
 

@@ -24,7 +24,7 @@ const BLOCK_TYPES: { type: LandingBlock["type"]; label: string; hint: string }[]
 
 function newBlock(type: LandingBlock["type"]): LandingBlock {
   const id = `blk_${Math.random().toString(36).slice(2, 10)}`;
-  const base = { eyebrow: "NOVIDADE", title: "Título do bloco", text: "Descreva aqui o que este bloco comunica.", ctaLabel: "Começar agora", ctaHref: "/cadastro" };
+  const base = { eyebrow: "NOVIDADE", title: "Título do bloco", text: "Descreva aqui o que este bloco comunica.", ctaLabel: "Começar agora", ctaHref: "/comecar" };
   if (type === "cards") return { id, type, i18n: { pt: { ...base, items: [{ title: "Cartão 1", text: "Texto do cartão." }, { title: "Cartão 2", text: "Texto do cartão." }, { title: "Cartão 3", text: "Texto do cartão." }] } } };
   if (type === "cta") return { id, type, i18n: { pt: { title: base.title, ctaLabel: base.ctaLabel, ctaHref: base.ctaHref } } };
   return { id, type, i18n: { pt: base } };
@@ -277,7 +277,7 @@ export function AdminLandingBuilder({ initial }: { initial: LandingOverrides }) 
               <label className="lb-field"><span>Título</span><input value={c.title ?? ""} onChange={(e) => setC({ title: e.target.value })} /></label>
               <label className="lb-field"><span>Texto</span><textarea rows={3} value={c.text ?? ""} onChange={(e) => setC({ text: e.target.value })} /></label>
               <label className="lb-field"><span>Botão — rótulo</span><input value={c.ctaLabel ?? ""} onChange={(e) => setC({ ctaLabel: e.target.value })} /></label>
-              <label className="lb-field"><span>Botão — link</span><input value={c.ctaHref ?? ""} placeholder="/cadastro ou https://…" onChange={(e) => setC({ ctaHref: e.target.value })} /></label>
+              <label className="lb-field"><span>Botão — link</span><input value={c.ctaHref ?? ""} placeholder="/comecar ou https://…" onChange={(e) => setC({ ctaHref: e.target.value })} /></label>
               {selectedBlock.type === "cards" && <div className="lb-field"><span>Cartões ({c.items?.length ?? 0}/6)</span>
                 {(c.items ?? []).map((item, i) => <div key={i} className="lb-card-edit">
                   <input value={item.title} placeholder="Título" onChange={(e) => { const items = [...(c.items ?? [])]; items[i] = { ...items[i], title: e.target.value }; setC({ items }); }} />

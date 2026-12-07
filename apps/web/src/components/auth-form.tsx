@@ -6,6 +6,7 @@ import { useForm } from "react-hook-form";
 import { ArrowUpRight, CheckCircle2, Eye, EyeOff, LoaderCircle, LockKeyhole } from "lucide-react";
 import { Turnstile } from "./turnstile";
 import { getMessages, type Messages } from "@/lib/i18n/messages";
+import { supabaseBrowser } from "@/lib/supabase/browser";
 import { trackMeta } from "@/lib/meta";
 import { CALLING_CODES } from "@/lib/phone";
 
@@ -97,6 +98,17 @@ export function AuthForm({ mode, available, siteKey, next, plan, email, t, regio
       if (data.redirect) {
         const target = new URL(data.redirect, window.location.origin);
         if (target.origin !== window.location.origin) throw new Error("redirect");
+        // Dev: a sessão vem no corpo — adotar no client do browser grava
+        // o cookie via document.cookie, sem depender do Set-Cookie do
+        // fetch (AV/extensão pode interceptar headers em localhost).
+        if (DEV_NO_CAPTCHA && data.session?.access_token && data.session?.refresh_token) {
+          try {
+            await supabaseBrowser()?.auth.setSession({
+              access_token: data.session.access_token,
+              refresh_token: data.session.refresh_token,
+            });
+          } catch { /* os cookies gravados no servidor ainda valem */ }
+        }
         if (mode === "signup") {
           setMessage(data.signupStatus === "profile_required" ? tt.signupProfile : tt.signupReady);
           setDestination(`${target.pathname}${target.search}${target.hash}`);
@@ -153,7 +165,7 @@ export function AuthForm({ mode, available, siteKey, next, plan, email, t, regio
     {error && <p className="auth-error" role="alert">{error}</p>}
     <button className="button button-primary" disabled={!available || !token || isSubmitting}>{isSubmitting ? <LoaderCircle size={16} className="spin" /> : <LockKeyhole size={15} />}{isSubmitting ? tt.wait : labels[mode]}<ArrowUpRight size={15} /></button>
     <p className="auth-secure-note">{tt.secureNote}</p>
-    {mode === "login" && <p className="secondary-auth-link">{tt.noAccount} <Link href="/cadastro">{tt.createAccount}</Link></p>}
+    {mode === "login" && <p className="secondary-auth-link">{tt.noAccount} <Link href="/comecar">{tt.createAccount}</Link></p>}
     {mode === "signup" && <p className="secondary-auth-link">{tt.hasAccount} <Link href="/login">{tt.signIn}</Link></p>}
     {mode === "recover" && <Link href="/login" className="secondary-auth-link">{tt.backLogin}</Link>}
   </form>;

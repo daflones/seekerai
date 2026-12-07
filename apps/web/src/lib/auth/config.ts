@@ -6,11 +6,15 @@ export function supabasePublicConfig() {
 }
 
 export function authReady(): boolean {
+  if (!supabasePublicConfig()) return false;
+  if (!(process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY)) return false;
+  // Dev local sem provisionamento de captcha (mesmo bypass DEV_NO_CAPTCHA
+  // da rota/auth-form): Supabase configurado já basta pra testar o fluxo.
+  if (process.env.NODE_ENV === "development" && process.env.SEEKERAI_E2E_CAPTCHA !== "1") return true;
   return Boolean(
-    supabasePublicConfig() && process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY &&
+    process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY &&
     process.env.TURNSTILE_SECRET_KEY && process.env.AUTH_RATE_LIMIT_SECRET &&
-    process.env.SUPABASE_AUTH_READY === "true" &&
-    (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY),
+    process.env.SUPABASE_AUTH_READY === "true",
   );
 }
 

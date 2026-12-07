@@ -15,6 +15,9 @@ export const loginSchema = z.object({ email, password: z.string().min(1).max(128
 export const signupSchema = z.object({
   email, password, captchaToken, ...profile,
   plan: z.enum(["gratis", "essencial", "pro", "king"]).optional(),
+  // Quiz pré-cadastro (/comecar): chaves fixas (idade/dor/ajuda/objetivo)
+  // com valores curtos — o admin lê o jsonb direto.
+  quiz: z.record(z.string().max(30), z.string().max(200)).optional(),
 });
 export const recoverySchema = z.object({ email, captchaToken });
 export const passwordSchema = z.object({ password, captchaToken });

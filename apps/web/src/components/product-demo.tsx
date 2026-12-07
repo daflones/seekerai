@@ -256,7 +256,7 @@ export function ProductDemo({ full = false, loc, t, compactLabels }: {
             {copyError && <p role="alert">{tt.copyErr}</p>}
             <p className="dialog-note">{tt.dlgNote}</p>
             {full && <BusinessToolsPreview service={query.service} t={tt.tools} />}
-            <Link className="text-link" href="/cadastro">{tt.early} <ArrowUpRight size={15} /></Link>
+            <Link className="text-link" href="/comecar">{tt.early} <ArrowUpRight size={15} /></Link>
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>
@@ -271,7 +271,7 @@ export function ProductDemo({ full = false, loc, t, compactLabels }: {
             <Dialog.Title>{tt.upsellT}</Dialog.Title>
             <Dialog.Description>{tt.upsellP}</Dialog.Description>
             <div className="dialog-actions">
-              <Link className="button button-primary" href="/cadastro">{tt.upsellA} <ArrowUpRight size={15} /></Link>
+              <Link className="button button-primary" href="/comecar">{tt.upsellA} <ArrowUpRight size={15} /></Link>
             </div>
           </Dialog.Content>
         </Dialog.Portal>

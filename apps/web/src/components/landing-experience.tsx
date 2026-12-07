@@ -71,7 +71,7 @@ export function LandingJourney({ t, ov, lang, builder }: { t: LandingMessages } 
         })}
       </div>
       <div className="lp-journey-panel" id={`${id}-panel`} role="region" aria-labelledby={`${id}-step-${step}`}>
-        <div className="lp-journey-copy"><span className="lp-big-icon"><Icon size={27} /></span><h3 {...P("journey.panel.title")}>{T("journey.panel.title", current.title)}</h3><p {...P("journey.panel.body")}>{T("journey.panel.body", current.body)}</p><strong><Check size={17} /><span {...P("journey.panel.detail")}>{T("journey.panel.detail", current.detail)}</span></strong><Link href="/cadastro" className="text-link"><span {...P("journey.panel.cta")}>{T("journey.panel.cta", t.primaryCta)}</span><ArrowUpRight size={16} /></Link></div>
+        <div className="lp-journey-copy"><span className="lp-big-icon"><Icon size={27} /></span><h3 {...P("journey.panel.title")}>{T("journey.panel.title", current.title)}</h3><p {...P("journey.panel.body")}>{T("journey.panel.body", current.body)}</p><strong><Check size={17} /><span {...P("journey.panel.detail")}>{T("journey.panel.detail", current.detail)}</span></strong><Link href="/comecar" className="text-link"><span {...P("journey.panel.cta")}>{T("journey.panel.cta", t.primaryCta)}</span><ArrowUpRight size={16} /></Link></div>
         <AnimatePresence initial={false} mode="wait">
           <motion.div key={step} className="lp-journey-scene" initial={{ opacity: reduced ? 1 : 0 }} animate={{ opacity: 1 }} exit={{ opacity: reduced ? 1 : 0 }} transition={{ duration: reduced ? 0 : .18 }}>
             <span className="lp-example-label" {...P("journey.example")}>{T("journey.example", t.exampleLabel)}</span>
@@ -122,7 +122,7 @@ export function LandingNiches({ t, real = [], ov, lang, builder }: { t: LandingM
               <div className="lp-niche-device-caption"><Globe size={13} /><span>{t.gallery.live} · {liveSite.name}</span><a href={`/site/${liveSite.slug}`} target="_blank" rel="noopener noreferrer" aria-label={`${t.gallery.open}: ${liveSite.name}`}><ArrowUpRight size={14} /></a></div>
             </> : <div className="lp-niche-browser lp-niche-transition"><BrowserBar label={T("journey.example", t.exampleLabel)} /><SiteComposition niche={niche} index={selected} ov={ov} lang={lang} builder={builder} /></div>}
           </div>
-          <div className="lp-niche-details"><span className="lp-big-icon"><Sparkles size={25} /></span><h3 {...P("niches.featuresTitle")}>{T("niches.featuresTitle", t.sites.features)}</h3><ul>{niche.features.map((feature, i) => <li key={feature}><CircleCheck size={17} /><span {...P(`niches.f${i}`)}>{T(`niches.f${i}`, feature)}</span></li>)}</ul><p {...P("niches.note")}>{T("niches.note", t.sites.note)}</p><Link href="/cadastro" className="button button-primary"><span {...P("niches.cta")}>{T("niches.cta", t.primaryCta)}</span><ArrowUpRight size={16} /></Link></div>
+          <div className="lp-niche-details"><span className="lp-big-icon"><Sparkles size={25} /></span><h3 {...P("niches.featuresTitle")}>{T("niches.featuresTitle", t.sites.features)}</h3><ul>{niche.features.map((feature, i) => <li key={feature}><CircleCheck size={17} /><span {...P(`niches.f${i}`)}>{T(`niches.f${i}`, feature)}</span></li>)}</ul><p {...P("niches.note")}>{T("niches.note", t.sites.note)}</p><Link href="/comecar" className="button button-primary"><span {...P("niches.cta")}>{T("niches.cta", t.primaryCta)}</span><ArrowUpRight size={16} /></Link></div>
         </div>
       </div>
     </section>

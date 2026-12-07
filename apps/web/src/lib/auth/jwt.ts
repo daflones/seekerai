@@ -24,18 +24,30 @@ export async function verifyAccessToken(token: string): Promise<JWTPayload | nul
 // getSession() — evita o warning "user object could be insecure" por
 // request e, principalmente, evita refreshs de token acidentais fora do
 // middleware. Os cookies podem vir quebrados em chunks (.0, .1, ...).
-const CHUNK_RE = /^sb-[a-z0-9]+-auth-token(?:\.(\d+))?$/;
+// O nome é travado no ref DESTE projeto — cookies de outros projetos
+// Supabase no mesmo host (localhost dev) não podem se misturar na
+// concatenação e corromper o parse.
+function sessionCookieBase(): string | null {
+  const config = supabasePublicConfig();
+  if (!config) return null;
+  try { return `sb-${new URL(config.url).hostname.split(".")[0]}-auth-token`; } catch { return null; }
+}
 
 function readSessionCookie(cookies: { name: string; value: string }[]) {
+  const base = sessionCookieBase();
+  if (!base) return null;
+  const chunkRe = new RegExp(`^${base}\\.(\\d+)$`);
   const chunks = cookies
-    .filter((c) => CHUNK_RE.test(c.name))
-    .sort((a, b) => {
-      const ai = Number(CHUNK_RE.exec(a.name)?.[1] ?? 0);
-      const bi = Number(CHUNK_RE.exec(b.name)?.[1] ?? 0);
-      return ai - bi;
-    });
-  if (!chunks.length) return null;
-  let raw = chunks.map((c) => c.value).join("");
+    .filter((c) => chunkRe.test(c.name))
+    .sort((a, b) => Number(chunkRe.exec(a.name)?.[1]) - Number(chunkRe.exec(b.name)?.[1]));
+  // Chunks .N têm prioridade sobre o cookie base — o @supabase/ssr grava
+  // o base vazio quando fragmenta, e um base velho ao lado de chunks
+  // novos corromperia o join.
+  const values = chunks.length
+    ? chunks.map((c) => c.value)
+    : cookies.filter((c) => c.name === base).map((c) => c.value);
+  if (!values.length) return null;
+  let raw = values.join("");
   try { raw = decodeURIComponent(raw); } catch { /* já decodificado */ }
   if (raw.startsWith("base64-")) {
     try { raw = Buffer.from(raw.slice(7), "base64url").toString("utf8"); } catch { return null; }

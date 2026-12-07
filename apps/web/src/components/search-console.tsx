@@ -123,6 +123,12 @@ export function SearchConsole({
   const [saved, setSaved] = useState<Record<number, string>>({});
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [busy, setBusy] = useState(false);
+  // ?primeira=1 sai da URL logo no auto-start (re-render do server
+  // component zera a prop) — trava o flag do mount pra primeira busca
+  // inteira. Enquanto ela roda, o log da IA fica escondido: só o radar
+  // aparece e os leads chegam direto; depois o log volta ao normal.
+  const firstSearchMode = useRef(firstSearch).current;
+  const [firstDone, setFirstDone] = useState(false);
   const [saving, setSaving] = useState<number | "all" | null>(null);
   const [page, setPage] = useState(1);
   const [error, setError] = useState("");
@@ -206,6 +212,7 @@ export function SearchConsole({
   function cancelSearch(timed: boolean) {
     stopPolling();
     setBusy(false);
+    setFirstDone(true);
     setSlow(false);
     setTimedOut(timed);
     clearLive();
@@ -232,6 +239,7 @@ export function SearchConsole({
     setSaved(savedFromResults(list));
     setSelected(new Set());
     setPage(1);
+    setFirstDone(true);
     // Limpa o jobId: com resultados na tela, voltar à página não
     // retoma polling dum job encerrado (apagaria os resultados).
     store({ jobId: null, results: list, meta: m });
@@ -276,6 +284,7 @@ export function SearchConsole({
             stopPolling();
             clearLive();
             setBusy(false);
+            setFirstDone(true);
             setSlow(false);
             setError(job.erro ?? t.errSearch);
             store({ jobId: null, results: null, meta: null });
@@ -333,6 +342,7 @@ export function SearchConsole({
         resumeTries.current = 0;
         clearPendingSearch();
         setBusy(false);
+        setFirstDone(true);
         // Saldo zerado (ex.: 2ª busca sem plano): o modal de oferta abre
         // direto — paga ali sem sair da tela.
         if (isCreditsError(msg)) setUpgradeOpen(true);
@@ -345,6 +355,7 @@ export function SearchConsole({
       pollJob(data.jobId);
     } catch {
       setBusy(false);
+      setFirstDone(true);
       setError(t.errNet);
     }
   }
@@ -381,6 +392,21 @@ export function SearchConsole({
     return stopPolling;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Recém-saído do onboarding (?primeira=1): a primeira busca sai rodando
+  // sozinha com o radar pré-configurado — sem saldo, a vitrine do banco
+  // cobre de graça e qualquer erro de crédito abre o modal de oferta.
+  // O param sai da URL pra um refresh não disparar a busca de novo.
+  const autoStarted = useRef(false);
+  useEffect(() => {
+    if (!firstSearch || autoStarted.current) return;
+    autoStarted.current = true;
+    const url = new URL(window.location.href);
+    url.searchParams.delete("primeira");
+    router.replace(url.pathname + url.search);
+    if (service) void doSearch();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [firstSearch]);
 
   // Volta do checkout: o config guardado antes de pagar vira busca sozinho.
   // resumeTries cobre a latência do webhook (o POST falharia "sem créditos"
@@ -514,7 +540,7 @@ export function SearchConsole({
   })();
 
   return <div className="seek-console seek-console-v3">
-    {firstSearch && <div className="seek-first" role="note">
+    {firstSearchMode && <div className="seek-first" role="note">
       <span className="seek-first-ic"><Sparkles size={20} /></span>
       <div>
         <strong>{t.firstT}</strong>
@@ -586,7 +612,7 @@ export function SearchConsole({
           </span>
         </div>
       </div>
-      <GenActivity events={liveEvents} running={busy} lang={lang} title={t.liveLog} />
+      {!(firstSearchMode && !firstDone) && <GenActivity events={liveEvents} running={busy} lang={lang} title={t.liveLog} />}
       {livePlaces.length > 0 && <>
         <p className="seek-live-title"><Radar size={13} /> {t.liveTitle} · {livePlaces.length}</p>
         <div className="seek-live-grid">

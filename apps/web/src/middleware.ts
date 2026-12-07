@@ -51,11 +51,14 @@ function withTimeout<T>(promise: Promise<T>): Promise<T> {
   });
 }
 
-// Marca todos os cookies sb-* como expirados na resposta — única forma de
-// o browser se recuperar de refresh token já usado sem limpeza manual.
-function expireAuthCookies(target: NextResponse, request: NextRequest) {
+// Marca os cookies sb-<ref>-* DESTE projeto como expirados na resposta —
+// única forma de o browser se recuperar de refresh token já usado sem
+// limpeza manual. Outros projetos Supabase no mesmo host (localhost dev)
+// mantêm a sessão deles.
+function expireAuthCookies(target: NextResponse, request: NextRequest, projectRef: string) {
+  const prefix = `sb-${projectRef}-`;
   for (const { name } of request.cookies.getAll()) {
-    if (/^sb-/.test(name)) target.cookies.set(name, "", { ...authCookieOptions, maxAge: 0 });
+    if (name.startsWith(prefix)) target.cookies.set(name, "", { ...authCookieOptions, maxAge: 0 });
   }
 }
 
@@ -210,7 +213,9 @@ export async function middleware(request: NextRequest) {
     if (path.startsWith("/app") || path.startsWith("/admin")) url.searchParams.set("next", path);
     const redirected = NextResponse.redirect(url);
     for (const cookie of response.cookies.getAll()) redirected.cookies.set(cookie);
-    if (staleSession) expireAuthCookies(redirected, request);
+    if (staleSession) {
+      try { expireAuthCookies(redirected, request, new URL(config.url).hostname.split(".")[0]); } catch { /* sem ref */ }
+    }
     return redirected;
   }
 
