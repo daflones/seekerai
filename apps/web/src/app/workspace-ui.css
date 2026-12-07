@@ -33,7 +33,7 @@
 .workspace-account-name { display: flex; flex-direction: column; max-width: 160px; }
 .workspace-account-name strong { font-size: 12px; font-weight: 600; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .workspace-account-name small { font-size: 10px; color: var(--muted); }
-.workspace-account-popover { position: absolute; top: calc(100% + 14px); right: 0; width: 260px; padding: 20px; border: 1px solid var(--border); border-radius: 14px; background: var(--panel); box-shadow: 0 16px 50px #0003; display: grid; gap: 12px; }
+.workspace-account-popover { position: absolute; top: calc(100% + 14px); right: 0; z-index: 60; width: 260px; padding: 20px; border: 1px solid var(--border); border-radius: 14px; background: var(--panel); box-shadow: 0 16px 50px #0003; display: grid; gap: 12px; }
 .workspace-account-popover .shell-user-meta { padding-bottom: 12px; border-bottom: 1px solid var(--border); }
 .workspace-account-popover .locale-switcher select { width: 100%; min-height: 36px; }
 .workspace-account-popover .shell-admin-link, .workspace-account-popover .shell-logout { min-height: 36px; font-size: 13px; }
