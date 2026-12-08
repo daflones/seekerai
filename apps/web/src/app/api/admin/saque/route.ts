@@ -5,7 +5,8 @@ import { allowedOrigin } from "@/lib/auth/validation";
 import { authRateLimit } from "@/lib/auth/rate-limit";
 import { decryptSecret } from "@/lib/security/encryption";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import { addCents, emptyTotals, payCurrency, totalsToUnits, type CurTotals, type PayCurrency } from "@/lib/admin/money";
+import { addCents, emptyTotals, payCurrency, totalsToUnits, type CurTotals } from "@/lib/admin/money";
+import { lastPlanPays, mrrTotals } from "@/lib/admin/mrr";
 
 // Painel financeiro: saldo/sacável vem só do MercosulPay (PIX). A receita do
 // Stripe (cartão) é separada nos rendimentos — não entra no saque.
@@ -84,9 +85,10 @@ export async function GET() {
     admin.from("admin_withdrawals")
       .select("id,amount,pix_key,pix_key_type,status,provider_ref,erro,created_at")
       .order("created_at", { ascending: false }).limit(50),
-    admin.from("payments").select("provider,method,amount_cents,currency,metadata").eq("status", "paid").limit(5000),
-    admin.from("subscriptions").select("status,currency,billing_months, plans(preco_centavos,intl_prices)")
-      .in("status", ["active", "past_due"]),
+    admin.from("payments").select("user_id,plan_id,provider,method,amount_cents,currency,metadata")
+      .eq("status", "paid").order("created_at", { ascending: false }).limit(5000),
+    admin.from("subscriptions").select("status,currency,billing_months,user_id,plan_id")
+      .eq("status", "active"),
   ]);
 
   let saldo: number | null = null;
@@ -114,20 +116,10 @@ export async function GET() {
     else addCents(cartaoCents, cur, cents);
   }
 
-  // Projeção por moeda: assinatura cobra na moeda dela — BRL usa o preço
-  // do plano, internacional usa o intl_prices configurado.
-  const mrrCents: CurTotals = emptyTotals();
-  for (const s of subs.data ?? []) {
-    const cur = ((s.currency as string | null) ?? "brl").toLowerCase() as PayCurrency;
-    const plano = s.plans as unknown as { preco_centavos: number; intl_prices?: Record<string, number> } | null;
-    const months = Number((s as { billing_months?: number }).billing_months) || 1;
-    const factor = months === 12 ? 0.8 : months === 3 ? 0.9 : 1;
-    const base = cur === "brl"
-      ? (plano?.preco_centavos ?? 0)
-      : (plano?.intl_prices?.[cur] ?? 0);
-    addCents(mrrCents, cur === "brl" || cur === "usd" || cur === "eur" || cur === "gbp" ? cur : "brl",
-      Math.round(base * factor));
-  }
+  // Projeção por moeda = MRR real: última cobrança paga do assinante
+  // normalizada pra mensal (preço de tabela não entra — legado preservado).
+  const payMap = lastPlanPays(payments.data ?? []);
+  const { totals: mrrCents } = mrrTotals(subs.data ?? [], payMap);
 
   return NextResponse.json({
     saldo,

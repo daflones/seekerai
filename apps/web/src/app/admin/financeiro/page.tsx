@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import {
-  Banknote, CreditCard, Filter, ReceiptText,
-  Target, UserSearch, Wallet, CalendarClock,
+  Banknote, CalendarClock, CalendarX2, CreditCard, Filter, PieChart,
+  ReceiptText, Target, TrendingUp, UserSearch, Wallet,
 } from "lucide-react";
 import { requireSession } from "@/lib/auth/session";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -10,31 +10,23 @@ import { AdminDiscount } from "@/components/admin-discount";
 import { AdminCardProvider } from "@/components/admin-card-provider";
 import { AdminPixProvider } from "@/components/admin-pix-provider";
 import { FinList } from "@/components/fin-list";
+import { FinDonut, FinMrrBars, FinRevenueChart } from "@/components/fin-charts";
 import {
   addCents, CUR_LABEL, emptyTotals, fmtMoney, fmtTotals, PAY_CURRENCIES, payCurrency,
   type CurTotals, type PayCurrency,
 } from "@/lib/admin/money";
+import { lastPlanPays, mrrTotals, subMonthlyCents, type SubMonthly } from "@/lib/admin/mrr";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Financeiro", robots: { index: false } };
 
 const DAY = 24 * 60 * 60 * 1000;
-const brl = (cents: number) => fmtMoney(cents, "brl");
 // Totais por moeda em centavos — nunca soma moedas diferentes.
 const curOf = (p: PayRow) => payCurrency(p);
 const sumPaid = (rows: PayRow[]): CurTotals => {
   const t = emptyTotals();
   for (const p of rows) addCents(t, curOf(p), p.amount_cents);
   return t;
-};
-const subBaseCents = (s: { currency?: string | null; plans?: unknown; plano?: unknown }, fallback?: number): { cur: PayCurrency; cents: number } => {
-  const raw = String(s.currency ?? "brl").toLowerCase();
-  const cur: PayCurrency = raw === "usd" || raw === "eur" || raw === "gbp" ? raw : "brl";
-  const plano = (s.plans ?? s.plano) as unknown as { preco_centavos?: number; intl_prices?: Record<string, number> } | null;
-  const cents = cur === "brl"
-    ? (plano?.preco_centavos ?? fallback ?? 0)
-    : (plano?.intl_prices?.[cur] ?? 0);
-  return { cur, cents };
 };
 const fmtHora = (iso: string) => new Date(iso).toLocaleString("pt-BR", {
   day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit",
@@ -102,19 +94,6 @@ function Delta({ now, before }: { now: CurTotals; before: CurTotals }) {
   })}</>;
 }
 
-function Bars({ data }: { data: { label: string; value: number }[] }) {
-  const max = Math.max(1, ...data.map((d) => d.value));
-  return (
-    <div className="adm-bars" role="img">
-      {data.map((d, i) => (
-        <span key={i} className="adm-bar-wrap" title={`${d.label}: ${brl(d.value)}`}>
-          <span className="adm-bar" style={{ height: `${Math.max(2, (d.value / max) * 100)}%` }} />
-        </span>
-      ))}
-    </div>
-  );
-}
-
 function DistRow({ label, value, max }: { label: string; value: number | CurTotals | string; max: number }) {
   const n = typeof value === "object" ? value.brl : typeof value === "number" ? value : 0;
   const pct = Math.max(2, (n / Math.max(1, max)) * 100);
@@ -145,6 +124,7 @@ export default async function AdminFinanceiroPage() {
   const [
     { data: payments },
     { data: subs },
+    { data: paidPays },
     { data: plansData },
     { data: discSetting },
     { data: cardProviderSetting },
@@ -155,7 +135,12 @@ export default async function AdminFinanceiroPage() {
       .order("created_at", { ascending: false }).limit(3000),
     supabase.from("subscriptions")
       .select("status,billing_months,currency,current_period_end,provider,user_id, plans(slug,nome,preco_centavos,intl_prices)")
-      .eq("status", "active"),
+      .in("status", ["active", "past_due"]),
+    // Pagos confirmados — o MRR sai do valor real pago, não do preço de tabela.
+    supabase.from("payments")
+      .select("user_id,plan_id,amount_cents,currency,metadata")
+      .eq("status", "paid")
+      .order("created_at", { ascending: false }).limit(8000),
     supabase.from("plans").select("id,slug,nome,preco_centavos").eq("ativo", true),
     supabase.from("app_settings").select("value").eq("key", "first_purchase_discount_pct").maybeSingle(),
     supabase.from("app_settings").select("value").eq("key", "card_provider").maybeSingle(),
@@ -189,15 +174,27 @@ export default async function AdminFinanceiroPage() {
     if (n) ticket30[c] = Math.round(totals30[c] / n);
   }
 
-  // MRR/ARR por moeda — mensalidade equivalente na moeda da assinatura
-  // (anual -20%, trimestral -10%), preço intl do plano quando não é BRL.
-  const mrr = emptyTotals();
-  for (const s of subs ?? []) {
-    const { cur, cents } = subBaseCents(s as { currency?: string | null; plans?: unknown });
-    const months = Number((s as { billing_months?: number }).billing_months) || 1;
-    const factor = months === 12 ? 0.8 : months === 3 ? 0.9 : 1;
-    addCents(mrr, cur, Math.round(cents * factor));
+  // MRR por moeda pelo valor real pago — última cobrança do assinante
+  // normalizada pra mensal. Assinatura sem pagamento = cortesia (fora do MRR).
+  const payMap = lastPlanPays(paidPays ?? []);
+  const subsActive = (subs ?? []).filter((s) => s.status === "active");
+  const subsPastDue = (subs ?? []).filter((s) => s.status === "past_due");
+  const { totals: mrr, free: mrrFree } = mrrTotals(subsActive, payMap);
+  const monthlyByUser = new Map<string, SubMonthly>();
+  for (const s of subsActive) monthlyByUser.set(s.user_id, subMonthlyCents(s, payMap));
+  const mrrPlanAcc = new Map<string, { value: number; cur: PayCurrency }>();
+  for (const s of subsActive) {
+    const m = monthlyByUser.get(s.user_id);
+    if (!m?.paid) continue;
+    const nome = (s.plans as { nome?: string } | null)?.nome ?? "Plano";
+    const label = m.cur === "brl" ? nome : `${nome} ${CUR_LABEL[m.cur]}`;
+    const e = mrrPlanAcc.get(label) ?? { value: 0, cur: m.cur };
+    e.value += m.cents;
+    mrrPlanAcc.set(label, e);
   }
+  const mrrByPlan = [...mrrPlanAcc.entries()]
+    .map(([name, v]) => ({ name, value: v.value, cur: v.cur }))
+    .sort((a, b) => b.value - a.value).slice(0, 8);
 
   // Funil de conversão de pagamento
   const statusCount = pays.reduce<Record<string, number>>((acc, p) => {
@@ -265,11 +262,29 @@ export default async function AdminFinanceiroPage() {
     ...byProvider.map(([, v]) => sizeOf(v)), ...byPlan.map(([, v]) => sizeOf(v)));
   const statusMax = Math.max(1, ...Object.values(statusCount));
 
-  // Série de receita 30d — o gráfico soma em BRL (moedas não se misturam);
+  // Série de receita 90d — o gráfico soma em BRL (moedas não se misturam);
   // pagamentos USD/EUR/GBP aparecem nas distribuições e totais por moeda.
   const revSeries = daySum(
-    paid.filter((p) => curOf(p) === "brl").map((p) => ({ date: p.created_at, amount: p.amount_cents })), 30,
+    paid.filter((p) => curOf(p) === "brl").map((p) => ({ date: p.created_at, amount: p.amount_cents })), 90,
   );
+
+  // Donuts — fatias por moeda (não mistura valores entre moedas).
+  const donutize = (entries: [string, CurTotals][]) =>
+    entries.flatMap(([label, t]) =>
+      PAY_CURRENCIES.filter((c) => t[c] !== 0).map((c) => ({
+        name: c === "brl" ? label : `${label} ${CUR_LABEL[c]}`,
+        value: t[c], cur: c as string,
+      }))).sort((a, b) => b.value - a.value);
+  const donutMethod = donutize(byMethod.map(([m, v]) =>
+    [m === "pix" ? "PIX" : m === "card" ? "Cartão" : m, v] as [string, CurTotals]));
+  const donutKind = donutize(byKind.map(([k, v]) => [KIND_LABEL[k] ?? k, v] as [string, CurTotals]));
+  const donutProvider = donutize(byProvider.map(([p, v]) =>
+    [p === "mercosulpay" ? "MercosulPay" : p === "mercadopago" ? "Mercado Pago" : p, v] as [string, CurTotals]));
+  const sumMap = (m: Record<string, CurTotals>) => {
+    const t = emptyTotals();
+    for (const v of Object.values(m)) for (const c of PAY_CURRENCIES) t[c] += v[c];
+    return t;
+  };
 
   // Nomes: últimos pagamentos + assinaturas + follow-ups
   const lastPayments = pays.slice(0, 200);
@@ -308,12 +323,15 @@ export default async function AdminFinanceiroPage() {
   const emailById = new Map((authUsers.data?.users ?? []).map((u) => [u.id, u.email ?? ""]));
   const userName = new Map((profs ?? []).map((u) => [u.id, u.nome || emailById.get(u.id) || "—"]));
 
-  const subsRows = (subs ?? [])
-    .map((s) => ({
-      ...s,
-      plano: s.plans as unknown as { nome: string; preco_centavos: number; intl_prices?: Record<string, number> } | null,
-    }))
+  const toRow = (s: (typeof subsActive)[number]) => ({
+    ...s,
+    plano: s.plans as unknown as { nome: string } | null,
+    monthly: subMonthlyCents(s, payMap),
+  });
+  const subsRows = subsActive.map(toRow)
     .sort((a, b) => String(a.current_period_end ?? "").localeCompare(String(b.current_period_end ?? "")));
+  const pastDueRows = subsPastDue.map(toRow)
+    .sort((a, b) => String(b.current_period_end ?? "").localeCompare(String(a.current_period_end ?? "")));
 
   return <>
     <span className="eyebrow">FINANCEIRO</span>
@@ -349,14 +367,47 @@ export default async function AdminFinanceiroPage() {
       </section>
     </div>
 
-    <section className="adm-chart fin-rev-chart">
-      <div className="adm-chart-head">
-        <small>RECEITA POR DIA · 30 DIAS · SOMENTE R$</small>
-        <strong>{fmtMoney(totals30.brl, "brl")}</strong>
-      </div>
-      <Bars data={revSeries} />
-      <div className="adm-chart-foot"><span>{revSeries[0]?.label}</span><span>passa o mouse pra ver o dia</span><span>{revSeries[29]?.label}</span></div>
+    <section className="dash-panel fin-hero-chart">
+      <FinRevenueChart series={revSeries} />
     </section>
+
+    <section className="dash-panel fin-mrr">
+      <h2><TrendingUp size={16} /> MRR · valor real pago</h2>
+      <p className="dash-hint">
+        Última cobrança paga de cada assinante, normalizada por mês — quem pagou
+        preço antigo ou com desconto aparece pelo valor dele, não pela tabela atual.
+      </p>
+      <div className="fin-mrr-body">
+        <div className="fin-mrr-hero">
+          <strong>{fmtTotals(mrr)}</strong>
+          <small>MENSAL</small>
+          <span className="fin-mrr-sub">
+            {subsActive.length} ativa{subsActive.length === 1 ? "" : "s"}
+            {mrrFree ? ` · ${mrrFree} cortesia${mrrFree === 1 ? "" : "s"} (sem pagamento)` : ""}
+            {subsPastDue.length ? ` · ${subsPastDue.length} vencida${subsPastDue.length === 1 ? "" : "s"}` : ""}
+          </span>
+          <span className="fin-mrr-sub">
+            ARR ≈ {fmtTotals({ brl: mrr.brl * 12, usd: mrr.usd * 12, eur: mrr.eur * 12, gbp: mrr.gbp * 12 })}
+          </span>
+        </div>
+        <FinMrrBars items={mrrByPlan} />
+      </div>
+    </section>
+
+    <div className="fin-donuts">
+      <section className="dash-panel">
+        <h2><PieChart size={16} /> Receita por método</h2>
+        <FinDonut items={donutMethod} center={fmtTotals(sumMap(byMethodMap))} />
+      </section>
+      <section className="dash-panel">
+        <h2><PieChart size={16} /> Receita por tipo</h2>
+        <FinDonut items={donutKind} center={fmtTotals(sumMap(byKindMap))} />
+      </section>
+      <section className="dash-panel">
+        <h2><PieChart size={16} /> Receita por provedor</h2>
+        <FinDonut items={donutProvider} center={fmtTotals(sumMap(byProviderMap))} />
+      </section>
+    </div>
 
     <AdminDiscount initialPct={discountPct} />
     <AdminCardProvider initialProvider={cardProvider} />
@@ -447,14 +498,34 @@ export default async function AdminFinanceiroPage() {
 
     <section className="dash-panel">
       <h2><CalendarClock size={16} /> Assinaturas ativas · próximas renovações</h2>
+      <p className="dash-hint">Valor exibido = o que o assinante realmente paga por mês.</p>
       {subsRows.length === 0
         ? <p className="dash-empty">Nenhuma assinatura ativa.</p>
         : <FinList className="adm-feed" pageSize={15}>
             {subsRows.map((s, i) => (
               <li key={i} className="adm-feed-row">
                 <span className="adm-tag adm-tag-paid">{s.provider}</span>
-                <span><strong>{userName.get(s.user_id) ?? "—"}</strong> · {s.plano?.nome ?? "Plano"} · {s.billing_months === 12 ? "anual" : s.billing_months === 3 ? "trimestral" : "mensal"} · {(() => { const { cur, cents } = subBaseCents(s); return cents ? fmtMoney(cents, cur) : "—"; })()}</span>
+                <span><strong>{userName.get(s.user_id) ?? "—"}</strong> · {s.plano?.nome ?? "Plano"} · {s.billing_months === 12 ? "anual" : s.billing_months === 3 ? "trimestral" : "mensal"} · {s.monthly.paid ? `${fmtMoney(s.monthly.cents, s.monthly.cur)}/mês` : "cortesia"}</span>
                 <small title={String(s.current_period_end ?? "")}>renova {s.current_period_end ? fmtDia(s.current_period_end) : "—"}</small>
+              </li>
+            ))}
+          </FinList>}
+    </section>
+
+    <section className="dash-panel">
+      <h2><CalendarX2 size={16} /> Assinaturas vencidas · {pastDueRows.length}</h2>
+      <p className="dash-hint">
+        Período encerrado sem renovação — acesso cortado até pagarem de novo.
+        Lista de follow-up pra reativação (mais recentes primeiro).
+      </p>
+      {pastDueRows.length === 0
+        ? <p className="dash-empty">Nenhuma assinatura vencida.</p>
+        : <FinList className="adm-feed" pageSize={15}>
+            {pastDueRows.map((s, i) => (
+              <li key={i} className="adm-feed-row">
+                <span className="adm-tag adm-tag-expired">{s.provider}</span>
+                <span><strong>{userName.get(s.user_id) ?? "—"}</strong> · {s.plano?.nome ?? "Plano"} · {s.monthly.paid ? `pagava ${fmtMoney(s.monthly.cents, s.monthly.cur)}/mês` : "cortesia"}</span>
+                <small title={String(s.current_period_end ?? "")}>venceu {s.current_period_end ? fmtDia(s.current_period_end) : "—"}</small>
               </li>
             ))}
           </FinList>}

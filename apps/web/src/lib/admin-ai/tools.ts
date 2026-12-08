@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchAllRows, fetchAllAuthUsers } from "@/lib/supabase/admin";
 import { fetchProviderCredits } from "@/lib/admin/provider-credits";
+import { lastPlanPays, subMonthlyCents } from "@/lib/admin/mrr";
 
 // Tools do agente admin: relatórios read-only + ações auditadas.
 // Toda ação de escrita grava em audit_log com o ator (admin que pediu).
@@ -269,20 +270,21 @@ export async function executeAdminTool(
     }
 
     case "report_subscriptions": {
-      const subs = await fetchAllRows<{ status: string; current_period_end: string | null; cancel_at_period_end: boolean; plan_id: string }>(
-        (from_, to) => admin.from("subscriptions").select("status,current_period_end,cancel_at_period_end,plan_id").range(from_, to),
+      const subs = await fetchAllRows<{ status: string; current_period_end: string | null; cancel_at_period_end: boolean; plan_id: string | null; user_id: string | null; billing_months: number | null; currency: string | null }>(
+        (from_, to) => admin.from("subscriptions").select("status,current_period_end,cancel_at_period_end,plan_id,user_id,billing_months,currency").range(from_, to),
       );
-      const plans = await fetchAllRows<{ id: string; slug: string; nome: string; preco_centavos: number }>(
-        (from_, to) => admin.from("plans").select("id,slug,nome,preco_centavos").range(from_, to),
+      // MRR pelo valor real pago — última cobrança de plano de cada assinante.
+      const paidPays = await fetchAllRows<{ user_id: string | null; plan_id: string | null; amount_cents: number | null; currency: string | null; metadata: unknown }>(
+        (from_, to) => admin.from("payments").select("user_id,plan_id,amount_cents,currency,metadata").eq("status", "paid").order("created_at", { ascending: false }).range(from_, to),
       );
-      const planById = new Map(plans.map((p) => [p.id, p]));
+      const payMap = lastPlanPays(paidPays);
       const byStatus = new Map<string, number>();
       let mrr = 0, renew7 = 0, renew30 = 0, renewCount7 = 0, renewCount30 = 0, cancelScheduled = 0;
       const now = Date.now();
       for (const s of subs) {
         byStatus.set(s.status, (byStatus.get(s.status) ?? 0) + 1);
         if (s.status === "active") {
-          const price = planById.get(s.plan_id)?.preco_centavos ?? 0;
+          const price = subMonthlyCents(s, payMap).cents; // 0 = cortesia (sem pagamento)
           mrr += price;
           if (s.cancel_at_period_end) cancelScheduled += 1;
           if (s.current_period_end) {
