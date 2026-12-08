@@ -251,6 +251,20 @@ async function processEvent(
     return data as Record<string, unknown>;
   }
 
+  // Cobrança da renovação recusada (cartão sem saldo, expirado etc.):
+  // corta o acesso pago na hora. O Stripe segue tentando; quando o retry
+  // passa, invoice.paid → record_renewal_payment volta pra "active".
+  if (type === "invoice.payment_failed") {
+    const subscriptionId = typeof object.subscription === "string" ? object.subscription : null;
+    if (!subscriptionId) return { status: "ignored", reason: "no_subscription_id" };
+    const { error } = await db.from("subscriptions")
+      .update({ status: "past_due" })
+      .eq("provider", "stripe").eq("provider_subscription_id", subscriptionId)
+      .eq("status", "active");
+    if (error) throw httpError(500, `subscriptions past_due: ${error.message}`);
+    return { status: "past_due", subscription_id: subscriptionId };
+  }
+
   if (type === "customer.subscription.deleted") {
     const subscriptionId = String(object.id ?? "");
     if (!subscriptionId) return { status: "ignored", reason: "no_subscription_id" };

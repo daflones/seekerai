@@ -5,7 +5,7 @@ import { requireSession } from "@/lib/auth/session";
 import { StudioHub } from "@/components/studio-hub";
 import { getLocale } from "@/lib/i18n";
 import { getMessages } from "@/lib/i18n/messages";
-import { planAllowsPaidFeatures, userPlanSlug } from "@/lib/plans/capabilities";
+import { liveSubscriptionFilter, planAllowsPaidFeatures, userPlanSlug } from "@/lib/plans/capabilities";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Estúdio", robots: { index: false } };
@@ -14,7 +14,8 @@ export default async function CriarPage() {
   const [{ supabase, user, profile }, loc] = await Promise.all([requireSession("/app/criar"), getLocale()]);
   const [{ data: subs }, planSlug] = await Promise.all([
     supabase.from("subscriptions").select("status")
-      .eq("user_id", user.id).eq("status", "active").limit(1),
+      .eq("user_id", user.id).eq("status", "active")
+      .or(liveSubscriptionFilter()).limit(1),
     userPlanSlug(supabase, user.id),
   ]);
   const msgs = getMessages(loc.lang);

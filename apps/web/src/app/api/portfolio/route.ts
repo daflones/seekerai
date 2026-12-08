@@ -3,6 +3,7 @@ import { z } from "zod";
 import { verifiedSession } from "@/lib/auth/session";
 import { allowedOrigin } from "@/lib/auth/validation";
 import { authRateLimit } from "@/lib/auth/rate-limit";
+import { liveSubscriptionFilter } from "@/lib/plans/capabilities";
 
 const trabalho = z.object({
   nome: z.string().trim().max(120).default(""),
@@ -61,7 +62,8 @@ export async function POST(request: NextRequest) {
 
   if (input.tema !== "padrao") {
     const { data: subs } = await session.supabase.from("subscriptions")
-      .select("status").eq("user_id", session.user.id).eq("status", "active").limit(1);
+      .select("status").eq("user_id", session.user.id).eq("status", "active")
+      .or(liveSubscriptionFilter()).limit(1);
     if (!subs?.length && session.profile?.role !== "admin") {
       return NextResponse.json({ error: "Esse visual faz parte do plano Pro." }, { status: 403 });
     }

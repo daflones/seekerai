@@ -6,7 +6,7 @@ import { authRateLimit } from "@/lib/auth/rate-limit";
 import { supabasePublicConfig } from "@/lib/auth/config";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { refundCreditAction } from "@/lib/billing/refund";
-import { planAllowsPaidFeatures, userPlanSlug } from "@/lib/plans/capabilities";
+import { liveSubscriptionFilter, planAllowsPaidFeatures, userPlanSlug } from "@/lib/plans/capabilities";
 
 // Proxy autenticado para as edge functions que exigem o JWT do usuário.
 // O token nunca chega ao cliente: o servidor repassa a sessão validada.
@@ -61,6 +61,7 @@ export async function POST(request: NextRequest) {
       .select("status")
       .eq("user_id", session.user.id)
       .in("status", ["active"])
+      .or(liveSubscriptionFilter())
       .maybeSingle();
     if (!sub) {
       const { data: wallet } = await session.supabase

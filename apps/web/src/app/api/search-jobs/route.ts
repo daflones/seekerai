@@ -6,6 +6,7 @@ import { authRateLimit } from "@/lib/auth/rate-limit";
 import { supabasePublicConfig } from "@/lib/auth/config";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { refundCreditAction } from "@/lib/billing/refund";
+import { liveSubscriptionFilter } from "@/lib/plans/capabilities";
 import { genServiceUrl } from "@/lib/gen-service";
 import { demoFirstSearch } from "@/lib/demo-search";
 
@@ -183,7 +184,8 @@ export async function POST(request: NextRequest) {
   // Admin burla (replay/testes).
   if (profile.role !== "admin") {
     const { data: sub } = await session.supabase.from("subscriptions").select("status")
-      .eq("user_id", session.user.id).eq("status", "active").maybeSingle();
+      .eq("user_id", session.user.id).eq("status", "active")
+      .or(liveSubscriptionFilter()).maybeSingle();
     if (!sub) {
       const { data: wallet } = await session.supabase.from("credit_wallets")
         .select("saldo").eq("user_id", session.user.id).maybeSingle();

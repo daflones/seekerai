@@ -11,7 +11,7 @@ import { serviceName } from "@/lib/catalog-i18n";
 import { getServicesCatalog } from "@/lib/catalog-cache";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { siteEditorAllowed } from "@/lib/site-editor";
-import { userPlanSlug } from "@/lib/plans/capabilities";
+import { liveSubscriptionFilter, userPlanSlug } from "@/lib/plans/capabilities";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Lead", robots: { index: false } };
@@ -26,7 +26,8 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
       .eq("lead_id", id).order("created_at", { ascending: false }),
     getServicesCatalog(),
     supabase.from("profiles").select("nome").eq("id", user.id).maybeSingle(),
-    supabase.from("subscriptions").select("status").eq("user_id", user.id).eq("status", "active").limit(1),
+    supabase.from("subscriptions").select("status").eq("user_id", user.id)
+      .eq("status", "active").or(liveSubscriptionFilter()).limit(1),
   ]);
   if (!lead) notFound();
   const planSlug = await userPlanSlug(supabase, user.id);
@@ -52,7 +53,8 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
         .eq("site_slug", slug).eq("status", "active").limit(1).maybeSingle(),
     ]);
     if (site) siteState = { active: Boolean(site.publicado), motivo: site.desativado_motivo ?? null };
-    const hasSub = lastSub?.status === "active";
+    const hasSub = lastSub?.status === "active"
+      && (!lastSub.current_period_end || Date.parse(lastSub.current_period_end) > now);
     const domUntil = domain?.expires_at ? Date.parse(domain.expires_at) : null;
     const domLive = domain && (domUntil === null || domUntil + GRACE > now);
     if (site?.publicado && !hasSub) {

@@ -3,6 +3,7 @@ import { requireSession } from "@/lib/auth/session";
 import { PortfolioBuilder, type PortfolioData } from "@/components/portfolio-builder";
 import { getLocale } from "@/lib/i18n";
 import { getMessages } from "@/lib/i18n/messages";
+import { liveSubscriptionFilter } from "@/lib/plans/capabilities";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Meu portfólio", robots: { index: false } };
@@ -13,7 +14,8 @@ export default async function PortfolioPage() {
   const t = m.misc;
   const [{ data: portfolio }, { data: subs }] = await Promise.all([
     supabase.from("portfolios").select("*").eq("user_id", user.id).maybeSingle(),
-    supabase.from("subscriptions").select("status").eq("user_id", user.id).eq("status", "active").limit(1),
+    supabase.from("subscriptions").select("status").eq("user_id", user.id)
+      .eq("status", "active").or(liveSubscriptionFilter()).limit(1),
   ]);
   const pro = Boolean(subs?.length) || profile.role === "admin";
   const appUrl = (process.env.NEXT_PUBLIC_APP_URL ?? "https://seekerai.digital").replace(/\/$/, "");

@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { verifiedSession } from "@/lib/auth/session";
+import { liveSubscriptionFilter } from "@/lib/plans/capabilities";
 
 // Polling leve pro modal PIX e pro retorno do checkout de cartão:
 // diz se o pagamento confirmou (webhook já gravou), qual plano ativou
@@ -18,7 +19,8 @@ export async function GET(request: NextRequest) {
       .eq("user_id", session.user.id).maybeSingle(),
     session.supabase.from("subscriptions")
       .select("status,plans:plan_id(slug,nome,creditos_mensais)")
-      .eq("user_id", session.user.id).eq("status", "active").maybeSingle(),
+      .eq("user_id", session.user.id).eq("status", "active")
+      .or(liveSubscriptionFilter()).maybeSingle(),
   ]);
   const subPlan = sub?.plans as { slug?: string; nome?: string; creditos_mensais?: number } | null;
 

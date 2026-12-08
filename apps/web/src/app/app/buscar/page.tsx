@@ -6,6 +6,7 @@ import { getLocale } from "@/lib/i18n";
 import { getMessages } from "@/lib/i18n/messages";
 import { serviceCategory, serviceName } from "@/lib/catalog-i18n";
 import { getServicesCatalog } from "@/lib/catalog-cache";
+import { liveSubscriptionFilter } from "@/lib/plans/capabilities";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Buscar oportunidades", robots: { index: false } };
@@ -23,7 +24,7 @@ export default async function BuscarPage({ searchParams }: {
   const [catalog, { data: subs }, { data: wallet }] = await Promise.all([
     getServicesCatalog(),
     supabase.from("subscriptions").select("status").eq("user_id", user.id)
-      .in("status", ["active"]).limit(1),
+      .in("status", ["active"]).or(liveSubscriptionFilter()).limit(1),
     supabase.from("credit_wallets").select("saldo").eq("user_id", user.id).maybeSingle(),
   ]);
   const services = catalog.filter((s) => s.ativo);

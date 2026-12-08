@@ -50,9 +50,13 @@ async function siteBlocked(slug: string, leadId: string | null, ownerId?: string
     admin.from("profiles").select("created_at,role").eq("id", userId).maybeSingle(),
   ]);
   if (profile?.role === "admin") return false;
-  if (sub?.status === "active") return false;
   const now = Date.now();
-  const lapsed = sub?.status === "canceled" || sub?.status === "past_due";
+  // "active" só segura o site dentro do período pago — linha vencida que
+  // o cron ainda não virou pra past_due já vale como encerrada aqui.
+  const subLive = sub?.status === "active"
+    && (!sub.current_period_end || Date.parse(sub.current_period_end) > now);
+  if (subLive) return false;
+  const lapsed = Boolean(sub) && !subLive;
   if (sub && lapsed) {
     // Ex-assinante: aviso de 7 dias contado do fim real do período pago.
     const end = Math.max(

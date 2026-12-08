@@ -7,6 +7,7 @@ import { getLocale } from "@/lib/i18n";
 import { getMessages } from "@/lib/i18n/messages";
 import { serviceName } from "@/lib/catalog-i18n";
 import { getCreditActionRules, getServicesCatalog } from "@/lib/catalog-cache";
+import { liveSubscriptionFilter } from "@/lib/plans/capabilities";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Meus leads", robots: { index: false } };
@@ -19,7 +20,8 @@ export default async function LeadsPage() {
     getServicesCatalog(),
     getCreditActionRules(),
     supabase.from("lead_outputs").select("lead_id,tipo").limit(2000),
-    supabase.from("subscriptions").select("status").eq("user_id", user.id).in("status", ["active"]).limit(1),
+    supabase.from("subscriptions").select("status").eq("user_id", user.id)
+      .in("status", ["active"]).or(liveSubscriptionFilter()).limit(1),
   ]);
   type Service = { slug: string; nome: string; enabled_actions: string[] | null };
   type Rule = { action: string; cost: number; enabled: boolean };
