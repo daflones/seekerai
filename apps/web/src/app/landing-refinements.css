@@ -244,7 +244,9 @@
   .landing-v2 .payment-period-toggle .payment-toggle-offer { display: flex; justify-content: center; min-height: 18px; line-height: 18px; }
   .landing-v2 .payment-period-toggle .toggle-off { margin: 0; white-space: nowrap; }
   .landing-v2 .payment-period-toggle .toggle-best { display: none; }
-  .landing-v2 :is(.button, .text-link, .lp-copilot-prompts button, .lp-niche-controls button, .lp-preview-open) { min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+  .landing-v2 :is(.button, .text-link, .lp-copilot-prompts button, .lp-preview-open) { min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+  .landing-v2 .lp-niche-controls button { flex: 0 1 auto; max-width: 100%; white-space: normal; overflow-wrap: normal; word-break: normal; }
+  .landing-v2 .lp-niche-controls button svg { flex: none; }
   .landing-v2 :is(.button, .text-link, .lp-copilot-prompts button, .lp-niche-controls button, .faq-list summary) > span { min-width: 0; overflow-wrap: anywhere; }
   .landing-v2 .lp-journey-steps strong { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
   .landing-v2 .lp-step-time { max-width: 100%; white-space: normal; }

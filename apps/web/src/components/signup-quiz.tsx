@@ -9,6 +9,7 @@ import { ArrowRight, CheckCircle2, Eye, EyeOff, Loader2, Send } from "lucide-rea
 import { Turnstile } from "./turnstile";
 import { Brand } from "./brand";
 import { AiOrb } from "./ai-orb";
+import { choices as CHOICE } from "@/lib/onboarding";
 import { getMessages, type Messages } from "@/lib/i18n/messages";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 import { trackMeta } from "@/lib/meta";
@@ -32,12 +33,6 @@ const PHONE_EXAMPLES: Record<string, string> = {
   CL: "9 1234 5678", PE: "912 345 678", UY: "94 123 456",
   JP: "90 1234 5678", AU: "412 345 678", NL: "6 12345678",
   BE: "470 12 34 56", CH: "78 123 45 67", AT: "664 123456",
-};
-
-const CHOICE: Record<"dor" | "ajuda" | "objetivo", string[]> = {
-  dor: ["encontrar_clientes", "criar_sites", "posts_redes", "fechar_vendas", "tempo", "comecar"],
-  ajuda: ["achar_leads", "sites_apps", "posts", "mensagens", "copiloto", "tudo"],
-  objetivo: ["renda_extra", "primeiro_cliente", "agencia", "escalar"],
 };
 
 let seq = 0;

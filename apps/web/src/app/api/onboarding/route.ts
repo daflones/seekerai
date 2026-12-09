@@ -3,10 +3,16 @@ import { z } from "zod";
 import { verifiedSession } from "@/lib/auth/session";
 import { allowedOrigin } from "@/lib/auth/validation";
 import { authRateLimit } from "@/lib/auth/rate-limit";
+import { choices } from "@/lib/onboarding";
 
 const schema = z.object({
   origem: z.string().trim().max(80).optional(),
   dificuldade: z.string().trim().max(120).optional(),
+  idade: z.enum(choices.idade).optional(),
+  dor: z.enum(choices.dor).optional(),
+  ajuda: z.enum(choices.ajuda).optional(),
+  objetivo: z.enum(choices.objetivo).optional(),
+  plano: z.string().regex(/^[a-z0-9-]{1,40}$/).optional(),
 });
 
 export async function POST(request: NextRequest) {

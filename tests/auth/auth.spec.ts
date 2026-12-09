@@ -105,8 +105,13 @@ test("falha de login exige novo captcha e a configuração permanece ao trocar p
   expect(scriptLoads).toBe(1);
 });
 
-test("cadastro exige aceite, não pré-marca marketing e entra direto no app", async ({ page }) => {
-  await page.goto("/cadastro?plano=pro");
+test("cadastro direto preserva o plano e abre o radar sem iniciar busca", async ({ page }) => {
+  test.setTimeout(120_000);
+  let searches = 0;
+  page.on("request", req => { if (req.method() === "POST" && req.url().endsWith("/api/search-jobs")) searches++; });
+  await page.goto("/comecar?plano=pro");
+  await expect(page).toHaveURL(/\/cadastro\?plano=pro$/);
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   await page.getByLabel("Seu nome", { exact: true }).fill("Cadastro de teste");
   await page.getByLabel("Telefone", { exact: true }).fill("(11) 99999-9999");
   await page.getByLabel("E-mail", { exact: true }).fill(`new-${Date.now()}@example.test`);
@@ -121,6 +126,18 @@ test("cadastro exige aceite, não pré-marca marketing e entra direto no app", a
     page.waitForURL(/\/boas-vindas/, { waitUntil: "domcontentloaded", timeout: 30_000 }),
     page.getByRole("button", { name: "Criar minha conta", exact: true }).click(),
   ]);
+  await expect(page.locator(".welcome-card input")).toHaveCount(0);
+  for (const name of ["25-34", "Achar clientes", "Encontrar clientes pra mim", "Meu primeiro cliente", "Instagram"]) {
+    await page.getByRole("button", { name, exact: true }).click();
+  }
+  const saving = page.waitForRequest(req => req.url().endsWith("/api/onboarding") && req.method() === "POST");
+  await page.getByRole("button", { name: "Começar a usar o SeekerAi" }).click();
+  expect((await saving).postDataJSON()).toMatchObject({
+    idade: "25-34", dor: "encontrar_clientes", ajuda: "achar_leads", objetivo: "primeiro_cliente", origem: "instagram",
+  });
+  await expect(page).toHaveURL(/\/app\/buscar\?plano=pro$/, { timeout: 30_000 });
+  await expect(page.locator(".seek-first")).toHaveCount(0);
+  expect(searches).toBe(0);
 });
 
 test("recuperação tem captcha e mensagens sem enumeração; API rejeita CSRF", async ({ page, request }) => {

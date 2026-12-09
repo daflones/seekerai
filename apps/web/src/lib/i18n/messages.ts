@@ -452,7 +452,8 @@ const pt = {
     oauthErr: "Não foi possível entrar com Google. Tente novamente.",
   },
   welcome: {
-    hi: "Bem-vindo ao SeekerAi", sub: "Uma pergunta rápida pra deixar o SeekerAi com a sua cara — responda se quiser.",
+    hi: "Bem-vindo ao SeekerAi", sub: "Escolha as opções que combinam com você. Todas as respostas são opcionais.",
+    pain: "Qual é sua maior dificuldade hoje?", help: "Onde você quer ajuda?", goal: "O que você quer alcançar?",
     q1: "Como você conheceu o SeekerAi?",
     optional: "(opcional)",
     o1: "Pesquisa no Google", o2: "Indicação de amigos", o3: "Outro",
@@ -1521,7 +1522,8 @@ export const messages: Record<Lang, Messages> = {
       oauthErr: "Couldn't sign in with Google. Try again.",
     },
     welcome: {
-      hi: "Welcome to SeekerAi", sub: "One quick question to make SeekerAi yours — answer if you like.",
+      hi: "Welcome to SeekerAi", sub: "Choose the options that fit you. All answers are optional.",
+      pain: "What is your biggest challenge?", help: "Where would you like help?", goal: "What do you want to achieve?",
       q1: "How did you hear about SeekerAi?",
       optional: "(optional)",
       o1: "Google search", o2: "Friend referral", o3: "Other",
@@ -2587,7 +2589,8 @@ export const messages: Record<Lang, Messages> = {
       oauthErr: "No se pudo entrar con Google. Inténtalo de nuevo.",
     },
     welcome: {
-      hi: "Bienvenido a SeekerAi", sub: "Una pregunta rápida para adaptar SeekerAi a ti — responde si quieres.",
+      hi: "Bienvenido a SeekerAi", sub: "Elige las opciones que encajan contigo. Todas las respuestas son opcionales.",
+      pain: "¿Cuál es tu mayor dificultad?", help: "¿Dónde necesitas ayuda?", goal: "¿Qué quieres conseguir?",
       q1: "¿Cómo conociste SeekerAi?",
       optional: "(opcional)",
       o1: "Búsqueda en Google", o2: "Recomendación de amigos", o3: "Otro",
@@ -3653,7 +3656,8 @@ export const messages: Record<Lang, Messages> = {
       oauthErr: "Impossible de se connecter avec Google. Réessayez.",
     },
     welcome: {
-      hi: "Bienvenue sur SeekerAi", sub: "Une question rapide pour personnaliser SeekerAi — répondez si vous voulez.",
+      hi: "Bienvenue sur SeekerAi", sub: "Choisissez les options qui vous correspondent. Toutes les réponses sont facultatives.",
+      pain: "Quelle est votre principale difficulté ?", help: "Où souhaitez-vous de l’aide ?", goal: "Quel est votre objectif ?",
       q1: "Comment avez-vous connu SeekerAi ?",
       optional: "(facultatif)",
       o1: "Recherche Google", o2: "Recommandation d'amis", o3: "Autre",
@@ -4718,7 +4722,8 @@ export const messages: Record<Lang, Messages> = {
       oauthErr: "Anmeldung mit Google fehlgeschlagen. Erneut versuchen.",
     },
     welcome: {
-      hi: "Willkommen bei SeekerAi", sub: "Eine kurze Frage, damit SeekerAi zu dir passt — antworte, wenn du magst.",
+      hi: "Willkommen bei SeekerAi", sub: "Wähle die Optionen, die zu dir passen. Alle Antworten sind freiwillig.",
+      pain: "Was ist deine größte Herausforderung?", help: "Wo brauchst du Hilfe?", goal: "Was möchtest du erreichen?",
       q1: "Wie hast du von SeekerAi erfahren?",
       optional: "(optional)",
       o1: "Google-Suche", o2: "Empfehlung von Freunden", o3: "Sonstiges",
@@ -5783,7 +5788,8 @@ export const messages: Record<Lang, Messages> = {
       oauthErr: "Accesso con Google non riuscito. Riprova.",
     },
     welcome: {
-      hi: "Benvenuto su SeekerAi", sub: "Una domanda veloce per personalizzare SeekerAi — rispondi se vuoi.",
+      hi: "Benvenuto su SeekerAi", sub: "Scegli le opzioni più adatte a te. Tutte le risposte sono facoltative.",
+      pain: "Qual è la tua difficoltà principale?", help: "Dove vorresti aiuto?", goal: "Cosa vuoi ottenere?",
       q1: "Come hai conosciuto SeekerAi?",
       optional: "(facoltativo)",
       o1: "Ricerca su Google", o2: "Passaparola di amici", o3: "Altro",

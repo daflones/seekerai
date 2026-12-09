@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { requireSession } from "@/lib/auth/session";
+import { readFlowSettings } from "@/lib/onboarding-settings";
+import { FlowControls } from "./flow-controls";
 import { ClipboardList, MessageCircle, UserCheck, UserX, Users } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -39,7 +41,7 @@ const OBJETIVOS: Record<string, string> = {
 
 interface Row {
   id: string; nome: string; telefone: string | null;
-  answers: { origem?: string; dificuldade?: string };
+  answers: QuizRow["quiz"] & { origem?: string; dificuldade?: string };
   vistoEm: string; cadastro: string;
 }
 
@@ -56,14 +58,14 @@ const fmtData = (iso: string) =>
 function dist(rows: Row[], key: "origem" | "dificuldade") {
   const counts = new Map<string, number>();
   for (const r of rows) {
-    const v = r.answers[key];
+    const v = key === "dificuldade" ? r.answers.dor ?? r.answers.dificuldade : r.answers.origem;
     if (v) counts.set(v, (counts.get(v) ?? 0) + 1);
   }
   const total = [...counts.values()].reduce((a, b) => a + b, 0);
   return [...counts.entries()]
     .sort((a, b) => b[1] - a[1])
     .map(([k, n]) => ({
-      label: (key === "origem" ? ORIGENS : DIFICULDADES)[k] ?? k,
+      label: (key === "origem" ? ORIGENS[k] : DORES[k] ?? DIFICULDADES[k]) ?? k,
       n, pct: total ? Math.round((n / total) * 100) : 0,
     }));
 }
@@ -84,7 +86,7 @@ function distQuiz(rows: QuizRow[], key: "dor" | "ajuda" | "objetivo") {
 export default async function AdminOnboardingPage() {
   const { supabase } = await requireSession("/admin/onboarding", { admin: true });
 
-  const [{ data: rows }, { data: quizRows }, { count: totalUsers }] = await Promise.all([
+  const [{ data: rows }, { data: quizRows }, { count: totalUsers }, settings] = await Promise.all([
     supabase.from("profiles")
       .select("id,nome,telefone,onboarding_answers,onboarding_visto_em,created_at")
       .not("onboarding_visto_em", "is", null)
@@ -96,6 +98,7 @@ export default async function AdminOnboardingPage() {
       .order("signup_quiz_em", { ascending: false })
       .limit(500),
     supabase.from("profiles").select("id", { count: "exact", head: true }),
+    readFlowSettings(),
   ]);
 
   const list: Row[] = (rows ?? []).map((p) => ({
@@ -116,7 +119,15 @@ export default async function AdminOnboardingPage() {
     cadastro: p.created_at as string,
   }));
 
-  const responderam = list.filter((r) => r.answers.origem || r.answers.dificuldade);
+  const quizUsers = new Set(quizList.map(r => r.id));
+  for (const r of list) {
+    if (!quizUsers.has(r.id) && (r.answers.idade || r.answers.dor || r.answers.ajuda || r.answers.objetivo)) {
+      quizList.push({ ...r, quiz: r.answers, quizEm: r.vistoEm });
+    }
+  }
+  quizList.sort((a, b) => (b.quizEm ?? "").localeCompare(a.quizEm ?? ""));
+  const answered = (r: Row) => Boolean(r.answers.origem || r.answers.dificuldade || r.answers.dor || r.answers.ajuda || r.answers.objetivo || r.answers.idade);
+  const responderam = list.filter(answered);
   const pularam = list.length - responderam.length;
   const pendentes = Math.max(0, (totalUsers ?? 0) - list.length);
   const taxa = list.length ? Math.round((responderam.length / list.length) * 100) : 0;
@@ -133,6 +144,7 @@ export default async function AdminOnboardingPage() {
       Como os usuários chegaram no SeekerAi e qual a maior dor deles — preenchido na tela de boas-vindas.
     </p>
 
+    <FlowControls settings={settings} />
     <div className="stat-grid">
       <section className="stat-card"><span className="stat-icon"><UserCheck size={18} /></span>
         <strong>{responderam.length}</strong>
@@ -163,7 +175,7 @@ export default async function AdminOnboardingPage() {
         </ul>
       </section>
       <section className="dash-panel">
-        <div className="dash-panel-heading"><h2>Maior dificuldade pra vender <span className="adm-count">{responderam.filter((r) => r.answers.dificuldade).length}</span></h2></div>
+        <div className="dash-panel-heading"><h2>Maior dificuldade pra vender <span className="adm-count">{distDif.reduce((sum, row) => sum + row.n, 0)}</span></h2></div>
         <ul className="adm-dist">
           {distDif.map((d) => (
             <li key={d.label} className="adm-dist-row">
@@ -184,7 +196,7 @@ export default async function AdminOnboardingPage() {
           <span>Usuário</span><span>Como conheceu</span><span>Maior dificuldade</span><span>Quando</span>
         </div>
         {list.map((r) => {
-          const pulou = !r.answers.origem && !r.answers.dificuldade;
+          const pulou = !answered(r);
           const wa = r.telefone ? `https://wa.me/${r.telefone.replace(/\D/g, "")}` : null;
           return (
             <div key={r.id} className="adm-onb-row">
@@ -195,7 +207,7 @@ export default async function AdminOnboardingPage() {
                   : <small>cadastro {fmtData(r.cadastro)}</small>}
               </span>
               <span>{pulou ? <em className="adm-onb-skip">Pulou</em> : r.answers.origem ? <span className="lead-status lead-status-novo">{ORIGENS[r.answers.origem] ?? r.answers.origem}</span> : "—"}</span>
-              <span>{pulou ? "" : r.answers.dificuldade ? <span className="lead-status lead-status-respondeu">{DIFICULDADES[r.answers.dificuldade] ?? r.answers.dificuldade}</span> : "—"}</span>
+              <span>{pulou ? "" : r.answers.dor ? DORES[r.answers.dor] : r.answers.dificuldade ? <span className="lead-status lead-status-respondeu">{DIFICULDADES[r.answers.dificuldade] ?? r.answers.dificuldade}</span> : "—"}</span>
               <span className="adm-onb-date">{fmtData(r.vistoEm)}</span>
             </div>
           );
@@ -204,16 +216,16 @@ export default async function AdminOnboardingPage() {
       </div>
     </section>
 
-    <span className="eyebrow">PRÉ-CADASTRO · /COMECAR</span>
+    <span className="eyebrow">PERFIL DO PÚBLICO</span>
     <h1>Quiz de conversão<span className="gradient-text">.</span></h1>
     <p className="private-intro">
-      Dores, expectativas e plano de interesse — respondido no chat antes da conta existir.
+      Dores, expectativas e plano de interesse informados nas boas-vindas ou no recepcionista.
     </p>
 
     <div className="stat-grid">
       <section className="stat-card"><span className="stat-icon"><UserCheck size={18} /></span>
         <strong>{quizList.length}</strong>
-        <span className="stat-sub">vieram pelo quiz pré-cadastro</span></section>
+        <span className="stat-sub">responderam sobre o perfil</span></section>
       <section className="stat-card"><span className="stat-icon"><ClipboardList size={18} /></span>
         <strong>{distDor[0]?.label ?? "—"}</strong>
         <span className="stat-sub">principal dor</span></section>
@@ -268,7 +280,7 @@ export default async function AdminOnboardingPage() {
     </div>
 
     <section className="dash-panel">
-      <div className="dash-panel-heading"><h2>Respostas do pré-cadastro <span className="adm-count">{quizList.length}</span></h2></div>
+      <div className="dash-panel-heading"><h2>Respostas de perfil <span className="adm-count">{quizList.length}</span></h2></div>
       <div className="adm-onb-table">
         <div className="adm-quiz-row adm-onb-head">
           <span>Usuário</span><span>Idade</span><span>Maior dor</span><span>Quer do Seeker</span><span>Objetivo</span><span>Plano</span><span>Quando</span>
@@ -292,7 +304,7 @@ export default async function AdminOnboardingPage() {
             </div>
           );
         })}
-        {!quizList.length && <p className="dash-empty">Ninguém passou pelo pré-cadastro ainda.</p>}
+        {!quizList.length && <p className="dash-empty">Nenhuma resposta de perfil ainda.</p>}
       </div>
     </section>
   </>;

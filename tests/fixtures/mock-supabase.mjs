@@ -105,6 +105,11 @@ const server = createServer(async (request, response) => {
     }
     if (url.pathname === "/rest/v1/public_plan_cards") return json(response, 200, plans.filter((plan) => plan.landing_visible).sort((a, b) => a.ordem - b.ordem));
     if (!account) return json(response, 401, { message: "Session required" });
+    if (url.pathname === "/rest/v1/rpc/save_onboarding_answers") {
+      account.welcomed = true;
+      account.answers = body.p_answers;
+      return json(response, 204);
+    }
     if (url.pathname === "/rest/v1/plans") return account.role === "admin" ? json(response, 200, plans) : json(response, 403, {});
     if (url.pathname === "/rest/v1/rpc/configure_plan_card") {
       if (account.role !== "admin") return json(response, 403, { code: "42501", message: "Admin access required" });

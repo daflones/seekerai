@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
 import Script from "next/script";
-import { cookies } from "next/headers";
-import { THEME_COOKIE } from "@/lib/i18n/shared";
-import { getLocale } from "@/lib/i18n";
+import { getLocale, getTheme } from "@/lib/i18n";
 import { getMessages } from "@/lib/i18n/messages";
 import { MetaPixel } from "@/components/meta-pixel";
 import "@fontsource-variable/dm-sans";
@@ -81,8 +79,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  const [jar, loc] = await Promise.all([cookies(), getLocale()]);
-  const theme = jar.get(THEME_COOKIE)?.value === "light" ? "light" : "dark";
+  const [theme, loc] = await Promise.all([getTheme(), getLocale()]);
   const htmlLang = loc.lang;
   return (
     <html lang={htmlLang} data-theme={theme} suppressHydrationWarning>

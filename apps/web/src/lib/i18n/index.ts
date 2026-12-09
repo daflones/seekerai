@@ -60,7 +60,7 @@ export async function getLocale(): Promise<Locale> {
   return parseLocaleTag(first ?? "pt-BR");
 }
 
-/** Tema salvo em cookie — padrão escuro. */
+/** Respeita a escolha salva; a primeira visita usa o tema claro. */
 export async function getTheme(): Promise<Theme> {
-  return (await cookies()).get(THEME_COOKIE)?.value === "light" ? "light" : "dark";
+  return (await cookies()).get(THEME_COOKIE)?.value === "dark" ? "dark" : "light";
 }

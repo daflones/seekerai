@@ -7,6 +7,7 @@ import { getMessages } from "@/lib/i18n/messages";
 import { serviceCategory, serviceName } from "@/lib/catalog-i18n";
 import { getServicesCatalog } from "@/lib/catalog-cache";
 import { liveSubscriptionFilter } from "@/lib/plans/capabilities";
+import { readFlowSettings } from "@/lib/onboarding-settings";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Buscar oportunidades", robots: { index: false } };
@@ -46,7 +47,7 @@ export default async function BuscarPage({ searchParams }: {
       services={((services ?? []) as { slug: string; nome: string; categoria: string }[])
         .map((s) => ({ slug: s.slug, nome: serviceName(s.slug, s.nome, loc.lang), categoria: serviceCategory(s.categoria, loc.lang) }))}
       canSearch={canSearch} subscribed={subscribed} freeSearchesLeft={freeSearchesLeft}
-      dailyActive={dailyActive} firstSearch={params.primeira === "1"}
+      dailyActive={dailyActive} firstSearch={params.primeira === "1" && (await readFlowSettings()).onboarding_auto_search}
       checkoutReturn={params.checkout === "1"}
       forcePaywall={params.paywall === "1"}
       planIntent={typeof params.plano === "string" && /^[a-z0-9-]{1,40}$/.test(params.plano)
