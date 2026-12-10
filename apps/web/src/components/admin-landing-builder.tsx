@@ -86,7 +86,7 @@ function StyleControls({ value, onChange }: { value: LandingStyle | undefined; o
   </div>;
 }
 
-export function AdminLandingBuilder({ initial }: { initial: LandingOverrides }) {
+export function AdminLandingBuilder({ initial, counterRevision }: { initial: LandingOverrides; counterRevision: string }) {
   const [ov, setOv] = useState(initial);
   const [saved, setSaved] = useState(initial);
   const [selected, setSelected] = useState<string | null>(null);
@@ -253,7 +253,7 @@ export function AdminLandingBuilder({ initial }: { initial: LandingOverrides }) 
       <div className="lb-preview">
         <p className="lb-hint"><MousePointer2 size={13} /> Clique num elemento para editar — texto, cor, tamanho, espaçamento, ocultar. Com ele selecionado, <strong>arraste</strong> para posicionar livremente na seção ou redimensione pela alça roxa.</p>
         <div className="lb-frame-wrap" style={{ maxWidth: frameWidth }}>
-          <iframe ref={frameRef} key={lang} src={`/?builder=1&lang=${lang}`} title="Preview da landing" onLoad={push} />
+          <iframe ref={frameRef} key={`${lang}:${counterRevision}`} src={`/?builder=1&lang=${lang}`} title="Preview da landing" onLoad={push} />
         </div>
       </div>
 

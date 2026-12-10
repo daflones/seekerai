@@ -73,3 +73,27 @@ describe("RPC auditada da landing", () => {
     expect((await db.query("select * from public.audit_log")).rows).toHaveLength(2);
   });
 });
+
+it("contadores: calibra o total atual e acompanha publicações e expirações sem alterar sites", async () => {
+  await db.exec("create table public.leads(id int); insert into public.leads values (1), (2)");
+  await db.exec(await readFile(path.resolve(process.cwd(), "../../supabase/migrations/202612210000_landing_counters.sql"), "utf8"));
+  const totals = async () => (await db.query<{ metric: string; displayed: number }>(
+    "select metric, displayed::int from public.read_landing_counters() order by metric",
+  )).rows.map(r => r.displayed);
+  expect(await totals()).toEqual([2, 7243]);
+  async function set(metric: string, value: number, user = adminId) {
+    await db.transaction(async tx => {
+      await tx.exec("set local role authenticated");
+      await tx.query("select set_config('request.jwt.claim.sub', $1, true)", [user]);
+      await tx.query("select public.set_landing_counter($1, $2)", [metric, value]);
+    });
+  }
+  await expect(set("sites", 100, userId)).rejects.toThrow("Admin access required");
+  await expect(set("sites", -1)).rejects.toThrow("Invalid counter");
+  await set("sites", 50);
+  await set("leads", 500);
+  await db.exec("insert into public.sites values ('novo', true), ('rascunho', false); insert into public.leads values (3)");
+  expect(await totals()).toEqual([501, 51]);
+  await db.exec("update public.sites set publicado = false where slug = 'novo'");
+  expect(await totals()).toEqual([501, 50]);
+});

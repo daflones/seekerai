@@ -24,6 +24,7 @@ import { LandingHover } from "@/components/landing-hover";
 import { LandingBackground } from "@/components/landing-background";
 import { getLandingMessages } from "@/lib/i18n/landing-messages";
 import { publicLandingContent } from "@/lib/landing-server";
+import { readLandingCounters } from "@/lib/landing-counters";
 import { videoSource } from "@/lib/landing-content";
 import { LANDING_LANGS, landingOrder, ovHasPositioned, ovProps, ovText, type LandingBlock, type LandingOverrides } from "@/lib/landing-overrides";
 import type { Lang } from "@/lib/i18n/shared";
@@ -97,12 +98,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ b
   const h = t.home;
   const l = getLandingMessages(lang);
   const admin = createSupabaseAdminClient();
-  // Prova social busca os totais reais sempre; preços e desconto só
-  // quando a vitrine está ligada no admin.
-  const [{ data: priceRow }, { count: leadsCount }, { count: sitesCount }, landing] = await Promise.all([
+  const [{ data: priceRow }, counters, landing] = await Promise.all([
     admin.from("app_settings").select("value").eq("key", "landing_show_prices").maybeSingle(),
-    admin.from("leads").select("id", { count: "exact", head: true }),
-    admin.from("sites").select("slug", { count: "exact", head: true }).eq("publicado", true),
+    readLandingCounters(),
     publicLandingContent(loc.lang),
   ]);
   const ov = landing.overrides;
@@ -194,10 +192,10 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ b
       </section>
     ),
 
-    proof: (leadsCount ?? 0) > 0 && (
+    proof: counters && (
       <div className="container social-proof" {...P("sec:proof")}>
-        <span><strong>{(leadsCount ?? 0).toLocaleString(lang === "pt" ? "pt-BR" : lang)}+</strong> <span {...P("proof.found")}>{T("proof.found", h.spFound)}</span></span>
-        {(sitesCount ?? 0) > 0 && <span><strong>{sitesCount!.toLocaleString(lang === "pt" ? "pt-BR" : lang)}+</strong> <span {...P("proof.sites")}>{T("proof.sites", h.spSites)}</span></span>}
+        <span><strong>{counters.leads.displayed.toLocaleString(lang === "pt" ? "pt-BR" : lang)}+</strong> <span {...P("proof.found")}>{T("proof.found", h.spFound)}</span></span>
+        <span><strong>{counters.sites.displayed.toLocaleString(lang === "pt" ? "pt-BR" : lang)}+</strong> <span {...P("proof.sites")}>{T("proof.sites", h.spSites)}</span></span>
         <span className="social-proof-note" {...P("proof.note")}>{T("proof.note", h.spNote)}</span>
       </div>
     ),
