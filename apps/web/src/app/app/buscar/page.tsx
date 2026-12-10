@@ -34,9 +34,6 @@ export default async function BuscarPage({ searchParams }: {
   // Trial: créditos de boas-vindas liberam a busca — a edge cobra
   // 4 créditos por pesquisa. Saldo 0 → o console abre o upsell.
   const canSearch = profile.role === "admin" || subscribed || saldo > 0;
-  const freeSearchesLeft = profile.role === "admin" || subscribed
-    ? null
-    : Math.floor(saldo / 4);
 
   return <>
     <SearchPageHeading t={t} />
@@ -46,7 +43,7 @@ export default async function BuscarPage({ searchParams }: {
     <SearchConsole
       services={((services ?? []) as { slug: string; nome: string; categoria: string }[])
         .map((s) => ({ slug: s.slug, nome: serviceName(s.slug, s.nome, loc.lang), categoria: serviceCategory(s.categoria, loc.lang) }))}
-      canSearch={canSearch} subscribed={subscribed} freeSearchesLeft={freeSearchesLeft}
+      canSearch={canSearch} subscribed={subscribed}
       dailyActive={dailyActive} firstSearch={params.primeira === "1" && (await readFlowSettings()).onboarding_auto_search}
       checkoutReturn={params.checkout === "1"}
       forcePaywall={params.paywall === "1"}

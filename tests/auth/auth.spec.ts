@@ -127,14 +127,12 @@ test("cadastro direto preserva o plano e abre o radar sem iniciar busca", async 
     page.getByRole("button", { name: "Criar minha conta", exact: true }).click(),
   ]);
   await expect(page.locator(".welcome-card input")).toHaveCount(0);
-  for (const name of ["25-34", "Achar clientes", "Encontrar clientes pra mim", "Meu primeiro cliente", "Instagram"]) {
-    await page.getByRole("button", { name, exact: true }).click();
-  }
+  await expect(page.locator(".welcome-question")).toHaveCount(1);
+  await expect(page.locator(".welcome-question")).toContainText("Como você conheceu o SeekerAi?");
+  await page.getByRole("button", { name: "Instagram", exact: true }).click();
   const saving = page.waitForRequest(req => req.url().endsWith("/api/onboarding") && req.method() === "POST");
   await page.getByRole("button", { name: "Começar a usar o SeekerAi" }).click();
-  expect((await saving).postDataJSON()).toMatchObject({
-    idade: "25-34", dor: "encontrar_clientes", ajuda: "achar_leads", objetivo: "primeiro_cliente", origem: "instagram",
-  });
+  expect((await saving).postDataJSON()).toEqual({ origem: "instagram" });
   await expect(page).toHaveURL(/\/app\/buscar\?plano=pro$/, { timeout: 30_000 });
   await expect(page.locator(".seek-first")).toHaveCount(0);
   expect(searches).toBe(0);

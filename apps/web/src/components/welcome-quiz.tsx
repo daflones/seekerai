@@ -5,11 +5,11 @@ import { useRouter } from "next/navigation";
 import { ArrowRight, CircleEllipsis, Facebook, Instagram, MessageCircle, MessagesSquare, Search, Share2, Youtube } from "lucide-react";
 import { Brand } from "./brand";
 import type { Messages } from "@/lib/i18n/messages";
-import { choices, radarDestination } from "@/lib/onboarding";
+import { radarDestination } from "@/lib/onboarding";
 import { trackMeta } from "@/lib/meta";
 
-export function WelcomeQuiz({ name, plan, t: tt, quiz, full, autoSearch }: {
-  name: string; plan?: string | null; t: Messages["welcome"]; quiz: Messages["quiz"]; full: boolean; autoSearch: boolean;
+export function WelcomeQuiz({ name, plan, t: tt, autoSearch }: {
+  name: string; plan?: string | null; t: Messages["welcome"]; autoSearch: boolean;
 }) {
   const ORIGENS = [
     { value: "instagram", label: "Instagram", icon: Instagram },
@@ -31,7 +31,6 @@ export function WelcomeQuiz({ name, plan, t: tt, quiz, full, autoSearch }: {
     trackMeta("StartTrial", { content_name: "free-plan" });
   }, []);
   const [origem, setOrigem] = useState("");
-  const [answers, setAnswers] = useState<Partial<Record<keyof typeof choices, string>>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -63,20 +62,6 @@ export function WelcomeQuiz({ name, plan, t: tt, quiz, full, autoSearch }: {
     <div className="welcome-card">
       <span className="welcome-logo"><Brand /></span>
       <h1>{tt.hi}{name ? `, ${name.split(" ")[0]}` : ""}</h1>
-      <p>{tt.sub}</p>
-
-      {full && (Object.keys(choices) as (keyof typeof choices)[]).map((key, i) => (
-        <fieldset className="welcome-question welcome-section" key={key} disabled={!ready || busy}>
-          <legend><b>0{i + 1}</b> {{ idade: quiz.agePh, dor: tt.pain, ajuda: tt.help, objetivo: tt.goal }[key]}</legend>
-          <div className="welcome-grid welcome-options">
-            {choices[key].map(value => <button key={value} type="button"
-              aria-pressed={answers[key] === value} className={answers[key] === value ? "selected" : ""}
-              onClick={() => setAnswers(current => ({ ...current, [key]: value }))}>
-              {key === "idade" ? value : quiz.opts[`${key}.${value}` as keyof typeof quiz.opts]}
-            </button>)}
-          </div>
-        </fieldset>
-      ))}
 
       <div className="welcome-question">
         <strong>{tt.q1} <em>{tt.optional}</em></strong>
@@ -91,7 +76,7 @@ export function WelcomeQuiz({ name, plan, t: tt, quiz, full, autoSearch }: {
 
       {error && <p role="alert" className="auth-error">{error}</p>}
 
-      <button className="button button-primary welcome-cta" disabled={!ready || busy} onClick={() => void finish({ ...answers, ...(origem && { origem }), ...(plan && { plano: plan }) })}>
+      <button className="button button-primary welcome-cta" disabled={!ready || busy} onClick={() => void finish(origem ? { origem } : {})}>
         {busy ? tt.going : <>{tt.go} <ArrowRight size={16} /></>}
       </button>
       <button className="text-link welcome-skip" disabled={!ready || busy} onClick={() => void finish({})}>{tt.skip}</button>

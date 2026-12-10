@@ -9,7 +9,7 @@ export function FlowControls({ settings }: { settings: { signup_receptionist: bo
     <h2>Experiência de cadastro</h2>
     <label><input type="checkbox" name="signup_receptionist" defaultChecked={settings.signup_receptionist} />
       Usar recepcionista antes do cadastro</label>
-    <p className="dash-hint">Desligado: abre o formulário de cadastro e deixa as perguntas para as boas-vindas.</p>
+    <p className="dash-hint">Desligado: abre o formulário de cadastro direto. Nas boas-vindas, a única pergunta é como a pessoa conheceu o SeekerAi.</p>
     <label><input type="checkbox" name="onboarding_auto_search" defaultChecked={settings.onboarding_auto_search} />
       Iniciar a primeira busca ao sair das boas-vindas</label>
     <p className="dash-hint">Desligado: o radar abre sem buscar nem gastar créditos.</p>

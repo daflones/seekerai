@@ -141,7 +141,7 @@ export default async function AdminOnboardingPage() {
     <span className="eyebrow">AQUISIÇÃO</span>
     <h1>Quiz de boas-vindas<span className="gradient-text">.</span></h1>
     <p className="private-intro">
-      Como os usuários chegaram no SeekerAi e qual a maior dor deles — preenchido na tela de boas-vindas.
+      Veja como os usuários conheceram o SeekerAi. Respostas de perfil de cadastros anteriores continuam disponíveis no histórico.
     </p>
 
     <FlowControls settings={settings} />

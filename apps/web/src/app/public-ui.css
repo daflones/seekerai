@@ -190,10 +190,7 @@
 .welcome-grid button:hover { transform: translateY(-2px); background: var(--panel); border-color: color-mix(in srgb, var(--violet) 35%, transparent); }
 .welcome-grid button.selected { background: var(--selected); color: var(--selected-text); border-color: transparent; }
 .welcome-grid button.selected svg { color: inherit; }
-.welcome-section { min-width: 0; margin: 0 0 24px; padding: 14px; border: 1px solid var(--border); border-radius: 18px; }
-.welcome-section legend { padding: 0 6px; font-weight: 650; color: var(--fg2); }
-.welcome-section legend b { margin-right: 7px; color: var(--violet-light); font-variant-numeric: tabular-nums; }
-.welcome-options { grid-template-columns: repeat(auto-fit, minmax(min(145px, 100%), 1fr)); }
+.welcome-card h1 + .welcome-question { margin-top: 30px; }
 .flow-controls { display: grid; gap: 10px; margin-bottom: 20px; }
 .flow-controls label { display: flex; align-items: center; gap: 8px; font-weight: 600; }
 .flow-controls button { justify-self: start; }

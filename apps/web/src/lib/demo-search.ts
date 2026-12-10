@@ -56,8 +56,7 @@ function seedOf(userId: string): number {
 
 // Relevância da vitrine-demo: a query vem como "<nicho> em <cidade>[, refino]"
 // (pt) ou "<niche> in <city>" (demais idiomas). Normaliza sem acento e
-// premia leads cuja cidade/nicho batem com o que o usuário pediu —
-// sem filtro rígido, pra sempre completar 20 resultados.
+// permite comparar as categorias e cidades com os termos da busca.
 export function norm(s: string | null | undefined): string {
   return (s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "")
     .toLowerCase().replace(/\s+/g, " ").trim();
@@ -103,12 +102,30 @@ function prioridadeOf(tier: number): "alta" | "media" | "baixa" {
   return tier === 0 ? "alta" : tier === 1 ? "media" : "baixa";
 }
 
-function scoreOf(p: LeadPoolRow & { ig?: unknown }): number {
-  const siteCheck = (p.dados?.siteCheck ?? null) as { estado?: string } | null;
-  return (p.telefone ? 4 : 0) + (p.whatsapp === "sim" ? 2 : 0) +
-    (p.instagram ? 1.5 : 0) + (p.avaliacao ?? 0) / 10 +
-    (!p.site ? 3 : siteCheck?.estado === "fora" ? 2.5
-      : siteCheck?.estado === "desatualizado" ? 2 : 0);
+const barberCategories = ["barbearia", "barbearias", "barbeiro", "barber shop", "barbershop", "barber", "barbería", "barbiere", "barbier", "salon de coiffure homme"];
+
+function barberCity(query: string) {
+  return /^(?:barbearias?|barbershops?|barberías?|salons de coiffure homme|barbieri) (?:em|in) ([^,]+)/iu.exec(query.trim())?.[1].trim();
+}
+
+export function pickDemoLeads(rows: LeadPoolRow[], query: string, userId: string) {
+  const city = barberCity(query);
+  const q = queryNormOf(query);
+  const seen = new Set<string>();
+  const pool = rows.filter(row => {
+    const id = row.place_id?.trim().toLowerCase();
+    if (!id || !row.nome || seen.has(id)) return false;
+    if (city ? norm(row.cidade) !== norm(city) || !barberCategories.includes(row.categoria?.toLowerCase() ?? "")
+      : !cidadeMatch(row, q) || !nichoMatch(row, query)) return false;
+    seen.add(id);
+    return true;
+  });
+  const rand = mulberry32(seedOf(userId));
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  return pool.slice(0, DEMO_TARGET);
 }
 
 export function toPlace(l: LeadPoolRow): PlaceResult {
@@ -167,56 +184,22 @@ export async function demoFirstSearch(
   ]);
   if ((priorJobs ?? 0) > 0 || (sub ?? []).length > 0) return { kind: "skip" };
 
-  const { data: rows, error } = await admin.from("leads")
+  let candidates = admin.from("leads")
     .select("place_id,nome,endereco,bairro,cidade,uf,telefone,site,avaliacao,total_avaliacoes,categoria,maps_url,imagem,lat,lng,whatsapp,instagram,dados")
-    .not("place_id", "is", null)
-    .order("created_at", { ascending: false })
-    .limit(DEMO_POOL);
+    .not("place_id", "is", null);
+  const city = barberCity(payload.query);
+  if (city) {
+    // Filtra antes do limite do PostgREST para não perder barbearias antigas.
+    candidates = candidates.ilike("cidade", city)
+      .or(barberCategories.map(category => `categoria.ilike.${category}`).join(","));
+    const uf = payload.regionCode === "BR" && /,\s*([A-Z]{2})(?:,|$)/.exec(payload.query)?.[1];
+    if (uf) candidates = candidates.ilike("uf", uf);
+  }
+  const { data: rows, error } = await candidates.order("created_at", { ascending: false }).limit(DEMO_POOL);
   if (error || !rows?.length) return { kind: "skip" };
 
-  // Dedup por place_id (o mesmo lugar pode ter sido salvo por usuários
-  // diferentes) e diversificação: no máximo 2 por categoria pra não
-  // encher a vitrine de um nicho só.
-  const seen = new Set<string>();
-  const pool: LeadPoolRow[] = [];
-  for (const l of rows as LeadPoolRow[]) {
-    const key = (l.place_id ?? "").toLowerCase();
-    if (!key || seen.has(key) || !l.nome) continue;
-    seen.add(key);
-    pool.push(l);
-  }
-  const rand = mulberry32(seedOf(userId));
-  const q = queryNormOf(payload.query);
-  // Score + jitter determinístico por usuário: qualidade alta primeiro,
-  // cidade e nicho pedidos pesam mais, mas cada conta vê uma mistura
-  // diferente (não a mesma lista pra todos).
-  const ranked = pool
-    .map((l) => ({
-      l,
-      s: scoreOf(l) + (rand() - 0.5) * 6
-        + (cidadeMatch(l, q) ? 10 : 0) + (nichoMatch(l, payload.query) ? 4 : 0),
-    }))
-    .sort((a, b) => b.s - a.s)
-    .map((x) => x.l);
-
-  const perCat = new Map<string, number>();
-  const picked: LeadPoolRow[] = [];
-  for (const l of ranked) {
-    if (picked.length >= DEMO_TARGET) break;
-    const cat = (l.categoria ?? "outros").toLowerCase().slice(0, 40);
-    const n = perCat.get(cat) ?? 0;
-    if (n >= 2) continue;
-    perCat.set(cat, n + 1);
-    picked.push(l);
-  }
-  // Se a trava por categoria deixou faltar, completa sem ela.
-  if (picked.length < DEMO_TARGET) {
-    for (const l of ranked) {
-      if (picked.length >= DEMO_TARGET) break;
-      if (!picked.includes(l)) picked.push(l);
-    }
-  }
-  if (picked.length < DEMO_MIN) return { kind: "skip" };
+  const picked = pickDemoLeads(rows as LeadPoolRow[], payload.query, userId);
+  if (picked.length < (city ? 1 : DEMO_MIN)) return { kind: "skip" };
 
   const resultados = picked.map(toPlace);
 

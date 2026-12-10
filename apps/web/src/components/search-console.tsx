@@ -74,7 +74,6 @@ export function SearchConsole({
   services,
   canSearch = true,
   subscribed = true,
-  freeSearchesLeft = null,
   dailyActive = true,
   firstSearch = false,
   checkoutReturn = false,
@@ -86,7 +85,6 @@ export function SearchConsole({
   services: { slug: string; nome: string; categoria: string }[];
   canSearch?: boolean;
   subscribed?: boolean;
-  freeSearchesLeft?: number | null;
   dailyActive?: boolean;
   firstSearch?: boolean;
   /** Voltou de um checkout hospedado — retoma a busca configurada antes de pagar. */
@@ -593,12 +591,6 @@ export function SearchConsole({
         {busy ? t.searching : t.search}
       </button>
     </form>
-
-    {canSearch && freeSearchesLeft !== null && <p className="seek-meta seek-free-left" role="note">
-      {freeSearchesLeft === 1
-        ? (dailyActive ? t.freeLast : `${freeSearchesLeft} ${t.freeLeftExp}`)
-        : `${freeSearchesLeft} ${dailyActive ? t.freeLeft : t.freeLeftExp}`}
-    </p>}
 
     {busy && <div className="seek-live">
       <div className="seek-live-head">

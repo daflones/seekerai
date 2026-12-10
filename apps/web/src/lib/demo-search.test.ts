@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  cidadeMatch, nichoMatch, norm, queryNormOf, toPlace,
+  cidadeMatch, nichoMatch, norm, pickDemoLeads, queryNormOf, toPlace,
   type LeadPoolRow,
 } from "./demo-search";
 
@@ -61,5 +61,21 @@ describe("toPlace", () => {
     expect(p.sitePronto).toBe(false);
     // Instagram sem site = prioridade alta (melhor lead pra prospecção).
     expect(p.prioridade).toBe("alta");
+  });
+});
+
+describe("primeira busca por barbearias", () => {
+  const query = "Barbearias em São Paulo, SP";
+  const barber = { ...base, categoria: "Barbearia" };
+  it("não completa com duplicatas, outras cidades ou outros negócios da cidade", () => {
+    const rows = [barber, barber, ...["Restaurante", "Loja de roupa", "Salão de beleza", "Bar"].map(categoria =>
+      ({ ...barber, place_id: categoria, categoria })), { ...barber, place_id: "cps", cidade: "Campinas" }];
+    expect(pickDemoLeads(rows, query, "conta")).toEqual([barber]);
+  });
+  it("sorteia até 20 estabelecimentos diferentes por conta", () => {
+    const rows = Array.from({ length: 60 }, (_, i) => ({ ...barber, place_id: `id-${i}` }));
+    const first = pickDemoLeads(rows, query, "a");
+    expect(new Set(first.map(l => l.place_id)).size).toBe(20);
+    expect(new Set(first)).not.toEqual(new Set(pickDemoLeads(rows, query, "b")));
   });
 });
