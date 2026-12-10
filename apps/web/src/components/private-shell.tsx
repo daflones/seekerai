@@ -53,7 +53,7 @@ export function PrivateShell({
   adminArea = false,
   t = DEFAULT_T,
   locale,
-  theme = "dark",
+  theme = "light",
   children,
 }: {
   admin?: boolean;

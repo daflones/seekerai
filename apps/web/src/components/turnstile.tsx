@@ -26,7 +26,7 @@ export function Turnstile({ siteKey, action, epoch, onToken }: {
     let id: string | undefined;
     try {
       id = api.render(holder.current, {
-        sitekey: siteKey, action, theme: "dark",
+        sitekey: siteKey, action, theme: document.documentElement.dataset.theme === "dark" ? "dark" : "light",
         size: holder.current.clientWidth < 300 ? "compact" : "flexible",
         // Em desenvolvimento o desafio resolve sozinho e invisível quando a
         // Cloudflare não exige interação; o token continua real e verificado.
