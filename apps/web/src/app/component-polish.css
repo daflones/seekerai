@@ -1,0 +1,77 @@
+/* Library adapters, scoped to the customer workspace. Theme values remain owned by SeekerAI. */
+.workspace-v3 .ui-card { position: relative; isolation: isolate; min-width: 0; }
+.workspace-v3 .ui-card-header { display: flex; justify-content: space-between; gap: 16px; }
+.workspace-v3 .ui-card-description { color: var(--muted); line-height: 1.6; }
+.workspace-v3 .ui-card-footer { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.workspace-v3 .ws-metric.spotlight-card {
+  --spotlight-card-surface: var(--panel);
+  --spotlight-card-border: var(--border);
+  --spotlight-card-shadow: var(--card-shadow);
+  border-radius: 16px;
+  padding: 20px;
+  background: var(--panel);
+  box-shadow: var(--card-shadow);
+}
+.workspace-v3 .ws-metric > .ws-metric-label { position: relative; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.workspace-v3 .ws-metric > strong { position: relative; }
+.workspace-v3 .ui-noise-texture { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; opacity: .08; pointer-events: none; user-select: none; border-radius: inherit; overflow: hidden; }
+.workspace-v3 .ui-shine-border { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; pointer-events: none; opacity: .45; animation: seeker-ui-shine var(--duration, 18s) linear infinite; }
+.workspace-v3 .ws-quick-grid > a { position: relative; min-width: 0; transition: background-color .18s, border-color .18s, box-shadow .18s, transform .18s; }
+.workspace-v3 .ws-quick-grid > a > div { min-width: 0; }
+.workspace-v3 .ws-quick-grid > a strong { overflow-wrap: anywhere; }
+.workspace-v3 :is(.button, .ws-new-action) { white-space: normal; overflow-wrap: anywhere; min-width: 0; max-width: 100%; transition: border-color .18s, box-shadow .18s, transform .18s; }
+.workspace-v3 :is(.button, .ws-new-action):focus-visible { outline: 2px solid var(--violet-light); outline-offset: 4px; }
+.workspace-v3 .ws-quick-grid > a:focus-visible { outline: 2px solid var(--violet-light); outline-offset: 4px; }
+:is(.workspace-v3, .workspace-drawer) :is(.ws-nav-link, .ws-submenu summary, .ws-submenu > div a, .ws-icon-button, .ws-credit-card, .ws-profile, .workspace-account summary) {
+  transition: color .18s ease, background-color .18s ease, border-color .18s ease, box-shadow .18s ease, transform .18s ease;
+}
+:is(.workspace-v3, .workspace-drawer) :is(.ws-nav-link, .ws-submenu summary, .ws-submenu > div a, .ws-icon-button, .ws-credit-card, .ws-profile, .workspace-account summary):focus-visible {
+  outline: 2px solid var(--violet-light); outline-offset: 3px;
+}
+:is(.workspace-v3, .workspace-drawer) :is(.ws-nav-link, .ws-submenu summary) > span { min-width: 0; overflow-wrap: anywhere; }
+:is(.workspace-v3, .workspace-drawer) .ws-submenu summary > svg:last-child { transition: transform .22s cubic-bezier(.2,.8,.2,1); }
+:is(.workspace-v3, .workspace-drawer) .ws-icon-button { width: 44px; height: 44px; }
+:is(.workspace-v3, .workspace-drawer) :is(.ws-nav-link, .ws-submenu summary) { min-height: 44px; }
+.workspace-v3 .ws-new-action { min-height: 46px; }
+.workspace-v3 .workspace-account[open] .workspace-account-popover { animation: seeker-popover-in .16s ease-out both; }
+@media (min-width: 1001px) {
+  .workspace-v3 { transition: grid-template-columns .24s cubic-bezier(.2,.8,.2,1); }
+}
+@supports (interpolate-size: allow-keywords) {
+  :is(.workspace-v3, .workspace-drawer) .ws-submenu { interpolate-size: allow-keywords; }
+  :is(.workspace-v3, .workspace-drawer) .ws-submenu::details-content { block-size: 0; overflow: clip; transition: block-size .22s cubic-bezier(.2,.8,.2,1), content-visibility .22s allow-discrete; }
+  :is(.workspace-v3, .workspace-drawer) .ws-submenu[open]::details-content { block-size: auto; }
+}
+.workspace-drawer[data-state="open"] { animation: seeker-drawer-in .24s cubic-bezier(.2,.8,.2,1) both; }
+.workspace-drawer[data-state="closed"] { animation: seeker-drawer-out .18s ease-in both; }
+.ws-mobile-overlay[data-state="open"] { animation: seeker-overlay-in .2s ease-out both; }
+.ws-mobile-overlay[data-state="closed"] { animation: seeker-overlay-out .18s ease-in both; }
+@media (hover: hover) and (pointer: fine) {
+  .workspace-v3 .ws-quick-grid > a:hover { transform: translateY(-2px); box-shadow: 0 10px 24px -16px color-mix(in srgb, var(--violet) 40%, transparent); }
+  .workspace-v3 :is(.button, .ws-new-action):hover:not(:disabled):not([aria-disabled="true"]) { border-color: var(--violet-light); box-shadow: 0 5px 18px -10px color-mix(in srgb, var(--violet) 50%, transparent); }
+  .workspace-v3 .ws-nav-link:hover:not([aria-current="page"]), .workspace-v3 .ws-submenu > div a:hover { transform: translateX(2px); color: var(--white); }
+  .workspace-v3 .ws-icon-button:hover { border-color: color-mix(in srgb, var(--violet) 30%, var(--border)); }
+  .workspace-v3.ws-collapsed .ws-nav-link:hover { transform: none; }
+}
+@keyframes seeker-ui-shine { 0%, 100% { background-position: 0% 0%; } 50% { background-position: 100% 100%; } }
+@keyframes seeker-drawer-in { from { transform: translateX(-100%); } to { transform: translateX(0); } }
+@keyframes seeker-drawer-out { from { transform: translateX(0); } to { transform: translateX(-100%); } }
+@keyframes seeker-overlay-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes seeker-overlay-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes seeker-popover-in { from { opacity: 0; transform: translateY(-5px); } to { opacity: 1; transform: translateY(0); } }
+@media (max-width: 680px) {
+  .workspace-v3 .ws-metric.spotlight-card { padding: 16px; }
+  .workspace-v3 .ws-dash-heading > .button { width: 100%; }
+  .workspace-v3 .ws-section-heading { align-items: flex-start; flex-wrap: wrap; }
+  .workspace-v3 .ws-section-heading > a { white-space: normal; overflow-wrap: anywhere; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .workspace-v3 .ui-shine-border { animation: none; }
+  .workspace-v3 .spotlight-card__light, .workspace-v3 .spotlight-card__grain, .workspace-v3 .spotlight-card__edge { display: none; }
+  .workspace-v3 .ws-quick-grid > a:hover { transform: none; }
+  .workspace-v3, :is(.workspace-v3, .workspace-drawer) .ws-submenu::details-content { transition: none; }
+  .workspace-v3 .workspace-account[open] .workspace-account-popover, .workspace-drawer[data-state], .ws-mobile-overlay[data-state] { animation: none; }
+}
+@media (forced-colors: active) {
+  .workspace-v3 .ui-shine-border, .workspace-v3 .ui-noise-texture, .workspace-v3 .spotlight-card__light, .workspace-v3 .spotlight-card__grain, .workspace-v3 .spotlight-card__edge { display: none; }
+}

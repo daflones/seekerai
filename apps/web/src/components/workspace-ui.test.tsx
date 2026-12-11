@@ -32,4 +32,18 @@ describe("customer workspace presentation", () => {
     expect(html).toContain('href="/app/criar?tab=posts"');
     expect(html).not.toContain("NaN");
   });
+  it("keeps account data and site/lead destinations when rendering library surfaces in every language", () => {
+    for (const lang of ["pt", "en", "es", "fr", "de", "it"] as const) {
+      const html = renderToStaticMarkup(<DashboardOverview lang={lang} name="Eduardo" t={getMessages(lang).dash} credits={176} totalLeads={128} totalSites={6} pipeline={{ new: 42, contact: 24, proposal: 18, won: 12 }} sites={[{ slug: "saved-site", nome: "Saved business", hero: null, created_at: "2026-12-11" }]} leads={[{ id: "saved-lead", nome: "Saved lead", cidade: "Rio de Janeiro", categoria: "Restaurant", status: "ganho", created_at: "2026-12-11" }]} />);
+      expect(html).toContain(">176</strong>");
+      expect(html).toContain(">128</strong>");
+      expect(html).toContain('href="/site/saved-site"');
+      expect(html).toContain('href="/app/sites/saved-site/editar"');
+      expect(html).toContain('href="/app/leads/saved-lead"');
+      expect(html).toContain('href="/app/criar?tab=posts"');
+      expect(html).toContain("Saved business");
+      expect(html).toContain("Saved lead");
+      expect(html).toContain("is-won");
+    }
+  });
 });
