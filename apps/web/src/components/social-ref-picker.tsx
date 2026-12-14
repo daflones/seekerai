@@ -10,6 +10,7 @@ import {
   Layers, Loader2, RefreshCw, Sparkles, Trash2, Upload,
 } from "lucide-react";
 import type { Messages } from "@/lib/i18n/messages";
+import { UploadPill } from "./upload-pill";
 
 type T = Messages["studio"]["social"];
 
@@ -48,6 +49,7 @@ export function RefPicker({ t, refs, onChange, sources, max = MAX_REFS }: {
   const [tab, setTab] = useState<"enviar" | "biblioteca" | "instagram" | "artes">("enviar");
   const [replaceIdx, setReplaceIdx] = useState<number | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [upProg, setUpProg] = useState<{ done: number; total: number } | null>(null);
   const [drag, setDrag] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const dropRef = useRef(0);
@@ -70,16 +72,19 @@ export function RefPicker({ t, refs, onChange, sources, max = MAX_REFS }: {
 
   const upload = async (files: FileList | File[] | null) => {
     if (!files?.length || uploading) return;
+    const list = Array.from(files).slice(0, max);
     setUploading(true);
+    setUpProg({ done: 0, total: list.length });
     try {
-      for (const f of Array.from(files).slice(0, max)) {
+      for (const f of list) {
         const form = new FormData();
         form.append("file", f);
         const r = await fetch("/api/studio/upload", { method: "POST", body: form });
         const j = await r.json().catch(() => ({}));
         if (r.ok && typeof j.url === "string") add(j.url);
+        setUpProg((p) => p ? { ...p, done: p.done + 1 } : p);
       }
-    } finally { setUploading(false); }
+    } finally { setUploading(false); setUpProg(null); }
   };
 
   const patch = (i: number, p: Partial<PostRef>) =>
@@ -167,13 +172,20 @@ export function RefPicker({ t, refs, onChange, sources, max = MAX_REFS }: {
         </div>
         {replaceIdx != null && <p className="so-refsrc-note">{t.refReplacing}</p>}
         {tab === "enviar" && (
-          <button className="so-refdrop" disabled={full && replaceIdx == null || uploading}
-            onClick={() => fileRef.current?.click()}>
-            {uploading ? <Loader2 size={15} className="spin" /> : <Upload size={15} />}
-            {uploading ? t.refUploading : full && replaceIdx == null ? t.refMax.replace("{n}", String(max)) : t.refDrop}
+          <UploadPill
+            idle={t.refDrop}
+            busy={t.refUploading}
+            done={t.refDone}
+            full={t.refMax.replace("{n}", String(max))}
+            disabled={full && replaceIdx == null}
+            uploading={uploading}
+            progress={upProg ? upProg.done / Math.max(1, upProg.total) : undefined}
+            highlight={drag}
+            onPick={() => fileRef.current?.click()}
+          >
             <input ref={fileRef} type="file" accept="image/*" multiple hidden
               onChange={(e) => { void upload(e.target.files); e.target.value = ""; }} />
-          </button>
+          </UploadPill>
         )}
         {tab === "biblioteca" && grid(sources.library.map((a) => ({
           url: a.url,

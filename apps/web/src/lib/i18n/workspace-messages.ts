@@ -54,7 +54,17 @@ const messages = {
     "openLead": "Abrir oportunidade",
     "leadsEmpty": "Encontre um negócio e comece sua próxima conversa.",
     "unknown": "Não informado",
-    "loadError": "Não foi possível carregar este resumo. Tente recarregar a página."
+    "loadError": "Não foi possível carregar este resumo. Tente recarregar a página.",
+    "copilotTitle": "Copiloto",
+    "copilotStatus": "Online agora",
+    "copilotClose": "Fechar copiloto",
+    "copilotGreeting": "Olá! Sou o copiloto do SeekerAI. Posso ajudar com buscas, créditos, sites e o que mais precisar.",
+    "copilotError": "Não consegui responder agora. Tente de novo.",
+    "copilotPlaceholder": "Pergunte qualquer coisa…",
+    "copilotSend": "Enviar",
+    "copilotQ1": "Como busco novos clientes?",
+    "copilotQ2": "Como funcionam os créditos?",
+    "copilotQ3": "Como crio um site com IA?"
   },
   "en": {
     "leadTotal": "My leads",
@@ -109,7 +119,17 @@ const messages = {
     "openLead": "Open opportunity",
     "leadsEmpty": "Find a business and start your next conversation.",
     "unknown": "Not specified",
-    "loadError": "Could not load this summary. Try refreshing the page."
+    "loadError": "Could not load this summary. Try refreshing the page.",
+    "copilotTitle": "Copilot",
+    "copilotStatus": "Online now",
+    "copilotClose": "Close copilot",
+    "copilotGreeting": "Hi! I'm the SeekerAI copilot. I can help with searches, credits, websites and anything else.",
+    "copilotError": "I couldn't answer right now. Try again.",
+    "copilotPlaceholder": "Ask anything…",
+    "copilotSend": "Send",
+    "copilotQ1": "How do I find new clients?",
+    "copilotQ2": "How do credits work?",
+    "copilotQ3": "How do I build a site with AI?"
   },
   "es": {
     "leadTotal": "Mis leads",
@@ -164,7 +184,17 @@ const messages = {
     "openLead": "Abrir oportunidad",
     "leadsEmpty": "Encuentra un negocio y empieza tu próxima conversación.",
     "unknown": "No indicado",
-    "loadError": "No se pudo cargar este resumen. Recarga la página."
+    "loadError": "No se pudo cargar este resumen. Recarga la página.",
+    "copilotTitle": "Copiloto",
+    "copilotStatus": "En línea ahora",
+    "copilotClose": "Cerrar copiloto",
+    "copilotGreeting": "¡Hola! Soy el copiloto de SeekerAI. Puedo ayudarte con búsquedas, créditos, sitios y lo que necesites.",
+    "copilotError": "No pude responder ahora. Inténtalo de nuevo.",
+    "copilotPlaceholder": "Pregunta lo que quieras…",
+    "copilotSend": "Enviar",
+    "copilotQ1": "¿Cómo busco nuevos clientes?",
+    "copilotQ2": "¿Cómo funcionan los créditos?",
+    "copilotQ3": "¿Cómo creo un sitio con IA?"
   },
   "fr": {
     "leadTotal": "Mes leads",
@@ -219,7 +249,17 @@ const messages = {
     "openLead": "Ouvrir l’opportunité",
     "leadsEmpty": "Trouvez une entreprise et lancez la prochaine conversation.",
     "unknown": "Non renseigné",
-    "loadError": "Impossible de charger ce résumé. Actualisez la page."
+    "loadError": "Impossible de charger ce résumé. Actualisez la page.",
+    "copilotTitle": "Copilote",
+    "copilotStatus": "En ligne",
+    "copilotClose": "Fermer le copilote",
+    "copilotGreeting": "Bonjour ! Je suis le copilote SeekerAI. Je peux vous aider avec les recherches, les crédits, les sites et bien plus.",
+    "copilotError": "Je n'ai pas pu répondre. Réessayez.",
+    "copilotPlaceholder": "Posez votre question…",
+    "copilotSend": "Envoyer",
+    "copilotQ1": "Comment trouver de nouveaux clients ?",
+    "copilotQ2": "Comment fonctionnent les crédits ?",
+    "copilotQ3": "Comment créer un site avec l'IA ?"
   },
   "de": {
     "leadTotal": "Meine Leads",
@@ -274,7 +314,17 @@ const messages = {
     "openLead": "Chance öffnen",
     "leadsEmpty": "Finde ein Unternehmen und starte dein nächstes Gespräch.",
     "unknown": "Nicht angegeben",
-    "loadError": "Diese Übersicht konnte nicht geladen werden. Lade die Seite neu."
+    "loadError": "Diese Übersicht konnte nicht geladen werden. Lade die Seite neu.",
+    "copilotTitle": "Copilot",
+    "copilotStatus": "Jetzt online",
+    "copilotClose": "Copilot schließen",
+    "copilotGreeting": "Hallo! Ich bin der SeekerAI-Copilot. Ich helfe bei Suchen, Credits, Websites und allem anderen.",
+    "copilotError": "Ich konnte gerade nicht antworten. Versuch es erneut.",
+    "copilotPlaceholder": "Frag mich etwas…",
+    "copilotSend": "Senden",
+    "copilotQ1": "Wie finde ich neue Kunden?",
+    "copilotQ2": "Wie funktionieren Credits?",
+    "copilotQ3": "Wie erstelle ich eine Website mit KI?"
   },
   "it": {
     "leadTotal": "I miei lead",
@@ -329,7 +379,17 @@ const messages = {
     "openLead": "Apri opportunità",
     "leadsEmpty": "Trova un’attività e inizia la prossima conversazione.",
     "unknown": "Non indicato",
-    "loadError": "Impossibile caricare il riepilogo. Aggiorna la pagina."
+    "loadError": "Impossibile caricare il riepilogo. Aggiorna la pagina.",
+    "copilotTitle": "Copilot",
+    "copilotStatus": "Online ora",
+    "copilotClose": "Chiudi copilot",
+    "copilotGreeting": "Ciao! Sono il copilot di SeekerAI. Posso aiutarti con ricerche, crediti, siti e tutto il resto.",
+    "copilotError": "Non sono riuscito a rispondere. Riprova.",
+    "copilotPlaceholder": "Chiedi quello che vuoi…",
+    "copilotSend": "Invia",
+    "copilotQ1": "Come trovo nuovi clienti?",
+    "copilotQ2": "Come funzionano i crediti?",
+    "copilotQ3": "Come creo un sito con l'IA?"
   }
 };
 

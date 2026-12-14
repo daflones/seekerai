@@ -136,3 +136,64 @@
 @media(prefers-reduced-motion:reduce){.workspace-v3 * { scroll-behavior:auto!important; transition:none!important; }}
 
 .workspace-v3 .ws-action-icon svg { width:22px;height:22px;stroke-width:1.6; }
+
+/* ── Copiloto IA — dock lateral (estilo AI sidebar) ── */
+.ws-copilot-btn { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 8px 16px; border-radius: 999px; border: 1px solid color-mix(in srgb,var(--violet) 40%,var(--border)); background: linear-gradient(120deg,color-mix(in srgb,var(--violet) 16%,var(--panel)),color-mix(in srgb,var(--cyan) 8%,var(--panel))); color: var(--white); font: 600 13px var(--font-body); cursor: pointer; transition: box-shadow .2s,border-color .2s,transform .15s; }
+.ws-copilot-btn svg { color: var(--violet-light); }
+.ws-copilot-btn:hover,.ws-copilot-btn.on { border-color: color-mix(in srgb,var(--violet) 65%,transparent); box-shadow: 0 0 22px color-mix(in srgb,var(--violet) 24%,transparent); transform: translateY(-1px); }
+.copilot-dock { position: fixed; top: 0; right: 0; z-index: 120; width: min(392px,100vw); height: 100dvh; display: flex; flex-direction: column; background: var(--panel); border-left: 1px solid var(--border); box-shadow: -30px 0 80px color-mix(in srgb,var(--ink) 55%,transparent); transform: translateX(102%); transition: transform .32s cubic-bezier(.3,1,.4,1), visibility .32s; visibility: hidden; }
+.copilot-dock.open { transform: translateX(0); visibility: visible; }
+.cp-head { display: flex; align-items: center; gap: 12px; padding: 18px 20px; border-bottom: 1px solid var(--border); background: linear-gradient(160deg,color-mix(in srgb,var(--violet) 9%,var(--panel)),var(--panel) 70%); }
+.cp-orb { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; flex-shrink: 0; color: #fff; background: linear-gradient(135deg,var(--violet),var(--cyan)); box-shadow: 0 0 0 3px color-mix(in srgb,var(--violet) 18%,transparent),0 6px 20px color-mix(in srgb,var(--violet) 35%,transparent); }
+.cp-orb.big { width: 54px; height: 54px; margin-bottom: 6px; }
+.cp-title { flex: 1; min-width: 0; display: grid; gap: 3px; }
+.cp-title strong { font: 600 15px var(--font-heading); letter-spacing: -.01em; }
+.cp-status { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--ok); }
+.cp-status i { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+.cp-close { width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--border); background: transparent; color: var(--muted); display: grid; place-items: center; cursor: pointer; }
+.cp-close:hover { color: var(--white); border-color: color-mix(in srgb,var(--violet) 45%,var(--border)); }
+.cp-body { flex: 1; overflow-y: auto; padding: 18px 16px; display: flex; flex-direction: column; gap: 12px; scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+.cp-empty { margin: auto; display: grid; justify-items: center; gap: 14px; text-align: center; padding: 10px; }
+.cp-empty p { font-size: 13.5px; color: var(--muted); line-height: 1.65; max-width: 280px; }
+.cp-chips { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+.cp-chip { padding: 11px 15px; border-radius: 12px; border: 1px solid var(--border); background: var(--ink); color: var(--fg2); font: 500 12.5px var(--font-body); text-align: left; cursor: pointer; transition: border-color .15s,color .15s,transform .15s; }
+.cp-chip:hover { border-color: color-mix(in srgb,var(--violet) 50%,var(--border)); color: var(--white); transform: translateX(2px); }
+.cp-msg { display: flex; gap: 8px; max-width: 88%; }
+.cp-msg p { padding: 11px 14px; border-radius: 15px; font-size: 13px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.cp-msg.user { align-self: flex-end; }
+.cp-msg.user p { background: var(--selected); color: var(--selected-text); border-radius: 15px 15px 4px 15px; }
+.cp-msg.ai { align-self: flex-start; }
+.cp-msg.ai p { background: var(--ink); border: 1px solid var(--border); color: var(--fg2); border-radius: 15px 15px 15px 4px; }
+.cp-mini-orb { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; flex-shrink: 0; margin-top: 2px; color: #fff; background: linear-gradient(135deg,var(--violet),var(--cyan)); }
+.cp-typing p { display: inline-flex; gap: 5px; align-items: center; }
+.cp-typing i { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); animation: cp-bounce 1.2s infinite; }
+.cp-typing i:nth-child(2) { animation-delay: .15s; }
+.cp-typing i:nth-child(3) { animation-delay: .3s; }
+@keyframes cp-bounce { 0%,60%,100% { transform: translateY(0); opacity: .5; } 30% { transform: translateY(-4px); opacity: 1; } }
+.cp-error { margin: 0 16px 8px; font-size: 12px; color: var(--danger); }
+.cp-composer { display: flex; gap: 9px; padding: 14px 16px; border-top: 1px solid var(--border); background: var(--panel); }
+.cp-composer input { flex: 1; min-width: 0; padding: 11px 15px; border-radius: 999px; border: 1px solid var(--border); background: var(--ink); color: var(--white); font: 400 13.5px var(--font-body); outline: none; transition: border-color .15s,box-shadow .15s; }
+.cp-composer input:focus { border-color: color-mix(in srgb,var(--violet) 55%,transparent); box-shadow: 0 0 0 3px color-mix(in srgb,var(--violet) 15%,transparent); }
+.cp-composer input::placeholder { color: var(--muted); }
+.cp-composer button { width: 42px; height: 42px; border-radius: 50%; border: 0; display: grid; place-items: center; flex-shrink: 0; background: var(--selected); color: var(--selected-text); cursor: pointer; transition: transform .15s,box-shadow .2s; }
+.cp-composer button:hover:not(:disabled) { transform: scale(1.06); box-shadow: 0 6px 18px color-mix(in srgb,var(--violet) 30%,transparent); }
+.cp-composer button:disabled { opacity: .5; cursor: default; }
+@media(max-width:520px){ .copilot-dock { width: 100vw; border-left: 0; } .ws-copilot-btn span { display: none; } .ws-copilot-btn { padding: 8px 12px; } }
+
+/* ── Sidebar — icon tiles + glow ativo (estilo rail das refs) ── */
+.ws-nav-link svg,.ws-submenu summary>svg:first-child { width: 19px; height: 19px; }
+.ws-nav-link,.ws-submenu summary { position: relative; }
+.ws-nav-link.active { background: linear-gradient(90deg,color-mix(in srgb,var(--violet) 18%,var(--panel)),color-mix(in srgb,var(--violet) 7%,var(--panel))); box-shadow: inset 3px 0 var(--violet),0 4px 18px color-mix(in srgb,var(--violet) 14%,transparent); }
+.ws-credit-card { position: relative; overflow: hidden; }
+.ws-credit-card::before { content: ""; position: absolute; inset: -40% -20% auto; height: 120%; background: radial-gradient(ellipse at 50% 0%,color-mix(in srgb,var(--violet) 22%,transparent),transparent 70%); pointer-events: none; }
+.ws-credit-card:hover { border-color: color-mix(in srgb,var(--violet) 45%,var(--border)); }
+
+/* ── Dashboard — hero glow + tiles com acento ── */
+.ws-dash-heading { position: relative; }
+.ws-dash-heading::before { content: ""; position: absolute; top: -60px; left: -40px; width: min(560px,70%); height: 260px; background: radial-gradient(ellipse at 30% 50%,color-mix(in srgb,var(--violet) 16%,transparent),transparent 70%); pointer-events: none; z-index: -1; }
+.ws-metric { position: relative; overflow: hidden; }
+.ws-metric>svg { display: none; }
+.ws-metric .ws-metric-ico { width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; color: var(--acc,var(--violet-light)); background: color-mix(in srgb,var(--acc,var(--violet)) 13%,var(--panel)); border: 1px solid color-mix(in srgb,var(--acc,var(--violet)) 24%,transparent); }
+.ws-metric .ws-metric-ico svg { width: 19px; height: 19px; stroke-width: 1.7; }
+.ws-quick-grid>a { position: relative; overflow: hidden; }
+.workspace-v3 .ws-action-icon { color: var(--acc,var(--violet-light)); background: color-mix(in srgb,var(--acc,var(--violet)) 12%,var(--panel)); border: 1px solid color-mix(in srgb,var(--acc,var(--violet)) 22%,transparent); }

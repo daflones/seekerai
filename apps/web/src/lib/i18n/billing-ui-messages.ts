@@ -27,7 +27,18 @@ const copy = {
     "oneOff": "Sem mensalidade",
     "subscription": "Créditos e benefícios recorrentes",
     "offerReady": "Escolha como continuar",
-    "hostedError": "Não foi possível abrir o checkout PIX do Stripe. Tente novamente ou escolha cartão."
+    "hostedError": "Não foi possível abrir o checkout PIX do Stripe. Tente novamente ou escolha cartão.",
+    "pay": "Pagar",
+    "payCardHint": "Visa · Mastercard · checkout seguro",
+    "payPixHint": "Ativação automática após a confirmação",
+    "processing": "Processando…",
+    "secureNote": "Pagamento criptografado · cancele quando quiser",
+    "todayThen": "hoje, depois",
+    "done": "Concluir",
+    "receiptPaid": "Pago",
+    "receiptMethod": "Método",
+    "receiptOrder": "Pedido",
+    "winbackOff": "na reativação"
   },
   "en": {
     "insufficientTitle": "Not enough credits for this action",
@@ -55,7 +66,18 @@ const copy = {
     "oneOff": "No monthly fee",
     "subscription": "Recurring credits and benefits",
     "offerReady": "Choose how to continue",
-    "hostedError": "The Stripe PIX checkout could not be opened. Try again or choose card."
+    "hostedError": "The Stripe PIX checkout could not be opened. Try again or choose card.",
+    "pay": "Pay",
+    "payCardHint": "Visa · Mastercard · secure checkout",
+    "payPixHint": "Activates automatically on confirmation",
+    "processing": "Processing…",
+    "secureNote": "Encrypted payment · cancel anytime",
+    "todayThen": "today, then",
+    "done": "Done",
+    "receiptPaid": "Paid",
+    "receiptMethod": "Method",
+    "receiptOrder": "Order",
+    "winbackOff": "on reactivation"
   },
   "es": {
     "insufficientTitle": "Créditos insuficientes para esta acción",
@@ -83,7 +105,18 @@ const copy = {
     "oneOff": "Sin cuota mensual",
     "subscription": "Créditos y ventajas recurrentes",
     "offerReady": "Elige cómo continuar",
-    "hostedError": "No se pudo abrir el checkout PIX de Stripe. Reinténtalo o elige tarjeta."
+    "hostedError": "No se pudo abrir el checkout PIX de Stripe. Reinténtalo o elige tarjeta.",
+    "pay": "Pagar",
+    "payCardHint": "Visa · Mastercard · checkout seguro",
+    "payPixHint": "Se activa automáticamente al confirmar",
+    "processing": "Procesando…",
+    "secureNote": "Pago cifrado · cancela cuando quieras",
+    "todayThen": "hoy, luego",
+    "done": "Listo",
+    "receiptPaid": "Pagado",
+    "receiptMethod": "Método",
+    "receiptOrder": "Pedido",
+    "winbackOff": "en la reactivación"
   },
   "fr": {
     "insufficientTitle": "Crédits insuffisants pour cette action",
@@ -111,7 +144,18 @@ const copy = {
     "oneOff": "Sans frais mensuels",
     "subscription": "Crédits et avantages récurrents",
     "offerReady": "Choisissez comment continuer",
-    "hostedError": "Impossible d’ouvrir le paiement PIX Stripe. Réessayez ou choisissez la carte."
+    "hostedError": "Impossible d’ouvrir le paiement PIX Stripe. Réessayez ou choisissez la carte.",
+    "pay": "Payer",
+    "payCardHint": "Visa · Mastercard · paiement sécurisé",
+    "payPixHint": "S'active automatiquement à la confirmation",
+    "processing": "Traitement…",
+    "secureNote": "Paiement chiffré · annulez à tout moment",
+    "todayThen": "aujourd'hui, puis",
+    "done": "Terminer",
+    "receiptPaid": "Payé",
+    "receiptMethod": "Méthode",
+    "receiptOrder": "Commande",
+    "winbackOff": "à la réactivation"
   },
   "de": {
     "insufficientTitle": "Nicht genügend Credits für diese Aktion",
@@ -139,7 +183,18 @@ const copy = {
     "oneOff": "Keine Monatsgebühr",
     "subscription": "Regelmäßige Credits und Vorteile",
     "offerReady": "So möchtest du fortfahren",
-    "hostedError": "Der Stripe-PIX-Checkout konnte nicht geöffnet werden. Versuche es erneut oder wähle Karte."
+    "hostedError": "Der Stripe-PIX-Checkout konnte nicht geöffnet werden. Versuche es erneut oder wähle Karte.",
+    "pay": "Zahlen",
+    "payCardHint": "Visa · Mastercard · sicherer Checkout",
+    "payPixHint": "Aktiviert sich automatisch nach Bestätigung",
+    "processing": "Wird verarbeitet…",
+    "secureNote": "Verschlüsselte Zahlung · jederzeit kündbar",
+    "todayThen": "heute, danach",
+    "done": "Fertig",
+    "receiptPaid": "Bezahlt",
+    "receiptMethod": "Methode",
+    "receiptOrder": "Bestellung",
+    "winbackOff": "auf Reaktivierung"
   },
   "it": {
     "insufficientTitle": "Crediti insufficienti per questa azione",
@@ -167,7 +222,18 @@ const copy = {
     "oneOff": "Senza canone mensile",
     "subscription": "Crediti e vantaggi ricorrenti",
     "offerReady": "Scegli come continuare",
-    "hostedError": "Impossibile aprire il checkout PIX di Stripe. Riprova o scegli la carta."
+    "hostedError": "Impossibile aprire il checkout PIX di Stripe. Riprova o scegli la carta.",
+    "pay": "Paga",
+    "payCardHint": "Visa · Mastercard · checkout sicuro",
+    "payPixHint": "Si attiva automaticamente alla conferma",
+    "processing": "Elaborazione…",
+    "secureNote": "Pagamento crittografato · disdici quando vuoi",
+    "todayThen": "oggi, poi",
+    "done": "Fatto",
+    "receiptPaid": "Pagato",
+    "receiptMethod": "Metodo",
+    "receiptOrder": "Ordine",
+    "winbackOff": "alla riattivazione"
   }
 } as const;
 

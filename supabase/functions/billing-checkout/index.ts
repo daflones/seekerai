@@ -819,12 +819,14 @@ Deno.serve(async (req) => {
     // mesmo plano em período maior (mensal→anual) segue como upgrade.
     const { data: active } = await db
       .from("subscriptions")
-      .select("id, plan_id, billing_months, plans:plan_id(slug, ordem)")
+      .select("id, status, plan_id, billing_months, plans:plan_id(slug, ordem)")
       .eq("user_id", user.id)
       .in("status", ["pending", "active", "past_due"])
       .limit(1);
     const cur = active?.[0];
-    if (cur && cur.plan_id === plan.id && periodDef.months <= (cur.billing_months ?? 1)) {
+    // past_due = assinatura morta: recomprar o mesmo plano é reativação,
+    // não duplicidade — libera (o 409 só protege quem está ativo/pendente).
+    if (cur && cur.status !== "past_due" && cur.plan_id === plan.id && periodDef.months <= (cur.billing_months ?? 1)) {
       throw httpError(409, "Você já está neste plano — escolha outro plano ou um período maior");
     }
     // Marca a troca no metadata do pagamento — o financeiro distingue
@@ -864,11 +866,26 @@ Deno.serve(async (req) => {
     const { data: discRow } = await db.from("app_settings")
       .select("value").eq("key", "first_purchase_discount_pct").maybeSingle();
     const settingPct = Math.min(90, Math.max(0, Math.trunc(Number(discRow?.value ?? 0)) || 0));
+    const { data: prevPaid } = await db.from("payments")
+      .select("id").eq("user_id", user.id).eq("status", "paid").limit(1);
+    const paidBefore = Boolean(prevPaid?.length);
     let discountPct = 0;
-    if (settingPct > 0) {
-      const { data: prevPaid } = await db.from("payments")
-        .select("id").eq("user_id", user.id).eq("status", "paid").limit(1);
-      if (!prevPaid || prevPaid.length === 0) discountPct = settingPct;
+    if (settingPct > 0 && !paidBefore) discountPct = settingPct;
+    // Reativação (winback): assinatura vencida/cancelada + histórico de
+    // pagamento → desconto da campanha (admin > financeiro). Prioridade
+    // fica abaixo do desconto de upgrade e acima do de primeira compra.
+    let winbackPct = 0;
+    if (paidBefore) {
+      const lapsed = cur
+        ? cur.status === "past_due"
+        : Boolean((await db.from("subscriptions").select("id")
+            .eq("user_id", user.id)
+            .in("status", ["past_due", "canceled", "expired"]).limit(1)).data?.length);
+      if (lapsed) {
+        const { data: winRow } = await db.from("app_settings")
+          .select("value").eq("key", "winback_discount_pct").maybeSingle();
+        winbackPct = Math.min(90, Math.max(0, Math.trunc(Number(winRow?.value ?? 0)) || 0));
+      }
     }
     // Desconto de upgrade (admin > planos): por transição "de:para" — só
     // vale na evolução de plano, nunca em downgrade nem extensão de
@@ -881,13 +898,14 @@ Deno.serve(async (req) => {
       const raw = isRecord(upgRow?.value) ? upgRow.value[`${curPlan?.slug ?? ""}:${plan.slug}`] : null;
       upgradePct = Math.min(90, Math.max(0, Math.trunc(Number(raw)) || 0));
     }
-    const effPct = upgradePct > 0 ? upgradePct : discountPct;
+    const effPct = upgradePct > 0 ? upgradePct : Math.max(discountPct, winbackPct);
+    const discKind = upgradePct > 0 ? "upgrade" : winbackPct > 0 && effPct === winbackPct ? "winback" : "first-purchase";
     const chargedCents = effPct > 0
       ? Math.max(100, Math.round(amountCents * (100 - effPct) / 100))
       : amountCents;
     const discMeta = effPct > 0
       ? { discount_pct: effPct, full_amount_cents: amountCents,
-          ...(upgradePct > 0 ? { upgrade_discount: true } : {}) }
+          ...(upgradePct > 0 ? { upgrade_discount: true } : discKind === "winback" ? { winback_discount: true } : {}) }
       : {};
 
     // Checkouts de plano abandonados: se o usuário gerar um novo, os antigos
@@ -904,7 +922,7 @@ Deno.serve(async (req) => {
       let stripeSession: { id: string; url: string } | null = null;
       if (cardProvider === "stripe") {
         try {
-          const couponId = effPct > 0 ? await ensureStripeCoupon(effPct, upgradePct > 0 ? "upgrade" : "first-purchase") : undefined;
+          const couponId = effPct > 0 ? await ensureStripeCoupon(effPct, discKind) : undefined;
           const customerId = await ensureStripeCustomer(db, user.id, user.email);
           stripeSession = await createStripeSession(
             plan, user.id, customerId, currency, amountCents, periodDef.months, periodDef.label, couponId,
@@ -975,7 +993,7 @@ Deno.serve(async (req) => {
             plan, user.id, customerId, "brl", amountCents, periodDef.months,
             periodDef.label,
             effPct > 0
-              ? await ensureStripeCoupon(effPct, upgradePct > 0 ? "upgrade" : "first-purchase")
+              ? await ensureStripeCoupon(effPct, discKind)
               : undefined,
             true,
           )

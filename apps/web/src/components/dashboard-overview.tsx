@@ -21,16 +21,25 @@ export function DashboardOverview({ lang, name, t, credits, totalLeads, totalSit
   const w = getWorkspaceMessages(lang);
   const format = new Intl.NumberFormat(lang);
   const number = (value: number | null) => value === null ? "—" : format.format(value);
-  const stats = [{ label: w.leadTotal, value: totalLeads, Icon: Users }, { label: w.newLeads, value: pipeline.new, Icon: Radar }, { label: w.sitesPublished, value: totalSites, Icon: Globe }, { label: w.balance, value: credits, Icon: Zap }];
-  const quick = [{ href: "/app/criar", title: w.createSite, desc: w.createSiteDesc, Icon: Globe }, { href: "/app/criar?tab=posts", title: w.createPost, desc: w.createPostDesc, Icon: ImagePlus }, { href: "/app/criar?tab=creations", title: w.openStudio, desc: w.openStudioDesc, Icon: Sparkles }];
+  const stats = [
+    { label: w.leadTotal, value: totalLeads, Icon: Users, acc: "var(--violet)" },
+    { label: w.newLeads, value: pipeline.new, Icon: Radar, acc: "var(--cyan)" },
+    { label: w.sitesPublished, value: totalSites, Icon: Globe, acc: "var(--warn2)" },
+    { label: w.balance, value: credits, Icon: Zap, acc: "var(--ok)" },
+  ];
+  const quick = [
+    { href: "/app/criar", title: w.createSite, desc: w.createSiteDesc, Icon: Globe, acc: "var(--violet)" },
+    { href: "/app/criar?tab=posts", title: w.createPost, desc: w.createPostDesc, Icon: ImagePlus, acc: "var(--cyan)" },
+    { href: "/app/criar?tab=creations", title: w.openStudio, desc: w.openStudioDesc, Icon: Sparkles, acc: "var(--warn2)" },
+  ];
   const statuses: Record<string, string> = { novo: w.new, contatado: w.contact, respondeu: w.replied, proposta: w.proposal, ganho: w.won, perdido: w.lost };
   const stages = [{ key: "new", label: w.new }, { key: "contact", label: w.contact }, { key: "proposal", label: w.proposal }, { key: "won", label: w.won }] as const;
   const maximum = Math.max(1, ...Object.values(pipeline).map(value => value ?? 0));
   return <>
     <div className="ws-dash-heading"><div><span className="eyebrow">{w.home}</span><h1>{t.welcome}, {name || t.welcomeFallback}<span className="gradient-text">.</span></h1><p>{w.overviewIntro}</p></div><Link href="/app/buscar" className="button button-primary"><Compass size={17} />{w.searchNow}</Link></div>
     <div className="ws-dashboard">
-      <div className="ws-metrics">{stats.map(({ label, value, Icon }) => <SpotlightCard className="ws-metric" key={label} role="group" aria-label={label} spotlightColor="var(--violet)" intensity={0.12} spotlightSize={240} proximity={0} flare={false} style={{ "--spotlight-card-surface": "var(--panel)", "--spotlight-card-border": "var(--border)", "--spotlight-card-shadow": "var(--card-shadow)" } as CSSProperties}><span className="ws-metric-label">{label}</span><Icon size={19} aria-hidden="true" /><strong>{number(value)}</strong></SpotlightCard>)}</div>
-      <section className="ws-quick"><h2>{w.quickTitle}</h2><div className="ws-quick-grid">{quick.map(({ href, title, desc, Icon }) => <Link key={href} href={href}><span className="ws-action-icon"><Icon size={22} aria-hidden="true" /></span><div><strong>{title}</strong><p>{desc}</p></div></Link>)}</div></section>
+      <div className="ws-metrics">{stats.map(({ label, value, Icon, acc }) => <SpotlightCard className="ws-metric" key={label} role="group" aria-label={label} spotlightColor="var(--violet)" intensity={0.12} spotlightSize={240} proximity={0} flare={false} style={{ "--spotlight-card-surface": "var(--panel)", "--spotlight-card-border": "var(--border)", "--spotlight-card-shadow": "var(--card-shadow)" } as CSSProperties}><span className="ws-metric-label">{label}</span><span className="ws-metric-ico" style={{ "--acc": acc } as CSSProperties}><Icon size={19} aria-hidden="true" /></span><strong>{number(value)}</strong></SpotlightCard>)}</div>
+      <section className="ws-quick"><h2>{w.quickTitle}</h2><div className="ws-quick-grid">{quick.map(({ href, title, desc, Icon, acc }) => <Link key={href} href={href}><span className="ws-action-icon" style={{ "--acc": acc } as CSSProperties}><Icon size={22} aria-hidden="true" /></span><div><strong>{title}</strong><p>{desc}</p></div></Link>)}</div></section>
       <div className="ws-projects-grid">
         <Card className="ws-panel"><div className="ws-section-heading"><div><h2>{w.recentSites}</h2><p>{w.sitesDesc}</p></div><Link href="/app/criar?tab=creations">{w.viewAll}</Link></div>{sitesError ? <p className="ws-empty" role="status">{w.loadError}</p> : sites.length ? <div className="ws-sites">{sites.slice(0, 2).map(site => <article className="ws-site-card" key={site.slug}>
           <a className="ws-site-art" href={`/site/${site.slug}`} target="_blank" rel="noopener noreferrer" aria-label={`${w.openSite}: ${site.nome}`}>

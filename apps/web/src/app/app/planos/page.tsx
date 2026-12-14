@@ -23,7 +23,7 @@ export default async function PlanosPage({ searchParams }: { searchParams: Promi
   const decline = params.checkout === "cancelado"
     ? await lastDeclineDetail(supabase, user.id) : null;
   const admin = createSupabaseAdminClient();
-  const [{ plans: configuredPlans, source }, { data: subscriptions }, { data: discRow }, { data: prevPaid }, { data: planRows }, { data: packsRow }, { data: hiddenRow }, { data: upgRow }, { data: wallet }] = await Promise.all([
+  const [{ plans: configuredPlans, source }, { data: subscriptions }, { data: discRow }, { data: prevPaid }, { data: planRows }, { data: packsRow }, { data: hiddenRow }, { data: upgRow }, { data: wallet }, { data: winRow }, { data: lapsedRow }] = await Promise.all([
     publicPlanCards(),
     supabase.from("subscriptions").select("id,status,plan_id,billing_months,current_period_end,plans:plan_id(slug)")
       .eq("user_id", user.id).in("status", ["pending", "active", "past_due"]).limit(1),
@@ -34,6 +34,9 @@ export default async function PlanosPage({ searchParams }: { searchParams: Promi
     admin.from("app_settings").select("value").eq("key", "checkout_hidden").maybeSingle(),
     admin.from("app_settings").select("value").eq("key", "upgrade_discounts").maybeSingle(),
     supabase.from("credit_wallets").select("saldo").eq("user_id", user.id).maybeSingle(),
+    admin.from("app_settings").select("value").eq("key", "winback_discount_pct").maybeSingle(),
+    supabase.from("subscriptions").select("id").eq("user_id", user.id)
+      .in("status", ["past_due", "canceled", "expired"]).limit(1),
   ]);
   const plans = source === "database" ? configuredPlans : [];
   const allPacks = parseCreditPacks(packsRow?.value).length
@@ -67,6 +70,11 @@ export default async function PlanosPage({ searchParams }: { searchParams: Promi
   const discountPct = (prevPaid ?? []).length === 0
     ? Math.min(90, Math.max(0, Math.trunc(Number(discRow?.value ?? 0)) || 0))
     : 0;
+  // Reativação (winback): pagou antes + assinatura vencida/cancelada.
+  // O edge do checkout replica essa mesma regra para o valor cobrado.
+  const winSetting = Math.min(90, Math.max(0, Math.trunc(Number(winRow?.value ?? 0)) || 0));
+  const lapsed = sub?.status === "past_due" || (lapsedRow?.length ?? 0) > 0;
+  const winbackPct = winSetting > 0 && (prevPaid?.length ?? 0) > 0 && lapsed ? winSetting : 0;
   // Itens ocultos pelo admin somem da vitrine; o plano atual do assinante
   // continua resolvido pela lista completa (allPlans no checkout).
   const hiddenRaw = hiddenRow?.value as { plans?: unknown; packs?: unknown } | null;
@@ -83,7 +91,7 @@ export default async function PlanosPage({ searchParams }: { searchParams: Promi
     {visiblePlans.length === 0 && packs.length === 0 && !(subscriptions ?? []).length
       ? <p className="private-intro">{t.empty}</p>
       : <PlanCheckout plans={visiblePlans} allPlans={lookupPlans} hasSubscription={(subscriptions ?? []).length > 0}
-          currentPlanSlug={currentPlanSlug} discountPct={discountPct} locale={loc} t={t}
+          currentPlanSlug={currentPlanSlug} discountPct={discountPct} winbackPct={winbackPct} locale={loc} t={t}
           subEnd={sub?.current_period_end ?? null} subMonths={sub?.billing_months ?? 1}
           planCredits={planCredits} packs={packs} upgradeDisc={upgradeDisc} />}
   </div>;

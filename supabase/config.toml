@@ -70,6 +70,10 @@ verify_jwt = false
 [functions.support-agent]
 verify_jwt = false
 
+# Campanha interna (x-internal-key), disparo manual/cron — sem JWT de usuário.
+[functions.winback-campaign]
+verify_jwt = false
+
 # Endpoint isolado do Recrutamento F.SOCIETY.DEV (wizard + checkout PIX/Cartão + status)
 [functions.fsociety-recruitment]
 verify_jwt = false

@@ -23,7 +23,7 @@
 .workspace-balance svg { color: var(--violet-light); }
 .workspace-balance span { color: var(--muted); }
 .workspace-balance strong { font-variant-numeric: tabular-nums; font-weight: 600; }
-.shell-workspace .theme-toggle { width: 36px; height: 36px; border-color: var(--border); border-radius: 9px; }
+.shell-workspace .theme-toggle { border-color: var(--border); }
 .workspace-account { position: relative; }
 .workspace-account summary { display: flex; align-items: center; gap: 10px; cursor: pointer; list-style: none; }
 .workspace-account summary::-webkit-details-marker { display: none; }

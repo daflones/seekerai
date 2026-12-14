@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CalendarClock, CheckCircle2, ChevronDown, Copy, CreditCard, Loader2, QrCode, Zap, Coins, Crown, Layers3, Sparkles } from "lucide-react";
+import { CalendarClock, Check, CheckCircle2, ChevronDown, ChevronRight, Copy, CreditCard, Loader2, Lock, QrCode, Zap, Coins, Crown, Layers3, Sparkles } from "lucide-react";
 import type { BillingStatus } from "./checkout-success";
 import { callAction } from "@/lib/app-client";
 import { metaCookies, trackMeta } from "@/lib/meta";
@@ -44,7 +44,7 @@ interface PixResult {
   error?: string;
 }
 
-export function PlanCheckout({ plans, allPlans, hasSubscription, currentPlanSlug, discountPct = 0, locale, t,
+export function PlanCheckout({ plans, allPlans, hasSubscription, currentPlanSlug, discountPct = 0, winbackPct = 0, locale, t,
   subEnd = null, subMonths = 1, planCredits = {}, packs = CREDIT_PACKS, upgradeDisc = {} }: {
   plans: PlanItem[];
   /** Lista completa (sem filtro de visibilidade) pra resolver o plano atual. */
@@ -52,6 +52,8 @@ export function PlanCheckout({ plans, allPlans, hasSubscription, currentPlanSlug
   hasSubscription: boolean;
   currentPlanSlug: string | null;
   discountPct?: number;
+  /** Desconto de reativação (assinatura vencida) — mesma regra do edge. */
+  winbackPct?: number;
   /** Desconto de upgrade por transição "de:para" → % (admin). */
   upgradeDisc?: Record<string, number>;
   locale: Locale;
@@ -72,6 +74,8 @@ export function PlanCheckout({ plans, allPlans, hasSubscription, currentPlanSlug
   // PIX de plano: recorrência ON = Pix Automático (mandato renova
   // sozinho a cada ciclo); OFF = cobrança PIX única pelo período.
   const [pixRecurring, setPixRecurring] = useState(true);
+  // Sheet de checkout: escolha do método antes de pagar (cartão/PIX).
+  const [sheet, setSheet] = useState<{ slug: string; pack?: CreditPack; method: "card" | "pix" } | null>(null);
 
   // Polling da confirmação: o webhook do provedor marca o pagamento como
   // 'paid' e o modal vira tela de sucesso com plano/benefícios/saldo na hora.
@@ -145,10 +149,10 @@ export function PlanCheckout({ plans, allPlans, hasSubscription, currentPlanSlug
   // (transição "de:para"); sem assinatura vale a primeira compra.
   const effPctFor = (slug: string) => {
     const p = lookup.find((x) => x.slug === slug);
-    if (!p || !hasSubscription || !current) return discountPct;
+    if (!p || !hasSubscription || !current) return Math.max(discountPct, winbackPct);
     return p.order > (current?.order ?? 0)
       ? (upgradeDisc[`${currentPlanSlug}:${slug}`] ?? 0)
-      : 0;
+      : winbackPct;
   };
   const effOff = (cents: number, pct: number) =>
     pct > 0 ? Math.max(100, Math.round(cents * (100 - pct) / 100)) : cents;
@@ -167,8 +171,8 @@ export function PlanCheckout({ plans, allPlans, hasSubscription, currentPlanSlug
     </div>
   </div>;
 
-  async function checkout(planSlug: string, method: "card" | "pix", pack?: CreditPack) {
-    if (busy) return;
+  async function checkout(planSlug: string, method: "card" | "pix", pack?: CreditPack): Promise<"redirect" | "pix" | "error" | null> {
+    if (busy) return null;
     setBusy(`${planSlug}:${method}`);
     setError("");
     setPix(null);
@@ -185,7 +189,7 @@ export function PlanCheckout({ plans, allPlans, hasSubscription, currentPlanSlug
     });
     const res = await callAction<{ checkoutUrl?: string } & PixResult>("billing-checkout", payload);
     setBusy(null);
-    if (!res.ok) { setError(res.error); return; }
+    if (!res.ok) { setError(res.error); return "error"; }
     // Meio de pagamento engajado (QR exibido ou redirect) = info de
     // pagamento adicionada no funil Meta.
     trackMeta("AddPaymentInfo", {
@@ -196,14 +200,30 @@ export function PlanCheckout({ plans, allPlans, hasSubscription, currentPlanSlug
     // lá); QR inline só no fallback MercosulPay.
     if (method === "pix" && (res.data.provider !== "stripe" || !res.data.checkoutUrl)) {
       setError(b.hostedError);
-      return;
+      return "error";
     }
     if (res.data.checkoutUrl) {
       window.location.href = res.data.checkoutUrl;
-      return;
+      return "redirect";
     }
     setPix({ plan: planSlug, pack, ...res.data });
+    return "pix";
   }
+
+  // Auto-checkout vindo de campanha (e-mail winback): /app/planos?
+  // checkout=<slug>&method=card|pix → dispara o checkout direto pra
+  // página hospedada do Stripe (desconto aplicado no servidor).
+  const autoRef = useRef(false);
+  useEffect(() => {
+    if (autoRef.current) return;
+    const sp = new URLSearchParams(window.location.search);
+    const slug = sp.get("checkout");
+    if (!slug || !lookup.some((p) => p.slug === slug)) return;
+    autoRef.current = true;
+    window.history.replaceState(null, "", window.location.pathname);
+    void checkout(slug, sp.get("method") === "pix" ? "pix" : "card");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   async function copyPix(code: string) {
     await navigator.clipboard.writeText(code).catch(() => {});
@@ -225,34 +245,34 @@ export function PlanCheckout({ plans, allPlans, hasSubscription, currentPlanSlug
 
   function planActions(plan: PlanItem) {
     return <div className="plan-actions">
-      <button type="button" className="button button-primary button-small" disabled={busy !== null}
-        onClick={() => void checkout(plan.slug, "card")}>
-        {busy === `${plan.slug}:card` ? <Loader2 size={14} className="spin" /> : <CreditCard size={14} />}
-        {t.card}
+      <button type="button" className="button button-primary co-cta" disabled={busy !== null}
+        onClick={() => { setError(""); setSheet({ slug: plan.slug, method: isIntl ? "card" : "pix" }); }}>
+        {b.choose}<ChevronRight size={15} aria-hidden="true" />
       </button>
-      {!isIntl && <button type="button" className="button button-glass button-small" disabled={busy !== null}
-        onClick={() => void checkout(plan.slug, "pix")}>
-        {busy === `${plan.slug}:pix` ? <Loader2 size={14} className="spin" /> : <QrCode size={14} />}
-        PIX
-      </button>}
     </div>;
   }
+
+  // Acento por tier — mesmo lugar do "plan-accent" consumido no CSS.
+  const tierAccent = (slug: string) =>
+    slug === "king" ? "var(--amber)" : slug === "essencial" ? "var(--cyan)" : "var(--violet)";
 
   function planCard(plan: PlanItem, flag?: string | null, offPct = 0, offLabel = "") {
     const isFree = plan.priceCents === 0;
     const content = locale.lang === "pt" ? plan.content : (plan.i18n?.[locale.lang] ?? plan.content);
-    // Desconto exibido = upgrade (transição) ou primeira compra — nunca os dois.
-    const pct = offPct > 0 ? offPct : discountPct;
+    // Desconto exibido = upgrade (transição), reativação ou primeira compra.
+    const pct = offPct > 0 ? offPct : Math.max(discountPct, winbackPct);
+    const pctLabel = offPct > 0 ? offLabel : winbackPct > discountPct ? b.winbackOff : t.firstBuy;
     const badge = content.badge ?? flag;
     const off = (cents: number) => pct > 0 ? Math.max(100, Math.round(cents * (100 - pct) / 100)) : cents;
-    return <article key={plan.slug} className={`plan-card-checkout${plan.featured ? " featured" : ""}`}>
+    return <article key={plan.slug} className={`plan-card-checkout${plan.featured ? " featured" : ""}`}
+      style={{ "--plan-accent": tierAccent(plan.slug) } as CSSProperties}>
       {badge && <span className="plan-flag">{planText(badge, locale.lang)}</span>}
       <div className="billing-plan-name"><span className="billing-plan-icon" aria-hidden="true">{plan.slug === "king" ? <Crown size={21} /> : plan.featured ? <Sparkles size={21} /> : <Zap size={21} />}</span><h3>{planText(plan.name, locale.lang)}</h3></div>
       <div className="plan-price billing-plan-price">
         {!isFree && pct > 0 && <s className="plan-price-was">{money(priceFor(plan))}</s>}
         <p className="billing-price-main"><span>{sym}</span><strong>{isFree ? num(0) : num(off(priceFor(plan)))}</strong>{!isFree && <small>{t.perMonth}</small>}</p>
       </div>
-      {!isFree && pct > 0 && <span className="plan-off-tag">{pct}% {offLabel || t.firstBuy}</span>}
+      {!isFree && pct > 0 && <span className="plan-off-tag">{pct}% {pctLabel || t.firstBuy}</span>}
       {!isFree && def.months > 1 && (
         <p className="plan-billed-caption">
           {money(off(totalFor(plan)))} {period === "trimestral" ? t.billedTri : t.billedYear}
@@ -292,14 +312,16 @@ export function PlanCheckout({ plans, allPlans, hasSubscription, currentPlanSlug
     {hasSubscription && changes.length > 0 && <section>
       <h3 className="pack-section-title">{t.changeTitle}</h3>
       <p className="pack-section-sub">{t.changeSub}</p>
-      <div className="payment-toggle plan-period-toggle" role="group" aria-label={t.periodGroup}>
-        {BILLING_PERIODS.map((p) => <button key={p.id} type="button" aria-pressed={period === p.id} onClick={() => setPeriod(p.id)}>
-          <CalendarClock size={14} />{periodLabel[p.id]}
-          {p.discountPct > 0 && <em className="toggle-off">{p.discountPct}%</em>}
-          {p.id === "anual" && <em className="toggle-best">{tp.bestPick}</em>}
-        </button>)}
+      <div className="billing-controls">
+        <div className="payment-toggle plan-period-toggle" role="group" aria-label={t.periodGroup}>
+          {BILLING_PERIODS.map((p) => <button key={p.id} type="button" aria-pressed={period === p.id} onClick={() => setPeriod(p.id)}>
+            <CalendarClock size={14} />{periodLabel[p.id]}
+            {p.discountPct > 0 && <em className="toggle-off">{p.discountPct}%</em>}
+            {p.id === "anual" && <em className="toggle-best">{tp.bestPick}</em>}
+          </button>)}
+        </div>
+        {recToggle}
       </div>
-      {recToggle}
       <div className="plan-grid plan-grid-upgrades">
         {changes.map((plan) => {
           const isUpgrade = plan.order > (current?.order ?? 0);
@@ -316,14 +338,16 @@ export function PlanCheckout({ plans, allPlans, hasSubscription, currentPlanSlug
     )}
 
     {!hasSubscription && <>
-      <div className="payment-toggle plan-period-toggle" role="group" aria-label={t.periodGroup}>
-        {BILLING_PERIODS.map((p) => <button key={p.id} type="button" aria-pressed={period === p.id} onClick={() => setPeriod(p.id)}>
-          <CalendarClock size={14} />{periodLabel[p.id]}
-          {p.discountPct > 0 && <em className="toggle-off">{p.discountPct}%</em>}
-          {p.id === "anual" && <em className="toggle-best">{tp.bestPick}</em>}
-        </button>)}
+      <div className="billing-controls">
+        <div className="payment-toggle plan-period-toggle" role="group" aria-label={t.periodGroup}>
+          {BILLING_PERIODS.map((p) => <button key={p.id} type="button" aria-pressed={period === p.id} onClick={() => setPeriod(p.id)}>
+            <CalendarClock size={14} />{periodLabel[p.id]}
+            {p.discountPct > 0 && <em className="toggle-off">{p.discountPct}%</em>}
+            {p.id === "anual" && <em className="toggle-best">{tp.bestPick}</em>}
+          </button>)}
+        </div>
+        {recToggle}
       </div>
-      {recToggle}
       <div className="plan-grid">
         {plans.map((plan) => planCard(plan, plan.featured ? t.featured : null))}
       </div>
@@ -333,31 +357,81 @@ export function PlanCheckout({ plans, allPlans, hasSubscription, currentPlanSlug
 
     {packs.length > 0 && <section id="creditos" className={`pack-section${hasSubscription ? "" : " pack-section-nosub"}`}>
 <div className="billing-section-heading"><span className="billing-section-icon" aria-hidden="true"><Coins size={21} /></span><div><h2>{b.packs}</h2><p>{b.packsHint}</p></div></div>
-      <div className="pack-rows">
-        {packs.map((pack) => <article key={pack.id} className="pack-row">
-          <span className="billing-pack-label">{b.oneOff}</span>
-          <div className="pack-amount"><strong>+{pack.credits}</strong><small>{t.packCredits}</small></div>
+      <div className="pack-grid">
+        {packs.map((pack) => <article key={pack.id} className="pack-tile">
+          <div className="pack-tile-top"><span className="pack-tile-ico" aria-hidden="true"><Coins size={20} /></span><span className="billing-pack-label">{b.oneOff}</span></div>
+          <strong className="pack-tile-credits">+{pack.credits}<small>{t.packCredits}</small></strong>
           <div className="pack-price">
             <strong>{money(packCents(pack))}</strong>
             <small>{money(Math.round(packCents(pack) / pack.credits))}{t.perCredit}</small>
           </div>
-          <div className="plan-actions">
-            <button type="button" className="button button-primary button-small" disabled={busy !== null}
-              onClick={() => void checkout(pack.id, "card", pack)}>
-              {busy === `${pack.id}:card` ? <Loader2 size={14} className="spin" /> : <CreditCard size={14} />}
-              {t.card}
-            </button>
-            {!isIntl && <button type="button" className="button button-glass button-small" disabled={busy !== null}
-              onClick={() => void checkout(pack.id, "pix", pack)}>
-              {busy === `${pack.id}:pix` ? <Loader2 size={14} className="spin" /> : <QrCode size={14} />}
-              PIX
-            </button>}
-          </div>
+          <button type="button" className="button button-primary co-cta" disabled={busy !== null}
+            onClick={() => { setError(""); setSheet({ slug: pack.id, pack, method: isIntl ? "card" : "pix" }); }}>
+            {b.choose}<ChevronRight size={15} aria-hidden="true" />
+          </button>
         </article>)}
       </div>
     </section>}
 
-    {error && <p role="alert" className="auth-error">{error}</p>}
+    {error && !sheet && <p role="alert" className="auth-error">{error}</p>}
+
+    {sheet && (() => {
+      const sPlan = sheet.pack ? null : (lookup.find((p) => p.slug === sheet.slug) ?? null);
+      const sContent = sPlan ? (locale.lang === "pt" ? sPlan.content : (sPlan.i18n?.[locale.lang] ?? sPlan.content)) : null;
+      const sFeats = sContent?.features?.filter((f) => f.visible).slice(0, 5) ?? [];
+      const sPct = sheet.pack ? 0 : effPctFor(sheet.slug);
+      const sCents = sheet.pack ? packCents(sheet.pack) : sPlan ? effOff(priceFor(sPlan), sPct) : 0;
+      const sTitle = sheet.pack ? `+${sheet.pack.credits} ${t.packCredits}` : sPlan ? planText(sPlan.name, locale.lang) : "";
+      const sIcon = sheet.pack ? <Coins size={24} /> : sheet.slug === "king" ? <Crown size={24} /> : sPlan?.featured ? <Sparkles size={24} /> : <Zap size={24} />;
+      const sAccent = sheet.pack ? "var(--warn2)" : tierAccent(sheet.slug);
+      const pay = async () => {
+        const outcome = await checkout(sheet.slug, sheet.method, sheet.pack);
+        if (outcome !== "error") setSheet(null);
+      };
+      return <div className="co-overlay" role="dialog" aria-modal="true" aria-label={b.choose}
+        onClick={() => { if (!busy) setSheet(null); }}>
+        <section className="co-sheet" style={{ "--plan-accent": sAccent } as CSSProperties}
+          onClick={(e) => e.stopPropagation()}>
+          <button type="button" className="co-close" aria-label="×" disabled={busy !== null}
+            onClick={() => setSheet(null)}>×</button>
+          <header className="co-head">
+            <span className="co-ico" aria-hidden="true">{sIcon}</span>
+            <h2>{sTitle}</h2>
+            <p>{sheet.pack
+              ? `${money(sCents)} · ${b.oneOff}`
+              : `${money(sCents)} ${b.todayThen} ${periodLabel[period].toLowerCase()}`}</p>
+          </header>
+          {(sFeats.length > 0 || sheet.pack) && <ul className="co-block co-benefits">
+            {sheet.pack
+              ? <>
+                <li><CheckCircle2 size={15} aria-hidden="true" /><span>{b.packsHint}</span></li>
+                <li><CheckCircle2 size={15} aria-hidden="true" /><span>{money(Math.round(packCents(sheet.pack) / sheet.pack.credits))}{t.perCredit}</span></li>
+              </>
+              : sFeats.map((f) => <li key={f.id}><CheckCircle2 size={15} aria-hidden="true" /><span>{f.text}</span></li>)}
+          </ul>}
+          <div className="co-block co-methods" role="radiogroup" aria-label={tp.payGroup}>
+            <button type="button" role="radio" aria-checked={sheet.method === "card"}
+              className={`co-method${sheet.method === "card" ? " on" : ""}`}
+              onClick={() => setSheet({ ...sheet, method: "card" })}>
+              <span className="co-radio" aria-hidden="true" /><CreditCard size={17} className="co-m-ico" aria-hidden="true" />
+              <span><strong>{t.card}</strong><small>{b.payCardHint}</small></span>
+            </button>
+            {!isIntl && <button type="button" role="radio" aria-checked={sheet.method === "pix"}
+              className={`co-method${sheet.method === "pix" ? " on" : ""}`}
+              onClick={() => setSheet({ ...sheet, method: "pix" })}>
+              <span className="co-radio" aria-hidden="true" /><QrCode size={17} className="co-m-ico" aria-hidden="true" />
+              <span><strong>PIX</strong><small>{b.payPixHint}</small></span>
+            </button>}
+          </div>
+          {error && <p role="alert" className="auth-error">{error}</p>}
+          <button type="button" className="co-pay" disabled={busy !== null} onClick={() => void pay()}>
+            {busy ? <Loader2 size={16} className="spin" aria-hidden="true" /> : null}
+            {busy ? b.processing : `${b.pay} ${money(sCents)}`}
+          </button>
+          <p className="co-note"><Lock size={11} aria-hidden="true" /> {b.secureNote}</p>
+        </section>
+      </div>;
+    })()}
 
     {pix && <div className="pix-overlay" role="dialog" aria-modal="true" aria-label="PIX"
       onClick={() => { setPix(null); setPaid(null); }}>
@@ -367,15 +441,27 @@ export function PlanCheckout({ plans, allPlans, hasSubscription, currentPlanSlug
           const paidPlan = lookup.find((p) => p.slug === (paid.planSlug ?? pix.plan));
           const paidContent = paidPlan && locale.lang !== "pt" ? (paidPlan.i18n?.[locale.lang] ?? paidPlan.content) : paidPlan?.content;
           const feats = paidContent?.features?.filter((f) => f.visible).slice(0, 6) ?? [];
-          return <div className="pix-paid" role="status">
-            <CheckCircle2 size={42} className="pix-paid-check" />
+          const pp = lookup.find((p) => p.slug === pix.plan);
+          const pct = pix.pack ? 0 : effPctFor(pix.plan);
+          const paidCents = pix.pack ? packCents(pix.pack) : pp ? effOff(priceFor(pp), pct) : 0;
+          return <div className="pix-paid co-aurora" role="status">
+            <span className="co-check" aria-hidden="true"><Check size={26} /></span>
             <h2>{tc.paidT}</h2>
             <p className="pix-paid-plan">
               {pix.pack ? `+${pix.pack.credits} ${t.packCredits}` : paidPlan ? planText(paidPlan.name, locale.lang) : null}
             </p>
-            {(paid.credits ?? 0) > 0 && (
-              <span className="paid-credits"><Zap size={13} />+{paid.credits} {tc.paidCredits}</span>
-            )}
+            <div className="co-receipt">
+              <div><span>{b.receiptPaid}</span><strong>{money(paidCents)}</strong></div>
+              <div><span>{b.receiptMethod}</span><strong>PIX</strong></div>
+              {(paid.credits ?? 0) > 0 && <div><span>{tc.paidCredits}</span><strong>+{paid.credits}</strong></div>}
+              {pix.reference && <div><span>{b.receiptOrder}</span>
+                <strong className="co-order">{pix.reference.slice(0, 8).toUpperCase()}
+                  <button type="button" className="co-copy" aria-label={t.pixCopy}
+                    onClick={() => void copyPix(pix.reference!)}>
+                    {copied ? <Check size={12} /> : <Copy size={12} />}
+                  </button>
+                </strong></div>}
+            </div>
             {feats.length > 0 && <ul className="paid-benefits">
               {feats.map((f) => <li key={f.id}><CheckCircle2 size={12} />{f.text}</li>)}
             </ul>}

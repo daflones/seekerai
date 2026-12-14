@@ -6,6 +6,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import * as Dialog from "@radix-ui/react-dialog";
 import { ChevronDown, ChevronRight, CircleDollarSign, Compass, Globe, Headset, Images, LayoutDashboard, LogOut, Menu, PanelLeftClose, PanelLeftOpen, ShieldCheck, Sparkles, UserRound, Users, X, Zap } from "lucide-react";
 import { Brand } from "./brand";
+import { CopilotDock } from "./copilot-dock";
 import { LocaleSwitcher } from "./locale-switcher";
 import { ThemeToggle } from "./theme-toggle";
 import { getWorkspaceMessages } from "@/lib/i18n/workspace-messages";
@@ -19,6 +20,7 @@ export function WorkspaceShell({ name, email, admin, credits, t, locale, theme, 
   const params = useSearchParams();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [copilotOpen, setCopilotOpen] = useState(false);
   const w = getWorkspaceMessages(locale?.lang ?? "pt");
   const initials = (name || email || "S").trim().split(/\s+/).map(word => word[0]).slice(0, 2).join("").toUpperCase();
   const studioTab = params.get("tab") || "apps";
@@ -61,9 +63,10 @@ export function WorkspaceShell({ name, email, admin, credits, t, locale, theme, 
     <div className="ws-main-column">
       <header className="ws-topbar">
         <div className="ws-breadcrumb"><Dialog.Root open={mobileOpen} onOpenChange={setMobileOpen}><Dialog.Trigger className="ws-icon-button ws-mobile-trigger" aria-label={w.openMenu}><Menu size={20} /></Dialog.Trigger><Dialog.Portal><Dialog.Overlay className="ws-mobile-overlay" /><Dialog.Content className="workspace-drawer"><Dialog.Title className="sr-only">{t.navAria}</Dialog.Title><Dialog.Description className="sr-only">{w.workspace}</Dialog.Description>{sidebar(true)}</Dialog.Content></Dialog.Portal></Dialog.Root><span>{w.workspace}</span><ChevronRight size={13} /><strong>{activeItem?.label ?? t.dashboard}</strong></div>
-        <div className="ws-topbar-tools"><ThemeToggle theme={theme} /><details className="workspace-account" key={pathname} onKeyDown={event => { if (event.key === "Escape") { event.currentTarget.open = false; event.currentTarget.querySelector("summary")?.focus(); } }}><summary aria-label={t.myAccount}><span className="shell-avatar">{initials}</span><ChevronDown size={13} /></summary><div className="workspace-account-popover"><div className="shell-user-meta"><strong>{name || t.myAccount}</strong><small>{email}</small></div>{locale && <LocaleSwitcher current={locale} />}{admin && <Link href="/admin" className="shell-admin-link"><ShieldCheck size={15} />{t.adminPanel}</Link>}<Link href="/app/conta" className="shell-admin-link"><UserRound size={15} />{t.myAccount}</Link><Link href="/app/suporte" className="shell-admin-link"><Headset size={15} />{t.support}</Link><button type="button" onClick={() => void logout()} className="shell-logout"><LogOut size={15} />{t.logout}</button></div></details></div>
+        <div className="ws-topbar-tools"><button type="button" className={`ws-copilot-btn${copilotOpen ? " on" : ""}`} onClick={() => setCopilotOpen(!copilotOpen)} aria-pressed={copilotOpen}><Sparkles size={15} /><span>{w.copilotTitle}</span></button><ThemeToggle theme={theme} /><details className="workspace-account" key={pathname} onKeyDown={event => { if (event.key === "Escape") { event.currentTarget.open = false; event.currentTarget.querySelector("summary")?.focus(); } }}><summary aria-label={t.myAccount}><span className="shell-avatar">{initials}</span><ChevronDown size={13} /></summary><div className="workspace-account-popover"><div className="shell-user-meta"><strong>{name || t.myAccount}</strong><small>{email}</small></div>{locale && <LocaleSwitcher current={locale} />}{admin && <Link href="/admin" className="shell-admin-link"><ShieldCheck size={15} />{t.adminPanel}</Link>}<Link href="/app/conta" className="shell-admin-link"><UserRound size={15} />{t.myAccount}</Link><Link href="/app/suporte" className="shell-admin-link"><Headset size={15} />{t.support}</Link><button type="button" onClick={() => void logout()} className="shell-logout"><LogOut size={15} />{t.logout}</button></div></details></div>
       </header>
       <main id="conteudo" className="shell-content ws-page" key={pathname}>{children}</main>
     </div>
+    <CopilotDock open={copilotOpen} onClose={() => setCopilotOpen(false)} lang={locale?.lang ?? "pt"} />
   </div>;
 }
