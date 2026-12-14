@@ -89,3 +89,26 @@ export async function GET() {
 
   return NextResponse.json({ jobs }, { headers: { "Cache-Control": "no-store" } });
 }
+
+// Purga de jobs finalizados (logs pesados): remove search_jobs e ai_jobs
+// com status done/error; jobs rodando ou em fila são preservados.
+export async function DELETE() {
+  const session = await verifiedSession();
+  if (!session || session.profile?.role !== "admin") {
+    return NextResponse.json({ error: "Somente admin." }, { status: 403 });
+  }
+  const admin = createSupabaseAdminClient();
+  const terminais = ["done", "error"];
+  const [{ data: sDel, error: sErr }, { data: aDel, error: aErr }] = await Promise.all([
+    admin.from("search_jobs").delete().in("status", terminais).select("id"),
+    admin.from("ai_jobs").delete().in("status", terminais).select("id"),
+  ]);
+  if (sErr || aErr) {
+    return NextResponse.json({ error: "Não foi possível limpar os jobs." }, { status: 500 });
+  }
+  const removidos = (sDel?.length ?? 0) + (aDel?.length ?? 0);
+  return NextResponse.json(
+    { removidos, search_jobs: sDel?.length ?? 0, ai_jobs: aDel?.length ?? 0 },
+    { headers: { "Cache-Control": "no-store" } },
+  );
+}

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertTriangle, ChevronDown, Compass, ExternalLink, LayoutGrid,
-  Loader2, MonitorSmartphone, RefreshCw, Sparkles,
+  Loader2, MonitorSmartphone, RefreshCw, Sparkles, Trash2,
 } from "lucide-react";
 
 export interface AdminJob {
@@ -46,6 +46,8 @@ export function AdminJobs({ initial }: { initial: AdminJob[] }) {
   const [filtro, setFiltro] = useState("rodando");
   const [openId, setOpenId] = useState<string | null>(null);
   const [lastFetch, setLastFetch] = useState<Date | null>(null);
+  const [purging, setPurging] = useState(false);
+  const [purgeMsg, setPurgeMsg] = useState<string | null>(null);
   const [, tick] = useState(0);
   const busyRef = useRef(false);
 
@@ -64,6 +66,18 @@ export function AdminJobs({ initial }: { initial: AdminJob[] }) {
     const clock = setInterval(() => tick((t) => t + 1), 1000);
     return () => { clearInterval(poll); clearInterval(clock); };
   }, [load]);
+
+  const purge = useCallback(async () => {
+    if (purging) return;
+    if (!window.confirm("Apagar todos os jobs concluídos ou com erro? Jobs em execução são mantidos.")) return;
+    setPurging(true);
+    setPurgeMsg(null);
+    const res = await fetch("/api/admin/jobs", { method: "DELETE" }).catch(() => null);
+    const data = res?.ok ? await res.json().catch(() => null) : null;
+    setPurgeMsg(data ? `${data.removidos ?? 0} jobs removidos.` : "Falha ao limpar jobs.");
+    setPurging(false);
+    void load();
+  }, [purging, load]);
 
   const runningCount = jobs.filter((j) => j.status === "running").length;
   const hoje = new Date().toDateString();
@@ -84,11 +98,17 @@ export function AdminJobs({ initial }: { initial: AdminJob[] }) {
           </button>
         ))}
       </div>
+      <button type="button" className="adm-jobs-purge" onClick={purge} disabled={purging}
+        title="Apaga jobs concluídos ou com erro (mantém os em execução)">
+        {purging ? <Loader2 size={13} className="spin" /> : <Trash2 size={13} />}
+        Limpar finalizados
+      </button>
       <span className="adm-jobs-live">
         {runningCount > 0 ? <Loader2 size={13} className="spin" /> : <RefreshCw size={13} />}
         {lastFetch ? `atualizado ${lastFetch.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}` : "ao vivo"}
       </span>
     </div>
+    {purgeMsg && <p className="adm-jobs-purge-msg">{purgeMsg}</p>}
 
     <ul className="adm-jobs">
       {list.length === 0 && <li className="dash-empty">Nenhum job nesse filtro.</li>}
