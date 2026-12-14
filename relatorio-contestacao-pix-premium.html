@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+    
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #ffffff;
+      color: #1a1a2e;
+      line-height: 1.6;
+      padding: 0;
+      margin: 0;
+    }
+    
+    .page {
+      width: 210mm;
+      min-height: 297mm;
+      padding: 20mm 15mm;
+      margin: 0 auto;
+      background: white;
+      position: relative;
+    }
+    
+    /* Header */
+    .header {
+      background: linear-gradient(135deg, #0a0a1a 0%, #1a1a3e 50%, #0f0f23 100%);
+      border-radius: 16px;
+      padding: 40px 35px;
+      margin-bottom: 30px;
+      position: relative;
+      overflow: hidden;
+    }
+    
+    .header::before {
+      content: '';
+      position: absolute;
+      top: -50%;
+      right: -20%;
+      width: 60%;
+      height: 200%;
+      background: radial-gradient(circle, rgba(107, 227, 204, 0.15) 0%, transparent 70%);
+      pointer-events: none;
+    }
+    
+    .header::after {
+      content: '';
+      position: absolute;
+      bottom: -30%;
+      left: -10%;
+      width: 50%;
+      height: 150%;
+      background: radial-gradient(circle, rgba(168, 121, 209, 0.1) 0%, transparent 70%);
+      pointer-events: none;
+    }
+    
+    .logo {
+      font-size: 36px;
+      font-weight: 800;
+      margin-bottom: 8px;
+      background: linear-gradient(135deg, #6be3cc 0%, #a879d1 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      letter-spacing: -1px;
+    }
+    
+    .subtitle {
+      font-size: 18px;
+      color: rgba(255, 255, 255, 0.9);
+      font-weight: 500;
+      margin-bottom: 5px;
+    }
+    
+    .meta {
+      font-size: 13px;
+      color: rgba(255, 255, 255, 0.6);
+      display: flex;
+      gap: 20px;
+    }
+    
+    /* Summary Grid */
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 20px;
+      margin-bottom: 35px;
+    }
+    
+    .stat-card {
+      background: linear-gradient(135deg, #f8f9fa 0%, #ffffff 100%);
+      border: 1px solid #e9ecef;
+      border-radius: 12px;
+      padding: 25px 20px;
+      text-align: center;
+      transition: all 0.3s ease;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+    }
+    
+    .stat-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 16px rgba(0,0,0,0.08);
+    }
+    
+    .stat-value {
+      font-size: 32px;
+      font-weight: 800;
+      background: linear-gradient(135deg, #0f0f23 0%, #1a1a3e 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: 8px;
+      line-height: 1;
+    }
+    
+    .stat-label {
+      font-size: 11px;
+      color: #6c757d;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      font-weight: 600;
+    }
+    
+    /* Section */
+    .section {
+      margin-bottom: 35px;
+    }
+    
+    .section-title {
+      font-size: 20px;
+      font-weight: 700;
+      color: #0f0f23;
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    
+    .section-title::before {
+      content: '';
+      width: 4px;
+      height: 24px;
+      background: linear-gradient(135deg, #6be3cc 0%, #a879d1 100%);
+      border-radius: 2px;
+    }
+    
+    /* Table */
+    .table-container {
+      background: white;
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+      border: 1px solid #e9ecef;
+    }
+    
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    
+    thead {
+      background: linear-gradient(135deg, #0f0f23 0%, #1a1a3e 100%);
+    }
+    
+    th {
+      color: white;
+      padding: 15px 12px;
+      text-align: left;
+      font-weight: 600;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    
+    td {
+      padding: 14px 12px;
+      border-bottom: 1px solid #f1f3f5;
+      font-size: 13px;
+      color: #495057;
+    }
+    
+    tbody tr {
+      transition: all 0.2s ease;
+    }
+    
+    tbody tr:hover {
+      background: #f8f9fa;
+    }
+    
+    tbody tr:last-child {
+      border-bottom: none;
+    }
+    
+    .user-name {
+      font-weight: 600;
+      color: #0f0f23;
+      font-size: 14px;
+    }
+    
+    .valor {
+      font-weight: 700;
+      color: #0f0f23;
+      font-size: 14px;
+    }
+    
+    .credits {
+      font-weight: 600;
+      color: #6be3cc;
+    }
+    
+    .total-row {
+      background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+      font-weight: 700;
+      border-top: 2px solid #0f0f23;
+    }
+    
+    .total-row td {
+      color: #0f0f23;
+      font-weight: 700;
+      padding: 16px 12px;
+    }
+    
+    /* Note Box */
+    .note-box {
+      background: linear-gradient(135deg, #e7f3ff 0%, #d1ecf1 100%);
+      border-left: 4px solid #2196F3;
+      padding: 20px 25px;
+      border-radius: 8px;
+      margin-bottom: 30px;
+    }
+    
+    .note-title {
+      font-weight: 700;
+      color: #0c5460;
+      margin-bottom: 8px;
+      font-size: 14px;
+    }
+    
+    .note-text {
+      color: #0c5460;
+      font-size: 13px;
+      line-height: 1.7;
+    }
+    
+    /* Footer */
+    .footer {
+      margin-top: 40px;
+      padding-top: 25px;
+      border-top: 1px solid #e9ecef;
+      text-align: center;
+    }
+    
+    .footer-brand {
+      font-size: 16px;
+      font-weight: 700;
+      color: #0f0f23;
+      margin-bottom: 5px;
+    }
+    
+    .footer-text {
+      font-size: 11px;
+      color: #6c757d;
+      line-height: 1.6;
+    }
+    
+    /* Page break */
+    .page-break {
+      page-break-after: always;
+    }
+    
+    @media print {
+      .page {
+        margin: 0;
+        padding: 15mm;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <!-- Header -->
+    <div class="header">
+      <div class="logo">SeekerAi</div>
+      <div class="subtitle">Relatório de Contestação PIX - Gateway de Pagamento</div>
+      <div class="meta">
+        <span>Data: 24/11/2026</span>
+        <span>Período: Outubro - Novembro 2026</span>
+      </div>
+    </div>
+
+    <!-- Summary Grid -->
+    <div class="summary-grid">
+      <div class="stat-card">
+        <div class="stat-value">13</div>
+        <div class="stat-label">Usuários</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value">R$ 314,74</div>
+        <div class="stat-label">Valor Total</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value">477</div>
+        <div class="stat-label">Créditos</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value">170</div>
+        <div class="stat-label">Leads</div>
+      </div>
+    </div>
+
+    <!-- Note Box -->
+    <div class="note-box">
+      <div class="note-title">📊 Observação Importante</div>
+      <div class="note-text">
+        Dos 13 usuários que contestaram pagamentos PIX, <strong>11 utilizaram o sistema de forma substancial</strong> 
+        (realizaram buscas, consumiram créditos, geraram conteúdo com IA). Apenas 2 usuários 
+        (Augusto Costa e Ana Livia) pagaram e não utilizaram o sistema. O consumo médio foi de 
+        <strong>36,7 créditos por usuário</strong>, demonstrando uso ativo da plataforma.
+      </div>
+    </div>
+
+    <!-- Table Section -->
+    <div class="section">
+      <div class="section-title">Detalhamento por Usuário</div>
+      <div class="table-container">
+        <table>
+          <thead>
+            <tr>
+              <th>Nome do Usuário</th>
+              <th>Valor Pago</th>
+              <th>Créditos</th>
+              <th>Leads</th>
+              <th>Buscas</th>
+              <th>Sites IA</th>
+              <th>Pagamentos</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="user-name">Caua Yuri</td>
+              <td class="valor">R$ 30,97</td>
+              <td class="credits">147</td>
+              <td>11</td>
+              <td>5</td>
+              <td>9</td>
+              <td>2</td>
+            </tr>
+            <tr>
+              <td class="user-name">Otávio souza</td>
+              <td class="valor">R$ 19,97</td>
+              <td class="credits">62</td>
+              <td>80</td>
+              <td>6</td>
+              <td>7</td>
+              <td>1</td>
+            </tr>
+            <tr>
+              <td class="user-name">Frank Silva</td>
+              <td class="valor">R$ 31,98</td>
+              <td class="credits">63</td>
+              <td>9</td>
+              <td>3</td>
+              <td>8</td>
+              <td>1</td>
+            </tr>
+            <tr>
+              <td class="user-name">Fabiana pereira</td>
+              <td class="valor">R$ 23,98</td>
+              <td class="credits">51</td>
+              <td>11</td>
+              <td>8</td>
+              <td>4</td>
+              <td>1</td>
+            </tr>
+            <tr>
+              <td class="user-name">Francisco Sousa</td>
+              <td class="valor">R$ 15,98</td>
+              <td class="credits">43</td>
+              <td>4</td>
+              <td>4</td>
+              <td>4</td>
+              <td>1</td>
+            </tr>
+            <tr>
+              <td class="user-name">kadson gonçalves brito</td>
+              <td class="valor">R$ 15,98</td>
+              <td class="credits">40</td>
+              <td>2</td>
+              <td>3</td>
+              <td>2</td>
+              <td>1</td>
+            </tr>
+            <tr>
+              <td class="user-name">Tiago</td>
+              <td class="valor">R$ 23,98</td>
+              <td class="credits">36</td>
+              <td>3</td>
+              <td>3</td>
+              <td>3</td>
+              <td>1</td>
+            </tr>
+            <tr>
+              <td class="user-name">Fabricio silva</td>
+              <td class="valor">R$ 79,98</td>
+              <td class="credits">36</td>
+              <td>21</td>
+              <td>2</td>
+              <td>3</td>
+              <td>1</td>
+            </tr>
+            <tr>
+              <td class="user-name">Phillipe</td>
+              <td class="valor">R$ 15,98</td>
+              <td class="credits">26</td>
+              <td>3</td>
+              <td>4</td>
+              <td>4</td>
+              <td>1</td>
+            </tr>
+            <tr>
+              <td class="user-name">Dhyego Barbosa</td>
+              <td class="valor">R$ 15,98</td>
+              <td class="credits">19</td>
+              <td>23</td>
+              <td>2</td>
+              <td>2</td>
+              <td>1</td>
+            </tr>
+            <tr>
+              <td class="user-name">gabriel</td>
+              <td class="valor">R$ 15,98</td>
+              <td class="credits">14</td>
+              <td>3</td>
+              <td>2</td>
+              <td>1</td>
+              <td>1</td>
+            </tr>
+            <tr>
+              <td class="user-name">Ana Livia</td>
+              <td class="valor">R$ 15,98</td>
+              <td class="credits">0</td>
+              <td>0</td>
+              <td>8</td>
+              <td>0</td>
+              <td>1</td>
+            </tr>
+            <tr>
+              <td class="user-name">Augusto Costa</td>
+              <td class="valor">R$ 31,98</td>
+              <td class="credits">0</td>
+              <td>0</td>
+              <td>0</td>
+              <td>0</td>
+              <td>1</td>
+            </tr>
+            <tr class="total-row">
+              <td>TOTAL</td>
+              <td class="valor">R$ 314,74</td>
+              <td class="credits">477</td>
+              <td>170</td>
+              <td>48</td>
+              <td>48</td>
+              <td>15</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Additional Stats -->
+    <div class="section">
+      <div class="section-title">Estatísticas de Uso</div>
+      <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px;">
+        <div style="background: #f8f9fa; padding: 20px; border-radius: 8px; border: 1px solid #e9ecef;">
+          <div style="font-size: 12px; color: #6c757d; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 5px;">Média de Créditos/Usuário</div>
+          <div style="font-size: 24px; font-weight: 700; color: #0f0f23;">36,7</div>
+        </div>
+        <div style="background: #f8f9fa; padding: 20px; border-radius: 8px; border: 1px solid #e9ecef;">
+          <div style="font-size: 12px; color: #6c757d; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 5px;">Taxa de Uso Ativo</div>
+          <div style="font-size: 24px; font-weight: 700; color: #0f0f23;">84,6%</div>
+        </div>
+        <div style="background: #f8f9fa; padding: 20px; border-radius: 8px; border: 1px solid #e9ecef;">
+          <div style="font-size: 12px; color: #6c757d; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 5px;">Leads por Usuário</div>
+          <div style="font-size: 24px; font-weight: 700; color: #0f0f23;">13,1</div>
+        </div>
+        <div style="background: #f8f9fa; padding: 20px; border-radius: 8px; border: 1px solid #e9ecef;">
+          <div style="font-size: 12px; color: #6c757d; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 5px;">Sites Gerados</div>
+          <div style="font-size: 24px; font-weight: 700; color: #0f0f23;">48</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <div class="footer">
+      <div class="footer-brand">SeekerAi</div>
+      <div class="footer-text">
+        Plataforma de Inteligência Artificial para Prospeção de Clientes<br>
+        Este relatório foi gerado automaticamente em 24/11/2026 às 12:00<br>
+        Dados extraídos do sistema de produção - SeekerAi Platform
+      </div>
+    </div>
+  </div>
+</body>
+</html>
