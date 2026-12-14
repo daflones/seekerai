@@ -14,9 +14,17 @@ export function optionalEnv(name: string): string | undefined {
   return value && value.length > 0 ? value : undefined;
 }
 
+export function serverKey(): string {
+  return optionalEnv("SUPABASE_SECRET_KEY") || requireEnv("SUPABASE_SERVICE_ROLE_KEY");
+}
+
+export function publicKey(): string {
+  return optionalEnv("SUPABASE_PUBLISHABLE_KEY") || requireEnv("SUPABASE_ANON_KEY");
+}
+
 /** Cliente com service role — só no servidor das functions. */
 export function serviceClient(): SupabaseClient {
-  return createClient(requireEnv("SUPABASE_URL"), requireEnv("SUPABASE_SERVICE_ROLE_KEY"), {
+  return createClient(requireEnv("SUPABASE_URL"), serverKey(), {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 }
@@ -25,11 +33,11 @@ export function serviceClient(): SupabaseClient {
 export async function requireUser(req: Request): Promise<{ id: string; email: string | null }> {
   const token = req.headers.get("Authorization")?.replace(/^Bearer\s+/i, "") ?? "";
   if (!token) throw httpError(401, "Sessão ausente");
-  const client = createClient(requireEnv("SUPABASE_URL"), requireEnv("SUPABASE_ANON_KEY"), {
+  const client = createClient(requireEnv("SUPABASE_URL"), publicKey(), {
     auth: { persistSession: false, autoRefreshToken: false },
     global: { headers: { Authorization: `Bearer ${token}` } },
   });
-  const { data, error } = await client.auth.getUser();
+  const { data, error } = await client.auth.getUser(token);
   if (error || !data.user) throw httpError(401, "Sessão inválida");
   return { id: data.user.id, email: data.user.email ?? null };
 }

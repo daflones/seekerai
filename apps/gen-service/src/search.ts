@@ -15,6 +15,7 @@ import {
   requireUser,
   reserveAction,
   serviceClient,
+  serverKey,
   settleAction,
   sha256Hex,
 } from "./common.ts";
@@ -467,7 +468,7 @@ export async function handleSearch(req: Request): Promise<Response> {
   try {
     requirePost(req);
     const isDemo = req.headers.get("x-seeker-demo") ===
-      (await sha256Hex(`seeker-demo:${process.env.SUPABASE_SERVICE_ROLE_KEY ?? ""}`))
+      (await sha256Hex(`seeker-demo:${serverKey()}`))
         .slice(0, 32);
     const user = isDemo
       ? { id: "demo", email: null }

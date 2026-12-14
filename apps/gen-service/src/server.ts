@@ -8,12 +8,11 @@ import { createClient } from "@supabase/supabase-js";
 import { handle } from "./generate.ts";
 import { handleSearch } from "./search.ts";
 import { recentJobEvents, subscribeJob, clearJobEvents, emitJobEvent, type JobEvent } from "./bus.ts";
-import { asString, isRecord, serviceClient } from "./common.ts";
+import { asString, isRecord, publicKey, serviceClient } from "./common.ts";
 import { providerCredits } from "./provider-credits.ts";
 
 const PORT = Number(process.env.PORT ?? 8080);
 const SUPABASE_URL = process.env.SUPABASE_URL ?? "";
-const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY ?? "";
 
 async function readBody(req: IncomingMessage): Promise<Buffer> {
   const chunks: Buffer[] = [];
@@ -23,12 +22,12 @@ async function readBody(req: IncomingMessage): Promise<Buffer> {
 
 async function sseAuth(req: IncomingMessage): Promise<{ id: string } | null> {
   const token = (req.headers.authorization ?? "").replace(/^Bearer\s+/i, "");
-  if (!token || !SUPABASE_URL || !SUPABASE_ANON_KEY) return null;
-  const client = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+  if (!token || !SUPABASE_URL) return null;
+  const client = createClient(SUPABASE_URL, publicKey(), {
     auth: { persistSession: false, autoRefreshToken: false },
     global: { headers: { Authorization: `Bearer ${token}` } },
   });
-  const { data, error } = await client.auth.getUser();
+  const { data, error } = await client.auth.getUser(token);
   return error || !data.user ? null : { id: data.user.id };
 }
 
