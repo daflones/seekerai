@@ -23,6 +23,8 @@ const DEFAULT_T: Messages["shell"] = {
   creations: "Minhas criações", domains: "Domínios",
   credits: "Créditos", myAccount: "Minha conta", adminPanel: "Painel admin",
   backToApp: "Voltar ao app", logout: "Sair da conta", adminTag: "Administração",
+  planExpiredBanner: "Seu plano expirou", planExpiredHint: "Renove agora com {pct}% OFF e volte a criar.", planExpiredHintFree: "Renove agora e volte a criar.", planRenewCta: "Resgatar",
+  firstPlanBanner: "{pct}% OFF no seu primeiro plano", firstPlanHint: "Assine agora e comece a criar com desconto.", firstPlanCta: "Assinar agora",
   navAria: "Plataforma", mobileAria: "Navegação móvel",
 };
 
@@ -52,6 +54,7 @@ export function PrivateShell({
   credits,
   unread = 0,
   adminArea = false,
+  renewal = null,
   t = DEFAULT_T,
   locale,
   theme = "light",
@@ -63,6 +66,7 @@ export function PrivateShell({
   credits?: number | null;
   unread?: number;
   adminArea?: boolean;
+  renewal?: { mode: "renew" | "first"; pct: number } | null;
   t?: Messages["shell"];
   locale?: Locale;
   theme?: Theme;
@@ -71,7 +75,7 @@ export function PrivateShell({
   const pathname = usePathname();
   // O editor visual de sites ocupa a tela inteira — sem header nem nav.
   if (pathname.endsWith("/editar")) return <>{children}</>;
-  if (!adminArea) return <WorkspaceShell name={name} email={email} admin={admin} credits={credits} unread={unread} t={t} locale={locale} theme={theme}>{children}</WorkspaceShell>;
+  if (!adminArea) return <WorkspaceShell name={name} email={email} admin={admin} credits={credits} unread={unread} renewal={renewal} t={t} locale={locale} theme={theme}>{children}</WorkspaceShell>;
   const nav = [
     { href: "/app", label: t.dashboard, icon: LayoutDashboard, exact: true },
     { href: "/app/buscar", label: t.seek, icon: Compass },

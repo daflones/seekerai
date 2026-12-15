@@ -63,6 +63,9 @@
 .billing-checkout .plan-now { margin: 0 0 24px; padding: 23px; border-radius: 14px; border-color: color-mix(in srgb,var(--ok) 23%,var(--border)); background: color-mix(in srgb,var(--ok) 4%,var(--panel)); }
 .billing-checkout .plan-now-info strong { font: 500 24px var(--font-heading); }
 .billing-checkout .plan-now-info span { font-size: 14px; line-height: 1.7; color: var(--fg2); }
+.billing-checkout .plan-now.expired { border-color: color-mix(in srgb,var(--warn) 34%,var(--border)); background: linear-gradient(135deg, color-mix(in srgb,var(--warn) 7%,var(--panel)), color-mix(in srgb,var(--panel) 60%,transparent)); }
+.billing-checkout .plan-now.expired small { color: var(--warn); }
+.billing-checkout .plan-now-renew { margin-left: auto; display: inline-flex; align-items: center; gap: 7px; padding: 11px 18px; border-radius: 999px; font-size: 13.5px; font-weight: 700; white-space: nowrap; }
 .billing-checkout .pack-section { border: 0; padding: 0; margin: 0; background: transparent; }
 .billing-checkout .pack-rows { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 20px; }
 .billing-checkout .pack-row { display: flex; flex-direction: column; align-items: stretch; gap: 0; border: 1px solid var(--border); padding: 24px; border-radius: 16px; background: var(--glass, color-mix(in srgb, var(--panel) 62%, transparent)); -webkit-backdrop-filter: blur(16px) saturate(1.25); backdrop-filter: blur(16px) saturate(1.25); }

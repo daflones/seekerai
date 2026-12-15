@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import * as Dialog from "@radix-ui/react-dialog";
-import { ChevronDown, ChevronRight, CircleDollarSign, Compass, Globe, Headset, Images, LayoutDashboard, LogOut, Menu, PanelLeftClose, PanelLeftOpen, ShieldCheck, Sparkles, UserRound, Users, X, Zap } from "lucide-react";
+import { ChevronDown, ChevronRight, CircleDollarSign, Compass, Globe, Headset, Images, LayoutDashboard, LogOut, Menu, PanelLeftClose, PanelLeftOpen, ShieldCheck, Sparkles, TimerOff, UserRound, Users, X, Zap } from "lucide-react";
 import { Brand } from "./brand";
 import { CopilotDock } from "./copilot-dock";
 import { LocaleSwitcher } from "./locale-switcher";
@@ -13,14 +13,22 @@ import { getWorkspaceMessages } from "@/lib/i18n/workspace-messages";
 import type { Locale, Theme } from "@/lib/i18n/shared";
 import type { Messages } from "@/lib/i18n/messages";
 
-type Props = { name: string; email: string; admin: boolean; credits?: number | null; unread?: number; t: Messages["shell"]; locale?: Locale; theme: Theme; children: React.ReactNode };
+type Props = { name: string; email: string; admin: boolean; credits?: number | null; unread?: number; renewal?: { mode: "renew" | "first"; pct: number } | null; t: Messages["shell"]; locale?: Locale; theme: Theme; children: React.ReactNode };
 
-export function WorkspaceShell({ name, email, admin, credits, unread = 0, t, locale, theme, children }: Props) {
+export function WorkspaceShell({ name, email, admin, credits, unread = 0, renewal = null, t, locale, theme, children }: Props) {
   const pathname = usePathname();
   const params = useSearchParams();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [copilotOpen, setCopilotOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+  // A faixa de renovação na topbar encolhe ao rolar — fica sempre visível.
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 48);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
   // Qualquer página pode abrir o copiloto — ex.: "Pedir ajuda ao copiloto"
   // no builder de portfólio dispara seeker:open-copilot.
   useEffect(() => {
@@ -68,9 +76,19 @@ export function WorkspaceShell({ name, email, admin, credits, unread = 0, t, loc
   return <div className={`shell shell-workspace workspace-v3${collapsed ? " ws-collapsed" : ""}`}>
     <aside className="ws-desktop-sidebar">{sidebar()}</aside>
     <div className="ws-main-column">
-      <header className="ws-topbar">
+      <header className={`ws-topbar${renewal ? " has-renew" : ""}${scrolled ? " renew-mini" : ""}`}>
         <div className="ws-breadcrumb"><Dialog.Root open={mobileOpen} onOpenChange={setMobileOpen}><Dialog.Trigger className="ws-icon-button ws-mobile-trigger" aria-label={w.openMenu}><Menu size={20} /></Dialog.Trigger><Dialog.Portal><Dialog.Overlay className="ws-mobile-overlay" /><Dialog.Content className="workspace-drawer"><Dialog.Title className="sr-only">{t.navAria}</Dialog.Title><Dialog.Description className="sr-only">{w.workspace}</Dialog.Description>{sidebar(true)}</Dialog.Content></Dialog.Portal></Dialog.Root><span>{w.workspace}</span><ChevronRight size={13} /><strong>{activeItem?.label ?? t.dashboard}</strong></div>
         <div className="ws-topbar-tools"><button type="button" className={`ws-copilot-btn${copilotOpen ? " on" : ""}`} onClick={() => setCopilotOpen(!copilotOpen)} aria-pressed={copilotOpen}><Sparkles size={15} /><span>{w.copilotTitle}</span></button><ThemeToggle theme={theme} /><details className="workspace-account" key={pathname} onKeyDown={event => { if (event.key === "Escape") { event.currentTarget.open = false; event.currentTarget.querySelector("summary")?.focus(); } }}><summary aria-label={t.myAccount}><span className="shell-avatar">{initials}</span><ChevronDown size={13} /></summary><div className="workspace-account-popover"><div className="shell-user-meta"><strong>{name || t.myAccount}</strong><small>{email}</small></div>{locale && <LocaleSwitcher current={locale} />}{admin && <Link href="/admin" className="shell-admin-link"><ShieldCheck size={15} />{t.adminPanel}</Link>}<Link href="/app/conta" className="shell-admin-link"><UserRound size={15} />{t.myAccount}</Link><Link href="/app/suporte" className="shell-admin-link"><Headset size={15} />{t.support}</Link><button type="button" onClick={() => void logout()} className="shell-logout"><LogOut size={15} />{t.logout}</button></div></details></div>
+        {renewal && <Link href="/app/planos" className={`ws-topbar-renew${renewal.mode === "first" ? " is-first" : ""}`}>
+          <span className="ws-renew-icon" aria-hidden="true">{renewal.mode === "renew" ? <TimerOff size={15} /> : <Sparkles size={15} />}</span>
+          <span className="ws-renew-copy">
+            <strong>{renewal.mode === "renew" ? t.planExpiredBanner : t.firstPlanBanner.replace("{pct}", String(renewal.pct))}</strong>
+            <small>{renewal.mode === "renew"
+              ? (renewal.pct > 0 ? t.planExpiredHint.replace("{pct}", String(renewal.pct)) : t.planExpiredHintFree)
+              : t.firstPlanHint.replace("{pct}", String(renewal.pct))}</small>
+          </span>
+          <em className="ws-renew-cta">{renewal.mode === "renew" ? t.planRenewCta : t.firstPlanCta}<ChevronRight size={14} /></em>
+        </Link>}
       </header>
       <main id="conteudo" className="shell-content ws-page" key={pathname}>{children}</main>
     </div>

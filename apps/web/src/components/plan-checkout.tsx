@@ -45,7 +45,7 @@ interface PixResult {
 }
 
 export function PlanCheckout({ plans, allPlans, hasSubscription, currentPlanSlug, discountPct = 0, winbackPct = 0, locale, t,
-  subEnd = null, subMonths = 1, planCredits = {}, packs = CREDIT_PACKS, upgradeDisc = {} }: {
+  subEnd = null, subMonths = 1, subStatus = null, planCredits = {}, packs = CREDIT_PACKS, upgradeDisc = {} }: {
   plans: PlanItem[];
   /** Lista completa (sem filtro de visibilidade) pra resolver o plano atual. */
   allPlans?: PlanItem[];
@@ -59,6 +59,7 @@ export function PlanCheckout({ plans, allPlans, hasSubscription, currentPlanSlug
   locale: Locale;
   t: Messages["plansPage"];
   subEnd?: string | null;
+  subStatus?: string | null;
   subMonths?: number;
   planCredits?: Record<string, number>;
   packs?: CreditPack[];
@@ -295,19 +296,28 @@ export function PlanCheckout({ plans, allPlans, hasSubscription, currentPlanSlug
   return <div className="billing-checkout">
     {(plans.length > 0 || current) && <section id="assinaturas" className="billing-subscriptions">
     <div className="billing-section-heading"><span className="billing-section-icon" aria-hidden="true"><Layers3 size={21} /></span><div><h2>{b.plans}</h2><p>{b.plansHint}</p></div></div>
-    {hasSubscription && current && <section className="plan-now">
-      <div className="plan-now-info">
-        <small>{t.yourPlan}</small>
-        <strong>{planText(current.name, locale.lang)}</strong>
-        <span>
-          {subMonths > 1 ? `${money(disc(totalFor(current)))} ${subMonths === 3 ? t.billedTri : t.billedYear}`
-            : `${money(priceFor(current))}${t.perMonth}`}
-          {planCredits[current.slug] ? ` · ${planCredits[current.slug]} ${t.creditsCycle}` : ""}
-          {renewDate ? ` · ${t.renewsIn} ${renewDate}` : ""}
-        </span>
-      </div>
-      <CheckCircle2 size={22} className="plan-now-check" />
-    </section>}
+    {hasSubscription && current && (() => {
+      const expired = subStatus === "past_due" || subStatus === "expired" || subStatus === "canceled"
+        || (subEnd ? new Date(subEnd).getTime() < Date.now() : false);
+      return <section className={`plan-now${expired ? " expired" : ""}`}>
+        <div className="plan-now-info">
+          <small>{expired ? t.planExpired : t.yourPlan}</small>
+          <strong>{planText(current.name, locale.lang)}</strong>
+          <span>
+            {subMonths > 1 ? `${money(disc(totalFor(current)))} ${subMonths === 3 ? t.billedTri : t.billedYear}`
+              : `${money(priceFor(current))}${t.perMonth}`}
+            {planCredits[current.slug] ? ` · ${planCredits[current.slug]} ${t.creditsCycle}` : ""}
+            {renewDate ? ` · ${expired ? t.expiredOn : t.renewsIn} ${renewDate}` : ""}
+          </span>
+        </div>
+        {expired
+          ? <button type="button" className="button button-primary plan-now-renew" disabled={busy !== null}
+              onClick={() => { setError(""); setSheet({ slug: current.slug, method: isIntl ? "card" : "pix" }); }}>
+              {winbackPct > 0 ? `${t.renewPlan} · ${winbackPct}% ${b.winbackOff}` : t.renewPlan}
+            </button>
+          : <CheckCircle2 size={22} className="plan-now-check" />}
+      </section>;
+    })()}
 
     {hasSubscription && changes.length > 0 && <section>
       <h3 className="pack-section-title">{t.changeTitle}</h3>

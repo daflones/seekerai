@@ -92,6 +92,7 @@ export default async function PlanosPage({ searchParams }: { searchParams: Promi
       ? <p className="private-intro">{t.empty}</p>
       : <PlanCheckout plans={visiblePlans} allPlans={lookupPlans} hasSubscription={(subscriptions ?? []).length > 0}
           currentPlanSlug={currentPlanSlug} discountPct={discountPct} winbackPct={winbackPct} locale={loc} t={t}
+          subStatus={sub?.status ?? null}
           subEnd={sub?.current_period_end ?? null} subMonths={sub?.billing_months ?? 1}
           planCredits={planCredits} packs={packs} upgradeDisc={upgradeDisc} />}
   </div>;
