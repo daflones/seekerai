@@ -6,6 +6,10 @@ export type VideoSource = { kind: "embed" | "file"; src: string };
 export type ShowcaseSite = { slug: string; name: string };
 
 export function videoSource(value: string): VideoSource | null {
+  // Arquivo hospedado no próprio app (public/media) — caminho relativo.
+  if (value.startsWith("/") && /\.(mp4|webm)$/i.test(value) && !value.includes("..")) {
+    return { kind: "file", src: value };
+  }
   try {
     const url = new URL(value);
     const host = url.hostname.toLowerCase();

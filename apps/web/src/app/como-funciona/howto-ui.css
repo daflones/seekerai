@@ -1,0 +1,120 @@
+/* ── /como-funciona — página do vídeo vertical + fluxo ── */
+
+.howto-page { min-height: 100vh; position: relative; overflow-x: clip; }
+.howto-page::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(52% 38% at 8% -4%, color-mix(in srgb, var(--violet) 17%, transparent), transparent 70%),
+    radial-gradient(44% 34% at 96% 8%, color-mix(in srgb, var(--cyan) 11%, transparent), transparent 70%),
+    radial-gradient(60% 40% at 60% 108%, color-mix(in srgb, var(--violet) 12%, transparent), transparent 70%);
+}
+.howto-page .inner-header { padding-top: 26px; }
+
+/* Hero: copy à esquerda, palco do vídeo à direita (empilha no mobile) */
+.howto-hero { display: grid; grid-template-columns: 1fr minmax(0, 460px); gap: 56px; align-items: center; padding: 54px 0 30px; }
+.howto-hero-copy h1 { font-size: clamp(38px, 5vw, 58px); line-height: 1.04; letter-spacing: -.03em; margin: 14px 0 18px; }
+.howto-hero-copy p { font-size: 17px; line-height: 1.75; color: var(--fg2); max-width: 52ch; }
+
+/* Palco do vídeo: aura + moldura de vidro */
+.howto-stage { position: relative; display: grid; place-items: center; isolation: isolate; }
+.howto-aura { position: absolute; z-index: -1; width: 130%; aspect-ratio: 1; border-radius: 50%; filter: blur(64px); opacity: .55;
+  background: radial-gradient(circle, color-mix(in srgb, var(--violet) 55%, transparent), transparent 68%); animation: howto-aura 9s ease-in-out infinite alternate; }
+.howto-aura-2 { width: 110%; translate: 12% 14%; opacity: .4;
+  background: radial-gradient(circle, color-mix(in srgb, var(--cyan) 50%, transparent), transparent 68%); animation-delay: -4s; }
+@keyframes howto-aura { from { transform: scale(.92) rotate(-4deg); } to { transform: scale(1.06) rotate(5deg); } }
+
+/* ── ReelPlayer — mini player vertical próprio ── */
+.reel-player { position: relative; width: min(100%, 400px); aspect-ratio: 9 / 16; max-height: 78vh; margin-inline: auto;
+  border-radius: 26px; overflow: hidden; cursor: pointer;
+  border: 1px solid color-mix(in srgb, var(--violet) 30%, transparent);
+  background: #0a0614;
+  box-shadow: 0 32px 90px -30px color-mix(in srgb, var(--violet) 45%, transparent), 0 0 0 1px rgba(255,255,255,.05) inset; }
+.reel-player video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.reel-player.ui-hidden { cursor: none; }
+.reel-player.ui-hidden .reel-controls { opacity: 0; transform: translateY(10px); pointer-events: none; }
+.reel-player:fullscreen { width: 100%; max-height: none; border-radius: 0; }
+.reel-player:fullscreen video { object-fit: contain; }
+
+/* Capa inicial */
+.reel-cover { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+  border: 0; color: var(--white); cursor: pointer;
+  background: linear-gradient(165deg, color-mix(in srgb, var(--violet) 26%, #120a24) 0%, #0a0614 60%, #0a0614 100%); }
+.reel-cover-grid { position: absolute; inset: 0; opacity: .5;
+  background: repeating-linear-gradient(0deg, transparent 0 46px, rgba(150,103,255,.09) 46px 47px),
+              repeating-linear-gradient(90deg, transparent 0 46px, rgba(79,216,196,.07) 46px 47px); }
+.reel-play-btn { position: relative; display: grid; place-items: center; width: 92px; height: 92px; border-radius: 50%;
+  background: linear-gradient(135deg, var(--violet), color-mix(in srgb, var(--violet) 55%, var(--cyan)));
+  box-shadow: 0 18px 50px -12px color-mix(in srgb, var(--violet) 70%, transparent), 0 0 0 10px color-mix(in srgb, var(--violet) 12%, transparent);
+  transition: transform .25s cubic-bezier(.34,1.56,.64,1), box-shadow .3s; animation: reel-pulse 2.6s ease-in-out infinite; }
+.reel-cover:hover .reel-play-btn { transform: scale(1.08); }
+@keyframes reel-pulse { 0%,100% { box-shadow: 0 18px 50px -12px color-mix(in srgb,var(--violet) 70%,transparent), 0 0 0 10px color-mix(in srgb,var(--violet) 12%,transparent); } 50% { box-shadow: 0 18px 50px -12px color-mix(in srgb,var(--violet) 80%,transparent), 0 0 0 22px color-mix(in srgb,var(--violet) 5%,transparent); } }
+.reel-cover strong { position: relative; font-size: 15px; letter-spacing: .14em; text-transform: uppercase; }
+.reel-buffering { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; background: rgba(10,6,20,.28); }
+.reel-buffering .spin { animation: reel-spin 0.9s linear infinite; }
+@keyframes reel-spin { to { transform: rotate(360deg); } }
+
+/* Barra de controles */
+.reel-controls { position: absolute; left: 10px; right: 10px; bottom: 10px; display: flex; align-items: center; gap: 10px;
+  padding: 9px 12px; border-radius: 14px;
+  background: rgba(18,10,36,.72); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  border: 1px solid rgba(255,255,255,.09); box-shadow: 0 8px 26px -10px rgba(0,0,0,.5);
+  transition: opacity .25s, transform .25s; }
+.reel-btn { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; border: 0;
+  color: #fff; background: transparent; cursor: pointer; transition: background .15s, transform .15s; }
+.reel-btn:hover { background: rgba(255,255,255,.1); transform: translateY(-1px); }
+.reel-bar { position: relative; flex: 1; height: 20px; display: flex; align-items: center; cursor: pointer; touch-action: none; }
+.reel-bar::before { content: ""; position: absolute; left: 0; right: 0; height: 5px; border-radius: 99px; background: rgba(255,255,255,.14); }
+.reel-bar-fill { position: absolute; left: 0; height: 5px; border-radius: 99px;
+  background: linear-gradient(90deg, var(--violet), var(--cyan)); box-shadow: 0 0 12px color-mix(in srgb, var(--violet) 55%, transparent); }
+.reel-bar-knob { position: absolute; width: 13px; height: 13px; border-radius: 50%; translate: -50% 0;
+  background: #fff; box-shadow: 0 0 0 3px color-mix(in srgb, var(--violet) 45%, transparent), 0 2px 8px rgba(0,0,0,.45);
+  scale: 0; transition: scale .15s; }
+.reel-bar:hover .reel-bar-knob, .reel-bar:active .reel-bar-knob { scale: 1; }
+.reel-time { flex: none; font-size: 11px; font-variant-numeric: tabular-nums; color: rgba(255,255,255,.72); }
+.reel-time i { font-style: normal; opacity: .5; margin: 0 3px; }
+
+/* ── Steps ── */
+.howto-steps { padding: 70px 0 20px; }
+.howto-step-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-top: 42px; }
+.howto-step { position: relative; padding: 26px 24px 30px; border-radius: 18px; overflow: hidden;
+  background: color-mix(in srgb, var(--panel) 72%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  border: 1px solid var(--border);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.05);
+  transition: transform .25s ease, border-color .25s, box-shadow .3s;
+  animation: howto-rise .6s cubic-bezier(.22,1,.36,1) both; animation-delay: calc(var(--step-i) * 90ms); }
+.howto-step:hover { transform: translateY(-5px); border-color: color-mix(in srgb, var(--violet) 40%, transparent);
+  box-shadow: 0 18px 44px -20px color-mix(in srgb, var(--violet) 45%, transparent), inset 0 1px 0 rgba(255,255,255,.07); }
+@keyframes howto-rise { from { opacity: 0; transform: translateY(22px); } }
+.howto-step-num { display: inline-block; font: 800 15px/1 var(--font-heading, inherit); letter-spacing: .06em; padding: 7px 12px; border-radius: 9px;
+  color: #fff; background: linear-gradient(135deg, var(--violet), color-mix(in srgb, var(--violet) 55%, var(--cyan)));
+  box-shadow: 0 6px 18px -6px color-mix(in srgb, var(--violet) 55%, transparent); }
+.howto-step h3 { font-size: 17.5px; margin: 16px 0 8px; letter-spacing: -.01em; }
+.howto-step p { font-size: 13.5px; line-height: 1.7; color: var(--fg2); }
+.howto-step-line { position: absolute; left: 0; top: 0; height: 3px; width: 100%;
+  background: linear-gradient(90deg, var(--violet), var(--cyan), transparent 80%);
+  transform: scaleX(0); transform-origin: left; transition: transform .4s ease; }
+.howto-step:hover .howto-step-line { transform: scaleX(1); }
+
+/* ── CTA final ── */
+.howto-cta { padding: 60px 0 90px; }
+.howto-cta-card { position: relative; overflow: hidden; text-align: center; padding: 56px 32px; border-radius: 24px;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--violet) 14%, var(--panel)) 0%, color-mix(in srgb, var(--cyan) 8%, var(--panel)) 100%);
+  border: 1px solid color-mix(in srgb, var(--violet) 30%, transparent);
+  box-shadow: 0 30px 80px -34px color-mix(in srgb, var(--violet) 55%, transparent), inset 0 1px 0 rgba(255,255,255,.07); }
+.howto-cta-card::before { content: ""; position: absolute; inset: -40%; z-index: 0; pointer-events: none;
+  background: radial-gradient(40% 50% at 30% 20%, color-mix(in srgb, var(--violet) 22%, transparent), transparent 70%); }
+.howto-cta-card h2 { position: relative; font-size: clamp(26px, 3.4vw, 38px); letter-spacing: -.02em; }
+.howto-cta-card p { position: relative; color: var(--fg2); margin: 12px auto 28px; max-width: 46ch; font-size: 15.5px; }
+.howto-cta-card .button { position: relative; }
+
+@media (max-width: 980px) {
+  .howto-hero { grid-template-columns: 1fr; gap: 44px; text-align: center; padding-top: 36px; }
+  .howto-hero-copy p { margin-inline: auto; }
+  .howto-step-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 560px) {
+  .howto-step-grid { grid-template-columns: 1fr; }
+  .reel-player { width: min(100%, 340px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .howto-step, .reel-play-btn, .howto-aura { animation: none; }
+}

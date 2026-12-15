@@ -180,7 +180,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ b
             <p {...P("hero.desc")}>{T("hero.desc", l.heroDescription)}</p>
             <div className="lp-hero-actions">
               <Link href="/comecar" className="button button-primary"><span {...P("hero.ctaPrimary")}>{T("hero.ctaPrimary", l.primaryCta)}</span><ArrowUpRight size={17} /></Link>
-              <a href="#como-funciona" className="button button-glass"><Play size={14} /><span {...P("hero.ctaPreview")}>{T("hero.ctaPreview", l.previewCta)}</span></a>
+              <Link href="/como-funciona" className="button button-glass"><Play size={14} /><span {...P("hero.ctaPreview")}>{T("hero.ctaPreview", l.previewCta)}</span></Link>
             </div>
             <div className="lp-hero-speed"><Timer size={15} /><span {...P("hero.speed")}>{T("hero.speed", l.heroSpeed)}</span></div>
             <div className="lp-hero-checks"><span><Check size={14} /><span {...P("hero.check1")}>{T("hero.check1", h.re2)}</span></span><span><Check size={14} /><span {...P("hero.check2")}>{T("hero.check2", h.re3)}</span></span></div>
