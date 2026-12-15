@@ -8,8 +8,9 @@ import { injectSiteRuntime } from "@/components/site/runtime-payload";
 import { EDITOR_HEADER, editorToken } from "@/lib/site-editor";
 import { siteStrings } from "@/components/site/site-i18n";
 import { BarbershopSite } from "@/components/site/barbershop-site";
-import { DONA_FULO_SLUG, previewLang } from "@/lib/landing-feature-preview";
+import { ART_NATY_SLUG, DONA_FULO_SLUG, previewLang } from "@/lib/landing-feature-preview";
 import { localizeDonaFuloPreview } from "@/lib/i18n/dona-fulo-preview";
+import { localizeArtNaty } from "@/lib/i18n/art-naty";
 import { BeautySite } from "@/components/site/beauty-site";
 
 export const dynamic = "force-dynamic";
@@ -122,8 +123,8 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   if (await siteBlocked(slug, site.lead_id)) {
     return { title: siteStrings(site.config.lang).gateTitle, robots: { index: false } };
   }
-  const selected = slug === DONA_FULO_SLUG ? previewLang((await searchParams).preview_lang) : null;
-  const metadataConfig = selected ? localizeDonaFuloPreview(site.config, selected) : site.config;
+  const selected = slug === DONA_FULO_SLUG || slug === ART_NATY_SLUG ? previewLang((await searchParams).preview_lang) : null;
+  const metadataConfig = selected ? (slug === ART_NATY_SLUG ? localizeArtNaty : localizeDonaFuloPreview)(site.config, selected) : site.config;
   return {
     title: metadataConfig.seo?.title ?? site.nome,
     ...(selected ? { robots: { index: false, follow: false }, alternates: { canonical: `/site/${slug}` } } : {}),
@@ -139,7 +140,7 @@ export default async function SitePage({ params, searchParams }: Props) {
   const internal = (await headers()).get(EDITOR_HEADER) === editorToken();
   const site = await loadSite(slug, { raw: internal });
   if (site) {
-    const selected = slug === DONA_FULO_SLUG ? previewLang((await searchParams).preview_lang) : null;
+    const selected = slug === DONA_FULO_SLUG || slug === ART_NATY_SLUG ? previewLang((await searchParams).preview_lang) : null;
     // Only the first-party React template may run in the trusted landing frame.
     // A future switch to customer-authored HTML must never inherit its origin.
     if (selected && site.tipo !== "beleza") notFound();
@@ -172,8 +173,8 @@ export default async function SitePage({ params, searchParams }: Props) {
         </main>
       );
     }
-    const displayConfig = selected ? localizeDonaFuloPreview(site.config, selected) : site.config;
-    if (site.tipo === "beleza") return <BeautySite slug={slug} config={displayConfig} translatedPreview={Boolean(selected && selected !== "pt")} />;
+    const displayConfig = selected ? (slug === ART_NATY_SLUG ? localizeArtNaty : localizeDonaFuloPreview)(site.config, selected) : site.config;
+    if (site.tipo === "beleza") return <BeautySite slug={slug} config={displayConfig} landingPortrait={!!selected && slug === ART_NATY_SLUG} translatedPreview={Boolean(selected && selected !== "pt" && slug === DONA_FULO_SLUG)} />;
     return <BarbershopSite slug={slug} config={site.config} />;
   }
 

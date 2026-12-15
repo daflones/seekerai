@@ -1,5 +1,5 @@
 import "server-only";
-import { DONA_FULO_SLUG } from "@/lib/landing-feature-preview";
+import { ART_NATY_SLUG, DONA_FULO_SLUG } from "@/lib/landing-feature-preview";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { parseLandingContent, parseNicheSlugs } from "@/lib/landing-content";
 import { parseLandingOverrides } from "@/lib/landing-overrides";
@@ -33,7 +33,7 @@ export async function publicLandingContent(lang: "pt" | "en" | "es" | "fr" | "de
     admin.from("app_settings").select("value").eq("key", "landing_niches").maybeSingle(),
     admin.from("sites").select("slug,nome,config,leads(categoria)")
       .eq("publicado", true).order("created_at", { ascending: false }).limit(120),
-    admin.from("sites").select("slug,nome").eq("publicado", true).in("slug", [DONA_FULO_SLUG]),
+    admin.from("sites").select("slug,nome").eq("publicado", true).in("slug", [DONA_FULO_SLUG, ART_NATY_SLUG]),
   ]);
   const featureRow = featureRows?.find(row => row.slug === DONA_FULO_SLUG);
   const featureSite: NicheSite = featureRow ? { slug: featureRow.slug, name: featureRow.nome } : null;
@@ -73,12 +73,18 @@ export async function publicLandingContent(lang: "pt" | "en" | "es" | "fr" | "de
 
   // Site em destaque no topo (hero) — escolha manual do admin; vazio cai
   // pro automático (nicho mais recente / vitrine). Fora do BR, um hero
-  // manual em PT não pode vazar: cai pro primeiro site do idioma.
+  // em PT só entra se o modelo tiver tradução própria para a landing.
   let heroSite: NicheSite = null;
-  if (content.hero_slug) {
+  // Replace the legacy showcase pick, while respecting later admin choices.
+  const art = featureRows?.find(row => row.slug === ART_NATY_SLUG);
+  const useStudio = !content.hero_slug || content.hero_slug === ART_NATY_SLUG ||
+    content.hero_slug === "savatore-burger-itaim-paulista-sao-paulo";
+  if (art && useStudio) {
+    heroSite = { slug: art.slug, name: art.nome };
+  } else if (content.hero_slug) {
     const { data: hero } = await admin.from("sites").select("slug,nome,config")
       .eq("slug", content.hero_slug).eq("publicado", true).maybeSingle();
-    if (hero && (!siteLang || (hero.config as { lang?: string } | null)?.lang === siteLang)) {
+    if (hero && (!siteLang || hero.slug === ART_NATY_SLUG || (hero.config as { lang?: string } | null)?.lang === siteLang)) {
       heroSite = { slug: hero.slug, name: hero.nome };
     }
   }

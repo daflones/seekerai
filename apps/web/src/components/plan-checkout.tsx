@@ -1,5 +1,10 @@
 "use client";
 
+import * as Dialog from "@radix-ui/react-dialog";
+import { leaveForCheckout, type CheckoutSelection } from "@/lib/payments/return";
+import { receiptCopy } from "@/lib/i18n/checkout-return";
+import { PaymentLight } from "./payment-light";
+
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -69,6 +74,13 @@ export function PlanCheckout({ plans, allPlans, hasSubscription, currentPlanSlug
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [pix, setPix] = useState<{ plan: string; pack?: CreditPack } & PixResult | null>(null);
+  useEffect(() => {
+    function reset(e: PageTransitionEvent) {
+      if (e.persisted) { setBusy(null); setSheet(null); }
+    }
+    window.addEventListener("pageshow", reset);
+    return () => window.removeEventListener("pageshow", reset);
+  }, []);
   const [paid, setPaid] = useState<BillingStatus | null>(null);
   const [copied, setCopied] = useState(false);
   const [period, setPeriod] = useState<BillingPeriod>("mensal");
@@ -78,8 +90,22 @@ export function PlanCheckout({ plans, allPlans, hasSubscription, currentPlanSlug
   // Sheet de checkout: escolha do método antes de pagar (cartão/PIX).
   const [sheet, setSheet] = useState<{ slug: string; pack?: CreditPack; method: "card" | "pix" } | null>(null);
 
-  // Polling da confirmação: o webhook do provedor marca o pagamento como
-  // 'paid' e o modal vira tela de sucesso com plano/benefícios/saldo na hora.
+  // Retry restores the selection only. Creating a new payment always requires a click.
+  useEffect(() => {
+    function retry(event: Event) {
+      const choice = (event as CustomEvent<CheckoutSelection>).detail;
+      if (!choice || busy || !BILLING_PERIODS.some(p => p.id === choice.period)) return;
+      const pack = choice.pack ? packs.find(p => p.id === choice.slug) : undefined;
+      if (choice.pack ? !pack : !plans.some(p => p.slug === choice.slug) && choice.slug !== currentPlanSlug) return;
+      setPeriod(choice.period);
+      setPixRecurring(choice.recurring === true);
+      setError("");
+      setSheet({ slug: choice.slug, pack, method: locale.isBrazil && choice.method === "pix" ? "pix" : "card" });
+    }
+    window.addEventListener("seeker:retry-payment", retry);
+    return () => window.removeEventListener("seeker:retry-payment", retry);
+  }, [busy, currentPlanSlug, locale.isBrazil, packs, plans]);
+
   // Funil Meta: a página de planos é o "produto visto" — alimenta
   // retargeting de quem chegou até aqui e não iniciou checkout.
   useEffect(() => { trackMeta("ViewContent", { content_name: "planos" }); }, []);
@@ -189,8 +215,7 @@ export function PlanCheckout({ plans, allPlans, hasSubscription, currentPlanSlug
       content_name: pack ? `credit-pack-${pack.id}` : `plan-${planSlug}-${period}`,
     });
     const res = await callAction<{ checkoutUrl?: string } & PixResult>("billing-checkout", payload);
-    setBusy(null);
-    if (!res.ok) { setError(res.error); return "error"; }
+    if (!res.ok) { setBusy(null); setError(res.error); return "error"; }
     // Meio de pagamento engajado (QR exibido ou redirect) = info de
     // pagamento adicionada no funil Meta.
     trackMeta("AddPaymentInfo", {
@@ -200,13 +225,17 @@ export function PlanCheckout({ plans, allPlans, hasSubscription, currentPlanSlug
     // Cartão e PIX Stripe usam a página hospedada (o QR do PIX aparece
     // lá); QR inline só no fallback MercosulPay.
     if (method === "pix" && (res.data.provider !== "stripe" || !res.data.checkoutUrl)) {
+      setBusy(null);
       setError(b.hostedError);
       return "error";
     }
     if (res.data.checkoutUrl) {
-      window.location.href = res.data.checkoutUrl;
+      leaveForCheckout(res.data.checkoutUrl, res.data.reference, false, {
+        slug: planSlug, pack: !!pack, method, period, recurring: pixRecurring,
+      });
       return "redirect";
     }
+    setBusy(null);
     setPix({ plan: planSlug, pack, ...res.data });
     return "pix";
   }
@@ -244,11 +273,11 @@ export function PlanCheckout({ plans, allPlans, hasSubscription, currentPlanSlug
     ? new Date(subEnd).toLocaleDateString(locale.lang === "pt" ? "pt-BR" : locale.lang)
     : null;
 
-  function planActions(plan: PlanItem) {
+  function planActions(plan: PlanItem, cta?: string) {
     return <div className="plan-actions">
       <button type="button" className="button button-primary co-cta" disabled={busy !== null}
         onClick={() => { setError(""); setSheet({ slug: plan.slug, method: isIntl ? "card" : "pix" }); }}>
-        {b.choose}<ChevronRight size={15} aria-hidden="true" />
+        {cta?.trim() ? planText(cta, locale.lang) : b.choose}<ChevronRight size={15} aria-hidden="true" />
       </button>
     </div>;
   }
@@ -288,8 +317,7 @@ export function PlanCheckout({ plans, allPlans, hasSubscription, currentPlanSlug
           {content.features.filter((f) => f.visible).map((f) => <li key={f.id}><CheckCircle2 size={15} aria-hidden="true" /><span>{f.text}</span></li>)}
         </ul>
       </details>}
-      {!isFree && content.cta && <p className="billing-plan-cta">{planText(content.cta, locale.lang)}</p>}
-      {isFree ? <p className="plan-current-note">{t.freeNote}</p> : planActions(plan)}
+      {isFree ? <p className="plan-current-note">{t.freeNote}</p> : planActions(plan, content.cta)}
     </article>;
   }
 
@@ -390,26 +418,25 @@ export function PlanCheckout({ plans, allPlans, hasSubscription, currentPlanSlug
       const sContent = sPlan ? (locale.lang === "pt" ? sPlan.content : (sPlan.i18n?.[locale.lang] ?? sPlan.content)) : null;
       const sFeats = sContent?.features?.filter((f) => f.visible).slice(0, 5) ?? [];
       const sPct = sheet.pack ? 0 : effPctFor(sheet.slug);
-      const sCents = sheet.pack ? packCents(sheet.pack) : sPlan ? effOff(priceFor(sPlan), sPct) : 0;
+      const sCents = sheet.pack ? packCents(sheet.pack) : sPlan ? effOff(totalFor(sPlan), sPct) : 0;
       const sTitle = sheet.pack ? `+${sheet.pack.credits} ${t.packCredits}` : sPlan ? planText(sPlan.name, locale.lang) : "";
       const sIcon = sheet.pack ? <Coins size={24} /> : sheet.slug === "king" ? <Crown size={24} /> : sPlan?.featured ? <Sparkles size={24} /> : <Zap size={24} />;
       const sAccent = sheet.pack ? "var(--warn2)" : tierAccent(sheet.slug);
       const pay = async () => {
         const outcome = await checkout(sheet.slug, sheet.method, sheet.pack);
-        if (outcome !== "error") setSheet(null);
+        if (outcome === "pix") setSheet(null);
       };
-      return <div className="co-overlay" role="dialog" aria-modal="true" aria-label={b.choose}
-        onClick={() => { if (!busy) setSheet(null); }}>
-        <section className="co-sheet" style={{ "--plan-accent": sAccent } as CSSProperties}
-          onClick={(e) => e.stopPropagation()}>
-          <button type="button" className="co-close" aria-label="×" disabled={busy !== null}
-            onClick={() => setSheet(null)}>×</button>
+      return <Dialog.Root open onOpenChange={open => { if (!open && !busy) setSheet(null); }}>
+        <Dialog.Portal><Dialog.Overlay className="co-overlay">
+        <Dialog.Content className="co-sheet" aria-busy={!!busy} style={{ "--plan-accent": sAccent } as CSSProperties}>
+          <Dialog.Close className="co-close" aria-label={receiptCopy[locale.lang].close} disabled={busy !== null}>×</Dialog.Close>
+          {busy && <PaymentLight />}
           <header className="co-head">
             <span className="co-ico" aria-hidden="true">{sIcon}</span>
-            <h2>{sTitle}</h2>
-            <p>{sheet.pack
+            <Dialog.Title>{sTitle}</Dialog.Title>
+            <Dialog.Description>{sheet.pack
               ? `${money(sCents)} · ${b.oneOff}`
-              : `${money(sCents)} ${b.todayThen} ${periodLabel[period].toLowerCase()}`}</p>
+              : `${money(sCents)} ${b.todayThen} ${periodLabel[period].toLowerCase()}`}</Dialog.Description>
           </header>
           {(sFeats.length > 0 || sheet.pack) && <ul className="co-block co-benefits">
             {sheet.pack
@@ -419,28 +446,17 @@ export function PlanCheckout({ plans, allPlans, hasSubscription, currentPlanSlug
               </>
               : sFeats.map((f) => <li key={f.id}><CheckCircle2 size={15} aria-hidden="true" /><span>{f.text}</span></li>)}
           </ul>}
-          <div className="co-block co-methods" role="radiogroup" aria-label={tp.payGroup}>
-            <button type="button" role="radio" aria-checked={sheet.method === "card"}
-              className={`co-method${sheet.method === "card" ? " on" : ""}`}
-              onClick={() => setSheet({ ...sheet, method: "card" })}>
-              <span className="co-radio" aria-hidden="true" /><CreditCard size={17} className="co-m-ico" aria-hidden="true" />
-              <span><strong>{t.card}</strong><small>{b.payCardHint}</small></span>
-            </button>
-            {!isIntl && <button type="button" role="radio" aria-checked={sheet.method === "pix"}
-              className={`co-method${sheet.method === "pix" ? " on" : ""}`}
-              onClick={() => setSheet({ ...sheet, method: "pix" })}>
-              <span className="co-radio" aria-hidden="true" /><QrCode size={17} className="co-m-ico" aria-hidden="true" />
-              <span><strong>PIX</strong><small>{b.payPixHint}</small></span>
-            </button>}
-          </div>
+          <PaymentChoices locale={locale} method={sheet.method} busy={!!busy}
+            onSelect={method => setSheet({ ...sheet, method })} />
           {error && <p role="alert" className="auth-error">{error}</p>}
           <button type="button" className="co-pay" disabled={busy !== null} onClick={() => void pay()}>
             {busy ? <Loader2 size={16} className="spin" aria-hidden="true" /> : null}
             {busy ? b.processing : `${b.pay} ${money(sCents)}`}
           </button>
           <p className="co-note"><Lock size={11} aria-hidden="true" /> {b.secureNote}</p>
-        </section>
-      </div>;
+        </Dialog.Content>
+        </Dialog.Overlay></Dialog.Portal>
+      </Dialog.Root>;
     })()}
 
     {pix && <div className="pix-overlay" role="dialog" aria-modal="true" aria-label="PIX"
@@ -455,6 +471,7 @@ export function PlanCheckout({ plans, allPlans, hasSubscription, currentPlanSlug
           const pct = pix.pack ? 0 : effPctFor(pix.plan);
           const paidCents = pix.pack ? packCents(pix.pack) : pp ? effOff(priceFor(pp), pct) : 0;
           return <div className="pix-paid co-aurora" role="status">
+            <PaymentLight confirmed />
             <span className="co-check" aria-hidden="true"><Check size={26} /></span>
             <h2>{tc.paidT}</h2>
             <p className="pix-paid-plan">
@@ -513,5 +530,35 @@ export function PlanCheckout({ plans, allPlans, hasSubscription, currentPlanSlug
         </>}
       </section>
     </div>}
+  </div>;
+}
+
+export function PaymentChoices({ locale, method, busy, onSelect }: {
+  locale: Locale; method: "card" | "pix"; busy: boolean;
+  onSelect: (method: "card" | "pix") => void;
+}) {
+  const { pricing, plansPage } = getMessages(locale.lang);
+  const b = getBillingUiMessages(locale.lang);
+  const choices = [
+    { key: "card", label: plansPage.card, hint: b.payCardHint, icon: CreditCard },
+    { key: "pix", label: "PIX", hint: b.payPixHint, icon: QrCode },
+  ] as const;
+  return <div className="co-block co-methods" role="radiogroup" aria-label={pricing.payGroup}>
+    {choices.filter(option => option.key === "card" || locale.isBrazil).map(({ key, label, hint, icon: Icon }) => (
+      <button type="button" role="radio" disabled={busy} key={key} aria-checked={method === key}
+        tabIndex={method === key ? 0 : -1}
+        className={method === key ? "co-method on" : "co-method"}
+        onKeyDown={e => {
+          if (locale.isBrazil && ["ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight"].includes(e.key)) {
+            e.preventDefault();
+            onSelect(key === "card" ? "pix" : "card");
+            e.currentTarget.parentElement?.querySelector<HTMLButtonElement>('[aria-checked="false"]')?.focus();
+          }
+        }}
+        onClick={() => onSelect(key)}>
+        <span className="co-radio" aria-hidden="true" /><Icon size={17} className="co-m-ico" aria-hidden="true" />
+        <span><strong>{label}</strong><small>{hint}</small></span>
+      </button>
+    ))}
   </div>;
 }

@@ -1,3 +1,4 @@
+import { CheckoutReturn } from "@/components/checkout-success";
 import type { Metadata } from "next";
 import { requireSession } from "@/lib/auth/session";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -37,7 +38,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     lapsed ? { mode: "renew", pct: hasPaid ? pct(winRow?.value) : 0 }
     : !hasPaid && pct(firstRow?.value) > 0 ? { mode: "first", pct: pct(firstRow?.value) }
     : null;
-  return (
+  return <>
     <PrivateShell
       admin={session.profile.role === "admin"}
       name={session.profile.nome}
@@ -49,5 +50,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       locale={loc}
       theme={theme}
     >{children}</PrivateShell>
-  );
+    <CheckoutReturn lang={loc.lang} />
+  </>;
 }

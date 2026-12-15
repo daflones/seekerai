@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { LeadWorkspace } from "./lead-workspace";
 import type { LeadRow } from "@/lib/app-client";
 import { OutOfCredits, isCreditsError } from "./out-of-credits";
-import { PlanCheckout } from "./plan-checkout";
+import { PaymentChoices, PlanCheckout } from "./plan-checkout";
 import { BillingPageHeading } from "./billing-page-heading";
 import { getBillingUiMessages } from "@/lib/i18n/billing-ui-messages";
 import { getMessages } from "@/lib/i18n/messages";
@@ -46,7 +46,8 @@ describe("billing presentation and credit access", () => {
     const html = renderToStaticMarkup(<PlanCheckout plans={[plan]} hasSubscription={false} currentPlanSlug={null} locale={parseLocaleTag("pt-BR")} t={getMessages("pt").plansPage} />);
     expect(html).toContain("Destaque configurado");
     expect(html).toContain("Texto exclusivo definido no painel.");
-    expect(html).toContain("Escolher configuração do admin");
+    expect(html.match(/Escolher configuração do admin/g)).toHaveLength(1);
+    expect(html).toMatch(/<button[^>]*>Escolher configuração do admin/);
     expect(html).toContain("Recurso configurado 8");
     expect(html).not.toContain("Recurso configurado 7");
     expect(html).not.toContain("MAIS ESCOLHIDO");
@@ -57,7 +58,14 @@ describe("billing presentation and credit access", () => {
     expect(html).toContain('id="assinaturas"');
     expect(html).toContain('id="creditos"');
     expect(html).toContain("créditos por ciclo");
-    expect(html.match(/>PIX<\/button>/g)?.length).toBeGreaterThanOrEqual(3);
+    // Each paid offer opens a shared method selector; no duplicate per-card PIX controls.
+    expect(html.match(/class="button button-primary co-cta"/g)?.length)
+      .toBe(previewPlanCards.filter(p => p.priceCents > 0).length + CREDIT_PACKS.length);
+    const methods = renderToStaticMarkup(<PaymentChoices locale={loc} method="pix" busy={false} onSelect={vi.fn()} />);
+    expect(methods).toContain("<strong>PIX</strong>");
+    expect(methods).toContain("<strong>Cartão</strong>");
+    expect(methods.match(/role="radio"/g)).toHaveLength(2);
+    expect(methods.match(/aria-checked="true"/g)).toHaveLength(1);
     expect(html).toContain('role="switch"');
     expect(html).toContain('aria-checked="true"');
     expect(html).toContain("Trimestral");
@@ -68,7 +76,10 @@ describe("billing presentation and credit access", () => {
     const html = renderToStaticMarkup(<PlanCheckout plans={[]} hasSubscription={false} currentPlanSlug={null} locale={loc} t={getMessages("en").plansPage} />);
     expect(html).toContain('id="creditos"');
     expect(html).toContain("+50");
-    expect(html).not.toContain('>PIX</button>');
+    const methods = renderToStaticMarkup(<PaymentChoices locale={loc} method="card" busy={true} onSelect={vi.fn()} />);
+    expect(methods).not.toContain("PIX");
+    expect(methods.match(/role="radio"/g)).toHaveLength(1);
+    expect(methods).toContain("disabled");
     expect(html).not.toContain('role="switch"');
   });
   it("shows the current subscription, transition options and one-off packs together", () => {

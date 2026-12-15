@@ -5,6 +5,9 @@ import { ovProps, ovText } from "@/lib/landing-overrides";
 import { BentoCard, BentoGrid } from "./landing-bento";
 import { LandingFeatureSite } from "./landing-feature-site";
 import type { ShowcaseSite } from "@/lib/landing-content";
+import { ART_NATY_SLUG } from "@/lib/landing-feature-preview";
+import { StudioDemo } from "./studio-demo";
+import { LandingBrandKit } from "./landing-brand-kit";
 import { LandingPostGallery } from "./landing-post-gallery";
 import { landingExamples } from "@/lib/i18n/landing-examples";
 import type { Lang } from "@/lib/i18n/shared";
@@ -31,7 +34,7 @@ function ToolVisual({ index, lang, site, t }: { index: number; lang: Lang; site:
   return <LandingPostGallery lang={lang} />;
 }
 
-export function LandingTools({ t, ov, lang, builder, exampleSite = null }: { t: LandingMessages; exampleSite?: ShowcaseSite | null } & OvBag) {
+export function LandingTools({ t, ov, lang, builder, heroSite, exampleSite = null }: { t: LandingMessages; heroSite?: ShowcaseSite | null; exampleSite?: ShowcaseSite | null } & OvBag) {
   const P = (lid: string) => ovProps(ov, lid, builder);
   const T = (lid: string, fallback: string) => ovText(ov, lid, lang, fallback);
   const icons = [Globe, MessageCircle, Bookmark, Sparkles];
@@ -39,6 +42,8 @@ export function LandingTools({ t, ov, lang, builder, exampleSite = null }: { t: 
     <div className="lp-heading"><span className="eyebrow" {...P("tools.kicker")}>{T("tools.kicker", t.tools.kicker)}</span><h2 {...P("tools.title")}>{T("tools.title", t.tools.title)}</h2></div>
     <BentoGrid>{t.tools.items.map(([title, description], index) => <BentoCard key={index} className={`lp-bento-tool-${index}`} Icon={icons[index]} background={<ToolVisual index={index} lang={lang} site={exampleSite} t={t} />} name={<span {...P(`tools.card${index}.title`)}>{T(`tools.card${index}.title`, title)}</span>} description={<span {...P(`tools.card${index}.desc`)}>{T(`tools.card${index}.desc`, description)}</span>} />)}</BentoGrid>
     <p className="lp-examples-note">{landingExamples[lang].sampleNote}</p>
+    {heroSite?.slug === ART_NATY_SLUG && <StudioDemo lang={lang} />}
+    <LandingBrandKit lang={lang} />
     <p className="lp-small-note" {...P("tools.note")}>{T("tools.note", t.tools.note)}</p>
   </div></section>;
 }

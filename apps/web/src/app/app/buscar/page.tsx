@@ -37,9 +37,6 @@ export default async function BuscarPage({ searchParams }: {
 
   return <>
     <SearchPageHeading t={t} />
-    {params.checkout === "1" && (
-      <p className="auth-success seek-paid-hint" role="status">{t.paidReady}</p>
-    )}
     <SearchConsole
       services={((services ?? []) as { slug: string; nome: string; categoria: string }[])
         .map((s) => ({ slug: s.slug, nome: serviceName(s.slug, s.nome, loc.lang), categoria: serviceCategory(s.categoria, loc.lang) }))}

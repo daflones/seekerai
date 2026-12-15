@@ -26,7 +26,7 @@ import "./beauty.css";
 
 if (typeof window !== "undefined") gsap.registerPlugin(ScrollTrigger);
 
-export function BeautySite({ slug, config, translatedPreview = false }: { slug: string; config: SiteConfig; translatedPreview?: boolean }) {
+export function BeautySite({ slug, config, landingPortrait = false, translatedPreview = false }: { slug: string; config: SiteConfig; landingPortrait?: boolean; translatedPreview?: boolean }) {
   const cfg = config;
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -98,7 +98,7 @@ export function BeautySite({ slug, config, translatedPreview = false }: { slug: 
   useEffect(() => {
     if (reduced) return;
     const ctx = gsap.context(() => {
-      if (heroImgRef.current) {
+      if (!landingPortrait && heroImgRef.current) {
         gsap.fromTo(heroImgRef.current, { yPercent: -6, scale: 1.08 }, {
           yPercent: 6, ease: "none",
           scrollTrigger: { trigger: ".bbeauty-hero", start: "top top", end: "bottom top", scrub: true },
@@ -114,7 +114,7 @@ export function BeautySite({ slug, config, translatedPreview = false }: { slug: 
       });
     }, rootRef);
     return () => ctx.revert();
-  }, [reduced]);
+  }, [reduced, landingPortrait]);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 40);
@@ -194,7 +194,7 @@ export function BeautySite({ slug, config, translatedPreview = false }: { slug: 
     ) as React.CSSProperties
     : undefined;
   return (
-    <div className="bbeauty" lang={cfg.lang ?? "pt"} ref={rootRef} data-palette={paleta} data-variant={cfg.tema?.variant} style={themeVars}>
+    <div className="bbeauty" data-landing-portrait={landingPortrait || undefined} lang={cfg.lang ?? "pt"} ref={rootRef} data-palette={paleta} data-variant={cfg.tema?.variant} style={themeVars}>
       <div className="bbeauty-ambient" aria-hidden><i className="orb-a" /><i className="orb-b" /><i className="orb-c" /></div>
       <div className="bbeauty-grain" aria-hidden />
       <motion.div className="bbeauty-progress" style={{ scaleX: scrollYProgress }} aria-hidden />

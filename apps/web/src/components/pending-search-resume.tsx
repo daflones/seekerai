@@ -1,7 +1,5 @@
 "use client";
 
-import { useEffect } from "react";
-import { useRouter } from "next/navigation";
 
 // Config da busca que a pessoa montou antes de sair pro checkout — gravada
 // quando ela toca num plano/pacote no modal do radar. Voltando do provedor
@@ -31,16 +29,4 @@ export function writePendingSearch(p: PendingSearch) {
 
 export function clearPendingSearch() {
   try { sessionStorage.removeItem(PENDING_SEARCH_KEY); } catch { /* ignora */ }
-}
-
-// Retorno do checkout hospedado: Stripe/MP caem em /app?checkout=sucesso
-// (plano) ou ?checkout=creditos (pacote). Se havia busca pendente, vai direto
-// pro radar — lá o ?checkout=1 retoma a pesquisa configurada.
-export function PendingSearchResume({ checkout }: { checkout?: string }) {
-  const router = useRouter();
-  useEffect(() => {
-    if (checkout !== "sucesso" && checkout !== "creditos") return;
-    if (readPendingSearch()) router.replace("/app/buscar?checkout=1");
-  }, [checkout, router]);
-  return null;
 }

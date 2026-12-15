@@ -32,6 +32,7 @@ import "./landing-ui.css";
 import "./landing-refinements.css";
 import "./landing-hover.css";
 import "./landing-background.css";
+import "./landing-signature.css";
 
 export const dynamic = "force-dynamic";
 
@@ -212,7 +213,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ b
       </section>
     ),
 
-    tools: <LandingTools t={l} exampleSite={landing.featureSite} {...ovPropsBag} />,
+    tools: <LandingTools t={l} heroSite={landing.heroSite} exampleSite={landing.featureSite} {...ovPropsBag} />,
 
     pricing: SHOW_LANDING_PRICES && pricing.plans.length === 0 ? null : <div {...P("sec:pricing")} className="container">{SHOW_LANDING_PRICES
       ? <Pricing plans={pricing.plans} source={pricing.source} locale={loc} t={t.pricing} discountPct={discountPct} />

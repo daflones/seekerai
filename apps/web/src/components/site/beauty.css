@@ -1054,3 +1054,17 @@ a.bbeauty-svc-link { display: block; text-decoration: none; color: inherit; }
   .bbeauty-revm-card { width: 240px; }
   .bbeauty-banner { min-height: 300px; }
 }
+/* The landing window is scaled as a whole. Keep the three original 4:5
+   compositions intact, including the lettering at the top of the portrait. */
+.bbeauty[data-landing-portrait] .bbeauty-hero { min-height:100svh; padding:100px 0 55px; }
+.bbeauty[data-landing-portrait] .bbeauty-hero-content { width:94%; grid-template-columns: .98fr 1.02fr; gap:4vw; }
+.bbeauty[data-landing-portrait] .bbeauty-hero-photos { gap:1.35vw; grid-template-columns: 1.7fr 1fr; }
+.bbeauty[data-landing-portrait] .bbeauty-hero-side { transform:none; gap:1.35vw; }
+.bbeauty[data-landing-portrait] .bbeauty-hero-photo { max-height:none; }
+.bbeauty[data-landing-portrait] .bbeauty-hero h1 { font-size:clamp(48px,6.55vw,93px); text-wrap:balance; }
+.bbeauty[data-landing-portrait] .bbeauty-hero-bottom { margin-top:20px; gap:16px; }
+.bbeauty[data-landing-portrait] .bbeauty-hero-photo img, .bbeauty[data-landing-portrait] .bbeauty-hero-side-photo img { display:block; object-fit:contain; object-position:50% 50%; }
+@media(max-width:900px) {
+  .bbeauty[data-landing-portrait] .bbeauty-hero-content { grid-template-columns:minmax(0,1fr); }
+  .bbeauty[data-landing-portrait] .bbeauty-hero-photos { grid-template-columns:1fr; width:min(100%,420px); margin:auto; }
+}

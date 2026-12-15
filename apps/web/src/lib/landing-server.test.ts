@@ -32,7 +32,7 @@ describe("vitrine pública com curadoria", () => {
   it("sem seleção, cai para os sites publicados mais recentes", async () => {
     setting = null;
     const result = await publicLandingContent();
-    expect(mocks.in).toHaveBeenCalledWith("slug", ["dona-fulo-bh-belo-horizonte"]);
+    expect(mocks.in).toHaveBeenCalledWith("slug", ["dona-fulo-bh-belo-horizonte", "art-naty-tattoo-studio-rio-de-janeiro"]);
     expect(mocks.eq).toHaveBeenCalledWith("publicado", true);
     expect(mocks.order).toHaveBeenCalledWith("created_at", { ascending: false });
     expect(mocks.limit).toHaveBeenCalledWith(120);
@@ -64,4 +64,24 @@ describe("curated feature preview", () => {
     expect(result.sites).toEqual([{ slug: "international-site", name: "International" }]);
     expect(mocks.eq).toHaveBeenCalledWith("publicado", true);
   });
+});
+
+it("uses the published, localized Art Naty hero with the existing admin picker", async () => {
+  const slug = "art-naty-tattoo-studio-rio-de-janeiro";
+  setting = { ...setting as object, hero_slug: slug };
+  mocks.from.mockImplementation((table) => {
+    if (table === "app_settings") return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { value: setting } }) }) }) };
+    return { select: () => ({ eq: (column: string, value: string) => column === "slug"
+      ? { eq: () => ({ maybeSingle: async () => ({ data: { slug: value, nome: "Art Naty", config: { lang: "pt" } } }) }) }
+      : { in: mocks.in, order: mocks.order } }) };
+  });
+  const result = await publicLandingContent("it");
+  expect(result.heroSite).toEqual({ slug, name: "Art Naty" });
+});
+
+it.each([undefined, "savatore-burger-itaim-paulista-sao-paulo"])("uses Art Naty in place of the old hero %s", async hero_slug => {
+  const slug = "art-naty-tattoo-studio-rio-de-janeiro";
+  setting = { ...setting as object, hero_slug };
+  mocks.in.mockResolvedValue({ data: [{ slug, nome: "Art Naty" }] });
+  expect((await publicLandingContent()).heroSite).toEqual({ slug, name: "Art Naty" });
 });

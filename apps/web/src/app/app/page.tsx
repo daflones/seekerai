@@ -7,11 +7,6 @@ import { getLocale, formatMoney } from "@/lib/i18n";
 import { getMessages } from "@/lib/i18n/messages";
 import { DashboardOverview, type DashboardSite, type DashboardLead } from "@/components/dashboard-overview";
 import { DashNotifications } from "@/components/dash-notifications";
-import { CheckoutSuccess } from "@/components/checkout-success";
-import { PayFailBanner } from "@/components/pay-fail-banner";
-import { PendingSearchResume } from "@/components/pending-search-resume";
-import { publicPlanCards } from "@/lib/plans/server";
-import { lastDeclineDetail } from "@/lib/payments/decline";
 
 export default async function AppPage({ searchParams }: { searchParams: Promise<{ checkout?: string; plano?: string }> }) {
   const [params, loc, { supabase, user, profile }] = await Promise.all([
@@ -75,25 +70,7 @@ export default async function AppPage({ searchParams }: { searchParams: Promise<
     .reduce((acc, l) => acc + (l.valor_fechado ?? 0), 0);
   const ganhosCount = allWon?.length ?? ganhos.length;
 
-  // Motivo da recusa do cartão (webhook grava status_detail no metadata).
-  const decline = params.checkout === "cancelado"
-    ? await lastDeclineDetail(supabase, user.id) : null;
-  // Retorno do checkout de cartão: benefícios por plano pro painel de
-  // sucesso que faz polling até o webhook confirmar a assinatura.
-  const planFeatures = params.checkout === "sucesso"
-    ? Object.fromEntries((await publicPlanCards()).plans.map((p) => [p.slug,
-        (p.content.features ?? []).filter((f) => f.visible).slice(0, 6).map((f) => f.text)]))
-    : {};
-
   return <>
-    <PendingSearchResume checkout={params.checkout} />
-    {params.checkout === "sucesso" && (
-      <CheckoutSuccess features={planFeatures} fallback={t.success}
-        t={getMessages(loc.lang).common} />
-    )}
-    {params.checkout === "cancelado" && (
-      <PayFailBanner detail={decline} t={t} />
-    )}
     <DashNotifications items={notifs ?? []} title={t.notifT} markAll={t.notifMarkAll} />
     {assinatura && (wallet?.saldo ?? 0) <= 0 && (
       <div className="pay-banner pay-banner-warn" role="status">

@@ -1,5 +1,7 @@
 "use client";
 
+import { useEffect } from "react";
+import { readAttempt } from "@/lib/payments/return";
 import * as Dialog from "@radix-ui/react-dialog";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -19,6 +21,14 @@ export function UpgradeModal({ loc, title, sub, initialOpen = null, onClose, onP
   beforeCheckout?: () => void;
 }) {
   const router = useRouter();
+  // A cached page can still contain the paywall when Back restores it.
+  useEffect(() => {
+    function restore(e: PageTransitionEvent) {
+      if (e.persisted && readAttempt()) onClose();
+    }
+    window.addEventListener("pageshow", restore);
+    return () => window.removeEventListener("pageshow", restore);
+  }, [onClose]);
   const ts = getMessages(loc.lang).seek;
   const b = getBillingUiMessages(loc.lang);
   return <Dialog.Root open onOpenChange={open => { if (!open) onClose(); }}>

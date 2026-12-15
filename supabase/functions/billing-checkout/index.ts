@@ -113,7 +113,7 @@ async function createStripePackSession(
     "metadata[currency]": currency,
     "payment_intent_data[metadata][user_id]": userId,
     "payment_intent_data[metadata][kind]": "credit_pack",
-    success_url: `${APP_URL}/app?checkout=creditos`,
+    success_url: `${APP_URL}/app?checkout=creditos&session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: `${APP_URL}/app/planos?checkout=cancelado`,
   });
   if (pix) params.set("allowed_payment_method_types[0]", "pix");
@@ -363,7 +363,7 @@ async function createStripeSession(
     "subscription_data[metadata][user_id]": userId,
     "subscription_data[metadata][plan_id]": plan.id,
     "subscription_data[metadata][period_months]": String(months),
-    success_url: `${APP_URL}/app?checkout=sucesso`,
+    success_url: `${APP_URL}/app?checkout=sucesso&session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: `${APP_URL}/app?checkout=cancelado`,
   });
   if (couponId) params.set("discounts[0][coupon]", couponId);
@@ -427,7 +427,7 @@ async function createStripePlanPayment(
     "payment_intent_data[metadata][plan_id]": plan.id,
     "payment_intent_data[metadata][period_months]": String(months),
     "allowed_payment_method_types[0]": "pix",
-    success_url: `${APP_URL}/app?checkout=sucesso`,
+    success_url: `${APP_URL}/app?checkout=sucesso&session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: `${APP_URL}/app?checkout=cancelado`,
   });
   stripeRiskParams(params, customerId);
@@ -612,7 +612,7 @@ Deno.serve(async (req) => {
               internalRef, payerEmail: user.email ?? null,
               amountCents: currency === "brl" ? pack.amountCents : pack.intlCents,
             });
-            return json({ provider: "mercadopago", method, checkoutUrl: pref.url });
+            return json({ provider: "mercadopago", method, checkoutUrl: pref.url, reference: internalRef });
           } catch (err) {
             await db.from("payments").update({ status: "failed" })
               .eq("provider", "mercadopago").eq("provider_ref", internalRef);
@@ -626,7 +626,7 @@ Deno.serve(async (req) => {
           await db.from("payments")
             .update({ provider_ref: session.id })
             .eq("provider", "stripe").eq("provider_ref", internalRef);
-          return json({ provider: "stripe", method, checkoutUrl: session.url });
+          return json({ provider: "stripe", method, checkoutUrl: session.url, reference: session.id });
         } catch (stripeErr) {
           // Fallback BRL: Stripe fora → Mercado Pago assume o checkout.
           if (currency !== "brl") throw stripeErr;
@@ -638,7 +638,7 @@ Deno.serve(async (req) => {
               title: `SeekerAi — +${pack.credits} créditos`,
               internalRef, payerEmail: user.email ?? null, amountCents: pack.amountCents,
             });
-            return json({ provider: "mercadopago", method, checkoutUrl: pref.url });
+            return json({ provider: "mercadopago", method, checkoutUrl: pref.url, reference: internalRef });
           } catch (mpErr) {
             await db.from("payments").update({ status: "failed" })
               .eq("provider", "mercadopago").eq("provider_ref", internalRef);
@@ -653,7 +653,7 @@ Deno.serve(async (req) => {
         const session = await createStripePackSession(user.id, customerId, currency, pack, true);
         await db.from("payments").update({ provider_ref: session.id })
           .eq("provider", "stripe").eq("provider_ref", internalRef);
-        return json({ provider: "stripe", method, checkoutUrl: session.url });
+        return json({ provider: "stripe", method, checkoutUrl: session.url, reference: session.id });
       } catch (err) {
         await db.from("payments").update({ status: "failed" })
           .eq("provider", "stripe").eq("provider_ref", internalRef);
@@ -945,7 +945,7 @@ Deno.serve(async (req) => {
           metadata: { currency, period, months: periodDef.months, ...discMeta, ...changeMeta, ...fbMeta },
         });
         if (error) throw httpError(500, `Falha ao registrar pagamento: ${error.message}`);
-        return json({ provider: "stripe", method, checkoutUrl: stripeSession.url });
+        return json({ provider: "stripe", method, checkoutUrl: stripeSession.url, reference: stripeSession.id });
       }
       // Cobrança única por período — a renovação é um novo checkout,
       // mesmo ciclo de vida dos pagamentos PIX.
@@ -967,7 +967,7 @@ Deno.serve(async (req) => {
           title: `SeekerAi — ${plan.nome} · ${periodDef.label}`,
           internalRef, payerEmail: user.email ?? null, amountCents: chargedCents,
         });
-        return json({ provider: "mercadopago", method, checkoutUrl: pref.url });
+        return json({ provider: "mercadopago", method, checkoutUrl: pref.url, reference: internalRef });
       } catch (err) {
         await db.from("payments").update({ status: "failed" })
           .eq("provider", "mercadopago").eq("provider_ref", internalRef);
@@ -1013,7 +1013,7 @@ Deno.serve(async (req) => {
           pix_automatico: pixRecurring, ...discMeta, ...changeMeta, ...fbMeta },
       });
       if (pixErr) throw httpError(500, `Falha ao registrar pagamento: ${pixErr.message}`);
-      return json({ provider: "stripe", method, checkoutUrl: session.url });
+      return json({ provider: "stripe", method, checkoutUrl: session.url, reference: session.id });
     } catch (stripeErr) {
       console.error("[checkout] stripe pix checkout falhou:", stripeErr);
       throw stripeErr;

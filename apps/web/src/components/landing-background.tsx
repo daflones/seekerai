@@ -29,6 +29,11 @@ export function LandingBackground() {
       <div className="lp-ambient-viewport" data-paused={sleeping ? "" : undefined}>
         <div className="lp-ambient-wash" />
         <div className="lp-ambient-orbits" />
+        <svg className="lp-ambient-waves" viewBox="0 0 1500 700" preserveAspectRatio="xMidYMid slice" fill="none" focusable="false">
+          {Array.from({ length: 15 }, (_, i) => <path key={i}
+            d={`M-80 ${525 + 9*i} C 430 ${590 - 17*i}, 640 ${160 - 21*i}, 985 ${318 - 7*i} S 1440 ${430 + i*12}, 1660 ${16 + 16*i}`}
+            stroke="currentColor" strokeWidth=".85" opacity={1 - i / 22} />)}
+        </svg>
         <div className="lp-ambient-grain" />
       </div>
     </div>

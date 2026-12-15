@@ -6,22 +6,15 @@ import { cardContentSchema, parseCardI18n, parseIntlPrices, planSlug, type PlanC
 import { CREDIT_PACKS, parseCreditPacks } from "@/lib/i18n/shared";
 import { BillingPageHeading } from "@/components/billing-page-heading";
 import { PlanCheckout } from "@/components/plan-checkout";
-import { PayFailBanner } from "@/components/pay-fail-banner";
-import { lastDeclineDetail } from "@/lib/payments/decline";
 import { getLocale } from "@/lib/i18n";
 import { getMessages } from "@/lib/i18n/messages";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Planos", robots: { index: false } };
 
-export default async function PlanosPage({ searchParams }: { searchParams: Promise<{ checkout?: string }> }) {
-  const [params, { supabase, user }, loc] = await Promise.all([
-    searchParams, requireSession("/app/planos"), getLocale(),
-  ]);
+export default async function PlanosPage() {
+  const [{ supabase, user }, loc] = await Promise.all([requireSession("/app/planos"), getLocale()]);
   const t = getMessages(loc.lang).plansPage;
-  const tDash = getMessages(loc.lang).dash;
-  const decline = params.checkout === "cancelado"
-    ? await lastDeclineDetail(supabase, user.id) : null;
   const admin = createSupabaseAdminClient();
   const [{ plans: configuredPlans, source }, { data: subscriptions }, { data: discRow }, { data: prevPaid }, { data: planRows }, { data: packsRow }, { data: hiddenRow }, { data: upgRow }, { data: wallet }, { data: winRow }, { data: lapsedRow }] = await Promise.all([
     publicPlanCards(),
@@ -86,7 +79,6 @@ export default async function PlanosPage({ searchParams }: { searchParams: Promi
   const upgradeDisc = (upgRow?.value ?? {}) as Record<string, number>;
 
   return <div className="billing-page">
-    {params.checkout === "cancelado" && <PayFailBanner detail={decline} t={tDash} />}
     <BillingPageHeading lang={loc.lang} balance={wallet?.saldo ?? null} />
     {visiblePlans.length === 0 && packs.length === 0 && !(subscriptions ?? []).length
       ? <p className="private-intro">{t.empty}</p>

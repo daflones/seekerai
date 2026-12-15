@@ -711,7 +711,7 @@ export function SearchConsole({
           className={`seek-chip${chips.has(c.key) ? " active" : ""}`}
           aria-pressed={chips.has(c.key)}
           onClick={() => toggleChip(c.key)}>
-          {c.label}
+          {c.label}<span className="seek-chip-total">{results.filter(c.test).length}</span>
         </button>
       ))}
       <span className="seek-filters-sort">
@@ -730,9 +730,14 @@ export function SearchConsole({
             aria-pressed={selected.has(i)} onClick={() => toggleSelect(i)}>
             {selected.has(i) ? <CheckCircle2 size={17} /> : <span className="seek-check-dot" />}
           </button>
-          {p.imagem
-            ? <div className="seek-card-img" style={{ backgroundImage: `url(${placeImageSrc(p.imagem)})` }} role="img" aria-label={p.nome ?? "Estabelecimento"} />
-            : <div className="seek-card-img seek-card-img-empty" aria-hidden><MapPin size={22} /></div>}
+          <div className="seek-cover">
+            {p.imagem
+              ? <div className="seek-card-img" style={{ backgroundImage: `url(${JSON.stringify(placeImageSrc(p.imagem))})` }} role="img" aria-label={p.nome ?? ui.results} />
+              : <div className="seek-card-img seek-card-img-empty" aria-hidden>
+                  <span className="seek-monogram">{p.nome?.trim().split(/\s+/).slice(0, 2).map(word => word[0]).join("").toUpperCase() || <Building2 size={22} />}</span>
+                </div>}
+            {p.prioridade === "alta" && <span className="seek-priority"><Sparkles size={12} />{t.prioAlta}</span>}
+          </div>
           <div className="seek-card-body">
             <div className="seek-card-top">
               <h3>{p.nome ?? "Sem nome"}</h3>
@@ -740,9 +745,8 @@ export function SearchConsole({
             </div>
             {p.categoria && <span className="seek-category">{p.categoria}</span>}
             {p.endereco && <p className="seek-line"><MapPin size={12} /><span>{[p.endereco, p.cidade, p.uf].filter(Boolean).join(" · ")}</span></p>}
-            {p.telefone && <p className="seek-line"><Phone size={12} /><span>{p.telefone}</span></p>}
+            {p.telefone && <a className="seek-line" href={`tel:${p.telefone.replace(/[^\d+]/g, "")}`}><Phone size={12} /><span>{p.telefone}</span></a>}
             <div className="seek-badges">
-              {p.prioridade === "alta" && <span className="seek-badge seek-badge-hot"><Sparkles size={11} />{t.prioAlta}</span>}
               {p.prioridade === "media" && <span className="seek-badge">{t.prioMedia}</span>}
               {/* prioridade "alta" = Instagram sem site — o selo já diz tudo. */}
               {p.prioridade !== "alta" && (p.site && check
@@ -774,7 +778,7 @@ export function SearchConsole({
               </span>}
             </a>}
             {!p.instagram && <div className="seek-ig seek-ig-miss"><Instagram size={13} /><span>{t.igMiss}</span></div>}
-            <div className="seek-card-actions">
+            <div className="seek-card-actions" data-saved={!!saved[i]}>
               {saved[i]
                 ? <Link className="button button-glass button-small" href={`/app/leads/${saved[i]}`}><CheckCircle2 size={14} />{t.viewLead}</Link>
                 : <button type="button" className="button button-glass button-small" disabled={saving !== null}

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowRight, ArrowUpRight, Bot, Brush, Check, CheckCheck, CircleCheck, Clock, Globe, Instagram, Link2, MapPin, MessageCircle, Monitor, MousePointer2, Scissors, Search, Sparkles, Sprout, Star, Store, Timer, UtensilsCrossed } from "lucide-react";
 import type { LandingMessages } from "@/lib/i18n/landing-messages";
+import { ART_NATY_SLUG, landingFeatureHref } from "@/lib/landing-feature-preview";
 import type { NicheSite } from "@/lib/landing-server";
 import { ovProps, ovText, type LandingOverrides } from "@/lib/landing-overrides";
 import type { Lang } from "@/lib/i18n/shared";
@@ -37,17 +38,18 @@ function BrowserBar({ label }: { label: string }) {
 
 export function LandingHeroVisual({ t, site = null, ov, lang, builder }: { t: LandingMessages; site?: NicheSite } & OvBag) {
   const T = (lid: string, fb: string) => ovText(ov, lid, lang, fb);
-  return <div className="lp-hero-visual">
+  const portrait = site?.slug === ART_NATY_SLUG;
+  return <div className="lp-hero-visual" data-studio={portrait || undefined}>
     <div className="lp-hero-halo" aria-hidden="true" />
     <div className="lp-hero-browser"><BrowserBar label={site ? `${t.gallery.live} · ${site.name}` : T("journey.example", t.exampleLabel)} />
       {site ? <div className="lp-hero-live">
-        <iframe src={`/site/${site.slug}`} title={site.name} loading="lazy" referrerPolicy="no-referrer" sandbox="allow-scripts" tabIndex={-1} />
+        <iframe src={landingFeatureHref(site.slug, lang)} title={site.name} loading="eager" referrerPolicy="no-referrer" sandbox="allow-scripts" tabIndex={-1} />
         <a className="lp-frame-open" href={`/site/${site.slug}`} target="_blank" rel="noopener noreferrer" aria-label={`${t.gallery.open}: ${site.name}`}><span><MousePointer2 size={15} />{t.gallery.open}</span></a>
       </div> : <SiteComposition niche={t.sites.niches[0]} compact ov={ov} lang={lang} builder={builder} />}
     </div>
     {site ? <a className="lp-ready" href={`/site/${site.slug}`} target="_blank" rel="noopener noreferrer"><span><CircleCheck size={19} /></span><div><strong>{t.siteReady}</strong><small>{site.name}</small></div><ArrowUpRight size={16} /></a>
       : <div className="lp-ready"><span><CircleCheck size={19} /></span><div><strong>{t.siteReady}</strong><small>{t.linkReady}</small></div><Link2 size={16} /></div>}
-    <div className="lp-hero-message"><span className="lp-message-icon"><MessageCircle size={19} /></span><div><small>{t.personalized}</small><p>{site ? t.heroMessage.replace("{name}", site.name) : t.sites.niches[0].message}</p><span><CheckCheck size={15} /> SeekerAi</span></div></div>
+    <div className="lp-hero-message"><span className="lp-message-icon"><MessageCircle size={19} /></span><div><small>{t.personalized}</small><p>{portrait ? t.studioMessage : site ? t.heroMessage.replace("{name}", site.name) : t.sites.niches[0].message}</p><span><CheckCheck size={15} /> SeekerAi</span></div></div>
   </div>;
 }
 

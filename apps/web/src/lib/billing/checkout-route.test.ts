@@ -53,7 +53,8 @@ describe("hosted Stripe PIX credit checkout", () => {
     const t = setup();
     const res = await t.request({ creditPack: true, packId: "pack50", method: "pix", currency: "brl", credits: 999999, amount: 1 });
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ provider: "stripe", method: "pix", checkoutUrl: "https://checkout.stripe.com/c/pay/cs_test_session" });
+    expect(await res.json()).toEqual({ provider: "stripe", method: "pix", reference: "cs_test_session", checkoutUrl: "https://checkout.stripe.com/c/pay/cs_test_session" });
+    expect(t.sessions[0].get("success_url")).toContain("checkout=creditos&session_id={CHECKOUT_SESSION_ID}");
     expect(t.sessions[0].get("mode")).toBe("payment");
     expect(t.sessions[0].get("allowed_payment_method_types[0]")).toBe("pix");
     expect(t.sessions[0].get("line_items[0][price_data][unit_amount]")).toBe("1897");
@@ -76,6 +77,7 @@ describe("hosted Stripe PIX credit checkout", () => {
     const t = setup();
     await t.recurringPlanSession();
     const params = t.sessions[0];
+    expect(params.get("success_url")).toContain("checkout=sucesso&session_id={CHECKOUT_SESSION_ID}");
     expect(params.get("mode")).toBe("subscription");
     expect(params.get("allowed_payment_method_types[0]")).toBe("pix");
     expect(params.get("line_items[0][price_data][recurring][interval]")).toBe("month");

@@ -13,6 +13,22 @@ import { getWorkspaceMessages } from "@/lib/i18n/workspace-messages";
 import type { Locale, Theme } from "@/lib/i18n/shared";
 import type { Messages } from "@/lib/i18n/messages";
 
+// One hover surface per navigation, independent from the selected route.
+function followLink(e: React.PointerEvent<HTMLElement>) {
+  if (e.pointerType === "touch") return;
+  const nav = e.currentTarget;
+  const item = (e.target as Element).closest<HTMLElement>("a,summary");
+  if (!item || !nav.contains(item)) {
+    nav.removeAttribute("data-follow");
+    return;
+  }
+  const rect = item.getBoundingClientRect();
+  const top = rect.top - nav.getBoundingClientRect().top + nav.scrollTop;
+  nav.style.setProperty("--link-offset", `${top}px`);
+  nav.style.setProperty("--link-height", `${rect.height}px`);
+  nav.dataset.follow = "on";
+}
+
 type Props = { name: string; email: string; admin: boolean; credits?: number | null; unread?: number; renewal?: { mode: "renew" | "first"; pct: number } | null; t: Messages["shell"]; locale?: Locale; theme: Theme; children: React.ReactNode };
 
 export function WorkspaceShell({ name, email, admin, credits, unread = 0, renewal = null, t, locale, theme, children }: Props) {
@@ -55,7 +71,7 @@ export function WorkspaceShell({ name, email, admin, credits, unread = 0, renewa
   const sidebar = (mobile = false) => <div className={`workspace-sidebar${mobile ? " is-mobile" : ""}`}>
     <div className="ws-brand"><Brand href="/app" />{mobile ? <Dialog.Close className="ws-icon-button" aria-label={w.closeMenu}><X size={18} /></Dialog.Close> : <button type="button" className="ws-icon-button ws-collapse" onClick={() => setCollapsed(!collapsed)} aria-label={collapsed ? w.expand : w.collapse}>{collapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}</button>}</div>
     <Link href="/app/buscar" className="ws-new-action" onClick={() => setMobileOpen(false)} title={w.searchNow}><Compass size={17} /><span>{w.searchNow}</span></Link>
-    <nav aria-label={t.navAria} className="ws-navigation">
+    <nav aria-label={t.navAria} className="ws-navigation" onPointerOver={followLink} onPointerLeave={e => e.currentTarget.removeAttribute("data-follow")} onScroll={e => e.currentTarget.removeAttribute("data-follow")}>
       {nav.map(group => <section key={group.title} className="ws-nav-group"><h2>{group.title}</h2>{group.items.map(item => {
         const Icon = item.icon;
         const active = ("exact" in item && item.exact) ? pathname === item.href : pathname === item.href || pathname.startsWith(item.href + "/");

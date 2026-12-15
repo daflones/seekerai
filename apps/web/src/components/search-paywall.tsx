@@ -1,5 +1,8 @@
 "use client";
 
+import { leaveForCheckout } from "@/lib/payments/return";
+import { PaymentLight } from "./payment-light";
+
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { CheckCircle2, Copy, CreditCard, Loader2, QrCode, Zap } from "lucide-react";
@@ -136,8 +139,7 @@ export function SearchPaywall({ loc, t, initialOpen = null, onPaid, beforeChecko
       content_name: kind === "pack" ? `credit-pack-${id}` : `plan-${id}-mensal`,
     });
     const res = await callAction<{ checkoutUrl?: string } & PixResult>("billing-checkout", payload);
-    setBusy(null);
-    if (!res.ok) { setError(res.error); return; }
+    if (!res.ok) { setBusy(null); setError(res.error); return; }
     trackMeta("AddPaymentInfo", {
       content_name: kind === "pack" ? `credit-pack-${id}` : `plan-${id}`,
     });
@@ -146,13 +148,15 @@ export function SearchPaywall({ loc, t, initialOpen = null, onPaid, beforeChecko
     // ao voltar pro /app a busca salva retoma sozinha. QR inline só no
     // fallback MercosulPay (pix_provider=mercosulpay).
     if (method === "pix" && (res.data.provider !== "stripe" || !res.data.checkoutUrl)) {
+      setBusy(null);
       setError(b.hostedError);
       return;
     }
     if (res.data.checkoutUrl) {
-      window.location.href = res.data.checkoutUrl;
+      leaveForCheckout(res.data.checkoutUrl, res.data.reference, true);
       return;
     }
+    setBusy(null);
     setPix({ id, kind, credits, ...res.data });
   }
 
@@ -223,7 +227,7 @@ export function SearchPaywall({ loc, t, initialOpen = null, onPaid, beforeChecko
         </div>;
       })}
     </div>}
-    {!showPacks && (() => { const selected = offers.plans.find(plan => open === `plan:${plan.slug}`); return selected ? <section className="billing-selected-payment"><h3>{selected.name} <span>{money(selected.priceCents)}{tp.perMonth}</span></h3>{methods(selected.slug, "plan")}</section> : null; })()}
+    {!showPacks && (() => { const selected = offers.plans.find(plan => open === `plan:${plan.slug}`); return selected ? <section className="billing-selected-payment" aria-busy={!!busy}>{busy && <PaymentLight />}<h3>{selected.name} <span>{money(selected.priceCents)}{tp.perMonth}</span></h3>{methods(selected.slug, "plan")}</section> : null; })()}
 
     {showPacks && packs.length > 0 && <section className="seek-packs">
       <div className="upsell-plans">
@@ -244,7 +248,7 @@ export function SearchPaywall({ loc, t, initialOpen = null, onPaid, beforeChecko
           </div>;
         })}
       </div>
-      {(() => { const selected = packs.find(pack => open === `pack:${pack.id}`); return selected ? <section className="billing-selected-payment"><h3>+{selected.credits} {tp.packCredits} <span>{money(selected.priceCents)}</span></h3>{methods(selected.id, "pack", selected.credits)}</section> : null; })()}
+      {(() => { const selected = packs.find(pack => open === `pack:${pack.id}`); return selected ? <section className="billing-selected-payment" aria-busy={!!busy}>{busy && <PaymentLight />}<h3>+{selected.credits} {tp.packCredits} <span>{money(selected.priceCents)}</span></h3>{methods(selected.id, "pack", selected.credits)}</section> : null; })()}
     </section>}
 
     {error && <p role="alert" className="auth-error">{error}</p>}
@@ -254,6 +258,7 @@ export function SearchPaywall({ loc, t, initialOpen = null, onPaid, beforeChecko
       <section className="pix-panel pix-modal" onClick={(e) => e.stopPropagation()}>
         <button type="button" className="pix-close" aria-label="×" onClick={() => { setPix(null); setPaid(null); }}>×</button>
         {paid ? <div className="pix-paid" role="status">
+          <PaymentLight confirmed />
           <CheckCircle2 size={42} className="pix-paid-check" />
           <h2>{tc.paidT}</h2>
           <p className="pix-paid-plan">

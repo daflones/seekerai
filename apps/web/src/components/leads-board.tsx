@@ -2,9 +2,13 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import * as Dialog from "@radix-ui/react-dialog";
+import { CrmTools, LeadDetails, Pipeline } from "./lead-pipeline";
+import { matchesLead, saleAmount, type Inventory } from "@/lib/lead-inventory";
+import { crmMessages } from "@/lib/i18n/crm-messages";
 import {
   ArrowUpRight, Building2, CheckCircle2, ChevronLeft, ChevronRight,
-  Globe, Heart, Instagram, Loader2, MapPin,
+  Globe, X, Heart, Instagram, Loader2, MapPin,
   MessageSquareText, Phone, Sparkles, Star, Target, Users, FileCode2,
 } from "lucide-react";
 import { callAction, fmtCompact, igHandle, igUrl, LEAD_STATUS, placeImageSrc, type LeadRow } from "@/lib/app-client";
@@ -31,8 +35,9 @@ const KIND_LABEL: Record<ActionKind, keyof Messages["leadsPage"]> = {
   generate_site: "actSite",
 };
 
-export function LeadsBoard({ initialLeads, serviceNames, serviceActions, costs, doneByLead = {}, lang = "pt", currency = "brl", trial = false, dailyActive = true, t = getMessages("pt").leadsPage }: {
+export function LeadsBoard({ initialLeads, inventory = {}, serviceNames, serviceActions, costs, doneByLead = {}, lang = "pt", currency = "brl", trial = false, dailyActive = true, t = getMessages("pt").leadsPage }: {
   initialLeads: LeadRow[];
+  inventory?: Record<string, Inventory>;
   serviceNames: Record<string, string>;
   serviceActions: Record<string, string[]>;
   costs: Record<string, number | null>;
@@ -43,6 +48,11 @@ export function LeadsBoard({ initialLeads, serviceNames, serviceActions, costs, 
   dailyActive?: boolean;
   t?: Messages["leadsPage"];
 }) {
+  const m = crmMessages[lang];
+  const [board, setBoard] = useState(true);
+  const [query, setQuery] = useState({ search: "", assets: "materials", sort: "recent" });
+  const [inspect, setInspect] = useState<string | null>(null);
+  const [announcement, setAnnouncement] = useState("");
   const lt = getMessages(lang).lead;
 
   // Limpa polls/streams de geração ao desmontar o quadro.
@@ -76,6 +86,8 @@ export function LeadsBoard({ initialLeads, serviceNames, serviceActions, costs, 
   }
 
   function suggestion(lead: LeadRow): string {
+    if (inventory[lead.id]?.sites?.some(site => site.publicado)) return m.shareSite;
+    if (done[lead.id]?.has("generate_site")) return t.sugDefault;
     if (!lead.site && lead.whatsapp === "sim") return t.sugNoSiteWa;
     if (!lead.site) return t.sugNoSite;
     if (lead.whatsapp !== "sim") return t.sugDefault;
@@ -85,18 +97,32 @@ export function LeadsBoard({ initialLeads, serviceNames, serviceActions, costs, 
 
   const statusLabel = (value: string) => t.status[value] ?? value;
 
-  const visible = useMemo(
-    () => (filter === "todos" ? leads : leads.filter((l) => l.status === filter)),
-    [leads, filter],
-  );
-  const pages = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
-  const pageItems = visible.slice(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE);
+  const matched = useMemo(() => {
+    const rows = leads.filter(l => {
+      if (query.search && !matchesLead(l, query.search)) return false;
+      const data = inventory[l.id];
+      const hasSite = data?.sites?.length || done[l.id]?.has("generate_site");
+      switch (query.assets) {
+        case "withSite": return !!hasSite;
+        case "noSite": return data?.sites != null && !hasSite;
+        case "withPosts": return !!data?.posts;
+        case "withKit": return data?.kit === "aprovado" || data?.kit === "rascunho";
+        case "noKit": return data?.kit === "none";
+        default: return true;
+      }
+    });
+    if (query.sort === "rating") rows.sort((a, b) => (b.avaliacao ?? 0) - (a.avaliacao ?? 0));
+    if (query.sort === "name") rows.sort((a, b) => a.nome.localeCompare(b.nome, lang));
+    return rows;
+  }, [query, leads, inventory, done, lang]);
 
-  const counts = useMemo(() => {
-    const c: Record<string, number> = { todos: leads.length };
-    for (const l of leads) c[l.status] = (c[l.status] ?? 0) + 1;
-    return c;
-  }, [leads]);
+  const visible = filter === "todos" ? matched : matched.filter(l => l.status === filter);
+  const pages = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
+  const currentPage = Math.min(page, pages - 1);
+  const pageItems = visible.slice(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE);
+  const inspected = leads.find(lead => lead.id === inspect);
+  const counts: Record<string, number> = { todos: matched.length };
+  for (const l of matched) counts[l.status] = (counts[l.status] ?? 0) + 1;
 
   function pick(f: string) { setFilter(f); setPage(0); }
 
@@ -104,23 +130,32 @@ export function LeadsBoard({ initialLeads, serviceNames, serviceActions, costs, 
     if (busy) return;
     setBusy(id);
     setError("");
-    const res = await fetch(`/api/leads/${id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(valorFechado == null ? { status } : { status, valor_fechado: valorFechado }),
-    });
-    setBusy(null);
-    if (!res.ok) {
-      const data = await res.json().catch(() => null) as { error?: string } | null;
-      setError(data?.error ?? t.saveErr);
-      return;
+    const previous = leads.find(l => l.id === id);
+    if (!previous) { setBusy(null); return; }
+    setLeads(rows => rows.map(l => l.id === id
+      ? { ...l, status, valor_fechado: valorFechado ?? l.valor_fechado } : l));
+    try {
+      const res = await fetch(`/api/leads/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(valorFechado == null ? { status } : { status, valor_fechado: valorFechado }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        throw new Error(data?.error || t.saveErr);
+      }
+      setAnnouncement(`${previous.nome} · ${statusLabel(status)}`);
+    } catch (err) {
+      setLeads(rows => rows.map(l => l.id === id ? previous : l));
+      setError(err instanceof TypeError ? t.saveErr : err instanceof Error ? err.message : t.saveErr);
+    } finally {
+      setBusy(null);
     }
-    setLeads((list) => list.map((l) => l.id === id
-      ? { ...l, status, valor_fechado: valorFechado ?? l.valor_fechado }
-      : l));
   }
 
   function pickStatus(lead: LeadRow, status: LeadRow["status"]) {
+    if (busy || lead.status === status) return;
+    setInspect(null);
     // Marcar como ganho abre o modal do valor da venda — o select fica
     // no status atual até confirmar (ou volta sozinho se cancelar).
     if (status === "ganho" && lead.status !== "ganho") {
@@ -134,10 +169,10 @@ export function LeadsBoard({ initialLeads, serviceNames, serviceActions, costs, 
   async function confirmWon(withValue: boolean) {
     const lead = wonLead;
     if (!lead) return;
-    const value = withValue ? Number(wonValue.replace(/\./g, "").replace(",", ".")) : null;
+    const value = withValue ? saleAmount(wonValue) : null;
+    if (busy || (withValue && value === null)) return;
     setWonLead(null);
-    await setStatus(lead.id, "ganho",
-      withValue && Number.isFinite(value) && value! >= 0 ? value : null);
+    await setStatus(lead.id, "ganho", value);
   }
 
   function notice(id: string, msg: string) {
@@ -283,24 +318,7 @@ export function LeadsBoard({ initialLeads, serviceNames, serviceActions, costs, 
     notice(lead.id, `${label} — ${t.generated}`);
   }
 
-  return <>
-    <div className="lead-filters" role="tablist" aria-label={t.title}>
-      <button className={filter === "todos" ? "active" : ""} onClick={() => pick("todos")}>
-        {t.filterAll} ({counts.todos ?? 0})</button>
-      {LEAD_STATUS.map(([value]) => counts[value] ?
-        <button key={value} className={filter === value ? "active" : ""} onClick={() => pick(value)}>
-          {statusLabel(value)} ({counts[value]})</button> : null)}
-    </div>
-    {error && (isCreditsError(error)
-      ? <OutOfCredits onPaid={() => setError("")} loc={loc} lang={lang} trial={trial} expired={trial && !dailyActive} />
-      : <p role="alert" className="auth-error">{error}</p>)}
-    {paywallOpen && <UpgradeModal loc={loc}
-      onClose={() => setPaywallOpen(false)}
-      onPaid={() => { setError(""); setPaywallOpen(false); }} />}
-    {visible.length === 0 && <p className="seek-empty">{t.noneHere}</p>}
-
-    <div className="lead-grid">
-      {pageItems.map((lead) => {
+  function card(lead: LeadRow) {
         const actions = serviceActions[lead.service_slug] ?? [];
         const serviceName = serviceNames[lead.service_slug] ?? lead.service_slug;
         const ig = (lead.dados?.ig ?? null) as
@@ -314,7 +332,7 @@ export function LeadsBoard({ initialLeads, serviceNames, serviceActions, costs, 
             <select
               aria-label={`${lead.nome}`}
               value={lead.status}
-              disabled={busy === lead.id}
+              disabled={busy !== null}
               onChange={(e) => pickStatus(lead, e.target.value as LeadRow["status"])}
               className={`lead-status lead-status-${lead.status}`}
             >
@@ -330,12 +348,13 @@ export function LeadsBoard({ initialLeads, serviceNames, serviceActions, costs, 
                 <span><MapPin size={11} />{[lead.cidade, lead.uf].filter(Boolean).join("/")}</span>}
               {lead.avaliacao !== null &&
                 <span className="seek-score"><Star size={11} />{lead.avaliacao.toFixed(1)}{lead.total_avaliacoes ? ` (${lead.total_avaliacoes})` : ""}</span>}
-              {lead.telefone && <span><Phone size={11} />{lead.telefone}</span>}
+              {lead.endereco && <span><MapPin size={11} />{lead.endereco}</span>}
+              {lead.telefone && <a href={`tel:${lead.telefone.replace(/[^\d+]/g, "")}`}><Phone size={11} />{lead.telefone}</a>}
             </p>
             <p className="lead-row-tags">
               <span className="seek-badge">{serviceName}</span>
-              {!lead.site && <span className="seek-badge seek-badge-gap">{t.siteNo}</span>}
-              {lead.site && <span className="seek-badge seek-badge-ok"><Globe size={10} />{t.siteYes}</span>}
+              {!lead.site && <span className="seek-badge seek-badge-gap">{m.noOriginal}</span>}
+              {lead.site && <span className="seek-badge seek-badge-ok"><Globe size={10} />{m.original}</span>}
               {lead.whatsapp === "sim" && <span className="seek-badge seek-badge-ok">WhatsApp</span>}
               {lead.status === "ganho" && lead.valor_fechado != null &&
                 <span className="seek-badge seek-badge-ok">{lt.wonBadge} {formatMoney(Math.round(lead.valor_fechado * 100), currency, lang)}</span>}
@@ -361,6 +380,7 @@ export function LeadsBoard({ initialLeads, serviceNames, serviceActions, costs, 
             </a>}
             {!lead.instagram && <div className="seek-ig seek-ig-miss"><Instagram size={13} /><span>{t.igMiss}</span></div>}
             {ig?.bio && <p className="lead-ig-bio">{ig.bio}</p>}
+            <LeadDetails lead={lead} inventory={inventory[lead.id]} lang={lang} generated={!!done[lead.id]?.has("generate_site")} />
             <p className="lead-tip"><Sparkles size={12} />{suggestion(lead)}</p>
 
             <div className="lead-actions">
@@ -390,30 +410,67 @@ export function LeadsBoard({ initialLeads, serviceNames, serviceActions, costs, 
               </button>
               <Link className="lead-open" href={`/app/leads/${lead.id}`}>{t.open} <ArrowUpRight size={13} /></Link>
             </div>
-            {siteJobs[lead.id] && <GenActivity events={siteJobs[lead.id].eventos} running lang={lang} />}
-            {notices[lead.id] && <p className="lead-notice"><CheckCircle2 size={12} />{notices[lead.id]}</p>}
+            {!board && siteJobs[lead.id] && <GenActivity events={siteJobs[lead.id].eventos} running lang={lang} />}
+            {!board && notices[lead.id] && <p className="lead-notice"><CheckCircle2 size={12} />{notices[lead.id]}</p>}
           </div>
         </article>;
-      })}
-    </div>
+  }
 
-    {pages > 1 && (
+  return <div className="crm">
+    <CrmTools lang={lang} currency={currency} leads={matched} board={board} query={query}
+      setBoard={v => { setBoard(v); pick("todos"); }}
+      update={patch => { setQuery(q => ({ ...q, ...patch })); pick("todos"); }} />
+    <span className="sr-only" role="status">{announcement}</span>
+    {!board && <div className="lead-filters" role="group" aria-label={t.title}>
+      <button className={filter === "todos" ? "active" : ""} onClick={() => pick("todos")}>
+        {t.filterAll} ({counts.todos ?? 0})</button>
+      {LEAD_STATUS.map(([value]) => counts[value] || filter === value ?
+        <button key={value} className={filter === value ? "active" : ""} onClick={() => pick(value)}>
+          {statusLabel(value)} ({counts[value] ?? 0})</button> : null)}
+    </div>}
+    {error && (isCreditsError(error)
+      ? <OutOfCredits onPaid={() => setError("")} loc={loc} lang={lang} trial={trial} expired={trial && !dailyActive} />
+      : <p role="alert" className="auth-error">{error}</p>)}
+    {paywallOpen && <UpgradeModal loc={loc}
+      onClose={() => setPaywallOpen(false)}
+      onPaid={() => { setError(""); setPaywallOpen(false); }} />}
+    {board && leads.map(l => siteJobs[l.id] || notices[l.id] ? <div key={l.id} className="lead-notice">
+      <Link href={`/app/leads/${l.id}`}>{l.nome} · {notices[l.id]}</Link>
+      {siteJobs[l.id] && <GenActivity events={siteJobs[l.id].eventos} running lang={lang} />}
+    </div> : null)}
+    {!visible.length ? <p className="seek-empty">{m.empty}</p> : board ?
+      <Pipeline leads={matched} inventory={inventory} lang={lang} currency={currency}
+        generated={id => !!done[id]?.has("generate_site")} busy={!!busy}
+        choose={pickStatus} inspect={lead => setInspect(lead.id)} />
+      : <div className="lead-grid">{pageItems.map(card)}</div>}
+    {inspected && <Dialog.Root open onOpenChange={open => { if (!open) setInspect(null); }}>
+      <Dialog.Portal><Dialog.Overlay className="crm-scrim" />
+        <Dialog.Content className="crm-sheet">
+          <Dialog.Title className="sr-only">{inspected.nome}</Dialog.Title>
+          <Dialog.Description className="sr-only">{m.details}</Dialog.Description>
+          <Dialog.Close className="crm-close" aria-label={m.close}><X size={17} /></Dialog.Close>
+          {card(inspected)}
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>}
+    {!board && pages > 1 && (
       <nav className="lead-pager" aria-label={t.title}>
-        <button type="button" disabled={page === 0} onClick={() => setPage(page - 1)}><ChevronLeft size={14} /> {t.prev}</button>
-        <span>{page + 1} / {pages}</span>
-        <button type="button" disabled={page >= pages - 1} onClick={() => setPage(page + 1)}>{t.next} <ChevronRight size={14} /></button>
+        <button type="button" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}><ChevronLeft size={14} /> {t.prev}</button>
+        <span>{currentPage + 1} / {pages}</span>
+        <button type="button" disabled={currentPage >= pages - 1} onClick={() => setPage(currentPage + 1)}>{t.next} <ChevronRight size={14} /></button>
       </nav>
     )}
 
-    {wonLead && <div className="pix-overlay" role="dialog" aria-modal="true" aria-label={lt.wonTitle}
-      onClick={() => setWonLead(null)}>
-      <section className="pix-panel pix-modal lead-won-modal" onClick={(e) => e.stopPropagation()}>
-        <h3>{lt.wonTitle}</h3>
-        <p className="seek-meta">{wonLead.nome} — {lt.wonHint}</p>
+    {wonLead && <Dialog.Root open onOpenChange={open => { if (!open) setWonLead(null); }}>
+      <Dialog.Portal><Dialog.Overlay className="crm-scrim" />
+      <Dialog.Content className="pix-panel lead-won-modal crm-win">
+        <Dialog.Close className="crm-close" aria-label={m.close}><X size={17} /></Dialog.Close>
+        <Dialog.Title>{lt.wonTitle}</Dialog.Title>
+        <Dialog.Description className="seek-meta">{wonLead.nome} — {lt.wonHint}</Dialog.Description>
         <div className="lead-won-input">
           <span>{currency.toUpperCase()}</span>
           <input
-            inputMode="decimal"
+            aria-label={lt.wonTitle} inputMode="decimal"
             autoFocus
             value={wonValue}
             placeholder={lt.wonPh}
@@ -421,9 +478,10 @@ export function LeadsBoard({ initialLeads, serviceNames, serviceActions, costs, 
             onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void confirmWon(true); } }}
           />
         </div>
+        {wonValue && saleAmount(wonValue) === null && <p role="alert">{m.amount}</p>}
         <div className="seek-confirm-actions">
           <button type="button" className="button button-primary button-small"
-            disabled={!wonValue.trim() || busy !== null} onClick={() => void confirmWon(true)}>
+            disabled={saleAmount(wonValue) === null || busy !== null} onClick={() => void confirmWon(true)}>
             {busy === wonLead.id ? <Loader2 size={14} className="spin" /> : <Sparkles size={14} />}
             {lt.wonSave}
           </button>
@@ -431,7 +489,7 @@ export function LeadsBoard({ initialLeads, serviceNames, serviceActions, costs, 
             {lt.wonSkip}
           </button>
         </div>
-      </section>
-    </div>}
-  </>;
+      </Dialog.Content></Dialog.Portal>
+    </Dialog.Root>}
+  </div>;
 }
