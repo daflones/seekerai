@@ -298,7 +298,7 @@ export function BeautySite({ slug, config, landingPortrait = false, translatedPr
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 1, delay: 0.7 + i * 0.15, ease: EASE }}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={src} alt={`${cfg.nome} — ${siteMediaLabel("detail", cfg.lang)}`} />
+                    <img src={src} alt={`${cfg.nome} — ${siteMediaLabel("detail", cfg.lang)}`} loading="lazy" decoding="async" />
                   </motion.figure>
                 ))}
               </div>
@@ -690,7 +690,7 @@ export function BeautySite({ slug, config, landingPortrait = false, translatedPr
       {(galeria[0] || cfg.fotos.hero) && (
         <section className="bbeauty-banner" aria-label={ctaLabel}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img className="bbeauty-banner-bg" src={galeria[0] ?? cfg.fotos.hero} alt="" aria-hidden />
+          <img className="bbeauty-banner-bg" src={galeria[0] ?? cfg.fotos.hero} alt="" aria-hidden loading="lazy" decoding="async" />
           <div className="bbeauty-banner-body">
             <FadeUp>
               <h2>{S.bannerTitle(vocab?.ctaEm ?? S.ctaEmFb)}</h2>

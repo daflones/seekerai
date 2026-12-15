@@ -237,7 +237,7 @@ export function BarbershopSite({ slug, config }: { slug: string; config: SiteCon
               animate={{ opacity: 1, y: 0, rotate: 0, scale: 1 }}
               transition={{ duration: 1.1, delay: 0.45, ease: EASE }}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={cfg.fotos.hero} alt={S.equipeAlt(cfg.nome)} />
+              <img src={cfg.fotos.hero} alt={S.equipeAlt(cfg.nome)} loading="lazy" decoding="async" />
               <figcaption className="bshop-hero-photo-cap">
                 {cfg.avaliacoes && <span className="stars">★★★★★ {cfg.avaliacoes.nota.toFixed(1)}</span>}
                 <span>{S.equipeCap} · {cfg.cidade ?? cfg.nome}</span>
@@ -559,7 +559,7 @@ export function BarbershopSite({ slug, config }: { slug: string; config: SiteCon
       {(galeria[0] || cfg.fotos.hero) && (
         <section className="bshop-banner" aria-label={S.agendarAgora}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img className="bshop-banner-bg" src={galeria[0] ?? cfg.fotos.hero} alt="" aria-hidden />
+          <img className="bshop-banner-bg" src={galeria[0] ?? cfg.fotos.hero} alt="" aria-hidden loading="lazy" decoding="async" />
           <div className="bshop-banner-body">
             <FadeUp>
               <h2>{S.bannerTitle(cfg.vocab?.ctaEm ?? S.ctaEmFb)}</h2>

@@ -1881,6 +1881,22 @@ async function fetchInstagramMedia(handleOrUrl: string | null | undefined): Prom
   return { images: [], videos: [], captions: [], erro: "indisponivel" };
 }
 
+// Converte imagem raster pra WebP no upload — páginas geradas servidas
+// bem mais leves. Falha na conversão nunca quebra: sobe o original.
+async function toWebP(bytes: Uint8Array): Promise<Uint8Array | null> {
+  try {
+    const sharp = (await import("sharp")).default;
+    return new Uint8Array(await sharp(Buffer.from(bytes))
+      .rotate()
+      .resize({ width: 2048, withoutEnlargement: true })
+      .webp({ quality: 82 })
+      .toBuffer());
+  } catch (e) {
+    console.warn("[site] webp falhou, subindo original:", (e as Error).message);
+    return null;
+  }
+}
+
 /** Upload pro bucket público site-assets, com retry — Storage falha intermitente. */
 async function uploadSiteAsset(
   db: ReturnType<typeof serviceClient>,
@@ -1889,6 +1905,14 @@ async function uploadSiteAsset(
   body: Uint8Array,
   contentType: string,
 ): Promise<string | null> {
+  if (contentType === "image/jpeg" || contentType === "image/png") {
+    const webp = await toWebP(body);
+    if (webp) {
+      body = webp;
+      contentType = "image/webp";
+      name = name.replace(/\.(jpe?g|png)$/i, ".webp");
+    }
+  }
   const base = `${process.env.SUPABASE_URL}/storage/v1/object/public/site-assets`;
   let lastErr = "";
   for (let attempt = 1; attempt <= 4; attempt++) {

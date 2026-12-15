@@ -14,16 +14,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const t = getMessages(loc.lang);
   // O claim da cota diária (escrita) acontece 1x/dia no middleware — aqui
   // basta ler o estado (saldo já vem na resposta).
-  const { data: daily } = await session.supabase.rpc("daily_credit_state");
-  const saldo = (daily as { saldo?: number } | null)?.saldo ?? null;
-  const { count: unread } = await session.supabase
-    .from("notifications").select("id", { count: "exact", head: true })
-    .eq("user_id", session.user.id).eq("lida", false);
-  // Barra fixa de renovação/oferta na topbar: assinatura vencida ganha o
-  // desconto de reativação; quem nunca teve plano ganha o de 1ª compra —
-  // os dois % vêm do painel admin (app_settings).
+  // Todas as leituras do shell saem em paralelo — uma única "rodada" de
+  // espera por navegação em vez de três seriais.
   const admin = createSupabaseAdminClient();
-  const [{ data: lastSub }, { data: paidRow }, { data: winRow }, { data: firstRow }] = await Promise.all([
+  const [{ data: daily }, { count: unread }, { data: lastSub }, { data: paidRow }, { data: winRow }, { data: firstRow }] = await Promise.all([
+    session.supabase.rpc("daily_credit_state"),
+    session.supabase.from("notifications").select("id", { count: "exact", head: true })
+      .eq("user_id", session.user.id).eq("lida", false),
     session.supabase.from("subscriptions").select("status,current_period_end")
       .eq("user_id", session.user.id)
       .order("updated_at", { ascending: false }).limit(1).maybeSingle(),
@@ -31,6 +28,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     admin.from("app_settings").select("value").eq("key", "winback_discount_pct").maybeSingle(),
     admin.from("app_settings").select("value").eq("key", "first_purchase_discount_pct").maybeSingle(),
   ]);
+  const saldo = (daily as { saldo?: number } | null)?.saldo ?? null;
   const lapsed = !!lastSub && !["active", "pending"].includes(lastSub.status ?? "");
   const hasPaid = (paidRow ?? []).length > 0;
   const pct = (v: unknown) => Math.min(90, Math.max(0, Math.trunc(Number(v ?? 0)) || 0));

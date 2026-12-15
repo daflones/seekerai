@@ -230,7 +230,7 @@ export function SocialEditor({ spec, formato, images = [], t, aiBusy = false, on
                           <button key={u} className={`pe-photo ${layer.src === u ? "on" : ""}`}
                             onClick={() => patchLayer(layer.id, { src: u })}>
                             {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img src={u} alt="" />
+                            <img loading="lazy" decoding="async" src={u} alt="" />
                           </button>
                         ))}
                       </div>

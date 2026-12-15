@@ -3,6 +3,7 @@ import { verifiedSession } from "@/lib/auth/session";
 import { allowedOrigin } from "@/lib/auth/validation";
 import { authRateLimit } from "@/lib/auth/rate-limit";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { optimizeUploadImage } from "@/lib/image-webp";
 import { planAllowsPaidFeatures, userPlanSlug } from "@/lib/plans/capabilities";
 
 // Referências visuais do estúdio (imagens/vídeos que o usuário anexa no
@@ -53,10 +54,18 @@ export async function POST(request: NextRequest) {
   }
 
   const admin = await ensureBucket();
-  const ext = file.name.match(/\.([a-z0-9]{2,5})$/i)?.[1]?.toLowerCase() ?? (isVideo ? "mp4" : "jpg");
+  // Raster → WebP no servidor: menos bytes no Storage e nas páginas
+  // que consomem a imagem depois. Vídeo/SVG/GIF sobem intactos.
+  const raw = Buffer.from(await file.arrayBuffer());
+  const optimized = isImage ? await optimizeUploadImage(raw, file.type) : null;
+  const body = optimized?.body ?? raw;
+  const type = optimized?.contentType ?? file.type;
+  const ext = optimized?.ext
+    ?? file.name.match(/\.([a-z0-9]{2,5})$/i)?.[1]?.toLowerCase()
+    ?? (isVideo ? "mp4" : "jpg");
   const path = `${session.user.id}/${crypto.randomUUID()}.${ext}`;
-  const { error } = await admin.storage.from(BUCKET).upload(path, file, {
-    contentType: file.type, upsert: false,
+  const { error } = await admin.storage.from(BUCKET).upload(path, body, {
+    contentType: type, upsert: false,
   });
   if (error) {
     return NextResponse.json({ error: "Falha no upload." }, { status: 500 });

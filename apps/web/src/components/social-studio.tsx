@@ -897,7 +897,7 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
                       <span className="so-space-avatar">
                         {w.avatar
                           // eslint-disable-next-line @next/next/no-img-element
-                          ? <img src={w.avatar} alt="" />
+                          ? <img loading="lazy" decoding="async" src={w.avatar} alt="" />
                           : <Store size={14} />}
                       </span>
                       <span className="so-space-name">{w.nome}</span>
@@ -972,7 +972,7 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
               <span className="so-hero-avatar">
                 {d?.ig?.perfil?.foto
                   // eslint-disable-next-line @next/next/no-img-element
-                  ? <img src={d.ig.perfil.foto} alt={ws.nome} />
+                  ? <img loading="lazy" decoding="async" src={d.ig.perfil.foto} alt={ws.nome} />
                   : <Store size={17} />}
               </span>
               <div className="so-hero-info">
@@ -1006,7 +1006,7 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
                     <div className="so-ig-head">
                       {d.ig.perfil.foto
                         // eslint-disable-next-line @next/next/no-img-element
-                        ? <img className="so-ig-pic lg" src={d.ig.perfil.foto} alt={ws.nome} />
+                        ? <img loading="lazy" decoding="async" className="so-ig-pic lg" src={d.ig.perfil.foto} alt={ws.nome} />
                         : <span className="so-ig-pic lg so-ig-mono">{initials(ws.nome)}</span>}
                       <div className="so-ig-id">
                         <strong>{ws.nome}</strong>
@@ -1163,7 +1163,7 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
                           <div className="so-ig-head">
                             {d.ig.perfil.foto
                               // eslint-disable-next-line @next/next/no-img-element
-                              ? <img className="so-ig-pic" src={d.ig.perfil.foto} alt="" />
+                              ? <img loading="lazy" decoding="async" className="so-ig-pic" src={d.ig.perfil.foto} alt="" />
                               : <span className="so-ig-pic so-ig-mono">{initials(ws.nome)}</span>}
                             <div className="so-ig-id">
                               <strong>@{ws.instagram}{d.ig.perfil.verificado ? " ✓" : ""}</strong>
@@ -1397,15 +1397,15 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
                         <>
                           <div className="so-logoapps">
                             <div className="so-logoapp" style={{ background: String(kitCores?.fundo_claro ?? "#f6f1ff") }}>
-                              <img src={logoInfo.url} alt={ws.nome} className="so-logoimg" />
+                              <img loading="lazy" decoding="async" src={logoInfo.url} alt={ws.nome} className="so-logoimg" />
                               <em>{t.fundoClaro}</em>
                             </div>
                             <div className="so-logoapp" style={{ background: String(kitCores?.fundo_escuro ?? "#1A0F26") }}>
-                              <img src={logoInfo.url} alt={ws.nome} className="so-logoimg" />
+                              <img loading="lazy" decoding="async" src={logoInfo.url} alt={ws.nome} className="so-logoimg" />
                               <em>{t.fundoEscuro}</em>
                             </div>
                             <div className="so-logoapp so-logoapp-checker">
-                              <img src={logoInfo.url} alt={ws.nome} className="so-logoimg" />
+                              <img loading="lazy" decoding="async" src={logoInfo.url} alt={ws.nome} className="so-logoimg" />
                               <em>{logoInfo.meta.tem_alpha === true ? "α" : "sem-α"}</em>
                             </div>
                           </div>
@@ -1442,7 +1442,7 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
                                       title={tile.motivo || tile.label}>
                                       {tile.url
                                         ? <a href={tile.url} target="_blank" rel="noreferrer">
-                                            <img src={tile.url} alt={tile.label} />
+                                            <img loading="lazy" decoding="async" src={tile.url} alt={tile.label} />
                                           </a>
                                         : <span className="so-logovar-off">{t.logoStatusUnavailable}</span>}
                                       <figcaption>{tile.label}</figcaption>
@@ -1493,7 +1493,7 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
                                 {(logoInfo.meta.candidatas as { url: string; origem?: string }[]).slice(0, 8).map((c, i) => (
                                   <button key={i} className="so-logocand" title={c.origem ?? ""}
                                     onClick={() => void logoAction("select", { url: c.url })}>
-                                    <img src={c.url} alt="" />
+                                    <img loading="lazy" decoding="async" src={c.url} alt="" />
                                   </button>
                                 ))}
                               </div>
@@ -1966,7 +1966,7 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
                       <div className="so-artgrid">
                         {lastArt.images.map((u) => (
                           // eslint-disable-next-line @next/next/no-img-element
-                          <img key={u} src={u} alt="" onClick={() => setViewPost(lastArt)} />
+                          <img loading="lazy" decoding="async" key={u} src={u} alt="" onClick={() => setViewPost(lastArt)} />
                         ))}
                       </div>
                       <div className="so-vactions">
@@ -2086,7 +2086,7 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
                               </div>
                               {linked?.images?.[0]
                                 // eslint-disable-next-line @next/next/no-img-element
-                                ? <img className="so-planthumb" src={linked.images[0]} alt="" />
+                                ? <img loading="lazy" decoding="async" className="so-planthumb" src={linked.images[0]} alt="" />
                                 : <span className="so-planthumb ph"><ImagePlus size={15} /></span>}
                               <div className="so-planbody">
                                 {(i.objetivo ?? i.pilar) && <span className="so-objchip">{i.objetivo ?? i.pilar}</span>}
@@ -2414,7 +2414,7 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
               <button className="pe-reset so-modal-x" onClick={() => { setViewPost(null); setRateSel([]); setRateComment(""); }}><X size={14} /></button>
               {viewPost.images.map((u) => (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img key={u} src={u} alt="" className="so-modal-img"
+                <img loading="lazy" decoding="async" key={u} src={u} alt="" className="so-modal-img"
                   style={{ cursor: "zoom-in" }} onClick={() => setZoomUrl(u)} />
               ))}
               {/* ações da arte */}
@@ -2526,7 +2526,7 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
       {zoomUrl && (
         <div className="so-modal so-zoom" onClick={() => setZoomUrl(null)}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={zoomUrl} alt="" className="so-zoom-img" />
+          <img loading="lazy" decoding="async" src={zoomUrl} alt="" className="so-zoom-img" />
         </div>
       )}
 

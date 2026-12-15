@@ -3,6 +3,7 @@ import { verifiedSession } from "@/lib/auth/session";
 import { allowedOrigin } from "@/lib/auth/validation";
 import { authRateLimit } from "@/lib/auth/rate-limit";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { optimizeUploadImage } from "@/lib/image-webp";
 import { userPlanSlug } from "@/lib/plans/capabilities";
 
 // Imagens de referência pra geração do site do lead (até 5 por geração) —
@@ -50,10 +51,16 @@ export async function POST(request: NextRequest) {
   }
 
   const admin = await ensureBucket();
-  const ext = file.name.match(/\.([a-z0-9]{2,5})$/i)?.[1]?.toLowerCase() ?? "jpg";
+  const raw = Buffer.from(await file.arrayBuffer());
+  const optimized = await optimizeUploadImage(raw, file.type);
+  const body = optimized?.body ?? raw;
+  const type = optimized?.contentType ?? file.type;
+  const ext = optimized?.ext
+    ?? file.name.match(/\.([a-z0-9]{2,5})$/i)?.[1]?.toLowerCase()
+    ?? "jpg";
   const path = `${session.user.id}/refs/${crypto.randomUUID()}.${ext}`;
-  const { error } = await admin.storage.from(BUCKET).upload(path, file, {
-    contentType: file.type, upsert: false,
+  const { error } = await admin.storage.from(BUCKET).upload(path, body, {
+    contentType: type, upsert: false,
   });
   if (error) {
     return NextResponse.json({ error: "Falha no upload." }, { status: 500 });

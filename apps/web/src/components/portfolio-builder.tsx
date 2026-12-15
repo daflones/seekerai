@@ -223,7 +223,7 @@ export function PortfolioBuilder({ initial, pro, appUrl, lang = "pt", t }: { ini
   // Portfólio já criado: mostra o card dele com status, link e ações.
   if (!editing) return <div className="pf-existing">
     <div className="pf-existing-head">
-      <span className="pf-photo-avatar">{data.foto_url ? <img src={data.foto_url} alt="" /> : initials}</span>
+      <span className="pf-photo-avatar">{data.foto_url ? <img loading="lazy" decoding="async" src={data.foto_url} alt="" /> : initials}</span>
       <div>
         <h2>{data.nome || tt.yourPf}</h2>
         <p className="pf-hint">{data.profissao || tt.noDesc}</p>
@@ -288,7 +288,7 @@ export function PortfolioBuilder({ initial, pro, appUrl, lang = "pt", t }: { ini
         <h2>{tt.s4t}</h2>
         <p className="pf-hint">{tt.s4h}</p>
         <label className="pf-photo">
-          <span className="pf-photo-avatar">{data.foto_url ? <img src={data.foto_url} alt="" /> : initials}</span>
+          <span className="pf-photo-avatar">{data.foto_url ? <img loading="lazy" decoding="async" src={data.foto_url} alt="" /> : initials}</span>
           <span>{tt.s4ph}</span>
           <input type="file" accept="image/*" hidden onChange={(e) => void pickImage(e.target.files?.[0], "foto")} />
         </label>
@@ -312,7 +312,7 @@ export function PortfolioBuilder({ initial, pro, appUrl, lang = "pt", t }: { ini
             <input value={tr.nome} onChange={(e) => set("trabalhos", data.trabalhos.map((x, j) => j === i ? { ...x, nome: e.target.value } : x))} maxLength={120} placeholder={tt.s6name} />
             <input value={tr.descricao} onChange={(e) => set("trabalhos", data.trabalhos.map((x, j) => j === i ? { ...x, descricao: e.target.value } : x))} maxLength={280} placeholder={tt.s6desc} />
             <input value={tr.resultado} onChange={(e) => set("trabalhos", data.trabalhos.map((x, j) => j === i ? { ...x, resultado: e.target.value } : x))} maxLength={120} placeholder={tt.s6res} />
-            <label className="pf-work-photo">{tr.foto ? <img src={tr.foto} alt="" /> : tr.url ? <span className="pf-work-domain"><Globe size={18} /><small>{tr.url.replace(/^\/+/, "")}</small></span> : <><ImagePlus size={18} /><small>{tt.s6add}</small></>}
+            <label className="pf-work-photo">{tr.foto ? <img loading="lazy" decoding="async" src={tr.foto} alt="" /> : tr.url ? <span className="pf-work-domain"><Globe size={18} /><small>{tr.url.replace(/^\/+/, "")}</small></span> : <><ImagePlus size={18} /><small>{tt.s6add}</small></>}
               <input type="file" accept="image/*" hidden onChange={(e) => void pickImage(e.target.files?.[0], i)} />
             </label>
             <div className="pf-work-row">
@@ -448,7 +448,7 @@ export function PortfolioPreview({ data, initials, t }: { data: PortfolioData; i
   return <div className={temaClass} style={{ "--pf-accent": ACCENTS[data.cor ?? "violeta"] } as React.CSSProperties}>
     <span className="pf-view-badge">{tt.made}</span>
     <div className="pf-view-hero">
-      <span className="pf-view-avatar">{data.foto_url ? <img src={data.foto_url} alt={data.nome} /> : initials}</span>
+      <span className="pf-view-avatar">{data.foto_url ? <img loading="lazy" decoding="async" src={data.foto_url} alt={data.nome} /> : initials}</span>
       <h3>{data.nome || tt.yourName}</h3>
       <small>{data.profissao || tt.yourService}</small>
       <p>{[data.audiencia && `${tt.help} ${data.audiencia}`, data.diferencial].filter(Boolean).join(". ")}</p>
@@ -468,7 +468,7 @@ export function PortfolioPreview({ data, initials, t }: { data: PortfolioData; i
     {data.trabalhos.length > 0 && <div className="pf-view-works">
       <small>{tt.works}</small>
       {data.trabalhos.map((tr, i) => <div key={i} className="pf-view-work">
-        {tr.foto ? <img src={tr.foto} alt="" /> : tr.url && <span className="pf-view-work-thumb"><Globe size={22} /><small>{tr.url.replace(/^\/+/, "")}</small></span>}
+        {tr.foto ? <img loading="lazy" decoding="async" src={tr.foto} alt="" /> : tr.url && <span className="pf-view-work-thumb"><Globe size={22} /><small>{tr.url.replace(/^\/+/, "")}</small></span>}
         {tr.origem === "site" && <em className="pf-view-origin"><Globe size={10} /> {tt.originSite}</em>}
         {tr.origem === "post" && <em className="pf-view-origin"><Images size={10} /> {tt.originPost}</em>}
         <strong>{tr.nome}</strong>

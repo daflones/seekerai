@@ -53,7 +53,7 @@ const FREE_PROPS = {
   selectable: true, hoverable: true, stylable: true, layerable: true,
   badgable: true, highlightable: true,
   // editable libera o dblclick nativo: texto abre o RTE inline e
-  // <img> abre o gerenciador de mídia pra trocar a foto.
+  // <img loading="lazy" decoding="async"> abre o gerenciador de mídia pra trocar a foto.
   editable: true,
 };
 
@@ -391,7 +391,7 @@ export function SiteEditor({ slug, nome, lang, t, apiPath, backHref, siteHref, i
               const cloneImg = clone ? firstImg(clone) : null;
               if (cloneImg) swapSrc(cloneImg, url);
             } else {
-              comp.append(`<img src="${url}" alt="" style="max-width:100%;display:block;border-radius:12px;">`);
+              comp.append(`<img loading="lazy" decoding="async" src="${url}" alt="" style="max-width:100%;display:block;border-radius:12px;">`);
             }
             ed.DomComponents.getWrapper()?.components().forEach(unlockTree);
             setDirty(true);
@@ -600,13 +600,13 @@ export function SiteEditor({ slug, nome, lang, t, apiPath, backHref, siteHref, i
     }
   };
 
-  // Insere a imagem gerada: troca o src se o selecionado é <img>, senão
+  // Insere a imagem gerada: troca o src se o selecionado é <img loading="lazy" decoding="async">, senão
   // anexa uma figura dentro do selecionado (ou no fim da página).
   const insertAiImage = (ed: GjsEditor, url: string) => {
     const comp = ed.getSelected();
     const tag = (comp?.get("tagName") ?? "").toLowerCase();
     if (comp && tag === "img") { comp.addAttributes({ src: url }); return; }
-    const figure = `<figure style="margin:24px auto;max-width:720px;"><img src="${url}" alt="" style="width:100%;border-radius:14px;display:block;"></figure>`;
+    const figure = `<figure style="margin:24px auto;max-width:720px;"><img loading="lazy" decoding="async" src="${url}" alt="" style="width:100%;border-radius:14px;display:block;"></figure>`;
     if (comp && comp.get("droppable") !== false) comp.append(figure);
     else ed.DomComponents.getWrapper()?.append(figure);
   };
@@ -814,7 +814,7 @@ export function SiteEditor({ slug, nome, lang, t, apiPath, backHref, siteHref, i
           {aiImgs.length > 0 && <div className="se-ai-imgs">
             {aiImgs.map((u) => <span key={u} className="se-ai-thumb">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={u} alt="" />
+              <img loading="lazy" decoding="async" src={u} alt="" />
               <button type="button" aria-label="×" onClick={() => setAiImgs((cur) => cur.filter((x) => x !== u))}>×</button>
             </span>)}
           </div>}

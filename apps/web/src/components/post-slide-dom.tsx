@@ -101,7 +101,7 @@ export function PostSlideDom({ spec, palette: p, biz, index, total, formato, wid
     >
       {spec.photo && photoR && (
         // eslint-disable-next-line @next/next/no-img-element
-        <img
+        <img loading="lazy" decoding="async"
           src={spec.photo} alt=""
           draggable={false}
           onPointerDown={(e) => down(e, "photo", "move")}

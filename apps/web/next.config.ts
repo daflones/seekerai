@@ -11,6 +11,19 @@ const config: NextConfig = {
   output: "standalone",
   outputFileTracingRoot: path.join(process.cwd(), "../.."),
   poweredByHeader: false,
+  // Otimizador de imagens (next/image): serve AVIF/WebP no tamanho do
+  // device. Libera os hosts do Storage do Supabase (assets de sites e
+  // uploads de usuários) — domínio específico, nunca curinga aberto.
+  images: {
+    formats: ["image/avif", "image/webp"],
+    minimumCacheTTL: 2592000,
+    remotePatterns: [
+      ...[process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_URL]
+        .filter((u): u is string => Boolean(u))
+        .map((u) => ({ protocol: "https" as const, hostname: new URL(u).hostname, pathname: "/storage/v1/object/public/**" })),
+      { protocol: "https", hostname: "*.supabase.co", pathname: "/storage/v1/object/public/**" },
+    ],
+  },
   // Cache de navegação no client (RSC): voltar/avançar e reabrir a mesma
   // aba em até 30s não refaz o fetch — e o prefetch de <Link> passa a
   // funcionar nas rotas dinâmicas. Mutações usam router.refresh() que
@@ -29,6 +42,11 @@ const config: NextConfig = {
           ? [{ key: "Strict-Transport-Security", value: "max-age=15552000" }]
           : []),
       ],
+    }, {
+      // Mídia versionada do app (reels, demos): revalida 1x/dia e pode
+      // servir stale por uma semana — troca de vídeo usa URL nova mesmo.
+      source: "/media/:path*",
+      headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }],
     }, {
       source: "/auth/:path*",
       headers: [

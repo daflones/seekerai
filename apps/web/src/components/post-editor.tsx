@@ -124,7 +124,7 @@ export function PostEditor({ spec, formato, biz, photos, onChange }: Props) {
                   {photos.map((u) => (
                      
                     <button key={u} className={`pe-photo ${slide.photo === u ? "on" : ""}`} onClick={() => patchSlide({ photo: u })}>
-                      <img src={u} alt="" />
+                      <img loading="lazy" decoding="async" src={u} alt="" />
                     </button>
                   ))}
                 </div>
@@ -154,7 +154,7 @@ export function PostEditor({ spec, formato, biz, photos, onChange }: Props) {
                   {photos.map((u) => (
                      
                     <button key={u} className={`pe-photo ${slide.photo === u ? "on" : ""}`} onClick={() => patchSlide({ photo: u })}>
-                      <img src={u} alt="" />
+                      <img loading="lazy" decoding="async" src={u} alt="" />
                     </button>
                   ))}
                 </div>

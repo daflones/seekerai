@@ -379,7 +379,7 @@ export function AdminSocialIa() {
           return (
             <div key={id} className="ft-card" style={{ padding: 10 }}>
               {typeof p.imagem === "string" && (
-                <img src={p.imagem} alt="" style={{ width: "100%", borderRadius: 8, display: "block" }} />
+                <img loading="lazy" decoding="async" src={p.imagem} alt="" style={{ width: "100%", borderRadius: 8, display: "block" }} />
               )}
               <p className="dash-hint" style={{ margin: "8px 0", fontSize: 11 }}>
                 {String(p.prompt_v ?? "?")} · nota {String(p.nota ?? "—")} · {new Date(String(p.created_at)).toLocaleDateString("pt-BR")}
@@ -645,7 +645,7 @@ function Lab({ workspaces, modelos, onDone }: {
                               onClick={() => setPinRefs(pinUrls.includes(g.url)
                                 ? pinUrls.filter((u) => u !== g.url).join("\n")
                                 : [...pinUrls, g.url].join("\n"))}>
-                              <img src={g.url} alt="" style={{ width: 72, height: 72, objectFit: "cover", borderRadius: 6, display: "block" }} />
+                              <img loading="lazy" decoding="async" src={g.url} alt="" style={{ width: 72, height: 72, objectFit: "cover", borderRadius: 6, display: "block" }} />
                               {on && <span style={{ position: "absolute", top: 2, right: 4, fontSize: 10, fontWeight: 700, color: "#fff", textShadow: "0 0 4px #000" }}>{ord + 1}</span>}
                               <span style={{ display: "block", fontSize: 9, color: "#999", maxWidth: 72, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                                 {g.cats[0] ?? "—"}{g.score != null ? ` ${g.score.toFixed(2)}` : ""}{g.usada_recentemente ? " ↺" : ""}
@@ -663,7 +663,7 @@ function Lab({ workspaces, modelos, onDone }: {
                   <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
                     {manualRefs.map((m, i) => (
                       <div key={m.url} style={{ border: "1px solid #333", borderRadius: 8, padding: 4, textAlign: "center" }}>
-                        <img src={m.url} alt="" style={{ width: 72, height: 72, objectFit: "cover", borderRadius: 6, display: "block" }} />
+                        <img loading="lazy" decoding="async" src={m.url} alt="" style={{ width: 72, height: 72, objectFit: "cover", borderRadius: 6, display: "block" }} />
                         <label style={{ fontSize: 10, display: "block", marginTop: 2 }}>
                           <input type="checkbox" checked={m.permite_ia}
                             onChange={(e) => setManualRefs((a) => a.map((x, j) => j === i ? { ...x, permite_ia: e.target.checked } : x))} />
@@ -701,7 +701,7 @@ function Lab({ workspaces, modelos, onDone }: {
                           <button key={r.id} type="button" title={r.nome}
                             style={{ border: on ? "2px solid var(--accent, #7c5cff)" : "1px solid #333", borderRadius: 8, padding: 2, background: "none", cursor: "pointer" }}
                             onClick={() => setProfsSel((a) => on ? a.filter((u) => u !== r.url) : [...a, r.url].slice(0, 3))}>
-                            <img src={r.url} alt={r.nome} style={{ width: 72, height: 72, objectFit: "cover", borderRadius: 6, display: "block" }} />
+                            <img loading="lazy" decoding="async" src={r.url} alt={r.nome} style={{ width: 72, height: 72, objectFit: "cover", borderRadius: 6, display: "block" }} />
                             <span style={{ display: "block", fontSize: 9, color: "#999", maxWidth: 72, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.nome}</span>
                           </button>
                         );
@@ -771,7 +771,7 @@ function Lab({ workspaces, modelos, onDone }: {
             <div style={{ display: "flex", gap: 6, flexWrap: "wrap", margin: "4px 0 8px" }}>
               {(prev.referencias as { url: string; descricao: string }[]).map((r, i) => (
                 <span key={r.url} title={r.descricao}>
-                  <img src={r.url} alt={`REF${i + 1}`} style={{ width: 56, height: 56, objectFit: "cover", borderRadius: 6, display: "block" }} />
+                  <img loading="lazy" decoding="async" src={r.url} alt={`REF${i + 1}`} style={{ width: 56, height: 56, objectFit: "cover", borderRadius: 6, display: "block" }} />
                   <span className="dash-hint" style={{ fontSize: 9 }}>REF{i + 1}</span>
                 </span>
               ))}
@@ -808,7 +808,7 @@ function Lab({ workspaces, modelos, onDone }: {
             )}
             {genImg && (
               <div style={{ marginTop: 10 }}>
-                <img src={genImg.url} alt="arte UCF" style={{ maxWidth: 320, width: "100%", borderRadius: 8 }} />
+                <img loading="lazy" decoding="async" src={genImg.url} alt="arte UCF" style={{ maxWidth: 320, width: "100%", borderRadius: 8 }} />
                 <p className="dash-hint" style={{ fontSize: 12, marginTop: 6 }}>
                   {genImg.modelo} · {(genImg.tempoMs / 1000).toFixed(1)}s · US$ {genImg.costUsd?.toFixed(3) ?? "—"}
                   {" · snapshot reutilizado (planner não reexecutado)"}
@@ -936,7 +936,7 @@ function DesignLib() {
       <div className="lb-grid">
         {refs.map((r) => (
           <div key={r.id} className="ft-card" style={{ padding: 10 }}>
-            <img src={r.arquivo} alt={r.nome} style={{ width: "100%", borderRadius: 8, display: "block", aspectRatio: "1", objectFit: "cover" }} />
+            <img loading="lazy" decoding="async" src={r.arquivo} alt={r.nome} style={{ width: "100%", borderRadius: 8, display: "block", aspectRatio: "1", objectFit: "cover" }} />
             <p style={{ margin: "8px 0 2px", fontSize: 12 }}><strong>{r.nome}</strong></p>
             <p className="dash-hint" style={{ margin: 0, fontSize: 11 }}>
               {r.polaridade === "negativa" ? "⛔ negativa · " : ""}{r.status} · {r.nichos.slice(0, 3).join(", ") || "sem nicho"} · usada {r.uso_count}×
@@ -1018,7 +1018,7 @@ function RunCard({ run, fresh = false }: { run: LabRun; fresh?: boolean }) {
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap", margin: "4px 0 8px" }}>
           {run.refs_enviadas.map((r, i) => (
             <span key={r.url} title={`${r.papel}${r.permite_ia === false ? " (preservar)" : r.permite_ia ? " (transformar)" : ""}`}>
-              <img src={r.url} alt={`REF${i + 1}`} style={{ width: 48, height: 48, objectFit: "cover", borderRadius: 6, display: "block" }} />
+              <img loading="lazy" decoding="async" src={r.url} alt={`REF${i + 1}`} style={{ width: 48, height: 48, objectFit: "cover", borderRadius: 6, display: "block" }} />
               <span className="dash-hint" style={{ fontSize: 9 }}>{r.papel.replace(/referencia_|especime_/, "")}</span>
             </span>
           ))}
@@ -1030,7 +1030,7 @@ function RunCard({ run, fresh = false }: { run: LabRun; fresh?: boolean }) {
             <strong style={{ fontSize: 13 }}>{r.modelo.split("/")[1] ?? r.modelo}</strong>
             <p className="dash-hint" style={{ margin: "2px 0 8px", fontSize: 12 }}>{r.modelo}</p>
             {r.url
-              ? <img src={r.url} alt={r.modelo} style={{ width: "100%", borderRadius: 8, cursor: "zoom-in" }}
+              ? <img loading="lazy" decoding="async" src={r.url} alt={r.modelo} style={{ width: "100%", borderRadius: 8, cursor: "zoom-in" }}
                   onClick={() => setZoom(r.url ?? null)} />
               : <p className="form-error" style={{ fontSize: 12 }}>{r.erro ?? "falhou"}</p>}
             <p className="dash-hint" style={{ margin: "8px 0 0", fontSize: 12 }}>
@@ -1079,7 +1079,7 @@ function RunCard({ run, fresh = false }: { run: LabRun; fresh?: boolean }) {
       {zoom && (
         <div onClick={() => setZoom(null)}
           style={{ position: "fixed", inset: 0, zIndex: 90, background: "rgba(5,3,15,.9)", display: "grid", placeItems: "center", cursor: "zoom-out" }}>
-          <img src={zoom} alt="zoom" style={{ maxWidth: "94vw", maxHeight: "94vh", borderRadius: 10 }} />
+          <img loading="lazy" decoding="async" src={zoom} alt="zoom" style={{ maxWidth: "94vw", maxHeight: "94vh", borderRadius: 10 }} />
         </div>
       )}
       {fresh && <p className="dash-hint" style={{ marginTop: 8 }}>Comparação salva em “Comparações recentes”.</p>}

@@ -125,7 +125,7 @@ export function RefPicker({ t, refs, onChange, sources, max = MAX_REFS }: {
             <div key={`${r.url}-${i}`} className={`so-ref ${replaceIdx === i ? "replacing" : ""}`}>
               <div className="so-ref-thumb">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={r.url} alt="" />
+                <img loading="lazy" decoding="async" src={r.url} alt="" />
                 <span className="so-ref-acts">
                   <button className="pe-reset" title={t.refMoveL} disabled={i === 0} onClick={() => move(i, -1)}><ChevronLeft size={11} /></button>
                   <button className="pe-reset" title={t.refMoveR} disabled={i === refs.length - 1} onClick={() => move(i, 1)}><ChevronRight size={11} /></button>

@@ -243,7 +243,7 @@ export function LeadWorkspace({ lead: initialLead, outputs: initialOutputs, serv
     <div className="lead-refs-row">
       {refImgs.map((u) => <span key={u} className="lead-ref-thumb">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={u} alt="" />
+        <img loading="lazy" decoding="async" src={u} alt="" />
         <button type="button" aria-label="×" onClick={() => setRefImgs((cur) => cur.filter((x) => x !== u))}>×</button>
       </span>)}
       {refImgs.length < 5 && <button type="button" className="lead-ref-add" disabled={refBusy}
@@ -883,7 +883,7 @@ export function LeadWorkspace({ lead: initialLead, outputs: initialOutputs, serv
                   <a key={u} href={u} download={`post-${o.id.slice(0, 8)}-${i + 1}.png`}
                     target="_blank" rel="noopener noreferrer" className="lead-post-thumb">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={u} alt={`${OUTPUT_LABEL.generate_post} ${i + 1}`} />
+                    <img loading="lazy" decoding="async" src={u} alt={`${OUTPUT_LABEL.generate_post} ${i + 1}`} />
                     <span><Download size={12} /></span>
                   </a>
                 ))}

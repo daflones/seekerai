@@ -184,7 +184,7 @@ export function PostStudio({ t, lt, lang, loc, trial = false, dailyActive = true
               {refs.map((u) => (
                  
                 <span key={u} className="ps-ref">
-                  <img src={u} alt="" />
+                  <img loading="lazy" decoding="async" src={u} alt="" />
                   <button onClick={() => setRefs((p) => p.filter((x) => x !== u))}>×</button>
                 </span>
               ))}
@@ -259,7 +259,7 @@ export function PostStudio({ t, lt, lang, loc, trial = false, dailyActive = true
             {result.images.map((u, i) => (
               <a key={u} href={u} download={`post-${i + 1}.png`} target="_blank" rel="noopener noreferrer" className="lead-post-thumb">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={u} alt={`Slide ${i + 1}`} />
+                <img loading="lazy" decoding="async" src={u} alt={`Slide ${i + 1}`} />
                 <span className=""><Download size={14} /></span>
               </a>
             ))}
