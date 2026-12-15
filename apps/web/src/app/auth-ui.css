@@ -564,6 +564,8 @@ a.lead-action { text-decoration: none; }
 .shell-credits strong { font-size: 17px; color: var(--white); }
 .shell-user { display: flex; align-items: center; gap: 10px; padding: 4px 2px; }
 .shell-avatar { width: 34px; height: 34px; border-radius: 10px; background: linear-gradient(135deg, var(--violet), var(--violet)); color: #fff; font-size: 12px; font-weight: 800; display: grid; place-items: center; flex-shrink: 0; }
+.shell-avatar { overflow: hidden; }
+.shell-avatar img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; display: block; }
 .shell-user-meta { min-width: 0; display: flex; flex-direction: column; }
 .shell-user-meta strong { font-size: 13px; color: var(--white); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .shell-user-meta small { font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

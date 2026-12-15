@@ -29,9 +29,9 @@ function followLink(e: React.PointerEvent<HTMLElement>) {
   nav.dataset.follow = "on";
 }
 
-type Props = { name: string; email: string; admin: boolean; credits?: number | null; unread?: number; renewal?: { mode: "renew" | "first"; pct: number } | null; t: Messages["shell"]; locale?: Locale; theme: Theme; children: React.ReactNode };
+type Props = { name: string; email: string; avatar?: string | null; admin: boolean; credits?: number | null; unread?: number; renewal?: { mode: "renew" | "first"; pct: number } | null; t: Messages["shell"]; locale?: Locale; theme: Theme; children: React.ReactNode };
 
-export function WorkspaceShell({ name, email, admin, credits, unread = 0, renewal = null, t, locale, theme, children }: Props) {
+export function WorkspaceShell({ name, email, avatar = null, admin, credits, unread = 0, renewal = null, t, locale, theme, children }: Props) {
   const pathname = usePathname();
   const params = useSearchParams();
   const [collapsed, setCollapsed] = useState(false);
@@ -83,7 +83,7 @@ export function WorkspaceShell({ name, email, admin, credits, unread = 0, renewa
     </nav>
     <div className="ws-sidebar-bottom">
       {credits !== undefined && <Link href="/app/planos#creditos" className="ws-credit-card" onClick={() => setMobileOpen(false)}><span><Zap size={16} /><span>{t.credits}</span></span><strong>{credits ?? "—"}<ChevronRight size={15} /></strong><small>{w.buyCredits}</small></Link>}
-      <Link href="/app/conta" className="ws-profile" onClick={() => setMobileOpen(false)}><span className="shell-avatar">{initials}</span><span><strong>{name || t.myAccount}</strong><small>{t.myAccount}</small></span><ChevronRight size={15} /></Link>
+      <Link href="/app/conta" className="ws-profile" onClick={() => setMobileOpen(false)}><span className="shell-avatar">{avatar ? <img src={avatar} alt="" referrerPolicy="no-referrer" loading="lazy" decoding="async" /> : initials}</span><span><strong>{name || t.myAccount}</strong><small>{t.myAccount}</small></span><ChevronRight size={15} /></Link>
     </div>
   </div>;
   async function logout() {
@@ -94,7 +94,7 @@ export function WorkspaceShell({ name, email, admin, credits, unread = 0, renewa
     <div className="ws-main-column">
       <header className={`ws-topbar${renewal ? " has-renew" : ""}${scrolled ? " renew-mini" : ""}`}>
         <div className="ws-breadcrumb"><Dialog.Root open={mobileOpen} onOpenChange={setMobileOpen}><Dialog.Trigger className="ws-icon-button ws-mobile-trigger" aria-label={w.openMenu}><Menu size={20} /></Dialog.Trigger><Dialog.Portal><Dialog.Overlay className="ws-mobile-overlay" /><Dialog.Content className="workspace-drawer"><Dialog.Title className="sr-only">{t.navAria}</Dialog.Title><Dialog.Description className="sr-only">{w.workspace}</Dialog.Description>{sidebar(true)}</Dialog.Content></Dialog.Portal></Dialog.Root><span>{w.workspace}</span><ChevronRight size={13} /><strong>{activeItem?.label ?? t.dashboard}</strong></div>
-        <div className="ws-topbar-tools"><button type="button" className={`ws-copilot-btn${copilotOpen ? " on" : ""}`} onClick={() => setCopilotOpen(!copilotOpen)} aria-pressed={copilotOpen}><Sparkles size={15} /><span>{w.copilotTitle}</span></button><ThemeToggle theme={theme} /><details className="workspace-account" key={pathname} onKeyDown={event => { if (event.key === "Escape") { event.currentTarget.open = false; event.currentTarget.querySelector("summary")?.focus(); } }}><summary aria-label={t.myAccount}><span className="shell-avatar">{initials}</span><ChevronDown size={13} /></summary><div className="workspace-account-popover"><div className="shell-user-meta"><strong>{name || t.myAccount}</strong><small>{email}</small></div>{locale && <LocaleSwitcher current={locale} />}{admin && <Link href="/admin" className="shell-admin-link"><ShieldCheck size={15} />{t.adminPanel}</Link>}<Link href="/app/conta" className="shell-admin-link"><UserRound size={15} />{t.myAccount}</Link><Link href="/app/suporte" className="shell-admin-link"><Headset size={15} />{t.support}</Link><button type="button" onClick={() => void logout()} className="shell-logout"><LogOut size={15} />{t.logout}</button></div></details></div>
+        <div className="ws-topbar-tools"><button type="button" className={`ws-copilot-btn${copilotOpen ? " on" : ""}`} onClick={() => setCopilotOpen(!copilotOpen)} aria-pressed={copilotOpen}><Sparkles size={15} /><span>{w.copilotTitle}</span></button><ThemeToggle theme={theme} /><details className="workspace-account" key={pathname} onKeyDown={event => { if (event.key === "Escape") { event.currentTarget.open = false; event.currentTarget.querySelector("summary")?.focus(); } }}><summary aria-label={t.myAccount}><span className="shell-avatar">{avatar ? <img src={avatar} alt="" referrerPolicy="no-referrer" loading="lazy" decoding="async" /> : initials}</span><ChevronDown size={13} /></summary><div className="workspace-account-popover"><div className="shell-user-meta"><strong>{name || t.myAccount}</strong><small>{email}</small></div>{locale && <LocaleSwitcher current={locale} />}{admin && <Link href="/admin" className="shell-admin-link"><ShieldCheck size={15} />{t.adminPanel}</Link>}<Link href="/app/conta" className="shell-admin-link"><UserRound size={15} />{t.myAccount}</Link><Link href="/app/suporte" className="shell-admin-link"><Headset size={15} />{t.support}</Link><button type="button" onClick={() => void logout()} className="shell-logout"><LogOut size={15} />{t.logout}</button></div></details></div>
         {renewal && <Link href="/app/planos" className={`ws-topbar-renew${renewal.mode === "first" ? " is-first" : ""}`}>
           <span className="ws-renew-icon" aria-hidden="true">{renewal.mode === "renew" ? <TimerOff size={15} /> : <Sparkles size={15} />}</span>
           <span className="ws-renew-copy">

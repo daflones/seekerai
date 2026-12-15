@@ -51,6 +51,7 @@ export function PrivateShell({
   admin = false,
   name = "",
   email = "",
+  avatar = null,
   credits,
   unread = 0,
   adminArea = false,
@@ -63,6 +64,7 @@ export function PrivateShell({
   admin?: boolean;
   name?: string;
   email?: string;
+  avatar?: string | null;
   credits?: number | null;
   unread?: number;
   adminArea?: boolean;
@@ -75,7 +77,7 @@ export function PrivateShell({
   const pathname = usePathname();
   // O editor visual de sites ocupa a tela inteira — sem header nem nav.
   if (pathname.endsWith("/editar")) return <>{children}</>;
-  if (!adminArea) return <WorkspaceShell name={name} email={email} admin={admin} credits={credits} unread={unread} renewal={renewal} t={t} locale={locale} theme={theme}>{children}</WorkspaceShell>;
+  if (!adminArea) return <WorkspaceShell name={name} email={email} avatar={avatar} admin={admin} credits={credits} unread={unread} renewal={renewal} t={t} locale={locale} theme={theme}>{children}</WorkspaceShell>;
   const nav = [
     { href: "/app", label: t.dashboard, icon: LayoutDashboard, exact: true },
     { href: "/app/buscar", label: t.seek, icon: Compass },
@@ -107,7 +109,7 @@ export function PrivateShell({
               }
             }}>
             <summary aria-label={t.myAccount}>
-              <span className="shell-avatar" aria-hidden>{initials}</span>
+              <span className="shell-avatar" aria-hidden>{avatar ? <img src={avatar} alt="" referrerPolicy="no-referrer" loading="lazy" decoding="async" /> : initials}</span>
               <span className="workspace-account-name"><strong>{name || t.myAccount}</strong><small>{t.myAccount}</small></span>
               <ChevronDown size={13} />
             </summary>

@@ -17,7 +17,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // Todas as leituras do shell saem em paralelo — uma única "rodada" de
   // espera por navegação em vez de três seriais.
   const admin = createSupabaseAdminClient();
-  const [{ data: daily }, { count: unread }, { data: lastSub }, { data: paidRow }, { data: winRow }, { data: firstRow }] = await Promise.all([
+  const [{ data: daily }, { count: unread }, { data: lastSub }, { data: paidRow }, { data: winRow }, { data: firstRow }, { data: authUser }] = await Promise.all([
     session.supabase.rpc("daily_credit_state"),
     session.supabase.from("notifications").select("id", { count: "exact", head: true })
       .eq("user_id", session.user.id).eq("lida", false),
@@ -27,6 +27,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     admin.from("payments").select("id").eq("user_id", session.user.id).eq("status", "paid").limit(1),
     admin.from("app_settings").select("value").eq("key", "winback_discount_pct").maybeSingle(),
     admin.from("app_settings").select("value").eq("key", "first_purchase_discount_pct").maybeSingle(),
+    session.supabase.auth.getUser(),
   ]);
   const saldo = (daily as { saldo?: number } | null)?.saldo ?? null;
   const lapsed = !!lastSub && !["active", "pending"].includes(lastSub.status ?? "");
@@ -36,11 +37,16 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     lapsed ? { mode: "renew", pct: hasPaid ? pct(winRow?.value) : 0 }
     : !hasPaid && pct(firstRow?.value) > 0 ? { mode: "first", pct: pct(firstRow?.value) }
     : null;
+  // Foto do provedor OAuth (Google guarda avatar_url/picture no
+  // user_metadata) — cai pras iniciais quando não existe.
+  const meta = authUser.user?.user_metadata as { avatar_url?: string; picture?: string } | undefined;
+  const avatarUrl = meta?.avatar_url ?? meta?.picture ?? null;
   return <>
     <PrivateShell
       admin={session.profile.role === "admin"}
       name={session.profile.nome}
       email={session.user.email ?? ""}
+      avatar={avatarUrl}
       credits={saldo}
       unread={unread ?? 0}
       renewal={renewal}
