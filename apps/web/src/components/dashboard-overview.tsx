@@ -13,10 +13,11 @@ import { NoiseTexture } from "./ui/noise-texture";
 export type DashboardSite = { slug: string; nome: string; hero: string | null; created_at: string };
 export type DashboardLead = { id: string; nome: string | null; categoria: string | null; cidade: string | null; status: string; created_at: string };
 export type DashboardPipeline = { new: number | null; contact: number | null; proposal: number | null; won: number | null };
+export type DashboardFeedItem = { id: string; label: string; meta: string; acc: string };
 
-export function DashboardOverview({ lang, name, t, credits, totalLeads, totalSites, pipeline, sites, leads, sitesError = false, leadsError = false }: {
+export function DashboardOverview({ lang, name, t, credits, totalLeads, totalSites, pipeline, sites, leads, feed = [], sitesError = false, leadsError = false }: {
   lang: Lang; name: string; t: Messages["dash"]; credits: number | null; totalLeads: number | null; totalSites: number | null;
-  pipeline: DashboardPipeline; sites: DashboardSite[]; leads: DashboardLead[]; sitesError?: boolean; leadsError?: boolean;
+  pipeline: DashboardPipeline; sites: DashboardSite[]; leads: DashboardLead[]; feed?: DashboardFeedItem[]; sitesError?: boolean; leadsError?: boolean;
 }) {
   const w = getWorkspaceMessages(lang);
   const format = new Intl.NumberFormat(lang);
@@ -33,7 +34,12 @@ export function DashboardOverview({ lang, name, t, credits, totalLeads, totalSit
     { href: "/app/criar?tab=creations", title: w.openStudio, desc: w.openStudioDesc, Icon: Sparkles, acc: "var(--warn2)" },
   ];
   const statuses: Record<string, string> = { novo: w.new, contatado: w.contact, respondeu: w.replied, proposta: w.proposal, ganho: w.won, perdido: w.lost };
-  const stages = [{ key: "new", label: w.new }, { key: "contact", label: w.contact }, { key: "proposal", label: w.proposal }, { key: "won", label: w.won }] as const;
+  const stages = [
+    { key: "new", label: w.new, acc: "var(--cyan)" },
+    { key: "contact", label: w.contact, acc: "var(--violet-light)" },
+    { key: "proposal", label: w.proposal, acc: "var(--warn2)" },
+    { key: "won", label: w.won, acc: "var(--ok)" },
+  ] as const;
   const maximum = Math.max(1, ...Object.values(pipeline).map(value => value ?? 0));
   return <>
     <div className="ws-dash-heading"><div><span className="eyebrow">{w.home}</span><h1>{t.welcome}, {name || t.welcomeFallback}<span className="gradient-text">.</span></h1><p>{w.overviewIntro}</p></div><Link href="/app/buscar" className="button button-primary"><Compass size={17} />{w.searchNow}</Link></div>
@@ -47,7 +53,10 @@ export function DashboardOverview({ lang, name, t, credits, totalLeads, totalSit
             <span><Check size={12} aria-hidden="true" />{w.published}</span>
           </a><div className="ws-site-info"><strong>{site.nome}</strong><div><a href={`/site/${site.slug}`} target="_blank" rel="noopener noreferrer">{w.openSite}<ExternalLink size={12} aria-hidden="true" /></a><Link href={`/app/sites/${site.slug}/editar`}><Pencil size={12} aria-hidden="true" />{w.editSite}</Link></div></div>
         </article>)}</div> : <div className="ws-empty"><Globe size={26} aria-hidden="true" /><p>{w.sitesEmpty}</p><Link href="/app/criar" className="button button-glass">{w.createSite}</Link></div>}</Card>
-        <Card className="ws-panel"><NoiseTexture frequency={0.65} octaves={2} noiseOpacity={0.35} /><ShineBorder duration={20} shineColor={["var(--violet)", "var(--violet-light)"]} /><div className="ws-section-heading"><div><h2>{w.pipeline}</h2><p>{w.pipelineDesc}</p></div></div><div className="ws-pipeline">{stages.map(stage => <div key={stage.key} className="ws-pipeline-row"><div><span>{stage.label}</span><strong>{number(pipeline[stage.key])}</strong></div><div className="ws-pipeline-track" aria-hidden="true"><span style={{ width: `${(pipeline[stage.key] ?? 0) / maximum * 100}%` }} /></div></div>)}</div></Card>
+        <Card className="ws-panel"><NoiseTexture frequency={0.65} octaves={2} noiseOpacity={0.35} /><ShineBorder duration={20} shineColor={["var(--violet)", "var(--violet-light)"]} /><div className="ws-section-heading"><div><h2>{w.pipeline}</h2><p>{w.pipelineDesc}</p></div></div><div className="ws-pipeline">{stages.map(stage => <div key={stage.key} className="ws-pipeline-row"><div><span className="ws-pipeline-name"><i style={{ background: stage.acc }} />{stage.label}</span><strong>{number(pipeline[stage.key])}</strong></div><div className="ws-pipeline-track" aria-hidden="true"><span style={{ width: `${(pipeline[stage.key] ?? 0) / maximum * 100}%`, background: stage.acc }} /></div></div>)}</div></Card>
+        {feed.length > 0 && <Card className="ws-panel ws-feed"><div className="ws-section-heading"><div><h2>{t.opsTitle}</h2><p>{t.opsRecent}</p></div></div>
+          <ul className="ws-feed-list">{feed.map(item => <li key={item.id}><i style={{ background: item.acc }} aria-hidden="true" /><div><strong>{item.label}</strong><small>{item.meta}</small></div></li>)}</ul>
+        </Card>}
       </div>
       <Card className="ws-panel"><div className="ws-section-heading"><div><h2>{w.recentLeads}</h2><p>{w.leadDesc}</p></div><Link href="/app/leads">{w.viewAll}</Link></div>{leadsError ? <p className="ws-empty" role="status">{w.loadError}</p> : leads.length ? <table className="ws-data-table"><thead><tr><th scope="col">{w.business}</th><th scope="col" className="ws-table-category">{w.category}</th><th scope="col">{w.status}</th></tr></thead><tbody>{leads.map(lead => <tr key={lead.id}><td><Link href={`/app/leads/${lead.id}`} className="ws-lead-name" aria-label={`${w.openLead}: ${lead.nome ?? w.unknown}`}><span className="ws-lead-avatar" aria-hidden="true">{(lead.nome ?? "?").split(/\s+/).slice(0, 2).map(word => word[0]).join("")}</span><span><strong>{lead.nome ?? w.unknown}</strong>{lead.cidade && <small>{lead.cidade}</small>}</span></Link></td><td className="ws-table-category">{lead.categoria ?? w.unknown}</td><td><span className={`ws-lead-status${lead.status === "ganho" ? " is-won" : ""}`}>{statuses[lead.status] ?? w.unknown}</span></td></tr>)}</tbody></table> : <div className="ws-empty"><Users size={26} aria-hidden="true" /><p>{w.leadsEmpty}</p><Link href="/app/buscar" className="button button-glass">{w.searchNow}</Link></div>}</Card>
     </div>

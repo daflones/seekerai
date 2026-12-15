@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import * as Dialog from "@radix-ui/react-dialog";
@@ -13,19 +13,26 @@ import { getWorkspaceMessages } from "@/lib/i18n/workspace-messages";
 import type { Locale, Theme } from "@/lib/i18n/shared";
 import type { Messages } from "@/lib/i18n/messages";
 
-type Props = { name: string; email: string; admin: boolean; credits?: number | null; t: Messages["shell"]; locale?: Locale; theme: Theme; children: React.ReactNode };
+type Props = { name: string; email: string; admin: boolean; credits?: number | null; unread?: number; t: Messages["shell"]; locale?: Locale; theme: Theme; children: React.ReactNode };
 
-export function WorkspaceShell({ name, email, admin, credits, t, locale, theme, children }: Props) {
+export function WorkspaceShell({ name, email, admin, credits, unread = 0, t, locale, theme, children }: Props) {
   const pathname = usePathname();
   const params = useSearchParams();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [copilotOpen, setCopilotOpen] = useState(false);
+  // Qualquer página pode abrir o copiloto — ex.: "Pedir ajuda ao copiloto"
+  // no builder de portfólio dispara seeker:open-copilot.
+  useEffect(() => {
+    const open = () => setCopilotOpen(true);
+    window.addEventListener("seeker:open-copilot", open);
+    return () => window.removeEventListener("seeker:open-copilot", open);
+  }, []);
   const w = getWorkspaceMessages(locale?.lang ?? "pt");
   const initials = (name || email || "S").trim().split(/\s+/).map(word => word[0]).slice(0, 2).join("").toUpperCase();
   const studioTab = params.get("tab") || "apps";
   const nav = [
-    { title: w.home, items: [{ href: "/app", label: t.dashboard, icon: LayoutDashboard, exact: true }] },
+    { title: w.home, items: [{ href: "/app", label: t.dashboard, icon: LayoutDashboard, exact: true, badge: unread }] },
     { title: w.prospecting, items: [{ href: "/app/buscar", label: t.seek, icon: Compass }, { href: "/app/leads", label: t.leads, icon: Users }] },
     { title: w.creation, items: [{ href: "/app/criar", label: t.studio, icon: Sparkles, children: [
       { href: "/app/criar", label: w.sitesApps, tab: "apps" },
@@ -47,7 +54,7 @@ export function WorkspaceShell({ name, email, admin, credits, t, locale, theme, 
         return "children" in item && item.children && (!collapsed || mobile) ? <details className={`ws-submenu${active ? " is-active" : ""}`} key={item.href} open={active || undefined}>
           <summary><Icon size={18} /><span>{item.label}</span><ChevronDown size={15} /></summary>
           <div>{item.children.map(child => { const selected = active && studioTab === child.tab; return <Link href={child.href} key={child.href} onClick={() => setMobileOpen(false)} className={selected ? "active" : ""} aria-current={selected ? "page" : undefined}>{child.label}</Link>; })}</div>
-        </details> : <Link href={item.href} key={item.href} onClick={() => setMobileOpen(false)} className={`ws-nav-link${active ? " active" : ""}`} aria-current={active ? "page" : undefined} title={collapsed && !mobile ? item.label : undefined}><Icon size={18} /><span>{item.label}</span></Link>;
+        </details> : <Link href={item.href} key={item.href} onClick={() => setMobileOpen(false)} className={`ws-nav-link${active ? " active" : ""}`} aria-current={active ? "page" : undefined} title={collapsed && !mobile ? item.label : undefined}><Icon size={18} /><span>{item.label}</span>{"badge" in item && typeof item.badge === "number" && item.badge > 0 && <em className="ws-badge">{item.badge > 99 ? "99+" : item.badge}</em>}</Link>;
       })}</section>)}
     </nav>
     <div className="ws-sidebar-bottom">

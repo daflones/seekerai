@@ -7,9 +7,11 @@ import { liveSubscriptionFilter } from "@/lib/plans/capabilities";
 
 const trabalho = z.object({
   nome: z.string().trim().max(120).default(""),
-  descricao: z.string().trim().max(200).default(""),
+  descricao: z.string().trim().max(280).default(""),
   resultado: z.string().trim().max(120).default(""),
   foto: z.string().max(400_000).nullable().default(null),
+  url: z.string().trim().max(600).default(""),
+  origem: z.enum(["manual", "site", "post"]).default("manual"),
 });
 
 const schema = z.object({
@@ -20,7 +22,7 @@ const schema = z.object({
   whatsapp: z.string().trim().max(30).default(""),
   instagram: z.string().trim().max(80).default(""),
   foto_url: z.string().max(400_000).nullable().default(null),
-  trabalhos: z.array(trabalho).max(3).default([]),
+  trabalhos: z.array(trabalho).max(6).default([]),
   prova: z.object({
     clientes: z.string().trim().max(20).default(""),
     anos: z.string().trim().max(20).default(""),
@@ -29,6 +31,7 @@ const schema = z.object({
     autor: z.string().trim().max(80).default(""),
   }).default({ clientes: "", anos: "", nota: "", depoimento: "", autor: "" }),
   tema: z.enum(["padrao", "tecnologico", "bento"]).default("padrao"),
+  cor: z.enum(["violeta", "cyan", "ambar", "rosa", "verde"]).default("violeta"),
   publicado: z.boolean().default(false),
 });
 

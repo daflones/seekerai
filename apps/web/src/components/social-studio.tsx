@@ -23,6 +23,7 @@ import { TypoStudio } from "./social-typo";
 import { ColorStudio } from "./social-color";
 import { isCreditsError, OutOfCredits } from "./out-of-credits";
 import { UpgradeModal } from "./upgrade-modal";
+import { UploadPill } from "./upload-pill";
 
 type T = Messages["studio"]["social"];
 
@@ -128,6 +129,7 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
   const [d, setD] = useState<Detail | null>(null);
   const [section, setSection] = useState<Section>("overview");
   const [busy, setBusy] = useState(false);
+  const [fileBusy, setFileBusy] = useState(false);
   const [job, setJob] = useState<JobRow | null>(null);
   const [batch, setBatch] = useState<{ total: number; done: number } | null>(null);
   const [error, setError] = useState("");
@@ -517,7 +519,7 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
 
   async function uploadAsset(file: File) {
     if (!d) return;
-    setBusy(true); setError("");
+    setBusy(true); setFileBusy(true); setError("");
     try {
       const form = new FormData();
       form.append("file", file);
@@ -532,7 +534,7 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
         }),
       });
       void loadDetail(d.workspace.id);
-    } finally { setBusy(false); }
+    } finally { setBusy(false); setFileBusy(false); }
   }
 
   async function patchAsset(id: string, patch: Record<string, unknown>) {
@@ -641,7 +643,7 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
 
   async function uploadLogo(file: File) {
     if (!d) return;
-    setBusy(true); setError("");
+    setBusy(true); setFileBusy(true); setError("");
     try {
       const form = new FormData();
       form.append("file", file);
@@ -649,7 +651,7 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
       const j = await up.json();
       if (!up.ok || !j.url) { setError(typeof j.error === "string" ? j.error : t.fail); return; }
       await logoAction("upload", { url: j.url });
-    } finally { setBusy(false); }
+    } finally { setBusy(false); setFileBusy(false); }
   }
 
   async function removePost(id: string) {
@@ -1465,7 +1467,7 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
                               <button className="so-mini" disabled={busy} onClick={() => void logoAction("approve")}>{t.logoApprove}</button>
                             )}
                             <button className="so-mini" disabled={busy} onClick={() => void logoAction("discover")}>{t.logoRescan}</button>
-                            <button className="so-mini" disabled={busy} onClick={() => logoFileRef.current?.click()}>{t.logoUpload}</button>
+                            <UploadPill idle={t.logoUpload} busy={t.refUploading} done={t.refDone} disabled={busy} uploading={fileBusy} onPick={() => logoFileRef.current?.click()} />
                             <button className="so-mini" disabled={busy} onClick={() => void logoAction("remove_bg")}>{t.logoRemoveBg}</button>
                             {logoInfo.url_original && logoInfo.url_original !== logoInfo.url && (
                               <button className="so-mini" disabled={busy} onClick={() => void logoAction("restore")}>{t.logoRestore}</button>
@@ -1517,7 +1519,7 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
                           </div>
                           <div className="so-row so-logoactions">
                             <button className="so-mini" disabled={busy} onClick={() => void logoAction("discover")}>{t.logoRescan}</button>
-                            <button className="so-mini" disabled={busy} onClick={() => logoFileRef.current?.click()}>{t.logoUpload}</button>
+                            <UploadPill idle={t.logoUpload} busy={t.refUploading} done={t.refDone} disabled={busy} uploading={fileBusy} onPick={() => logoFileRef.current?.click()} />
                           </div>
                         </>
                       )}
@@ -2285,9 +2287,7 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
                       <input type="checkbox" checked={assetAi} onChange={(e) => setAssetAi(e.target.checked)} />
                       {t.assetAi}
                     </label>
-                    <button className="st-btn st-btn-primary sm" disabled={busy} onClick={() => fileRef.current?.click()}>
-                      {busy ? <Loader2 size={13} className="spin" /> : <Upload size={13} />} {t.assetUpload}
-                    </button>
+                    <UploadPill idle={t.assetUpload} busy={t.refUploading} done={t.refDone} disabled={busy} uploading={fileBusy} onPick={() => fileRef.current?.click()} />
                     <input ref={fileRef} type="file" accept="image/*" hidden
                       onChange={(e) => { const f = e.target.files?.[0]; if (f) void uploadAsset(f); e.target.value = ""; }} />
                   </div>

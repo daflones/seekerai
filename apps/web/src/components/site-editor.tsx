@@ -3,13 +3,14 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
-  ArrowLeft, ArrowUpToLine, Check, Code2, Copy, CopyPlus, ExternalLink, Eye, ImagePlus, Layers, LayoutGrid,
+  ArrowLeft, ArrowUpToLine, Check, Code2, Copy, CopyPlus, ExternalLink, Eye, Layers, LayoutGrid,
   Loader2, Minus, Monitor, PanelLeft, PanelRight, Plus, Redo2, RotateCcw, Save, ScanLine,
   Search, Send, Settings2, Smartphone, Sparkles, Tablet, Trash2, Undo2, X, Paintbrush,
 } from "lucide-react";
 import { callAction } from "@/lib/app-client";
 import { isCreditsError, OutOfCredits } from "./out-of-credits";
 import { UpgradeModal } from "./upgrade-modal";
+import { UploadPill } from "./upload-pill";
 import type { Locale } from "@/lib/i18n/shared";
 import type grapesjs from "grapesjs";
 import type { Component } from "grapesjs";
@@ -177,6 +178,7 @@ export function SiteEditor({ slug, nome, lang, t, apiPath, backHref, siteHref, i
   const [aiInput, setAiInput] = useState("");
   const [aiImgs, setAiImgs] = useState<string[]>([]);
   const [aiBusy, setAiBusy] = useState(false);
+  const [aiUpBusy, setAiUpBusy] = useState(false);
   const aiFileRef = useRef<HTMLInputElement>(null);
   const aiScrollRef = useRef<HTMLDivElement>(null);
 
@@ -583,14 +585,19 @@ export function SiteEditor({ slug, nome, lang, t, apiPath, backHref, siteHref, i
   const uploadAiImg = async (files: FileList | File[]) => {
     const list = [...files].filter((f) => f.type.startsWith("image/"));
     if (!list.length || aiImgs.length >= 5) return;
-    for (const f of list.slice(0, 5 - aiImgs.length)) {
-      const form = new FormData();
-      form.append("file", f);
-      const d = await fetch("/api/sites/refs", { method: "POST", body: form })
-        .then((r) => r.json()).catch(() => ({}));
-      if (d.url) setAiImgs((cur) => [...cur.slice(0, 4), d.url as string]);
+    setAiUpBusy(true);
+    try {
+      for (const f of list.slice(0, 5 - aiImgs.length)) {
+        const form = new FormData();
+        form.append("file", f);
+        const d = await fetch("/api/sites/refs", { method: "POST", body: form })
+          .then((r) => r.json()).catch(() => ({}));
+        if (d.url) setAiImgs((cur) => [...cur.slice(0, 4), d.url as string]);
+      }
+    } finally {
+      setAiUpBusy(false);
+      if (aiFileRef.current) aiFileRef.current.value = "";
     }
-    if (aiFileRef.current) aiFileRef.current.value = "";
   };
 
   // Insere a imagem gerada: troca o src se o selecionado é <img>, senão
@@ -812,10 +819,9 @@ export function SiteEditor({ slug, nome, lang, t, apiPath, backHref, siteHref, i
             </span>)}
           </div>}
           <div className="se-ai-input">
-            <button type="button" className="se-ai-icon" title={t.aiAttach}
-              disabled={aiBusy || aiImgs.length >= 5} onClick={() => aiFileRef.current?.click()}>
-              <ImagePlus size={16} />
-            </button>
+            <UploadPill idle={t.aiAttach} busy={t.aiUploading} done={t.aiUpDone}
+              disabled={aiBusy || aiImgs.length >= 5} uploading={aiUpBusy}
+              onPick={() => aiFileRef.current?.click()} />
             <textarea value={aiInput} placeholder={t.aiPh} rows={2} maxLength={2000}
               onChange={(e) => setAiInput(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void sendAi(); } }} />

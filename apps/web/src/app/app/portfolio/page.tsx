@@ -24,6 +24,6 @@ export default async function PortfolioPage() {
     <span className="eyebrow">{t.portfolioEyebrow}</span>
     <h1>{t.portfolioTitle}<span className="gradient-text">.</span></h1>
     <p className="private-intro">{t.portfolioIntro}</p>
-    <PortfolioBuilder initial={(portfolio as PortfolioData | null) ?? null} pro={pro} appUrl={appUrl} t={m.portfolio} />
+    <PortfolioBuilder initial={(portfolio as PortfolioData | null) ?? null} pro={pro} appUrl={appUrl} lang={loc.lang} t={m.portfolio} />
   </>;
 }

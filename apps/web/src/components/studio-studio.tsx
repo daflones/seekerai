@@ -3,13 +3,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Clapperboard, Copy, Check, Download, FilePlus2, History, Image as ImageIcon,
-  Loader2, Monitor, Paintbrush, Plus, RotateCcw, Smartphone, Globe, Trophy, X, AtSign,
+  Loader2, Monitor, Paintbrush, RotateCcw, Smartphone, Globe, Trophy, X, AtSign,
 } from "lucide-react";
 import type { Messages } from "@/lib/i18n/messages";
 import type { Lang, Locale } from "@/lib/i18n/shared";
 import { GenActivity, type GenEvent } from "./gen-activity";
 import { isCreditsError, OutOfCredits } from "./out-of-credits";
 import { UpgradeModal } from "./upgrade-modal";
+import { UploadPill } from "./upload-pill";
 
 type T = Messages["studio"];
 type Target = "web" | "mobile";
@@ -372,10 +373,10 @@ export function StudioStudio({ t, lang = "pt", loc, trial = false, dailyActive =
       </div>}
       <div className="st-bar">
         <div className="st-attach" ref={popRef}>
-          <button type="button" className="st-plus" aria-label={t.attach}
-            onClick={() => setAttachOpen(v => !v)} disabled={uploading || running}>
-            {uploading ? <Loader2 size={18} className="spin" /> : <Plus size={18} />}
-          </button>
+          <UploadPill
+            idle={t.attach} busy={t.uploading} done={t.refDone}
+            uploading={uploading} disabled={running}
+            onPick={() => setAttachOpen(v => !v)} />
           {attachOpen && <div className="st-pop">
             <button type="button" onClick={() => { imgInput.current?.click(); setAttachOpen(false); }}
               disabled={imgCount >= MAX_IMG}>

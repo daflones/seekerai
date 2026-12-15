@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { CSSProperties } from "react";
 import { redirect } from "next/navigation";
 import { ArrowUpRight, Radar, ShieldCheck, Sparkles, TrendingUp, Users, Zap } from "lucide-react";
 import { requireSession } from "@/lib/auth/session";
@@ -51,6 +52,11 @@ export default async function AppPage({ searchParams }: { searchParams: Promise<
   ]);
 
   type Op = { action: string; cost: number; status: string; created_at: string };
+  const OP_ACCENT: Record<string, string> = {
+    search: "var(--cyan)", generate_site: "var(--violet)", generate_image: "var(--warn2)",
+    image_prompt: "var(--warn2)", deep_strategy: "var(--violet-light)", sales_reply: "var(--cyan)",
+    whatsapp_check: "var(--ok)", lead_assist: "var(--violet)", generate_post: "var(--warn2)",
+  };
   const operacoes = (ops ?? []) as Op[];
   const porAcao = Object.entries(
     operacoes.reduce<Record<string, number>>((acc, o) => {
@@ -103,6 +109,12 @@ export default async function AppPage({ searchParams }: { searchParams: Promise<
       credits={walletError ? null : wallet?.saldo ?? 0} totalLeads={leadsTotal} totalSites={totalSites}
       pipeline={{ new: leadsNovos, contact: contactsCount, proposal: proposalsCount, won: wonCount }}
       sites={(sitesResult.data ?? []) as unknown as DashboardSite[]} leads={(latestLeadsResult.data ?? []) as DashboardLead[]}
+      feed={operacoes.slice(0, 7).map((o, i) => ({
+        id: `${o.created_at}-${i}`,
+        label: t.actionLabels[o.action] ?? o.action,
+        meta: `${o.cost} cr · ${new Date(o.created_at).toLocaleDateString(dateLocale, { timeZone: "America/Sao_Paulo" })}`,
+        acc: OP_ACCENT[o.action] ?? "var(--violet)",
+      }))}
       sitesError={Boolean(sitesResult.error)} leadsError={Boolean(latestLeadsResult.error)} />
 
     <div className="dash-overview">
@@ -151,7 +163,7 @@ export default async function AppPage({ searchParams }: { searchParams: Promise<
               <h3 className="dash-list-title">{t.opsRecent}</h3>
               <ul className="dash-ops">
                 {operacoes.slice(0, 6).map((o, i) => (
-                  <li key={`${o.created_at}-${i}`}>
+                  <li key={`${o.created_at}-${i}`} style={{ "--op-acc": OP_ACCENT[o.action] ?? "var(--violet)" } as CSSProperties}>
                     <span>{t.actionLabels[o.action] ?? o.action}</span>
                     <span className="dash-op-meta">
                       {o.cost} cr · {t.statusLabels[o.status] ?? o.status} · {new Date(o.created_at).toLocaleDateString(dateLocale, { timeZone: "America/Sao_Paulo" })}

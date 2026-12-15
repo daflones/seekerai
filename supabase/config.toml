@@ -70,6 +70,10 @@ verify_jwt = false
 [functions.support-agent]
 verify_jwt = false
 
+# Assistente de copy do portfólio (x-internal-key, via /api/portfolio/ai).
+[functions.portfolio-assist]
+verify_jwt = false
+
 # Campanha interna (x-internal-key), disparo manual/cron — sem JWT de usuário.
 [functions.winback-campaign]
 verify_jwt = false

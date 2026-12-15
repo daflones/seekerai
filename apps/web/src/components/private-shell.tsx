@@ -50,6 +50,7 @@ export function PrivateShell({
   name = "",
   email = "",
   credits,
+  unread = 0,
   adminArea = false,
   t = DEFAULT_T,
   locale,
@@ -60,6 +61,7 @@ export function PrivateShell({
   name?: string;
   email?: string;
   credits?: number | null;
+  unread?: number;
   adminArea?: boolean;
   t?: Messages["shell"];
   locale?: Locale;
@@ -69,7 +71,7 @@ export function PrivateShell({
   const pathname = usePathname();
   // O editor visual de sites ocupa a tela inteira — sem header nem nav.
   if (pathname.endsWith("/editar")) return <>{children}</>;
-  if (!adminArea) return <WorkspaceShell name={name} email={email} admin={admin} credits={credits} t={t} locale={locale} theme={theme}>{children}</WorkspaceShell>;
+  if (!adminArea) return <WorkspaceShell name={name} email={email} admin={admin} credits={credits} unread={unread} t={t} locale={locale} theme={theme}>{children}</WorkspaceShell>;
   const nav = [
     { href: "/app", label: t.dashboard, icon: LayoutDashboard, exact: true },
     { href: "/app/buscar", label: t.seek, icon: Compass },
