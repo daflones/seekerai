@@ -21,6 +21,7 @@ import {
 } from "./primitives";
 import { conjLugar, conjNoLugar, siteLocale, siteMoney, siteStrings, siteItemLabel, siteMediaLabel } from "./site-i18n";
 import { QuickBook, ReviewMarquee, SvcPhotoCard } from "./premium";
+import { brandFontFamily, brandFontsHref, brandRadius } from "./brand";
 import { siteRuntimeJson } from "./runtime-payload";
 import "./beauty.css";
 
@@ -179,22 +180,31 @@ export function BeautySite({ slug, config, landingPortrait = false, translatedPr
   const anchor = (href: string) => (e: React.MouseEvent) => { e.preventDefault(); setMenuOpen(false); scrollTo(href); };
 
   const paleta = cfg.tema?.paleta;
-  // Cores das fotos reais (accent) ou esquema completo girado (regen) —
-  // cada chave presente vira a --bb-* correspondente.
-  const themeVars = cfg.tema?.cores
-    ? Object.fromEntries(
-      ([
-        ["accent", "--bb-accent"], ["accent2", "--bb-accent-2"], ["accentInk", "--bb-accent-ink"],
-        ["espresso", "--bb-espresso"], ["bg", "--bb-bg"], ["bg2", "--bb-bg-2"],
-        ["panel", "--bb-panel"], ["panel2", "--bb-panel-2"],
-        ["text", "--bb-text"], ["muted", "--bb-muted"],
-      ] as const)
-        .filter(([key]) => typeof cfg.tema!.cores![key] === "string")
-        .map(([key, cssVar]) => [cssVar, cfg.tema!.cores![key]]),
-    ) as React.CSSProperties
+  // Cores das fotos reais, da regeneração ou do Brand Kit — cada chave
+  // presente vira a --bb-* correspondente; fontes/raio do kit idem.
+  const fontes = cfg.tema?.fontes;
+  const radius = brandRadius(cfg.tema?.estilo?.radius);
+  const themeVars = (cfg.tema?.cores || fontes || radius)
+    ? Object.fromEntries([
+      ...(cfg.tema?.cores
+        ? ([
+          ["accent", "--bb-accent"], ["accent2", "--bb-accent-2"], ["accentInk", "--bb-accent-ink"],
+          ["espresso", "--bb-espresso"], ["bg", "--bb-bg"], ["bg2", "--bb-bg-2"],
+          ["panel", "--bb-panel"], ["panel2", "--bb-panel-2"],
+          ["text", "--bb-text"], ["muted", "--bb-muted"],
+        ] as const)
+          .filter(([key]) => typeof cfg.tema!.cores![key] === "string")
+          .map(([key, cssVar]) => [cssVar, cfg.tema!.cores![key] as string])
+        : []),
+      ...(brandFontFamily(fontes?.display) ? [["--bb-font-display", brandFontFamily(fontes?.display)!]] : []),
+      ...(brandFontFamily(fontes?.body) ? [["--bb-font-body", brandFontFamily(fontes?.body)!]] : []),
+      ...(radius ? [["--bb-radius", radius]] : []),
+    ]) as React.CSSProperties
     : undefined;
+  const fontsHref = brandFontsHref(fontes);
   return (
     <div className="bbeauty" data-landing-portrait={landingPortrait || undefined} lang={cfg.lang ?? "pt"} ref={rootRef} data-palette={paleta} data-variant={cfg.tema?.variant} style={themeVars}>
+      {fontsHref && <link rel="stylesheet" href={fontsHref} />}
       <div className="bbeauty-ambient" aria-hidden><i className="orb-a" /><i className="orb-b" /><i className="orb-c" /></div>
       <div className="bbeauty-grain" aria-hidden />
       <motion.div className="bbeauty-progress" style={{ scaleX: scrollYProgress }} aria-hidden />

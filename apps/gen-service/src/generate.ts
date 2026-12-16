@@ -32,6 +32,7 @@ import { emitJobEvent } from "./bus.ts";
 const ACTIONS = new Set([
   "deep_strategy",
   "sales_reply",
+  "generate_brandkit",
   "generate_site",
   "generate_image",
   "lead_assist",
@@ -650,6 +651,334 @@ async function describeReferenceImage(
     }
   }
   return null;
+}
+
+// ---------- Brand Kit do lead (identidade visual via Instagram) ----------
+// Antes do site: o kit extrai cores/fontes/estilo do Instagram do negócio
+// (paleta medida localmente + leitura de visão + direção de arte da IA) e
+// fica salvo em leads.dados.brandKit — o generate_site consome depois.
+
+const BRAND_TITLE_FONTS = [
+  "Bebas Neue", "Anton", "Archivo Black", "Oswald", "Barlow Condensed", "Staatliches", "Teko", "Six Caps",
+  "Cormorant Garamond", "Playfair Display", "DM Serif Display", "Marcellus", "Cinzel", "Italiana",
+  "Bodoni Moda", "Abril Fatface", "Zilla Slab", "Bitter", "Lora",
+  "Space Grotesk", "Syne", "Unbounded", "Righteous", "Krona One", "Alfa Slab One", "Bricolage Grotesque",
+  "Montserrat", "Raleway", "Josefin Sans", "League Spartan", "Poppins", "Urbanist", "Kanit",
+];
+const BRAND_BODY_FONTS = [
+  "Manrope", "Inter", "DM Sans", "Work Sans", "Nunito Sans", "Source Sans 3", "Karla", "Jost",
+  "Outfit", "Public Sans", "IBM Plex Sans", "Lato", "Open Sans", "Rubik", "Mulish",
+  "Hanken Grotesk", "Figtree", "Plus Jakarta Sans", "Instrument Sans", "Montserrat",
+];
+
+interface LeadBrandKit {
+  cores: {
+    acento: string; secundaria: string; acentoInk: string; espresso?: string;
+    fundo: string; fundo2: string; painel: string; painel2: string;
+    texto: string; muted: string;
+  };
+  fontes: { titulo: string; corpo: string };
+  radius: "sharp" | "soft" | "round";
+  mood: "dark" | "light";
+  estilo: string;
+}
+
+/** Paleta medida de verdade: amostra os pixels das fotos e conta os
+    buckets de cor — pontua por frequência × saturação pra achar as cores
+    da marca (não o cinza do fundo). Até `limit` matizes distintos. */
+async function brandPaletteFromImages(urls: string[], limit = 6): Promise<string[]> {
+  const sharp = await import("sharp").then((m) => m.default).catch(() => null);
+  if (!sharp) return [];
+  const buckets = new Map<string, { r: number; g: number; b: number; n: number }>();
+  for (const url of urls.slice(0, 4)) {
+    const dl = await fetchImageBytes(url).catch(() => null);
+    if (!dl) continue;
+    try {
+      const { data } = await sharp(Buffer.from(dl.bytes))
+        .resize(48, 48, { fit: "cover" }).removeAlpha().raw()
+        .toBuffer({ resolveWithObject: true });
+      // Amostra 1 a cada 7 px — suficiente pra paleta, rápido o bastante.
+      for (let i = 0; i + 2 < data.length; i += 21) {
+        const r = data[i], g = data[i + 1], b = data[i + 2];
+        const key = `${r >> 5},${g >> 5},${b >> 5}`;
+        const bkt = buckets.get(key) ?? { r: 0, g: 0, b: 0, n: 0 };
+        bkt.r += r; bkt.g += g; bkt.b += b; bkt.n += 1;
+        buckets.set(key, bkt);
+      }
+    } catch { /* imagem ilegível não derruba o kit */ }
+  }
+  const scored = [...buckets.values()].map(({ r, g, b, n }) => {
+    const hex = `#${[r / n, g / n, b / n].map((v) => Math.round(v).toString(16).padStart(2, "0")).join("")}`;
+    const hsl = hexToHsl(hex);
+    return { hex, hsl, score: n * (0.35 + (hsl?.s ?? 0)) };
+  }).sort((a, b) => b.score - a.score);
+  const out: string[] = [];
+  for (const c of scored) {
+    if (out.length >= limit) break;
+    const dup = c.hsl && c.hsl.s > 0.14 && out.some((h) => {
+      const o = hexToHsl(h);
+      return o && o.s > 0.14 && Math.abs(o.h - c.hsl!.h) < 18;
+    });
+    if (!dup) out.push(c.hex);
+  }
+  return out;
+}
+
+const BRAND_VISION_PROMPT = `Analise as imagens do Instagram deste negócio e descreva a identidade visual em JSON puro:
+{"cores":["#hex","#hex","#hex"],"mood":"dark|light","estilo":"3 a 6 palavras (ex.: editorial luxo escuro, artesanal rústico claro)","tipografia":"condensed|serifada|geometrica|manuscrita|blackletter|neutra","detalhes":"materiais/texturas dominantes em poucas palavras"}
+"cores" = cores que a MARCA usa (logo, letreiro, design do feed) — nunca pele, céu ou cenário neutro. Responda SOMENTE o JSON.`;
+
+/** Visão multi-imagem do Brand Kit: modelos pagos do OpenRouter primeiro,
+    ":free" com visão depois. Devolve o JSON parseado ou null. */
+async function brandVision(apiKey: string | null, urls: string[]): Promise<Record<string, unknown> | null> {
+  const imgs = urls.slice(0, 4);
+  if (!imgs.length) return null;
+  const parseContent = (c: unknown): Record<string, unknown> | null => {
+    if (typeof c !== "string") return null;
+    const m = c.match(/\{[\s\S]*\}/);
+    if (!m) return null;
+    try { const j = JSON.parse(m[0]) as unknown; return isRecord(j) ? j : null; } catch { return null; }
+  };
+  if (apiKey) {
+    for (const model of VISION_MODELS) {
+      const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json",
+          "HTTP-Referer": optionalEnv("APP_URL") ?? "https://seekerai.digital", "X-Title": "SeekerAi",
+        },
+        body: JSON.stringify({
+          model, max_tokens: 500,
+          messages: [{
+            role: "user",
+            content: [
+              { type: "text", text: BRAND_VISION_PROMPT },
+              ...imgs.map((url) => ({ type: "image_url", image_url: { url } })),
+            ],
+          }],
+        }),
+        signal: AbortSignal.timeout(45_000),
+      }).catch(() => null);
+      if (!res?.ok) continue;
+      const data = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+      const choices = data && Array.isArray(data.choices) ? data.choices : [];
+      const out = parseContent(isRecord(choices[0]) && isRecord(choices[0].message)
+        ? choices[0].message.content : null);
+      if (out) return out;
+    }
+  }
+  const free = await orFreeChat(
+    "Você analisa identidade visual de negócios. Responda apenas JSON válido.",
+    BRAND_VISION_PROMPT, 500, 40_000, OR_FREE_VISION_MODEL, imgs,
+  );
+  const fChoices = free && Array.isArray(free.choices) ? free.choices : [];
+  return parseContent(isRecord(fChoices[0]) && isRecord(fChoices[0].message)
+    ? fChoices[0].message.content : null);
+}
+
+const isHexColor = (v: unknown): v is string =>
+  typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v.trim());
+
+const pickFont = (v: unknown, list: string[], fallback: string): string => {
+  if (typeof v !== "string") return fallback;
+  const norm = v.trim().toLowerCase();
+  return list.find((f) => f.toLowerCase() === norm)
+    ?? list.find((f) => norm && f.toLowerCase().startsWith(norm)) ?? fallback;
+};
+
+/** Mescla o JSON da IA com a paleta medida e garante contraste real —
+    texto legível sobre o fundo, tinta legível sobre o acento. */
+function sanitizeBrandKit(
+  raw: Record<string, unknown> | null,
+  ctx: { palette: string[]; vision: Record<string, unknown> | null; darkBase: string[]; lightBase: string[]; titulo: string; corpo: string },
+): LeadBrandKit {
+  const r = isRecord(raw) ? raw : {};
+  const c = isRecord(r.cores) ? r.cores : {};
+  const visCores = Array.isArray(ctx.vision?.cores) ? ctx.vision!.cores.filter(isHexColor) : [];
+  const mood: "dark" | "light" = r.mood === "light" ? "light" : r.mood === "dark" ? "dark"
+    : ctx.vision?.mood === "light" ? "light" : ctx.vision?.mood === "dark" ? "dark"
+    : "dark";
+  const base = mood === "dark" ? ctx.darkBase : ctx.lightBase;
+  const sat = ctx.palette.map((h) => ({ hex: h, hsl: hexToHsl(h) }))
+    .filter((x): x is { hex: string; hsl: { h: number; s: number; l: number } } => Boolean(x.hsl) && x.hsl!.s > 0.15);
+  const fundo = isHexColor(c.fundo) ? c.fundo.trim().toLowerCase() : base[0];
+  const fundoL = hexToHsl(fundo)?.l ?? (mood === "dark" ? 0.15 : 0.9);
+  const acentoRaw = isHexColor(c.acento) ? c.acento.trim().toLowerCase()
+    : visCores[0] ?? sat[0]?.hex ?? base[6];
+  // Acento tem que se destacar do fundo — marrom escuro sobre preto vira
+  // CTA invisível. Sem contraste, levanta a luminosidade mantendo matiz.
+  const aHsl = hexToHsl(acentoRaw);
+  const acento = aHsl && Math.abs(aHsl.l - fundoL) < 0.24
+    ? hslToHex(aHsl.h, Math.max(aHsl.s, 0.28), fundoL < 0.5 ? 0.56 : 0.36)
+    : acentoRaw;
+  const secundaria = isHexColor(c.secundaria) ? c.secundaria.trim().toLowerCase()
+    : sat.find((x) => { const a = hexToHsl(acento); return a && Math.abs(x.hsl.h - a.h) > 24; })?.hex
+      ?? visCores[1] ?? base[7];
+  // Contraste não é opcional — texto ilegível quebra o site inteiro.
+  const textoRaw = isHexColor(c.texto) ? c.texto.trim().toLowerCase() : base[4];
+  const textoL = hexToHsl(textoRaw)?.l ?? (fundoL < 0.5 ? 0.9 : 0.2);
+  const texto = Math.abs(textoL - fundoL) > 0.45 ? textoRaw
+    : fundoL < 0.5 ? "#f3ede2" : "#2a2118";
+  const acentoL = hexToHsl(acento)?.l ?? 0.5;
+  const acentoInkRaw = isHexColor(c.acentoInk) ? c.acentoInk.trim().toLowerCase() : base[8];
+  const inkL = hexToHsl(acentoInkRaw)?.l ?? (acentoL > 0.55 ? 0.12 : 0.95);
+  const acentoInk = Math.abs(inkL - acentoL) > 0.4 ? acentoInkRaw
+    : acentoL > 0.55 ? "#161009" : "#fffaf0";
+  const mutedRaw = isHexColor(c.muted) ? c.muted.trim().toLowerCase() : base[5];
+  const mutedL = hexToHsl(mutedRaw)?.l ?? (fundoL + textoL) / 2;
+  const muted = Math.abs(mutedL - fundoL) > 0.18 && Math.abs(mutedL - textoL) > 0.18 ? mutedRaw
+    : hslToHex(hexToHsl(texto)?.h ?? 40, Math.min(0.18, hexToHsl(texto)?.s ?? 0.1),
+        fundoL < 0.5 ? Math.min(0.8, fundoL + 0.5) : Math.max(0.25, fundoL - 0.45));
+  return {
+    cores: {
+      acento, secundaria, acentoInk,
+      ...(isHexColor(c.espresso) ? { espresso: c.espresso.trim().toLowerCase() } : base[9] ? { espresso: base[9] } : {}),
+      fundo,
+      fundo2: isHexColor(c.fundo2) ? c.fundo2.trim().toLowerCase() : base[1],
+      painel: isHexColor(c.painel) ? c.painel.trim().toLowerCase() : base[2],
+      painel2: isHexColor(c.painel2) ? c.painel2.trim().toLowerCase() : base[3],
+      texto, muted,
+    },
+    fontes: {
+      titulo: pickFont(isRecord(r.fontes) ? r.fontes.titulo : null, BRAND_TITLE_FONTS, ctx.titulo),
+      corpo: pickFont(isRecord(r.fontes) ? r.fontes.corpo : null, BRAND_BODY_FONTS, ctx.corpo),
+    },
+    radius: r.radius === "sharp" || r.radius === "round" ? r.radius : "soft",
+    mood,
+    estilo: asString(r.estilo, 140) ?? asString(ctx.vision?.estilo, 140) ?? "identidade visual do negócio",
+  };
+}
+
+const BRANDKIT_SYSTEM = `Você é um brand designer sênior criando o Brand Kit de um negócio local a partir do Instagram dele. Responda APENAS JSON válido neste schema exato:
+{"cores":{"acento":"#hex","secundaria":"#hex","acentoInk":"#hex","espresso":"#hex","fundo":"#hex","fundo2":"#hex","painel":"#hex","painel2":"#hex","texto":"#hex","muted":"#hex"},"fontes":{"titulo":"Nome","corpo":"Nome"},"radius":"sharp|soft|round","mood":"dark|light","estilo":"3-6 palavras descrevendo a identidade"}
+Regras:
+- "acento" = a cor da marca (a que aparece no logo/letreiro/feed). Nunca preto/branco/cinza puro salvo se a marca for realmente neutra.
+- "fundo"/"fundo2" = superfície principal do site seguindo o mood da marca (escuro e sofisticado, claro e artesanal…). "painel"/"painel2" = cards levemente acima do fundo.
+- "acentoInk" = cor do texto SOBRE o acento (contraste alto).
+- "radius": sharp = geométrico/industrial/masculino, soft = equilibrado, round = amigável/orgânico/infantil.
+- Fontes DEVEM ser escolhidas destas listas (Google Fonts, nome exato):
+  TÍTULO: ${BRAND_TITLE_FONTS.join(", ")}
+  CORPO: ${BRAND_BODY_FONTS.join(", ")}
+- A tipografia combina com o estilo: blackletter→cinzel/medieval não existe — use a mais próxima em espírito (ex.: marca clássica→Cinzel/Marcellus; brutal/urbano→Anton/Archivo Black; elegante→Cormorant Garamond/Italiana; moderna→Space Grotesk/Syne; amigável→Poppins/Urbanist).`;
+
+/** Extrai o Brand Kit do Instagram do lead e grava em dados.brandKit.
+    Nunca falha por falta de IA — sem provedor, o kit sai da paleta
+    medida nas fotos + base do nicho. */
+async function generateLeadBrandKit(
+  db: ReturnType<typeof serviceClient>,
+  apiKey: string | null,
+  leadId: string,
+  context: Record<string, unknown>,
+  onStep?: (pct: number, etapa: string) => void,
+): Promise<{ kit: LeadBrandKit; modelo: string }> {
+  const { data: lead } = await db.from("leads").select("*").eq("id", leadId).maybeSingle();
+  if (!lead) throw httpError(404, "Lead não encontrado");
+  onStep?.(15, "Lendo o Instagram do negócio");
+
+  const dados = isRecord(lead.dados) ? lead.dados : {};
+  const rawIg = asString(lead.instagram, 300) ?? asString(context.instagram, 300)
+    ?? asString(context.ig, 300) ?? null;
+  const handle = rawIg
+    ? (rawIg.match(/instagram\.com\/(?:p\/)?([A-Za-z0-9_.]+)/i)?.[1]
+      ?? rawIg.replace(/^@+/, "").replace(/\/+$/, ""))
+    : null;
+  const validHandle = handle && /^[A-Za-z0-9_.]{1,60}$/.test(handle) ? handle : null;
+  const [prof, media] = validHandle
+    ? await Promise.all([igProfileCached(validHandle), igMediaCached(validHandle)])
+    : [null, null];
+
+  const imgUrls = [prof?.foto, ...(media?.images ?? [])]
+    .filter((u): u is string => typeof u === "string" && u.startsWith("http"))
+    .slice(0, 6);
+
+  onStep?.(40, "Extraindo cores da identidade");
+  const palette = await brandPaletteFromImages(imgUrls);
+
+  onStep?.(60, "Analisando o estilo visual");
+  const vision = imgUrls.length ? await brandVision(apiKey, imgUrls.slice(0, 4)) : null;
+
+  onStep?.(80, "Montando o Brand Kit");
+  const categoria = asString(lead.categoria, 150) ?? asString(context.categoria, 150);
+  const { paleta } = siteThemeFor(categoria);
+  const darkBase = siteSchemeFor("barbearia");
+  const lightBase = siteSchemeFor(paleta === "barbearia" ? "beleza" : paleta);
+  const fontFallbacks: Record<string, [string, string]> = {
+    barbearia: ["Bebas Neue", "Manrope"], beleza: ["Cormorant Garamond", "Manrope"],
+    tattoo: ["Cinzel", "Manrope"], padaria: ["Marcellus", "Karla"], trattoria: ["Playfair Display", "Source Sans 3"],
+    cafe: ["Bitter", "Karla"], clinica: ["League Spartan", "Public Sans"], studio: ["Anton", "Inter"],
+    pet: ["Poppins", "Nunito Sans"], corporativo: ["League Spartan", "IBM Plex Sans"], varejo: ["Syne", "Figtree"],
+    construcao: ["Barlow Condensed", "Public Sans"], auto: ["Barlow Condensed", "Inter"],
+  };
+  const [tituloFb, corpoFb] = fontFallbacks[paleta] ?? ["Space Grotesk", "Manrope"];
+
+  const user = [
+    `Negócio: ${asString(lead.nome, 150) ?? "?"} — ${categoria ?? "?"}, ${asString(lead.cidade, 80) ?? ""}`,
+    prof?.bio ? `Bio do Instagram: ${asString(prof.bio, 300)}` : "",
+    media?.captions?.length ? `Legendas do feed:\n${media.captions.slice(0, 4).join("\n---\n").slice(0, 1200)}` : "",
+    palette.length ? `Cores medidas nas fotos (dominância real): ${palette.join(", ")}` : "",
+    vision ? `Leitura de visão do feed: ${JSON.stringify(vision)}` : "",
+    !validHandle ? "Sem Instagram — monte o kit a partir do nicho e do nome do negócio." : "",
+  ].filter(Boolean).join("\n\n");
+
+  let raw: Record<string, unknown> | null = null;
+  let modelo = "medido";
+  for (const [name, chat] of [
+    ["nvidia", () => nvidiaChat(BRANDKIT_SYSTEM, user, 1200, 30_000)],
+    ["openrouter:free", () => orFreeChat(BRANDKIT_SYSTEM, user, 1200, 25_000)],
+    ["groq", () => groqChat(BRANDKIT_SYSTEM, user, 1200, 25_000)],
+  ] as const) {
+    const res = await chat();
+    const choices = res && Array.isArray(res.choices) ? res.choices : [];
+    const c = isRecord(choices[0]) && isRecord(choices[0].message) ? choices[0].message.content : null;
+    if (typeof c !== "string") continue;
+    const m = c.match(/\{[\s\S]*\}/);
+    if (!m) continue;
+    try { raw = JSON.parse(m[0]) as Record<string, unknown>; modelo = name; break; } catch { /* tenta o próximo */ }
+  }
+
+  const kit = sanitizeBrandKit(raw, {
+    palette, vision, darkBase, lightBase, titulo: tituloFb, corpo: corpoFb,
+  });
+
+  // Kit no lead: o generate_site lê daqui pra colorir/tipar o tema.
+  await db.from("leads").update({
+    dados: { ...dados, brandKit: { ...kit, geradoEm: new Date().toISOString(), fonte: validHandle ? "instagram" : "nicho" } },
+  }).eq("id", leadId).then(({ error }) => {
+    if (error) console.error("[brandkit] update falhou:", error.message);
+  });
+
+  onStep?.(95, "Brand Kit pronto");
+  return { kit, modelo };
+}
+
+/** dados.brandKit salvo pelo generate_brandkit → valida o formato antes
+    de virar tema (linhas antigas/estranhas não derrubam o site). */
+function parseBrandKit(v: unknown): LeadBrandKit | null {
+  if (!isRecord(v) || !isRecord(v.cores)) return null;
+  const c = v.cores;
+  if (!isHexColor(c.acento) || !isHexColor(c.fundo) || !isHexColor(c.texto)) return null;
+  const f = isRecord(v.fontes) ? v.fontes : {};
+  return {
+    cores: {
+      acento: c.acento.trim().toLowerCase(),
+      secundaria: isHexColor(c.secundaria) ? c.secundaria.trim().toLowerCase() : c.acento.trim().toLowerCase(),
+      acentoInk: isHexColor(c.acentoInk) ? c.acentoInk.trim().toLowerCase() : "#fffaf0",
+      ...(isHexColor(c.espresso) ? { espresso: c.espresso.trim().toLowerCase() } : {}),
+      fundo: c.fundo.trim().toLowerCase(),
+      fundo2: isHexColor(c.fundo2) ? c.fundo2.trim().toLowerCase() : c.fundo.trim().toLowerCase(),
+      painel: isHexColor(c.painel) ? c.painel.trim().toLowerCase() : c.fundo.trim().toLowerCase(),
+      painel2: isHexColor(c.painel2) ? c.painel2.trim().toLowerCase() : c.fundo.trim().toLowerCase(),
+      texto: c.texto.trim().toLowerCase(),
+      muted: isHexColor(c.muted) ? c.muted.trim().toLowerCase() : c.texto.trim().toLowerCase(),
+    },
+    fontes: {
+      titulo: pickFont(f.titulo, BRAND_TITLE_FONTS, "Space Grotesk"),
+      corpo: pickFont(f.corpo, BRAND_BODY_FONTS, "Manrope"),
+    },
+    radius: v.radius === "sharp" || v.radius === "round" ? v.radius : "soft",
+    mood: v.mood === "light" ? "light" : "dark",
+    estilo: asString(v.estilo, 140) ?? "",
+  };
 }
 
 // ---------- pipeline do site premium (/site/<slug>) ----------
@@ -2421,8 +2750,10 @@ async function publishPremiumSite(
       ? (await Promise.race([descsNow, sleep(50_000).then(() => [] as { i: number; d: ImgVerdict | null }[])]))
         .filter((x) => x.d)
       : [];
+    const kitForCopy = parseBrandKit((lead.dados as Record<string, unknown> | null)?.brandKit);
     const extra = [
       `GUIA DO NICHO (${vocab.rotulo}): ${vocab.guia}`,
+      kitForCopy?.estilo ? `IDENTIDADE DA MARCA (Brand Kit extraído do Instagram): estilo "${kitForCopy.estilo}", mood ${kitForCopy.mood === "dark" ? "escuro/sofisticado" : "claro/leve"} — escreva a copy (tagline, descrições, história) nessa pegada.` : "",
       siteLang === "pt" ? "" : `VOCAB BASE (traduza/adapte cada campo pro idioma do site no campo "vocab" da resposta): ${JSON.stringify({ rotulo: vocab.rotulo, em: vocab.em, desc: vocab.desc, prep: vocab.prep, marquee: vocab.marquee, ctaEm: vocab.ctaEm, ctaLabel: vocab.ctaLabel, servicosLabel: vocab.servicosLabel, servicosTitle: vocab.servicosTitle, servicosEm: vocab.servicosEm, servicosHint: vocab.servicosHint, ofertasTitle: vocab.ofertasTitle })}`,
       facts.length ? `Dados reais do Instagram:\n${facts.join("\n")}` : "",
       captions ? `Legendas reais do Instagram do estabelecimento (use pra inferir serviços, ofertas, diferenciais e o tom da marca — nunca cite nomes de clientes):\n${captions}` : "",
@@ -2673,7 +3004,28 @@ async function publishPremiumSite(
   } else if (cores) {
     coresV = cores;
   }
-  config.tema = { paleta, variant: variants[(h + seed) % 3], ...(coresV ? { cores: coresV } : {}) };
+  // Brand Kit vence tudo: cores/fontes/raio medidos no Instagram do
+  // negócio. A variante ainda roda (composição muda a cada versão),
+  // mas a identidade fica fixa — é a marca, não uma paleta aleatória.
+  const brandKit = parseBrandKit(dados.brandKit);
+  if (brandKit) {
+    const k = brandKit.cores;
+    coresV = {
+      accent: k.acento, accent2: k.secundaria, accentInk: k.acentoInk,
+      espresso: k.espresso,
+      bg: k.fundo, bg2: k.fundo2, panel: k.painel, panel2: k.painel2,
+      text: k.texto, muted: k.muted,
+    };
+  }
+  config.tema = {
+    paleta,
+    variant: variants[(h + seed) % 3],
+    ...(coresV ? { cores: coresV } : {}),
+    ...(brandKit ? {
+      fontes: { display: brandKit.fontes.titulo, body: brandKit.fontes.corpo },
+      estilo: { radius: brandKit.radius, mood: brandKit.mood },
+    } : {}),
+  };
   const vocabBase = resolvedVocab ?? nicheVocab(paleta, asString(lead.categoria, 150));
   // Idioma do site ≠ pt: a IA devolve os campos adaptados (patch.vocab);
   // sem patch (modelo fora), cai num vocab genérico no idioma em vez de PT.
@@ -3107,6 +3459,27 @@ export async function handle(req: Request): Promise<Response> {
           await settleAction(db, user.id, requestRef, "refunded");
           throw err;
         }
+      }
+
+      // Brand Kit: identidade visual extraída do Instagram → dados.brandKit
+      // do lead. O generate_site consome depois (cores, fontes, raio, mood).
+      if (action === "generate_brandkit") {
+        let kit: Awaited<ReturnType<typeof generateLeadBrandKit>>;
+        try {
+          kit = await generateLeadBrandKit(
+            db, apiKey, businessRef, context,
+            (p, e) => { void reportJob(p, e); },
+          );
+        } catch (err) {
+          await settleAction(db, user.id, requestRef, "refunded");
+          throw err;
+        }
+        await settleAction(db, user.id, requestRef, "completed");
+        return json({
+          conteudo: JSON.stringify(kit.kit),
+          modelo: kit.modelo,
+          creditosCobrados: reservation.cost,
+        });
       }
 
       // Site premium: publica linha em `sites` + assets no Storage e devolve

@@ -6,7 +6,7 @@ import Image from "next/image";
 import {
   AlertTriangle, Check, Copy, Download, ExternalLink, Eye, Heart, ImagePlus, Instagram, Loader2,
   Lock, MapPin, MessageSquareText, NotebookPen, Pencil, Phone, Plus, RotateCcw, Sparkles, Star, Trash2, Globe, Users,
-  MessageCircle, FileText, MonitorSmartphone, Power,
+  MessageCircle, FileText, MonitorSmartphone, Palette, Power,
 } from "lucide-react";
 import { callAction, fmtCompact, igHandle, igUrl, LEAD_STATUS, placeImageSrc, type LeadRow } from "@/lib/app-client";
 import { promptFor } from "@/lib/ai-prompts";
@@ -21,7 +21,7 @@ import { UpgradeModal } from "./upgrade-modal";
 
 interface OutputRow {
   id: string;
-  tipo: "sales_reply" | "deep_strategy" | "generate_site" | "generate_image" | "image_prompt" | "generate_post";
+  tipo: "sales_reply" | "deep_strategy" | "generate_brandkit" | "generate_site" | "generate_image" | "image_prompt" | "generate_post";
   conteudo: string;
   modelo: string | null;
   created_at: string;
@@ -115,6 +115,22 @@ export function LeadWorkspace({ lead: initialLead, outputs: initialOutputs, serv
   const wonPending = useRef<LeadRow["status"] | null>(null);
 
   const canSite = enabledActions.includes("generate_site");
+  const canBrand = enabledActions.includes("generate_brandkit");
+  // Kit mais recente: output salvo pela geração ou o que já está no lead.
+  const latestKit = outputs.find((o) => o.tipo === "generate_brandkit");
+  const kitData = (() => {
+    const raw = latestKit?.conteudo ?? (lead.dados?.brandKit ? JSON.stringify(lead.dados.brandKit) : null);
+    if (!raw) return null;
+    try {
+      const j = JSON.parse(raw) as Record<string, unknown>;
+      return j?.cores ? j as {
+        cores: { acento?: string; secundaria?: string; acentoInk?: string; fundo?: string; fundo2?: string; painel?: string; painel2?: string; texto?: string; muted?: string };
+        fontes?: { titulo?: string; corpo?: string };
+        radius?: string; mood?: string; estilo?: string; fonte?: string;
+      } : null;
+    } catch { return null; }
+  })();
+  const hasKit = Boolean(latestKit || lead.dados?.brandKit);
   const siteCheck = (lead as LeadRow & {
     dados?: { siteCheck?: { estado?: string; sinais?: string[] } | null } | null;
   }).dados?.siteCheck ?? null;
@@ -153,7 +169,8 @@ export function LeadWorkspace({ lead: initialLead, outputs: initialOutputs, serv
   }
 
   // Um fetch de status — poll de segurança + evento terminal do SSE.
-  async function checkSiteJob(jobId: string): Promise<boolean> {
+  // kind = ação do job (site ou brand kit) — define flag e mensagem.
+  async function checkSiteJob(jobId: string, kind: "generate_site" | "generate_brandkit" = "generate_site"): Promise<boolean> {
     const res = await fetch(`/api/ai-jobs/${jobId}`, { cache: "no-store" }).catch(() => null);
     const data = res ? (await res.json().catch(() => null)) as { job?: { status: string; erro?: string | null; progresso?: number; etapa?: string | null; eventos?: GenEvent[] } } | null : null;
     if (!data?.job) return false;
@@ -170,9 +187,9 @@ export function LeadWorkspace({ lead: initialLead, outputs: initialOutputs, serv
     }
     stopSiteWatch();
     setSiteActivity(null);
-    setBusyKey("generate_site", false);
+    setBusyKey(kind, false);
     if (data.job.status === "done") {
-      setNotice(t.siteDone);
+      setNotice(kind === "generate_brandkit" ? t.brandDone : t.siteDone);
       router.refresh();
     } else {
       setError(data.job.erro ?? t.errNoContent);
@@ -182,7 +199,7 @@ export function LeadWorkspace({ lead: initialLead, outputs: initialOutputs, serv
 
   // Site completo leva minutos quando o provedor principal falha e o
   // fallback gratuito assume — roda como job no servidor, com polling.
-  function pollSiteJob(jobId: string) {
+  function pollSiteJob(jobId: string, kind: "generate_site" | "generate_brandkit" = "generate_site") {
     stopSiteWatch();
     // SSE do Gen Service — eventos em tempo real; falha quieta quando a
     // edge responde (sem serviço) e o poll cobre com os eventos do banco.
@@ -196,10 +213,10 @@ export function LeadWorkspace({ lead: initialLead, outputs: initialOutputs, serv
           etapa: e.etapa ?? prev?.etapa ?? null,
           eventos: [...(prev?.eventos ?? []), e],
         }));
-        if (typeof e.done === "boolean") void checkSiteJob(jobId);
+        if (typeof e.done === "boolean") void checkSiteJob(jobId, kind);
       } catch { /* ping */ }
     };
-    sitePoller.current = setInterval(() => { void checkSiteJob(jobId); }, 5000);
+    sitePoller.current = setInterval(() => { void checkSiteJob(jobId, kind); }, 5000);
   }
 
   // Ao voltar na página com uma geração em andamento, retoma o polling.
@@ -208,9 +225,10 @@ export function LeadWorkspace({ lead: initialLead, outputs: initialOutputs, serv
       const res = await fetch(`/api/ai-jobs?leadId=${lead.id}`, { cache: "no-store" }).catch(() => null);
       const data = res ? (await res.json().catch(() => null)) as { job?: { id: string; status: string; progresso?: number; etapa?: string | null; eventos?: GenEvent[] } | null } | null : null;
       if (data?.job?.status === "running") {
-        setBusyKey("generate_site", true);
+        const kind = (data.job as { tipo?: string }).tipo === "generate_brandkit" ? "generate_brandkit" as const : "generate_site" as const;
+        setBusyKey(kind, true);
         setSiteActivity({ progresso: data.job.progresso ?? 0, etapa: data.job.etapa ?? null, eventos: data.job.eventos ?? [] });
-        pollSiteJob(data.job.id);
+        pollSiteJob(data.job.id, kind);
       }
     })();
     return () => { stopSiteWatch(); };
@@ -255,6 +273,42 @@ export function LeadWorkspace({ lead: initialLead, outputs: initialOutputs, serv
     <input ref={refInput} type="file" accept="image/*" multiple hidden
       onChange={(e) => { if (e.target.files?.length) void uploadRefs(e.target.files); }} />
   </div>;
+
+  // Etapa 1 da jornada — a identidade visual sai do Instagram do lugar
+  // (cores medidas + estilo + fontes) e fica salva em dados.brandKit;
+  // o site gerado depois puxa daqui.
+  async function generateBrandKit() {
+    if (isBusy("generate_brandkit")) return;
+    setBusyKey("generate_brandkit", true);
+    setError("");
+    setNotice("");
+    const res = await fetch("/api/ai-jobs", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        leadId: lead.id,
+        tipo: "generate_brandkit",
+        serviceSlug: lead.service_slug,
+        requestRef: crypto.randomUUID(),
+        lang,
+        prompt: `Extraia a identidade visual de ${lead.nome} — cores, fontes e estilo — a partir do Instagram ${lead.instagram ?? ""}`.trim(),
+        context: {
+          nome: lead.nome,
+          categoria: lead.categoria,
+          cidade: lead.cidade,
+          instagram: lead.instagram,
+        },
+      }),
+    }).catch(() => null);
+    const data = res ? (await res.json().catch(() => null)) as { jobId?: string; error?: string } | null : null;
+    if (!res?.ok || !data?.jobId) {
+      setBusyKey("generate_brandkit", false);
+      setError(data?.error ?? t.errNoContent);
+      return;
+    }
+    setSiteActivity({ progresso: 0, etapa: null, eventos: [] });
+    pollSiteJob(data.jobId, "generate_brandkit");
+  }
 
   async function generateSite(regen = false) {
     if (isBusy("generate_site")) return;
@@ -626,10 +680,48 @@ export function LeadWorkspace({ lead: initialLead, outputs: initialOutputs, serv
     <section className="lead-journey">
       <h2><Sparkles size={17} /> {t.journey}</h2>
       <ol className="lead-steps">
-        {canSite && <li className={`lead-step ${hasSite ? "is-done" : "is-active"}`}>
+        {canBrand && <li className={`lead-step ${hasKit ? "is-done" : "is-active"}`}>
           <div className="lead-step-head">
-            <span className="lead-step-num">{hasSite ? <Check size={13} /> : 1}</span>
-            <div><strong>{t.step1}</strong><small>{t.step1Hint}</small></div>
+            <span className="lead-step-num">{hasKit ? <Check size={13} /> : 1}</span>
+            <div><strong>{t.stepBrand}</strong><small>{t.stepBrandHint}</small></div>
+          </div>
+          {hasKit && kitData ? <div className="lead-brandkit">
+            <div className="lead-brandkit-swatches" role="img" aria-label={t.stepBrand}>
+              {[kitData.cores.fundo, kitData.cores.painel, kitData.cores.acento, kitData.cores.secundaria, kitData.cores.texto]
+                .filter((c): c is string => typeof c === "string" && c.length > 0)
+                .map((c, i) => <span key={`${c}-${i}`} className="lead-brandkit-dot" style={{ background: c }} title={c} />)}
+            </div>
+            <div className="lead-brandkit-meta">
+              {kitData.estilo && <small className="lead-brandkit-estilo">{kitData.estilo}</small>}
+              <small className="lead-brandkit-fonts">
+                {kitData.fontes?.titulo && <span>{kitData.fontes.titulo}</span>}
+                {kitData.fontes?.corpo && <span>{kitData.fontes.corpo}</span>}
+                {kitData.mood && <span>{kitData.mood === "dark" ? t.brandDark : t.brandLight}</span>}
+              </small>
+            </div>
+            <div className="lead-output-actions">
+              <button type="button" className="button button-glass button-small"
+                disabled={isBusy("generate_brandkit")} onClick={() => void generateBrandKit()}>
+                {isBusy("generate_brandkit") ? <Loader2 size={14} className="spin" /> : <RotateCcw size={14} />}
+                {isBusy("generate_brandkit") ? t.actBrandBusy : t.regenBrand}
+              </button>
+            </div>
+          </div> : <div className="lead-step-body">
+            <button type="button" className="button button-primary button-small"
+              disabled={isBusy("generate_brandkit")} onClick={() => void generateBrandKit()}>
+              {isBusy("generate_brandkit") ? <Loader2 size={14} className="spin" /> : <Palette size={14} />}
+              {isBusy("generate_brandkit") ? t.actBrandBusy : t.actBrand}
+            </button>
+            {isBusy("generate_brandkit") && <small className="lead-step-wait">{t.brandRunning}</small>}
+          </div>}
+        </li>}
+
+        {canSite && <li className={`lead-step ${hasSite ? "is-done" : canBrand && !hasKit ? "is-locked" : "is-active"}`}>
+          <div className="lead-step-head">
+            <span className="lead-step-num">
+              {hasSite ? <Check size={13} /> : canBrand && !hasKit ? <Lock size={12} /> : canBrand ? 2 : 1}
+            </span>
+            <div><strong>{t.step1}</strong><small>{canBrand && !hasSite ? t.step1HintKit : t.step1Hint}</small></div>
           </div>
           {hasSite && siteHref ? <div className="lead-site-done">
             {siteOn ? <>
@@ -728,7 +820,8 @@ export function LeadWorkspace({ lead: initialLead, outputs: initialOutputs, serv
                   {t.reactivateSite}
                 </button>)}
             </div>}
-          </div> : <div className="lead-step-body">
+          </div> : canBrand && !hasKit ? <small className="lead-step-locked">{t.stepLocked}</small>
+            : <div className="lead-step-body">
             {refPicker()}
             <button type="button" className="button button-primary button-small" disabled={isBusy("generate_site")}
               onClick={() => void generateSite()}>
@@ -742,7 +835,7 @@ export function LeadWorkspace({ lead: initialLead, outputs: initialOutputs, serv
         <li className={`lead-step ${!hasSite && canSite ? "is-locked" : latestReply ? "is-done" : "is-active"}`}>
           <div className="lead-step-head">
             <span className="lead-step-num">
-              {!hasSite && canSite ? <Lock size={12} /> : latestReply ? <Check size={13} /> : canSite ? 2 : 1}
+              {!hasSite && canSite ? <Lock size={12} /> : latestReply ? <Check size={13} /> : (canBrand ? 1 : 0) + (canSite ? 1 : 0) + 1}
             </span>
             <div><strong>{t.step2}</strong><small>{t.step2Hint}</small></div>
           </div>
@@ -772,7 +865,7 @@ export function LeadWorkspace({ lead: initialLead, outputs: initialOutputs, serv
         {canImage && <li hidden data-support-image-step className={`lead-step ${!latestReply ? "is-locked" : latestImage ? "is-done" : "is-active"}`}>
           <div className="lead-step-head">
             <span className="lead-step-num">
-              {!latestReply ? <Lock size={12} /> : latestImage ? <Check size={13} /> : canSite ? 3 : 2}
+              {!latestReply ? <Lock size={12} /> : latestImage ? <Check size={13} /> : (canBrand ? 1 : 0) + (canSite ? 1 : 0) + 2}
             </span>
             <div><strong>{t.step3}</strong><small>{t.step3Hint}</small></div>
           </div>
@@ -852,6 +945,23 @@ export function LeadWorkspace({ lead: initialLead, outputs: initialOutputs, serv
           <small>{new Date(o.created_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}{o.modelo ? ` · ${o.modelo}` : ""}</small>
         </button>
         {open[o.id] && <div className="lead-output-body">
+          {o.tipo === "generate_brandkit" && (() => {
+            let k: { cores?: Record<string, string>; fontes?: { titulo?: string; corpo?: string }; mood?: string; estilo?: string } | null = null;
+            try { const j = JSON.parse(o.conteudo); if (j?.cores) k = j; } catch { /* JSON inesperado */ }
+            return k ? <>
+              <div className="lead-brandkit-swatches">
+                {[k.cores!.fundo, k.cores!.painel, k.cores!.acento, k.cores!.secundaria, k.cores!.acentoInk, k.cores!.texto]
+                  .filter((c): c is string => typeof c === "string" && c.length > 0)
+                  .map((c, i) => <span key={`${c}-${i}`} className="lead-brandkit-dot" style={{ background: c }} title={c} />)}
+              </div>
+              {k.estilo && <p className="lead-brandkit-estilo">{k.estilo}</p>}
+              <p className="lead-brandkit-fonts">
+                {k.fontes?.titulo && <span>{k.fontes.titulo}</span>}
+                {k.fontes?.corpo && <span>{k.fontes.corpo}</span>}
+                {k.mood && <span>{k.mood === "dark" ? t.brandDark : t.brandLight}</span>}
+              </p>
+            </> : <pre className="lead-output-text">{o.conteudo}</pre>;
+          })()}
           {o.tipo === "generate_site" && <>
             <iframe className="lead-site-preview" srcDoc={o.conteudo} sandbox="allow-scripts"
               title={`${OUTPUT_LABEL.generate_site} — ${lead.nome}`} loading="lazy" />

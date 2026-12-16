@@ -13,7 +13,7 @@ import { genServiceUrl } from "@/lib/gen-service";
 // faz polling — sair da página não mata a geração.
 const bodySchema = z.object({
   leadId: z.string().uuid(),
-  tipo: z.literal("generate_site"),
+  tipo: z.enum(["generate_site", "generate_brandkit"]),
   serviceSlug: z.string().regex(/^[a-z0-9_]{1,60}$/),
   requestRef: z.string().min(8).max(150),
   prompt: z.string().min(10).max(20_000),
@@ -72,14 +72,15 @@ async function runJob(jobId: string, leadId: string, userId: string, token: stri
       lead_id: leadId, user_id: userId, tipo: payload.tipo,
       conteudo: data.conteudo, modelo: typeof data.modelo === "string" ? data.modelo : null,
     });
-    // Site premium publicado pela edge: url/slug pra UI oferecer o link direto.
+    // Site premium publicado pela edge: url/slug pra UI oferecer o link
+    // direto. Brand Kit não tem slug — o kit vai em dados.brandKit.
     const siteSlug = typeof data.siteSlug === "string" ? data.siteSlug : null;
     const siteUrl = typeof data.siteUrl === "string" ? data.siteUrl : null;
     // Garante slug público pro site gerado (/site/<slug>).
     const { data: leadRow } = await admin.from("leads")
       .select("nome,cidade,bairro,dados").eq("id", leadId).maybeSingle();
     const dados = (leadRow?.dados ?? {}) as Record<string, unknown>;
-    if (leadRow && !dados.siteSlug) {
+    if (payload.tipo === "generate_site" && leadRow && !dados.siteSlug) {
       const base = slugify([leadRow.nome, leadRow.bairro ?? leadRow.cidade].filter(Boolean).join(" "));
       let slug = base;
       for (let i = 2; i < 20; i++) {
@@ -110,7 +111,7 @@ export async function GET(request: NextRequest) {
   const leadId = request.nextUrl.searchParams.get("leadId");
   if (!leadId) return NextResponse.json({ error: "Parâmetro inválido." }, { status: 400 });
   const { data } = await session.supabase.from("ai_jobs")
-    .select("id,status,lead_id,result,erro,progresso,etapa,eventos,created_at,request_ref")
+    .select("id,status,lead_id,tipo,result,erro,progresso,etapa,eventos,created_at,request_ref")
     .eq("lead_id", leadId).order("created_at", { ascending: false }).limit(1).maybeSingle();
   if (data?.status === "running" && Date.now() - new Date(data.created_at).getTime() > STALE_MS) {
     const admin = createSupabaseAdminClient();

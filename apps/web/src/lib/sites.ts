@@ -52,6 +52,11 @@ export interface SiteConfig {
       bg?: string; bg2?: string; panel?: string; panel2?: string;
       text?: string; muted?: string;
     };
+    /** Brand Kit (dados.brandKit) — fontes do Instagram do negócio.
+        display = títulos, body = texto. Carregadas do Google Fonts. */
+    fontes?: { display?: string; body?: string };
+    /** Personalidade física do kit — radius dos cards/botões e mood. */
+    estilo?: { radius?: "sharp" | "soft" | "round" | string; mood?: "dark" | "light" | string };
   };
   /** Vocabulário por nicho — rótulos e textos do tema ("O estúdio", hero em…). */
   vocab?: {

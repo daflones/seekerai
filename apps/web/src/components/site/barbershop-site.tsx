@@ -20,6 +20,7 @@ import {
   useBooking, useMountedReducedMotion, useOverlayLock, VideoCard,
 } from "./primitives";
 import { QuickBook, ReviewMarquee, SvcPhotoCard } from "./premium";
+import { brandFontFamily, brandFontsHref, brandRadius } from "./brand";
 import { siteLocale, siteMoney, siteStrings } from "./site-i18n";
 import { siteRuntimeJson } from "./runtime-payload";
 import "./site.css";
@@ -127,23 +128,32 @@ export function BarbershopSite({ slug, config }: { slug: string; config: SiteCon
 
   const anchor = (href: string) => (e: React.MouseEvent) => { e.preventDefault(); setMenuOpen(false); scrollTo(href); };
 
-  // Esquema de cores da config (fotos reais ou girado na regeneração) —
-  // cada chave presente vira a --bs-* correspondente; variant alterna a
-  // composição como no tema de beleza.
-  const themeVars = cfg.tema?.cores
-    ? Object.fromEntries(
-      ([
-        ["accent", "--bs-accent"], ["accent2", "--bs-accent-2"], ["accentInk", "--bs-accent-ink"],
-        ["bg", "--bs-bg"], ["bg2", "--bs-bg-2"], ["panel", "--bs-panel"], ["panel2", "--bs-panel-2"],
-        ["text", "--bs-text"], ["muted", "--bs-muted"],
-      ] as const)
-        .filter(([key]) => typeof cfg.tema!.cores![key] === "string")
-        .map(([key, cssVar]) => [cssVar, cfg.tema!.cores![key]]),
-    ) as React.CSSProperties
+  // Esquema de cores da config (fotos reais, regeneração ou Brand Kit do
+  // Instagram) — cada chave presente vira a --bs-* correspondente;
+  // variant alterna a composição como no tema de beleza.
+  const fontes = cfg.tema?.fontes;
+  const radius = brandRadius(cfg.tema?.estilo?.radius);
+  const themeVars = (cfg.tema?.cores || fontes || radius)
+    ? Object.fromEntries([
+      ...(cfg.tema?.cores
+        ? ([
+          ["accent", "--bs-accent"], ["accent2", "--bs-accent-2"], ["accentInk", "--bs-accent-ink"],
+          ["bg", "--bs-bg"], ["bg2", "--bs-bg-2"], ["panel", "--bs-panel"], ["panel2", "--bs-panel-2"],
+          ["text", "--bs-text"], ["muted", "--bs-muted"],
+        ] as const)
+          .filter(([key]) => typeof cfg.tema!.cores![key] === "string")
+          .map(([key, cssVar]) => [cssVar, cfg.tema!.cores![key] as string])
+        : []),
+      ...(brandFontFamily(fontes?.display) ? [["--bs-font-display", brandFontFamily(fontes?.display)!]] : []),
+      ...(brandFontFamily(fontes?.body) ? [["--bs-font-body", brandFontFamily(fontes?.body)!]] : []),
+      ...(radius ? [["--bs-radius", radius]] : []),
+    ]) as React.CSSProperties
     : undefined;
+  const fontsHref = brandFontsHref(fontes);
 
   return (
     <div className="bshop" ref={rootRef} data-variant={cfg.tema?.variant} style={themeVars}>
+      {fontsHref && <link rel="stylesheet" href={fontsHref} />}
       <div className="bshop-ambient" aria-hidden><i className="orb-a" /><i className="orb-b" /><i className="orb-c" /></div>
       <div className="bshop-grain" aria-hidden />
       <motion.div className="bshop-progress" style={{ scaleX: scrollYProgress }} aria-hidden />
