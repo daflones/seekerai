@@ -588,7 +588,8 @@ const REF_DESCRIBE_PROMPT =
   "opening dates, business hours, holidays, job vacancies, promotions, event invites — " +
   "even when printed as a sign or paper card photographed on top of a real scene; " +
   "graphic = menu, price list, text card, quote/poll/question card, review screenshot, social-media template " +
-  "or any image where overlaid text is part of the subject; " +
+  "or any image where overlaid text is part of the subject — " +
+  "a small brand logo or watermark alone does NOT make it graphic, keep it photo; " +
   "photo = a real photograph of the place, dishes, products, team at work or results, with no message baked into the image) " +
   "HERO: n " +
   "(1-10: how well this image would work as the main website photo to attract customers — " +
@@ -2491,7 +2492,7 @@ async function publishPremiumSite(
   // Descreve até 6 fotos reais em paralelo com os downloads — o redator
   // usa a lista "FOTO[i]" pra casar serviço↔foto (i = índice em sources).
   descsPromise = Promise.all(
-    imgSources.slice(0, 6).map((u, i) =>
+    imgSources.map((u, i) =>
       describeReferenceImage(apiKey, u).then((d) => ({ i, d })),
     ),
   );
@@ -2548,7 +2549,11 @@ async function publishPremiumSite(
   // movimentado (fotos + vídeos) não precisa de imagem gerada pra "encher".
   const imgErrors: string[] = [];
   const coberturaReal = publicUrls.length + Math.min(videos.length, 2);
-  const faltando = Math.max(0, Math.min(SITE_IMAGE_TARGET - coberturaReal, MAX_GENERATED_IMAGES));
+  // Mídia real do negócio manda: com 3+ peças reais (fotos/vídeos) não
+  // geramos nada — a galeria fica 100% do estabelecimento. IA só cobre
+  // quando quase não existe material real.
+  const faltando = coberturaReal >= 3 ? 0
+    : Math.max(0, Math.min(SITE_IMAGE_TARGET - coberturaReal, MAX_GENERATED_IMAGES));
   if (!faltando && (igImages.length || videos.length)) {
     onStep?.(55, "Imagens e vídeos reais do Instagram cobrem o site — sem geração de imagem");
   }

@@ -107,7 +107,7 @@ export async function scMedia(handle: string): Promise<IgMediaData | null> {
   };
   const pushVid = (v: unknown, titulo: string) => {
     const u = asStr(v, 1500);
-    if (u?.startsWith("http") && media.videos.length < 3 &&
+    if (u?.startsWith("http") && media.videos.length < 5 &&
       !media.videos.some((x) => x.src === u)) {
       media.videos.push({ src: u, titulo });
     }
