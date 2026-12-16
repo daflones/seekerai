@@ -231,7 +231,6 @@ async function nvidiaImage(prompt: string, errors?: string[]): Promise<string | 
       prompt: prompt.slice(0, 790),
       width: 1024, height: 1024,
       cfg_scale: 1, samples: 1,
-      seed: Math.floor(Math.random() * 2_147_483_647),
       steps: 4,
     }),
     signal: AbortSignal.timeout(120_000),

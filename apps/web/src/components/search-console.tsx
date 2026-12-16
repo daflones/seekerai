@@ -610,13 +610,21 @@ export function SearchConsole({
         <div className="seek-live-grid">
           {[...livePlaces].reverse().slice(0, 12).map((p) => (
             <div key={p.id ?? `${p.nome}|${p.imagem}`} className="seek-live-card">
-              <div className="seek-live-img">
-                <MapPin size={15} className="seek-live-img-fb" />
-                {p.imagem && <>
-                  {/* eslint-disable-next-line @next/next/no-img-element -- thumbnail externo do Maps */}
-                  <img src={placeImageSrc(p.imagem) ?? ""} alt="" loading="lazy"
-                    onError={(e) => { e.currentTarget.style.display = "none"; }} />
-                </>}
+              <div className="seek-live-side">
+                <div className="seek-live-img">
+                  <MapPin size={15} className="seek-live-img-fb" />
+                  {p.imagem && <>
+                    {/* eslint-disable-next-line @next/next/no-img-element -- thumbnail externo do Maps */}
+                    <img src={placeImageSrc(p.imagem) ?? ""} alt="" loading="lazy"
+                      onError={(e) => { e.currentTarget.style.display = "none"; }} />
+                  </>}
+                </div>
+                {/* Status do site centralizado embaixo da logo. */}
+                {p.prioridade !== "alta" && (!p.site
+                  ? <em className="seek-live-gap"><Globe size={9} /> {t.noSite}</em>
+                  : p.siteCheck?.estado === "fora" || p.siteCheck?.estado === "desatualizado"
+                  ? <em className="seek-live-site"><Globe size={9} /> {p.siteCheck.estado === "fora" ? t.siteOut : t.siteOld}</em>
+                  : <em className="seek-live-site"><Globe size={9} /> {t.hasSite}</em>)}
               </div>
               <div className="seek-live-body">
                 <strong>{p.nome ?? "—"}</strong>
@@ -625,12 +633,6 @@ export function SearchConsole({
                   {p.prioridade === "alta" && <em className="seek-live-hot">{t.prioAlta}</em>}
                   {p.prioridade === "media" && <em>{t.prioMedia}</em>}
                   {p.instagram && <em><Instagram size={10} /> @{igHandle(p.instagram)}</em>}
-                  {/* "Instagram sem site" já resume os dois fatos — não repete "Sem site". */}
-                  {p.prioridade !== "alta" && (!p.site
-                    ? <em className="seek-live-gap"><Globe size={10} /> {t.noSite}</em>
-                    : p.siteCheck?.estado === "fora" || p.siteCheck?.estado === "desatualizado"
-                    ? <em><Globe size={10} /> {p.siteCheck.estado === "fora" ? t.siteOut : t.siteOld}</em>
-                    : <em><Globe size={10} /> {t.hasSite}</em>)}
                 </span>
               </div>
             </div>
