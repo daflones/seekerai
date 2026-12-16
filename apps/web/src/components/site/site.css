@@ -25,6 +25,12 @@
   --bs-radius: 18px;
   --bs-font-display: "Bebas Neue", "Archivo", sans-serif;
   --bs-font-body: "Manrope", "Inter", system-ui, sans-serif;
+  /* aliases pros elementos da library (tema-agnósticos) */
+  --el-bg: var(--bs-bg); --el-bg2: var(--bs-bg-2); --el-panel: var(--bs-panel);
+  --el-line: var(--bs-line); --el-text: var(--bs-text); --el-muted: var(--bs-muted);
+  --el-accent: var(--bs-accent); --el-accent-ink: var(--bs-accent-ink);
+  --el-display: var(--bs-font-display); --el-body: var(--bs-font-body);
+  --el-radius: var(--bs-radius);
   color: var(--bs-text);
   font-family: var(--bs-font-body);
 }

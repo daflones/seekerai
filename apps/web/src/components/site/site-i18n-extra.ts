@@ -53,6 +53,10 @@ export const FR: SiteStrings = {
   reviewsEyebrow: c => `Les avis de ${c}`, bannerTitle: em => `Prêt à ${em} ?`,
   igEyebrow: "Sur Instagram", sigaIg: h => `Suivez @${h} sur Instagram`,
   statsSeguidores: "abonnés", statsPosts: "publications",
+  openNow: "Ouvert", closedNow: "Fermé",
+  stepHow1T: "Choisissez le service", stepHow1P: "Découvrez ce qui vous convient sur la carte des services.",
+  stepHow2T: "Réservez sur WhatsApp", stepHow2P: "Deux clics et la confirmation arrive sur votre WhatsApp.",
+  stepHow3T: "Présentez-vous", stepHow3P: "Arrivez à l'heure réservée — on s'occupe du reste.",
   gateTitle: "Site en pause", gateA: "Le site de", gateB: "est temporairement indisponible. Si vous en êtes le propriétaire, renouvelez votre abonnement pour le réactiver.",
   gatePay: "Renouveler l’abonnement →", gateCta: "Créé avec SeekerAi →",
 };
@@ -105,6 +109,10 @@ export const DE: SiteStrings = {
   quickTitle: "In zwei Schritten buchen", reviewsEyebrow: c => `Stimmen aus ${c}`, bannerTitle: em => `Bereit zum ${em}?`,
   igEyebrow: "Auf Instagram", sigaIg: h => `Folge @${h} auf Instagram`,
   statsSeguidores: "Follower", statsPosts: "Beiträge",
+  openNow: "Jetzt geöffnet", closedNow: "Jetzt geschlossen",
+  stepHow1T: "Service wählen", stepHow1P: "Schauen Sie, was in der Servicekarte zu Ihnen passt.",
+  stepHow2T: "Per WhatsApp buchen", stepHow2P: "Zwei Klicks und die Bestätigung kommt auf Ihr WhatsApp.",
+  stepHow3T: "Einfach vorbeikommen", stepHow3P: "Kommen Sie zum gebuchten Termin — den Rest machen wir.",
   gateTitle: "Website pausiert", gateA: "Die Website von", gateB: "ist vorübergehend nicht verfügbar. Als Inhaber kannst du dein Abonnement erneuern, um sie wieder freizuschalten.",
   gatePay: "Abonnement erneuern →", gateCta: "Erstellt mit SeekerAi →",
 };
@@ -143,5 +151,9 @@ export const IT: SiteStrings = {
   quickTitle: "Prenota in due tocchi", reviewsEyebrow: c => `Le opinioni di ${c}`, bannerTitle: em => `Pronto per ${em}?`,
   igEyebrow: "Su Instagram", sigaIg: h => `Segui @${h} su Instagram`,
   statsSeguidores: "follower", statsPosts: "post",
+  openNow: "Aperto ora", closedNow: "Chiuso ora",
+  stepHow1T: "Scegli il servizio", stepHow1P: "Guarda cosa ha senso per te nel menù dei servizi.",
+  stepHow2T: "Prenota su WhatsApp", stepHow2P: "Due tocchi e la conferma arriva sul tuo WhatsApp.",
+  stepHow3T: "Presentati", stepHow3P: "Arriva all'orario prenotato — al resto pensiamo noi.",
   gateTitle: "Sito in pausa", gateA: "Il sito di", gateB: "non è temporaneamente disponibile. Se sei il proprietario, rinnova il tuo abbonamento per riattivarlo.", gatePay: "Rinnova l’abbonamento →", gateCta: "Creato con SeekerAi →",
 };

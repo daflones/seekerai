@@ -59,6 +59,11 @@ export interface SiteStrings {
   /* elementos de mídia real — feed do Instagram + faixa de stats */
   igEyebrow: string; sigaIg: (h: string) => string;
   statsSeguidores: string; statsPosts: string;
+  /* library — status ao vivo de horário + fluxo "como funciona" */
+  openNow: string; closedNow: string;
+  stepHow1T: string; stepHow1P: string;
+  stepHow2T: string; stepHow2P: string;
+  stepHow3T: string; stepHow3P: string;
   /* gate de site pausado (página pública) */
   gateTitle: string; gateA: string; gateB: string; gatePay: string; gateCta: string;
 }
@@ -128,6 +133,10 @@ const PT: SiteStrings = {
   bannerTitle: (em) => `Pronto para ${em}?`,
   igEyebrow: "No Instagram", sigaIg: (h) => `Siga @${h} no Instagram`,
   statsSeguidores: "seguidores", statsPosts: "posts",
+  openNow: "Aberto agora", closedNow: "Fechado agora",
+  stepHow1T: "Escolha o serviço", stepHow1P: "Veja o que faz sentido pra você no cardápio de serviços.",
+  stepHow2T: "Agende pelo WhatsApp", stepHow2P: "Dois toques e a confirmação chega direto no seu WhatsApp.",
+  stepHow3T: "Só aparecer", stepHow3P: "Chegue no horário marcado — o resto é com a gente.",
   gateTitle: "Site em pausa",
   gateA: "O site de",
   gateB: "está temporariamente indisponível por falta de pagamento do plano. Se você é o proprietário, pague o plano agora para reativar o site — ele volta ao ar imediatamente.",
@@ -200,6 +209,10 @@ const EN: SiteStrings = {
   bannerTitle: (em) => `Ready to ${em}?`,
   igEyebrow: "On Instagram", sigaIg: (h) => `Follow @${h} on Instagram`,
   statsSeguidores: "followers", statsPosts: "posts",
+  openNow: "Open now", closedNow: "Closed now",
+  stepHow1T: "Pick your service", stepHow1P: "See what makes sense for you on the service menu.",
+  stepHow2T: "Book via WhatsApp", stepHow2P: "Two taps and the confirmation lands on your WhatsApp.",
+  stepHow3T: "Just show up", stepHow3P: "Arrive at the booked time — the rest is on us.",
   gateTitle: "Site paused",
   gateA: "The website of",
   gateB: "is temporarily unavailable due to a lapsed plan. If you're the owner, pay your plan now to reactivate the site — it goes back online immediately.",
@@ -272,6 +285,10 @@ const ES: SiteStrings = {
   bannerTitle: (em) => `¿Listo para ${em}?`,
   igEyebrow: "En Instagram", sigaIg: (h) => `Sigue a @${h} en Instagram`,
   statsSeguidores: "seguidores", statsPosts: "publicaciones",
+  openNow: "Abierto ahora", closedNow: "Cerrado ahora",
+  stepHow1T: "Elige el servicio", stepHow1P: "Mira lo que tiene sentido para ti en el menú de servicios.",
+  stepHow2T: "Agenda por WhatsApp", stepHow2P: "Dos toques y la confirmación llega a tu WhatsApp.",
+  stepHow3T: "Solo aparece", stepHow3P: "Llega a la hora agendada — el resto es con nosotros.",
   gateTitle: "Sitio en pausa",
   gateA: "El sitio de",
   gateB: "no está disponible temporalmente por falta de pago del plan. Si eres el propietario, paga el plan ahora para reactivar el sitio — vuelve al aire de inmediato.",

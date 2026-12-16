@@ -1885,6 +1885,81 @@ function horariosFromLabels(
   return Object.values(out).some((w) => w?.length) ? out : undefined;
 }
 
+/* ----------------------------------------------------------------------
+   Composição de página — a faixa "extras" do config.layout. Os ids batem
+   com apps/web/src/components/site/library/registry.ts (Element Registry);
+   cada nicho tem um pool ordenado de candidatos, filtrado pelo que o
+   config realmente tem de dado — elemento sem mídia nunca entra no site.
+---------------------------------------------------------------------- */
+const SITE_EXTRAS_BY_NICHE: Record<string, string[]> = {
+  barbearia: ["story.manifesto", "media.filmstrip", "info.steps", "info.hours", "media.lookbook"],
+  tattoo: ["story.manifesto", "team.roster", "media.lookbook", "media.beforeafter", "info.steps"],
+  beleza: ["showcase.spotlight", "media.beforeafter", "media.lookbook", "info.steps", "team.roster"],
+  varejo: ["showcase.spotlight", "media.lookbook", "hero.orbit", "media.filmstrip", "info.hours"],
+  otica: ["showcase.spotlight", "media.lookbook", "info.hours", "info.steps"],
+  flora: ["showcase.spotlight", "hero.orbit", "media.lookbook", "info.hours"],
+  trattoria: ["text.maskvideo", "media.lookbook", "story.manifesto", "info.hours"],
+  cafe: ["text.maskvideo", "media.filmstrip", "info.hours", "info.steps"],
+  padaria: ["text.maskvideo", "hero.orbit", "media.filmstrip", "info.hours"],
+  acougue: ["media.filmstrip", "info.hours", "story.manifesto"],
+  mercado: ["media.filmstrip", "info.hours", "pricing.tiers", "info.steps"],
+  clinica: ["info.steps", "team.roster", "media.beforeafter", "info.hours"],
+  studio: ["info.steps", "pricing.tiers", "story.manifesto", "info.hours"],
+  imobiliaria: ["media.lookbook", "info.steps", "info.hours"],
+  arquitetura: ["media.lookbook", "story.manifesto", "info.steps", "media.filmstrip"],
+  construcao: ["media.beforeafter", "info.steps", "media.lookbook", "info.hours"],
+  auto: ["media.beforeafter", "info.steps", "info.hours", "media.filmstrip"],
+  carbono: ["media.beforeafter", "info.steps", "media.lookbook"],
+  assistencia: ["info.steps", "media.beforeafter", "info.hours"],
+  pet: ["media.filmstrip", "info.steps", "info.hours", "showcase.spotlight"],
+  farmacia: ["info.hours", "media.filmstrip", "info.steps"],
+  eventos: ["media.lookbook", "pricing.tiers", "story.manifesto", "info.steps"],
+  hotel: ["media.lookbook", "text.maskvideo", "info.hours", "story.manifesto"],
+  educacao: ["info.steps", "pricing.tiers", "info.hours"],
+  corporativo: ["story.manifesto", "info.steps", "team.roster", "pricing.tiers"],
+  viagem: ["media.lookbook", "story.manifesto", "info.steps"],
+  generico: ["media.filmstrip", "info.steps", "info.hours"],
+};
+const SITE_EXTRAS_DEFAULT = ["media.filmstrip", "info.steps", "info.hours"];
+
+/** Espelho do hasData do registry web — elemento sem dado não entra. */
+function siteExtraHasData(id: string, config: Record<string, unknown>): boolean {
+  const arr = (k: string) => (Array.isArray(config[k]) ? config[k] as unknown[] : []);
+  const fotos = isRecord(config.fotos) ? config.fotos : {};
+  const galeria = Array.isArray(fotos.galeria) ? fotos.galeria.length : 0;
+  const temHero = typeof fotos.hero === "string" && Boolean(fotos.hero);
+  switch (id) {
+    case "showcase.spotlight":
+      return arr("servicos").filter((s) => isRecord(s) && typeof s.foto === "string" && s.foto).length >= 2;
+    case "media.lookbook": return arr("igFeed").length + galeria >= 3;
+    case "media.beforeafter": return Array.isArray(config.compare) && Boolean(config.compare[0] && config.compare[1]);
+    case "index.hover": case "menu.board": return arr("servicos").length >= 3;
+    case "pricing.tiers": return arr("ofertas").length >= 2;
+    case "info.hours": return arr("horariosLabel").length > 0;
+    case "story.manifesto": {
+      const h = isRecord(config.historia) ? config.historia : null;
+      return Boolean(h?.titulo || (Array.isArray(h?.paragrafos) && h.paragrafos[0]) || config.tagline);
+    }
+    case "team.roster": return arr("profissionais").length > 0;
+    case "proof.spotlight": {
+      const av = isRecord(config.avaliacoes) ? config.avaliacoes : null;
+      return Array.isArray(av?.itens) && av.itens.length > 0;
+    }
+    case "info.steps": return true;
+    case "text.maskvideo": return arr("videos").length > 0 || temHero || galeria > 0;
+    case "media.filmstrip": return arr("igFeed").length + galeria >= 4;
+    case "hero.orbit": return arr("igFeed").length + galeria >= 2;
+    default: return false;
+  }
+}
+
+/** Pool do nicho → roda pela seed (regeneração rearranja) → filtra por dado → cap 5. */
+function composeSiteExtras(config: Record<string, unknown>, paleta: string, rot: number): string[] {
+  const pool = SITE_EXTRAS_BY_NICHE[paleta] ?? SITE_EXTRAS_DEFAULT;
+  const rotated = pool.map((_, i) => pool[(i + rot) % pool.length]);
+  return rotated.filter((id) => siteExtraHasData(id, config)).slice(0, 5);
+}
+
 /** Resolve referências de imagem do lead/contexto em URLs baixáveis. */
 async function resolveLeadImageSources(
   lead: Record<string, unknown>,
@@ -3104,6 +3179,15 @@ async function publishPremiumSite(
     // Site é vitrine: só entra review 4★+ — reclamação real não vira conteúdo de venda.
     const boas = place.reviews.filter((r) => r.nota >= 4);
     (config.avaliacoes as Record<string, unknown>).itens = boas.length ? boas : place.reviews.slice(0, 3);
+  }
+
+  // Composição da página: a faixa "extras" do layout é escolhida por
+  // nicho + mídia disponível — cada site sai com seções diferentes, e a
+  // rotação por seed faz a "nova versão" rearranjar a ordem de novo.
+  const extras = composeSiteExtras(config, paleta, h + seed);
+  if (extras.length) {
+    config.layout = { extras };
+    onStep?.(88, `Compondo a página (${extras.length} seções sob medida)`);
   }
 
   // 4) Publica.

@@ -1,0 +1,67 @@
+/* Catálogo de elementos componíveis — o config.layout do site é uma
+   lista de ids daqui. `needs` = dados mínimos pro elemento renderizar
+   (senão ele devolve null e o slot some). `niches` = afinidade — a IA
+   compõe a partir do subconjunto do nicho; "todos" = candidato geral. */
+
+import type { ComponentType } from "react";
+import type { SiteConfig } from "@/lib/sites";
+import {
+  BeforeAfter, CursorIndex, FilmStrip, HeroOrbit, HoursStatus, LookbookRail,
+  Manifesto, MaskHeadline, MenuBoard, PricingTiers, ReviewsSpotlight,
+  RosterList, Showcase, StepsFlow, type ElCtx,
+} from "./index";
+
+export interface ElementMeta {
+  /** Dados que o elemento precisa pra existir. */
+  needs?: "fotos" | "videos" | "servicos" | "servicosFoto" | "reviews" | "pros" | "horarios" | "ofertas" | "historia" | "compare";
+  /** Nichos com afinidade — ausente = serve pra qualquer nicho. */
+  niches?: string[];
+  render: ComponentType<{ ctx: ElCtx }>;
+}
+
+export const ELEMENT_REGISTRY: Record<string, ElementMeta> = {
+  "showcase.spotlight": { needs: "servicosFoto", render: Showcase,
+    niches: ["varejo", "otica", "flora", "mercado", "padaria", "acougue", "trattoria", "cafe", "imobiliaria", "arquitetura", "pet"] },
+  "media.lookbook": { needs: "fotos", render: LookbookRail,
+    niches: ["varejo", "tattoo", "barbearia", "beleza", "arquitetura", "imobiliaria", "hotel", "eventos", "studio", "flora"] },
+  "media.beforeafter": { needs: "compare", render: BeforeAfter,
+    niches: ["tattoo", "barbearia", "beleza", "carbono", "auto", "construcao", "clinica", "studio"] },
+  "index.hover": { needs: "servicos", render: CursorIndex,
+    niches: ["varejo", "tattoo", "arquitetura", "imobiliaria", "corporativo", "beleza", "barbearia"] },
+  "menu.board": { needs: "servicos", render: MenuBoard,
+    niches: ["trattoria", "cafe", "padaria", "acougue", "mercado", "barbearia", "beleza", "tattoo", "clinica"] },
+  "pricing.tiers": { needs: "ofertas", render: PricingTiers,
+    niches: ["studio", "clinica", "beleza", "eventos", "educacao", "corporativo", "hotel", "barbearia"] },
+  "info.hours": { needs: "horarios", render: HoursStatus },
+  "story.manifesto": { needs: "historia", render: Manifesto,
+    niches: ["tattoo", "barbearia", "arquitetura", "eventos", "hotel", "studio", "generico"] },
+  "team.roster": { needs: "pros", render: RosterList,
+    niches: ["tattoo", "barbearia", "beleza", "studio", "clinica", "corporativo"] },
+  "proof.spotlight": { needs: "reviews", render: ReviewsSpotlight },
+  "info.steps": { render: StepsFlow,
+    niches: ["studio", "clinica", "auto", "assistencia", "construcao", "educacao", "corporativo", "pet", "beleza"] },
+  "text.maskvideo": { needs: "fotos", render: MaskHeadline,
+    niches: ["trattoria", "cafe", "padaria", "barbearia", "tattoo", "eventos", "hotel", "studio", "flora"] },
+  "media.filmstrip": { needs: "fotos", render: FilmStrip },
+  "hero.orbit": { needs: "fotos", render: HeroOrbit,
+    niches: ["varejo", "beleza", "flora", "padaria", "cafe", "pet", "otica"] },
+};
+
+/* Renderiza a seção do layout — false quando faltam os dados mínimos. */
+export function hasData(id: string, cfg: SiteConfig): boolean {
+  const need = ELEMENT_REGISTRY[id]?.needs;
+  if (!need) return true;
+  switch (need) {
+    case "fotos": return (cfg.igFeed?.length ?? 0) + cfg.fotos.galeria.length >= 3;
+    case "videos": return (cfg.videos?.length ?? 0) > 0;
+    case "servicos": return (cfg.servicos?.length ?? 0) >= 3;
+    case "servicosFoto": return (cfg.servicos ?? []).filter((s) => s.foto).length >= 2;
+    case "reviews": return (cfg.avaliacoes?.itens?.length ?? 0) > 0;
+    case "pros": return (cfg.profissionais?.length ?? 0) > 0;
+    case "horarios": return (cfg.horariosLabel?.length ?? 0) > 0;
+    case "ofertas": return (cfg.ofertas?.length ?? 0) >= 2;
+    case "historia": return Boolean(cfg.historia?.titulo || cfg.historia?.paragrafos?.[0] || cfg.tagline);
+    case "compare": return Boolean(cfg.compare?.[0] && cfg.compare[1]);
+    default: return true;
+  }
+}

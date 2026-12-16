@@ -100,6 +100,13 @@ export interface SiteConfig {
   /** Métricas do Instagram raspadas na busca — alimentam a faixa de stats. */
   social?: { handle?: string; seguidores?: number | null; posts?: number | null; curtidas?: number | null };
   videos?: { src: string; titulo: string; descricao?: string; destaque?: boolean }[];
+  /** Par antes/depois casado pela visão (tattoo, reforma, estética) —
+      alimenta o slider comparativo da library. */
+  compare?: [string, string];
+  /** Composição da página — lista ordenada de ids da element library
+      escolhida pela IA por nicho + mídia; renderizada na faixa "extras"
+      antes da localização. Ausente = esqueleto fixo clássico. */
+  layout?: { extras?: string[] };
   historia?: { titulo: string; paragrafos: string[] };
   diferenciais?: string[];
   avaliacoes?: {

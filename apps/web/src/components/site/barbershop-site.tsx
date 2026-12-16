@@ -21,10 +21,12 @@ import {
 } from "./primitives";
 import { QuickBook, ReviewMarquee, SvcPhotoCard } from "./premium";
 import { IgFeedStrip, StatsBand, StickyCta } from "./elements";
+import { LibrarySections } from "./library/render";
 import { brandFontFamily, brandFontsHref, brandRadius } from "./brand";
 import { siteLocale, siteMoney, siteStrings } from "./site-i18n";
 import { siteRuntimeJson } from "./runtime-payload";
 import "./site.css";
+import "./library/elements.css";
 
 if (typeof window !== "undefined") gsap.registerPlugin(ScrollTrigger);
 
@@ -499,6 +501,19 @@ export function BarbershopSite({ slug, config }: { slug: string; config: SiteCon
 
       {/* ---------- INSTAGRAM (feed real do perfil) ---------- */}
       <IgFeedStrip cfg={cfg} ns="bshop" S={S} />
+
+      {/* ---------- EXTRAS (composição única por site — config.layout) ---------- */}
+      <LibrarySections ids={cfg.layout?.extras} ctx={{
+        cfg, S, money, locale: siteLocale(cfg.lang),
+        onBook: bookingEnabled
+          ? (s) => openBook(s)
+          : waNumber
+            ? (s) => {
+              const msg = S.waServicoMsg(cfg.vocab?.prep ?? S.prepFallback, s?.nome ?? cfg.nome);
+              window.open(`https://wa.me/${waNumber}?text=${encodeURIComponent(msg)}`, "_blank");
+            }
+            : undefined,
+      }} />
 
       {/* ---------- AGENDAMENTO → modal (a reserva é o final da narrativa) ---------- */}
 

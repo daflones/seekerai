@@ -22,9 +22,11 @@ import {
 import { conjLugar, conjNoLugar, siteLocale, siteMoney, siteStrings, siteItemLabel, siteMediaLabel } from "./site-i18n";
 import { QuickBook, ReviewMarquee, SvcPhotoCard } from "./premium";
 import { IgFeedStrip, StatsBand, StickyCta } from "./elements";
+import { LibrarySections } from "./library/render";
 import { brandFontFamily, brandFontsHref, brandRadius } from "./brand";
 import { siteRuntimeJson } from "./runtime-payload";
 import "./beauty.css";
+import "./library/elements.css";
 
 if (typeof window !== "undefined") gsap.registerPlugin(ScrollTrigger);
 
@@ -617,6 +619,16 @@ export function BeautySite({ slug, config, landingPortrait = false, translatedPr
       {/* ---------- CONTATO ---------- */}
       {/* ---------- INSTAGRAM (feed real do perfil) ---------- */}
       <IgFeedStrip cfg={cfg} ns="bbeauty" S={S} />
+
+      {/* ---------- EXTRAS (composição única por site — config.layout) ---------- */}
+      <LibrarySections ids={cfg.layout?.extras} ctx={{
+        cfg, S, money, locale: siteLocale(cfg.lang),
+        onBook: ctaKind === "agendar" && bookingEnabled
+          ? (s) => openBook(s)
+          : waNumber
+            ? (s) => { const u = (s ? waServico(s.nome) : null) ?? `https://wa.me/${waNumber}`; window.open(u, "_blank"); }
+            : undefined,
+      }} />
 
       <section className="bbeauty-section" id="contato" style={{ paddingTop: 0 }}>
         <div className="bbeauty-wrap">

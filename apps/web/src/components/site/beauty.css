@@ -26,6 +26,12 @@
   --bb-radius: 20px;
   --bb-font-display: "Cormorant Garamond", Georgia, serif;
   --bb-font-body: "Manrope", "Inter", system-ui, sans-serif;
+  /* aliases pros elementos da library (tema-agnósticos) */
+  --el-bg: var(--bb-bg); --el-bg2: var(--bb-bg-2); --el-panel: var(--bb-panel);
+  --el-line: var(--bb-line); --el-text: var(--bb-text); --el-muted: var(--bb-muted);
+  --el-accent: var(--bb-accent); --el-accent-ink: var(--bb-accent-ink);
+  --el-display: var(--bb-font-display); --el-body: var(--bb-font-body);
+  --el-radius: var(--bb-radius);
   color: var(--bb-text);
   font-family: var(--bb-font-body);
 }
