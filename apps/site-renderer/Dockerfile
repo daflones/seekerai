@@ -1,15 +1,22 @@
 # Build context = raiz do repositório (o renderer importa ../web/src).
+# Cache mounts (BuildKit): npm e .next/cache sobrevivem entre builds —
+# deploys seguintes só recompilam o que mudou na library/templates.
+# syntax=docker/dockerfile:1
 FROM node:22-alpine AS deps
 WORKDIR /repo
 COPY apps/site-renderer/package.json apps/site-renderer/package-lock.json* ./apps/site-renderer/
-RUN cd apps/site-renderer && npm install --omit=dev || npm install
+RUN --mount=type=cache,target=/root/.npm \
+    cd apps/site-renderer && npm install --omit=dev || npm install
 
 FROM node:22-alpine AS build
 WORKDIR /repo
+ENV NEXT_TELEMETRY_DISABLED=1
 COPY --from=deps /repo/apps/site-renderer/node_modules ./apps/site-renderer/node_modules
 COPY apps/site-renderer ./apps/site-renderer
 COPY apps/web/src ./apps/web/src
-RUN cd apps/site-renderer && npm run build
+RUN --mount=type=cache,target=/root/.npm \
+    --mount=type=cache,target=/repo/apps/site-renderer/.next/cache \
+    cd apps/site-renderer && npm run build
 
 FROM node:22-alpine
 WORKDIR /app
