@@ -105,11 +105,28 @@ export async function scMedia(handle: string): Promise<IgMediaData | null> {
       media.images.push(u);
     }
   };
+  // Título do card de vídeo = 1ª linha da legenda, mas NUNCA cortada no
+  // meio da palavra: corta no fim de frase; se não houver, na última
+  // palavra que couber (com reticências). Legendas que são só hashtag/
+  // menção/link não viram título — o card fica com o rótulo genérico.
+  const tituloDeLegenda = (cap: string | null): string | null => {
+    if (!cap) return null;
+    const line = cap.split("\n").map((l) => l.trim()).find((l) => l.length > 0) ?? "";
+    if (!line || /^[#@\s]|^https?:/i.test(line)) return null;
+    if (line.length <= 82) return line;
+    const cut = line.slice(0, 82);
+    const stop = Math.max(cut.lastIndexOf(". "), cut.lastIndexOf("! "), cut.lastIndexOf("? "), cut.lastIndexOf("…"));
+    if (stop >= 22) return cut.slice(0, stop + 1).trim();
+    const space = cut.lastIndexOf(" ");
+    return `${(space >= 28 ? cut.slice(0, space) : cut).trimEnd()}…`;
+  };
+  // Reels candidatos entram todos — o corte pros 5 finais prefere os que
+  // têm legenda aproveitável (título limpo) em vez de "Reel" genérico.
+  const vidsAll: { src: string; titulo: string; comTitulo: boolean }[] = [];
   const pushVid = (v: unknown, titulo: string) => {
     const u = asStr(v, 1500);
-    if (u?.startsWith("http") && media.videos.length < 5 &&
-      !media.videos.some((x) => x.src === u)) {
-      media.videos.push({ src: u, titulo });
+    if (u?.startsWith("http") && !vidsAll.some((x) => x.src === u)) {
+      vidsAll.push({ src: u, titulo, comTitulo: titulo !== "Reel" });
     }
   };
   for (const n of nodes) {
@@ -117,7 +134,7 @@ export async function scMedia(handle: string): Promise<IgMediaData | null> {
     const capObj = isRecord(n.caption) ? n.caption : null;
     const cap = asStr(capObj?.text ?? n.caption, 600);
     if (cap) media.captions.push(cap);
-    const titulo = cap?.split("\n")[0]?.slice(0, 80) || "Reel";
+    const titulo = tituloDeLegenda(cap) ?? "Reel";
     const mediaType = asNum(n.media_type);
     // Carousel: filhos em carousel_media[] com display_uri/video_url próprios.
     const kids = Array.isArray(n.carousel_media) ? n.carousel_media.filter(isRecord) : [];
@@ -135,6 +152,10 @@ export async function scMedia(handle: string): Promise<IgMediaData | null> {
       pushImg(n.display_uri ?? n.thumbnail_url ?? n.image_url);
     }
   }
+  media.videos = vidsAll
+    .sort((a, b) => Number(b.comTitulo) - Number(a.comTitulo))
+    .slice(0, 5)
+    .map(({ src, titulo }) => ({ src, titulo }));
   media.captions = media.captions.slice(0, 12);
   return media.images.length || media.videos.length || media.captions.length ? media : null;
 }

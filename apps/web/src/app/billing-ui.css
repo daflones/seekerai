@@ -208,6 +208,7 @@
   display: flex; flex-direction: column; gap: 14px; animation: co-in .38s cubic-bezier(.2,1.2,.35,1) both; }
 @keyframes co-in { from { opacity: 0; transform: translateY(18px) scale(.96); } }
 .co-close { position: absolute; top: 14px; right: 14px; width: 34px; height: 34px; border-radius: 50%;
+  display: grid; place-items: center; padding: 0;
   border: 1px solid var(--border); background: transparent; color: var(--muted); font-size: 19px; line-height: 1; cursor: pointer; }
 .co-close:hover:not(:disabled) { color: var(--white); border-color: color-mix(in srgb, var(--violet) 45%, var(--border)); }
 .co-head { text-align: center; }

@@ -191,3 +191,10 @@
 .co-sheet > * { flex-shrink:0; }
 .co-return[data-result=waiting] { --receipt-accent:var(--warn2); }
 .co-return .co-dismiss { width:100%; cursor:pointer; }
+/* O X do receipt "encaixa" no canto: afastado do raio da borda, com fundo
+   de painel pra não flutuar sobre o gradiente do topo. */
+.co-return .co-close { top: 12px; right: 12px; width: 30px; height: 30px;
+  background: color-mix(in srgb, var(--panel) 78%, transparent);
+  color: var(--fg2); }
+.co-return .co-close:hover:not(:disabled) { color: var(--white);
+  border-color: color-mix(in srgb, var(--receipt-accent) 55%, var(--border)); }

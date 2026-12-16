@@ -2062,13 +2062,16 @@ async function fetchSerperReviews(lead: Record<string, unknown>, lang = "pt"): P
     Date.now() - Date.parse(cached.fetchedAt) < 30 * 24 * 3600 * 1000 &&
     (asString(cached.lang, 8) ?? "pt") === lang
   ) {
-    return {
+    const hit0 = {
       reviews: Array.isArray(cached.reviews) ? cached.reviews as PlaceReview[] : [],
       horariosLabel: Array.isArray(cached.horariosLabel) ? cached.horariosLabel as [string, string][] : [],
       imageUrls: Array.isArray(cached.imageUrls) ? cached.imageUrls as string[] : [],
       avaliacao: typeof cached.avaliacao === "number" ? cached.avaliacao : undefined,
       totalAvaliacoes: typeof cached.totalAvaliacoes === "number" ? cached.totalAvaliacoes : undefined,
     };
+    // Cache antigo gravado com tudo vazio (falha transitória do Serper)
+    // envenena pra sempre — trata como miss e busca de verdade.
+    if (hit0.reviews.length || hit0.horariosLabel.length || hit0.imageUrls.length) return hit0;
   }
   // Rotação completa: chaves com saldo primeiro (_4.._7), históricas
   // (_1.._3) por último — chave morta falha rápido e é pulada.
@@ -2096,21 +2099,29 @@ async function fetchSerperReviews(lead: Record<string, unknown>, lang = "pt"): P
     cid = (asString(lead.maps_url, 800) ?? asString(dados.mapsUrl, 800) ?? "")
       .match(/cid=(\d+)/)?.[1] ?? null;
   }
-  let hit: Record<string, unknown> | null = null;
-  if (!cid) {
-    const nome = asString(lead.nome, 150);
+  const nome = asString(lead.nome, 150);
+  const buscaHit = async (): Promise<Record<string, unknown> | null> => {
     const cidade = [asString(lead.cidade, 80), asString(lead.uf, 4)].filter(Boolean).join(" ");
-    if (!nome) return empty;
+    if (!nome) return null;
     const m = await post("/maps", { q: `${nome} ${cidade}`.trim(), num: 3 });
     const places = isRecord(m) && Array.isArray(m.places) ? m.places : [];
     // match pelo endereço quando o lead tem; senão primeiro resultado.
     const endereco = (asString(lead.endereco, 300) ?? "").toLowerCase();
-    hit = (places.filter(isRecord).find((p) => {
+    return (places.filter(isRecord).find((p) => {
       const a = (asString(p.address, 300) ?? "").toLowerCase();
       const rua = endereco.split(",")[0]?.trim();
       return rua && a.includes(rua.slice(0, 12));
     }) ?? places[0]) as Record<string, unknown> | undefined ?? null;
+  };
+  let hit: Record<string, unknown> | null = null;
+  if (!cid) {
+    if (!nome) return empty;
+    hit = await buscaHit();
     cid = hit ? asString(hit.cid, 40) : null;
+  } else {
+    // cid veio direto (place_id/maps_url) — o hit do /maps ainda vale
+    // porque é dele que saem horários, nota e thumbnail do lugar.
+    hit = await buscaHit();
   }
   if (!cid) return empty;
 
@@ -2158,8 +2169,10 @@ async function fetchSerperReviews(lead: Record<string, unknown>, lang = "pt"): P
     totalAvaliacoes: hit && typeof hit.ratingCount === "number" ? hit.ratingCount : undefined,
   };
   // Persiste no lead — próxima geração (nova versão, outro serviço)
-  // reusa reviews/horários sem gastar crédito Serper de novo.
-  if (typeof lead.id === "string" && lead.id) {
+  // reusa reviews/horários sem gastar crédito Serper de novo. Resultado
+  // TODO vazio não grava: cache vazio pularia a API pra sempre.
+  if (typeof lead.id === "string" && lead.id &&
+    (result.reviews.length || result.horariosLabel.length || result.imageUrls.length)) {
     try {
       await serviceClient().from("leads").update({
         dados: {
