@@ -2050,6 +2050,14 @@ const SITE_LAYOUT_BY_NICHE: Record<string, { svc: string[]; extras: string[] }> 
   },
 };
 const SITE_LAYOUT_DEFAULT = { svc: ["index.hover"], extras: ["media.filmstrip", "info.steps", "info.hours"] };
+/* Sites antigos gravaram classificações fora do vocabulário atual —
+   alias pro pool certo (em vez de cair no DEFAULT pobre). */
+const SITE_LAYOUT_ALIAS: Record<string, string> = {
+  restaurante: "trattoria", hamburgueria: "trattoria", pizzaria: "trattoria",
+  lanchonete: "trattoria", cafeteria: "cafe", salao: "beleza",
+  estetica: "beleza", lavaruto: "auto", lavacar: "auto", lavarapido: "auto",
+  lavagem: "auto", oficina: "auto", loja: "varejo", consultorio: "clinica",
+};
 
 /* Pools dos slots de seções fixas — "default" disputa a roleta e, quando
    vence, o bloco clássico do tema fica (marquee de reviews, masonry,
@@ -2135,8 +2143,8 @@ function seededShuffle<T>(list: T[], seed: number): T[] {
 /** Compõe o layout: variantes por slot (serviços/avaliações/galeria/
    contato) + extras por nicho, filtrados por dado, com no máximo 1 banda
    fotográfica em extras (0 quando a galeria já virou banda). */
-function composeSiteLayout(config: Record<string, unknown>, paleta: string, seed: number): { services?: string; reviews?: string; gallery?: string; contact?: string; extras: string[] } {
-  const pool = SITE_LAYOUT_BY_NICHE[paleta] ?? SITE_LAYOUT_DEFAULT;
+export function composeSiteLayout(config: Record<string, unknown>, paleta: string, seed: number): { services?: string; reviews?: string; gallery?: string; contact?: string; extras: string[] } {
+  const pool = SITE_LAYOUT_BY_NICHE[paleta] ?? SITE_LAYOUT_BY_NICHE[SITE_LAYOUT_ALIAS[paleta] ?? ""] ?? SITE_LAYOUT_DEFAULT;
   const PHOTO_BANDS = new Set(["media.lookbook", "media.filmstrip", "hero.orbit"]);
   const pickVariant = (cands: string[], s: number): string | undefined => {
     for (const id of seededShuffle(cands, s)) {
