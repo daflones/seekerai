@@ -2886,6 +2886,36 @@ a{display:inline-block;padding:12px 26px;border-radius:99px;background:#c9a869;c
  * que faltar (hero/corredor 3D), SiteConfig com fatos + patch de IA.
  * Retorna slug + urls publicadas, ou lança HttpError.
  */
+// Anexa <slug>.seekerai.com.br (+ .digital) ao site-renderer no Easypanel —
+// clonando o padrão dos domínios do app principal (https + cert resolver
+// padrão; o Traefik passa a rotear o host pro renderer na porta 3000).
+async function attachSiteSubdomain(slug: string): Promise<void> {
+  const epUrl = process.env.EASYPANEL_URL?.trim().replace(/\/+$/, "");
+  const epTok = process.env.EASYPANEL_API_TOKEN?.trim();
+  if (!epUrl || !epTok) return;
+  const project = process.env.EASYPANEL_SITES_PROJECT?.trim() || "sites";
+  const service = process.env.EASYPANEL_SITES_SERVICE?.trim() || "site-renderer";
+  const list = await fetch(
+    `${epUrl}/api/trpc/domains.listDomains?input=${encodeURIComponent(JSON.stringify({ json: { projectName: project, serviceName: service } }))}`,
+    { headers: { Authorization: `Bearer ${epTok}` }, signal: AbortSignal.timeout(10_000) },
+  ).then((r) => r.json()).catch(() => null) as { json?: { host: string }[] } | null;
+  const existing = new Set((list?.json ?? []).map((d) => d.host));
+  for (const host of [`${slug}.seekerai.com.br`, `${slug}.seekerai.digital`]) {
+    if (existing.has(host)) continue;
+    const id = `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 16)}`;
+    await fetch(`${epUrl}/api/trpc/domains.createDomain`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${epTok}`, "Content-Type": "application/json" },
+      signal: AbortSignal.timeout(10_000),
+      body: JSON.stringify({ json: {
+        id, destinationType: "service", host, https: true, certificateResolver: "",
+        middlewares: [], path: "/", wildcard: false,
+        serviceDestination: { projectName: project, serviceName: service, port: 3000, protocol: "http", path: "/" },
+      } }),
+    }).catch(() => null);
+  }
+}
+
 async function publishPremiumSite(
   db: ReturnType<typeof serviceClient>,
   apiKey: string | null,
@@ -3395,6 +3425,10 @@ async function publishPremiumSite(
     { onConflict: "slug" },
   );
   if (siteErr) throw httpError(502, `Falha ao publicar site: ${siteErr.message}`);
+  // Best-effort: o renderer público (apps/site-renderer) ganha o host
+  // <slug>.seekerai.com.br — o wildcard DNS *.seekerai.com.br já cai no
+  // Traefik, falta só a rota por-host apontando pro serviço.
+  await attachSiteSubdomain(slug).catch(() => null);
   // Re-lê dados antes de gravar — serperDetails/cache de mídia podem ter
   // sido escritos no meio do job; o snapshot do início não pode clobber.
   const { data: leadFresh } = await db.from("leads").select("dados").eq("id", leadId).maybeSingle();

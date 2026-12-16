@@ -52,7 +52,8 @@ export function BeautySite({ slug, config, landingPortrait = false, translatedPr
   const reduced = useMountedReducedMotion();
   const { scrollYProgress } = useScroll();
 
-  const marca = cfg.marca || cfg.nome;
+  // Marca curta pra displays gigantes — "Nome - Unidade/Bairro" vira "Nome"
+  const marca = (cfg.marca || cfg.nome).split(/\s+[–—-]\s+/)[0] || cfg.nome;
   const galeria = cfg.fotos.galeria;
   const faqImagens = cfg.faqImagens ?? [];
   // lightbox cobre galeria + cards de dúvidas
@@ -223,7 +224,6 @@ export function BeautySite({ slug, config, landingPortrait = false, translatedPr
   return (
     <div className="bbeauty" data-landing-portrait={landingPortrait || undefined} lang={cfg.lang ?? "pt"} ref={rootRef} data-palette={paleta} data-variant={cfg.tema?.variant} style={themeVars}>
       {fontsHref && <link rel="stylesheet" href={fontsHref} />}
-      <div className="bbeauty-ambient" aria-hidden><i className="orb-a" /><i className="orb-b" /><i className="orb-c" /></div>
       <div className="bbeauty-grain" aria-hidden />
       <motion.div className="bbeauty-progress" style={{ scaleX: scrollYProgress }} aria-hidden />
       {cfg.seo && (
@@ -236,6 +236,11 @@ export function BeautySite({ slug, config, landingPortrait = false, translatedPr
           }),
         }} />
       )}
+
+      {/* Camada de conteúdo opaca — cobre o footer fixo até o fim da página
+          (efeito cortina); sem ela o footer vaza entre as seções. */}
+      <div className="bbeauty-main">
+      <div className="bbeauty-ambient" aria-hidden><i className="orb-a" /><i className="orb-b" /><i className="orb-c" /></div>
 
       {/* ---------- NAV ---------- */}
       <nav className={`bbeauty-nav${scrolled ? " is-scrolled" : ""}`}>
@@ -744,6 +749,13 @@ export function BeautySite({ slug, config, landingPortrait = false, translatedPr
         </section>
       )}
 
+      </div>{/* /.bbeauty-main */}
+
+      {/* ---------- CTA flutuante — dentro de .bbeauty p/ herdar as vars do
+          tema (no portal pro body elas se perdiam e ele saía sem estilo) ---------- */}
+      <StickyCta ns="bbeauty" label={ctaLabel} waNumber={waNumber}
+        onBook={ctaKind === "agendar" && bookingEnabled ? () => openBook() : undefined} />
+
       {/* ---------- FOOTER CINEMATOGRÁFICO ---------- */}
       <div className="bbeauty-footer-wrap" style={{ clipPath: "polygon(0 0, 100% 0, 100% 100%, 0 100%)" }}>
         <footer className="bbeauty-footer">
@@ -802,10 +814,6 @@ export function BeautySite({ slug, config, landingPortrait = false, translatedPr
       {/* ---------- Modal de agendamento ---------- */}
       {typeof document !== "undefined" && createPortal(
         <AnimatePresence>
-          {/* ---------- CTA flutuante (aparece depois do hero) ---------- */}
-          <StickyCta ns="bbeauty" label={ctaLabel} waNumber={waNumber}
-            onBook={ctaKind === "agendar" && bookingEnabled ? () => openBook() : undefined} />
-
           {bookOpen && (
             <motion.div className="bbeauty-book-modal-bg" data-palette={paleta} style={themeVars}
               initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}

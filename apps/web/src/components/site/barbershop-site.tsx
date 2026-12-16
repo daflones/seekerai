@@ -49,7 +49,8 @@ export function BarbershopSite({ slug, config }: { slug: string; config: SiteCon
   const reduced = useMountedReducedMotion();
   const { scrollYProgress } = useScroll();
 
-  const marca = cfg.marca || cfg.nome;
+  // Marca curta pra displays gigantes — "Nome - Unidade/Bairro" vira "Nome"
+  const marca = (cfg.marca || cfg.nome).split(/\s+[–—-]\s+/)[0] || cfg.nome;
   const galeria = cfg.fotos.galeria;
   // "Dois toques": serviços com selo primeiro, até 3 — cada pick abre o
   // wizard já no passo seguinte (serviço pré-selecionado).
@@ -171,7 +172,6 @@ export function BarbershopSite({ slug, config }: { slug: string; config: SiteCon
   return (
     <div className="bshop" ref={rootRef} data-variant={cfg.tema?.variant} style={themeVars}>
       {fontsHref && <link rel="stylesheet" href={fontsHref} />}
-      <div className="bshop-ambient" aria-hidden><i className="orb-a" /><i className="orb-b" /><i className="orb-c" /></div>
       <div className="bshop-grain" aria-hidden />
       <motion.div className="bshop-progress" style={{ scaleX: scrollYProgress }} aria-hidden />
       {cfg.seo && (
@@ -184,6 +184,11 @@ export function BarbershopSite({ slug, config }: { slug: string; config: SiteCon
           }),
         }} />
       )}
+
+      {/* Camada de conteúdo opaca — cobre o footer fixo até o fim da página
+          (efeito cortina); sem ela o footer vaza entre as seções. */}
+      <div className="bshop-main">
+      <div className="bshop-ambient" aria-hidden><i className="orb-a" /><i className="orb-b" /><i className="orb-c" /></div>
 
       {/* ---------- NAV ---------- */}
       <nav className={`bshop-nav${scrolled ? " is-scrolled" : ""}`}>
@@ -614,6 +619,13 @@ export function BarbershopSite({ slug, config }: { slug: string; config: SiteCon
         </section>
       )}
 
+      </div>{/* /.bshop-main */}
+
+      {/* ---------- CTA flutuante — dentro de .bshop p/ herdar as vars do
+          tema (no portal pro body elas se perdiam e ele saía sem estilo) ---------- */}
+      <StickyCta ns="bshop" label={S.ctaAgendarHorario} waNumber={waNumber}
+        onBook={bookingEnabled ? () => openBook() : undefined} />
+
       {/* ---------- FOOTER CINEMATOGRÁFICO — port de 21st.dev/@jahed/motion-footer ---------- */}
       <div className="bshop-footer-wrap" style={{ clipPath: "polygon(0 0, 100% 0, 100% 100%, 0 100%)" }}>
         <footer className="bshop-footer">
@@ -675,10 +687,6 @@ export function BarbershopSite({ slug, config }: { slug: string; config: SiteCon
       {/* ---------- Modal de agendamento (mesmo fluxo, estilo pills do footer) ---------- */}
       {typeof document !== "undefined" && createPortal(
         <AnimatePresence>
-          {/* ---------- CTA flutuante (aparece depois do hero) ---------- */}
-          <StickyCta ns="bshop" label={S.ctaAgendarHorario} waNumber={waNumber}
-            onBook={bookingEnabled ? () => openBook() : undefined} />
-
           {bookOpen && (
             <motion.div className="bshop-book-modal-bg" style={themeVars}
               initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}

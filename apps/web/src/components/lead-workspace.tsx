@@ -154,9 +154,11 @@ export function LeadWorkspace({ lead: initialLead, outputs: initialOutputs, serv
   const latestReply = outputs.find((o) => o.tipo === "sales_reply");
   const latestImage = outputs.find((o) => o.tipo === "generate_image");
   const hasSite = Boolean(siteSlug);
-  const siteHref = siteSlug ? `/site/${siteSlug}` : null;
+  // URL pública do site: <slug>.seekerai.com.br (site-renderer). O caminho
+  // /site/<slug> no app principal continua valendo como fallback.
+  const siteHref = siteSlug ? `https://${siteSlug}.seekerai.com.br` : null;
   const siteAbsoluteUrl = () =>
-    siteSlug ? `${window.location.origin}/site/${siteSlug}` : "";
+    siteSlug ? `https://${siteSlug}.seekerai.com.br` : "";
   const sitePoller = useRef<ReturnType<typeof setInterval> | null>(null);
   const siteStream = useRef<EventSource | null>(null);
   const [siteActivity, setSiteActivity] = useState<{ progresso: number; etapa: string | null; eventos: GenEvent[] } | null>(null);
@@ -569,7 +571,7 @@ export function LeadWorkspace({ lead: initialLead, outputs: initialOutputs, serv
   }
 
   function openSite(html: string) {
-    if (siteSlug) { window.open(`/site/${siteSlug}`, "_blank", "noopener"); return; }
+    if (siteSlug) { window.open(`https://${siteSlug}.seekerai.com.br`, "_blank", "noopener"); return; }
     const blob = new Blob([html], { type: "text/html" });
     window.open(URL.createObjectURL(blob), "_blank", "noopener");
   }
@@ -726,8 +728,8 @@ export function LeadWorkspace({ lead: initialLead, outputs: initialOutputs, serv
           {hasSite && siteHref ? <div className="lead-site-done">
             {siteOn ? <>
               <a className="lead-site-frame" href={siteHref} target="_blank" rel="noopener noreferrer">
-                <span className="lead-site-chrome"><i /><i /><i /><em>/site/{siteSlug}</em></span>
-                <iframe src={siteHref} title={`${t.openSite} — ${lead.nome}`} loading="lazy" tabIndex={-1} />
+                <span className="lead-site-chrome"><i /><i /><i /><em>{siteSlug}.seekerai.com.br</em></span>
+                <iframe src={`/site/${siteSlug}`} title={`${t.openSite} — ${lead.nome}`} loading="lazy" tabIndex={-1} />
                 <span className="lead-site-open"><ExternalLink size={15} />{t.openSite}</span>
               </a>
               <div className="lead-output-actions">
@@ -736,7 +738,7 @@ export function LeadWorkspace({ lead: initialLead, outputs: initialOutputs, serv
                   <Copy size={14} />{t.copyLink}
                 </button>
                 <a className="button button-glass button-small" href={siteHref} target="_blank" rel="noopener noreferrer">
-                  <ExternalLink size={14} />{`/site/${siteSlug}`}
+                  <ExternalLink size={14} />{`${siteSlug}.seekerai.com.br`}
                 </a>
                 {canEditSite ? (
                   <a className="button button-glass button-small" href={`/app/sites/${siteSlug}/editar`}>

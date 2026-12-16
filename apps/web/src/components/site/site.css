@@ -40,6 +40,9 @@
   overflow-x: clip;
   scroll-behavior: smooth;
 }
+/* Camada opaca do conteúdo — o footer cinematográfico fica fixed atrás dela
+   e só aparece quando ela termina (efeito cortina do motion-footer). */
+.bshop-main { position: relative; z-index: 1; background: var(--bs-bg); }
 .bshop-book-modal-bg *, .bshop-lightbox * { box-sizing: border-box; }
 .bshop-book-modal-bg button, .bshop-lightbox button { font-family: inherit; }
 .bshop * { box-sizing: border-box; }

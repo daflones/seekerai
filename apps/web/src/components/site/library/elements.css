@@ -384,7 +384,7 @@
 }
 .el-bento-foto { grid-column: span 2; grid-row: span 2; padding: 0; }
 .el-bento-foto img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.el-bento-txt { padding: 20px; gap: 10px; }
+.el-bento-txt { padding: 20px; gap: 10px; justify-content: space-between; }
 .el-bento-txt.t1 { grid-column: span 1; }
 .el-bento-n { font: 700 11px/1 var(--el-display); color: var(--el-accent); letter-spacing: .16em; }
 .el-bento-txt p { margin: 0; font-size: 14.5px; line-height: 1.6; color: var(--el-text); }

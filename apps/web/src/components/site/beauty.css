@@ -217,6 +217,9 @@
   overflow-x: clip;
   scroll-behavior: smooth;
 }
+/* Camada opaca do conteúdo — o footer cinematográfico fica fixed atrás dela
+   e só aparece quando ela termina (efeito cortina do motion-footer). */
+.bbeauty-main { position: relative; z-index: 1; background: var(--bb-bg); }
 .bbeauty *, .bbeauty-book-modal-bg *, .bbeauty-lightbox * { box-sizing: border-box; }
 .bbeauty img, .bbeauty video, .bbeauty-lightbox img { max-width: 100%; display: block; }
 .bbeauty a { color: inherit; text-decoration: none; }
