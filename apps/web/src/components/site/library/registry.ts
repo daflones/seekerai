@@ -6,14 +6,19 @@
 import type { ComponentType } from "react";
 import type { SiteConfig } from "@/lib/sites";
 import {
-  BeforeAfter, CursorIndex, FilmStrip, HeroOrbit, HoursStatus, LookbookRail,
-  Manifesto, MaskHeadline, MenuBoard, PricingTiers, ReviewsSpotlight,
-  RosterList, Showcase, StepsFlow, type ElCtx,
+  BeforeAfter, BentoGrid, CursorIndex, DealsStack, FilmStrip, HeroOrbit,
+  HoursStatus, LookbookRail, Manifesto, MaskHeadline, MenuBoard, PricingTiers,
+  ReviewsSpotlight, RosterList, Showcase, ShowcaseCarousel, SplitCta,
+  StepsFlow, type ElCtx,
 } from "./index";
+
+/** Ids que APRESENTAM serviços — quando um aparece em config.layout.services
+    ele renderiza no lugar da seção de serviços padrão (não no extras). */
+export const SERVICE_VARIANTS = ["showcase.spotlight", "showcase.carousel", "index.hover", "menu.board"];
 
 export interface ElementMeta {
   /** Dados que o elemento precisa pra existir. */
-  needs?: "fotos" | "videos" | "servicos" | "servicosFoto" | "reviews" | "pros" | "horarios" | "ofertas" | "historia" | "compare";
+  needs?: "fotos" | "videos" | "servicos" | "servicosFoto" | "reviews" | "pros" | "horarios" | "ofertas" | "historia" | "compare" | "diferenciais";
   /** Nichos com afinidade — ausente = serve pra qualquer nicho. */
   niches?: string[];
   render: ComponentType<{ ctx: ElCtx }>;
@@ -22,6 +27,12 @@ export interface ElementMeta {
 export const ELEMENT_REGISTRY: Record<string, ElementMeta> = {
   "showcase.spotlight": { needs: "servicosFoto", render: Showcase,
     niches: ["varejo", "otica", "flora", "mercado", "padaria", "acougue", "trattoria", "cafe", "imobiliaria", "arquitetura", "pet"] },
+  "showcase.carousel": { needs: "servicosFoto", render: ShowcaseCarousel,
+    niches: ["barbearia", "varejo", "otica", "beleza", "tattoo", "pet", "studio"] },
+  "grid.bento": { needs: "diferenciais", render: BentoGrid },
+  "deals.stack": { needs: "ofertas", render: DealsStack,
+    niches: ["mercado", "acougue", "pet", "padaria", "cafe", "trattoria", "barbearia", "beleza", "varejo"] },
+  "cta.split": { needs: "fotos", render: SplitCta },
   "media.lookbook": { needs: "fotos", render: LookbookRail,
     niches: ["varejo", "tattoo", "barbearia", "beleza", "arquitetura", "imobiliaria", "hotel", "eventos", "studio", "flora"] },
   "media.beforeafter": { needs: "compare", render: BeforeAfter,
@@ -62,6 +73,8 @@ export function hasData(id: string, cfg: SiteConfig): boolean {
     case "ofertas": return (cfg.ofertas?.length ?? 0) >= 2;
     case "historia": return Boolean(cfg.historia?.titulo || cfg.historia?.paragrafos?.[0] || cfg.tagline);
     case "compare": return Boolean(cfg.compare?.[0] && cfg.compare[1]);
+    case "diferenciais": return (cfg.diferenciais?.length ?? 0) >= 2
+      && ((cfg.igFeed?.length ?? 0) + cfg.fotos.galeria.length >= 2 || Boolean(cfg.fotos.hero));
     default: return true;
   }
 }

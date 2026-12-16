@@ -63,7 +63,7 @@ const NVIDIA_IMAGE_MODEL = optionalEnv("NVIDIA_IMAGE_MODEL") ?? "black-forest-la
 // Modelos de visão pra descrever fotos reais — gemma ":free" primeiro
 // (custo zero), gemini pago só quando os gratuitos não respondem.
 const VISION_MODELS = (optionalEnv("VISION_MODEL")
-  ?? "google/gemma-4-26b-a4b-it:free,google/gemma-4-31b-it:free,google/gemini-2.5-flash")
+  ?? "google/gemma-4-26b-a4b-it:free,google/gemma-4-31b-it:free,google/gemini-2.5-flash-lite")
   .split(",").map((s) => s.trim()).filter(Boolean);
 // Groq (api.groq.com) — gratuito, OpenAI-compatible, latência baixa.
 const GROQ_TEXT_MODEL = optionalEnv("GROQ_TEXT_MODEL") ?? "openai/gpt-oss-120b";
@@ -649,6 +649,49 @@ async function describeReferenceImage(
       const out = extract((await res.json().catch(() => ({}))) as Record<string, unknown>);
       if (out) return out;
     }
+  }
+  // Fallbacks de visão quando o OpenRouter está em rate-limit/sem saldo —
+  // Groq (llama-4-scout, multimodal no free tier) e NVIDIA (llama-vision,
+  // a mesma key do resto do pipeline). Sem visão não há curadoria de foto
+  // nem casamento serviço↔imagem — o site inteiro fica mais pobre.
+  const visionFallbacks: [string, () => Promise<Response | null>][] = [
+    ["groq-vision", async () => {
+      const key = await getSecret("GROQ_API_KEY");
+      if (!key) return null;
+      return fetch("https://api.groq.com/openai/v1/chat/completions", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model: "meta-llama/llama-4-scout-17b-16e-instruct",
+          max_tokens: 280,
+          messages: [{ role: "user", content }],
+        }),
+        signal: AbortSignal.timeout(40_000),
+      }).catch(() => null);
+    }],
+    ["nvidia-vision", async () => {
+      const key = await getSecret("NVIDIA_API_KEY");
+      if (!key || Date.now() < nvidiaDownUntil) return null;
+      return fetch(`${NVIDIA_BASE}/chat/completions`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model: NVIDIA_TEXT_MODEL,
+          max_tokens: 280,
+          messages: [{ role: "user", content }],
+        }),
+        signal: AbortSignal.timeout(40_000),
+      }).catch(() => null);
+    }],
+  ];
+  for (const [name, call] of visionFallbacks) {
+    const res = await call();
+    if (!res?.ok) {
+      console.error("[site-vision]", name, "falhou:", res?.status ?? "network");
+      continue;
+    }
+    const out = extract((await res.json().catch(() => ({}))) as Record<string, unknown>);
+    if (out) return out;
   }
   return null;
 }
@@ -1891,36 +1934,122 @@ function horariosFromLabels(
    cada nicho tem um pool ordenado de candidatos, filtrado pelo que o
    config realmente tem de dado — elemento sem mídia nunca entra no site.
 ---------------------------------------------------------------------- */
-const SITE_EXTRAS_BY_NICHE: Record<string, string[]> = {
-  barbearia: ["story.manifesto", "media.filmstrip", "info.steps", "info.hours", "media.lookbook"],
-  tattoo: ["story.manifesto", "team.roster", "media.lookbook", "media.beforeafter", "info.steps"],
-  beleza: ["showcase.spotlight", "media.beforeafter", "media.lookbook", "info.steps", "team.roster"],
-  varejo: ["showcase.spotlight", "media.lookbook", "hero.orbit", "media.filmstrip", "info.hours"],
-  otica: ["showcase.spotlight", "media.lookbook", "info.hours", "info.steps"],
-  flora: ["showcase.spotlight", "hero.orbit", "media.lookbook", "info.hours"],
-  trattoria: ["text.maskvideo", "media.lookbook", "story.manifesto", "info.hours"],
-  cafe: ["text.maskvideo", "media.filmstrip", "info.hours", "info.steps"],
-  padaria: ["text.maskvideo", "hero.orbit", "media.filmstrip", "info.hours"],
-  acougue: ["media.filmstrip", "info.hours", "story.manifesto"],
-  mercado: ["media.filmstrip", "info.hours", "pricing.tiers", "info.steps"],
-  clinica: ["info.steps", "team.roster", "media.beforeafter", "info.hours"],
-  studio: ["info.steps", "pricing.tiers", "story.manifesto", "info.hours"],
-  imobiliaria: ["media.lookbook", "info.steps", "info.hours"],
-  arquitetura: ["media.lookbook", "story.manifesto", "info.steps", "media.filmstrip"],
-  construcao: ["media.beforeafter", "info.steps", "media.lookbook", "info.hours"],
-  auto: ["media.beforeafter", "info.steps", "info.hours", "media.filmstrip"],
-  carbono: ["media.beforeafter", "info.steps", "media.lookbook"],
-  assistencia: ["info.steps", "media.beforeafter", "info.hours"],
-  pet: ["media.filmstrip", "info.steps", "info.hours", "showcase.spotlight"],
-  farmacia: ["info.hours", "media.filmstrip", "info.steps"],
-  eventos: ["media.lookbook", "pricing.tiers", "story.manifesto", "info.steps"],
-  hotel: ["media.lookbook", "text.maskvideo", "info.hours", "story.manifesto"],
-  educacao: ["info.steps", "pricing.tiers", "info.hours"],
-  corporativo: ["story.manifesto", "info.steps", "team.roster", "pricing.tiers"],
-  viagem: ["media.lookbook", "story.manifesto", "info.steps"],
-  generico: ["media.filmstrip", "info.steps", "info.hours"],
+/* Pools por nicho: `svc` = variantes de apresentação de serviços (uma é
+   escolhida e renderiza NO LUGAR da seção padrão — é assim que sites do
+   mesmo nicho saem estruturalmente diferentes); `extras` = faixa
+   composta antes do contato. Sem bandas de foto repetidas — os temas
+   já têm galeria/corredor/IG fixos, então photo-band entra no máx. 1. */
+const SITE_LAYOUT_BY_NICHE: Record<string, { svc: string[]; extras: string[] }> = {
+  barbearia: {
+    svc: ["showcase.carousel", "index.hover", "showcase.spotlight"],
+    extras: ["story.manifesto", "media.beforeafter", "info.steps", "text.maskvideo", "deals.stack", "cta.split"],
+  },
+  tattoo: {
+    svc: ["index.hover", "showcase.spotlight", "showcase.carousel"],
+    extras: ["team.roster", "story.manifesto", "media.beforeafter", "media.lookbook", "info.steps"],
+  },
+  beleza: {
+    svc: ["showcase.spotlight", "showcase.carousel", "index.hover"],
+    extras: ["media.beforeafter", "info.steps", "team.roster", "story.manifesto", "grid.bento"],
+  },
+  varejo: {
+    svc: ["showcase.spotlight", "showcase.carousel", "index.hover"],
+    extras: ["grid.bento", "hero.orbit", "media.lookbook", "cta.split"],
+  },
+  otica: {
+    svc: ["showcase.spotlight", "showcase.carousel"],
+    extras: ["media.lookbook", "grid.bento", "info.steps"],
+  },
+  flora: {
+    svc: ["showcase.spotlight", "showcase.carousel"],
+    extras: ["hero.orbit", "media.lookbook", "info.hours", "grid.bento"],
+  },
+  trattoria: {
+    svc: ["menu.board", "index.hover"],
+    extras: ["text.maskvideo", "media.lookbook", "story.manifesto", "info.hours", "deals.stack"],
+  },
+  cafe: {
+    svc: ["menu.board", "index.hover"],
+    extras: ["text.maskvideo", "info.hours", "info.steps", "media.filmstrip", "grid.bento"],
+  },
+  padaria: {
+    svc: ["menu.board", "showcase.spotlight"],
+    extras: ["text.maskvideo", "hero.orbit", "media.filmstrip", "info.hours", "deals.stack"],
+  },
+  acougue: {
+    svc: ["menu.board", "showcase.spotlight"],
+    extras: ["media.filmstrip", "info.hours", "story.manifesto", "deals.stack"],
+  },
+  mercado: {
+    svc: ["menu.board", "index.hover"],
+    extras: ["deals.stack", "media.filmstrip", "info.hours", "info.steps"],
+  },
+  clinica: {
+    svc: ["index.hover"],
+    extras: ["info.steps", "team.roster", "media.beforeafter", "grid.bento", "info.hours"],
+  },
+  studio: {
+    svc: ["index.hover", "showcase.carousel"],
+    extras: ["info.steps", "pricing.tiers", "story.manifesto", "grid.bento", "cta.split"],
+  },
+  imobiliaria: {
+    svc: ["index.hover", "showcase.spotlight"],
+    extras: ["media.lookbook", "info.steps", "grid.bento", "info.hours"],
+  },
+  arquitetura: {
+    svc: ["index.hover"],
+    extras: ["media.lookbook", "story.manifesto", "grid.bento", "info.steps"],
+  },
+  construcao: {
+    svc: ["index.hover", "showcase.spotlight"],
+    extras: ["media.beforeafter", "info.steps", "story.manifesto", "info.hours"],
+  },
+  auto: {
+    svc: ["index.hover", "showcase.spotlight"],
+    extras: ["media.beforeafter", "info.steps", "media.filmstrip", "text.maskvideo"],
+  },
+  carbono: {
+    svc: ["index.hover"],
+    extras: ["media.beforeafter", "info.steps", "media.lookbook"],
+  },
+  assistencia: {
+    svc: ["index.hover"],
+    extras: ["info.steps", "media.beforeafter", "info.hours", "grid.bento"],
+  },
+  pet: {
+    svc: ["showcase.spotlight", "menu.board"],
+    extras: ["media.filmstrip", "info.steps", "info.hours", "grid.bento"],
+  },
+  farmacia: {
+    svc: ["index.hover", "menu.board"],
+    extras: ["info.hours", "media.filmstrip", "info.steps", "grid.bento"],
+  },
+  eventos: {
+    svc: ["showcase.spotlight", "index.hover"],
+    extras: ["media.lookbook", "pricing.tiers", "story.manifesto", "info.steps"],
+  },
+  hotel: {
+    svc: ["showcase.spotlight", "index.hover"],
+    extras: ["media.lookbook", "text.maskvideo", "info.hours", "story.manifesto"],
+  },
+  educacao: {
+    svc: ["index.hover"],
+    extras: ["info.steps", "pricing.tiers", "grid.bento", "cta.split"],
+  },
+  corporativo: {
+    svc: ["index.hover"],
+    extras: ["story.manifesto", "info.steps", "team.roster", "grid.bento"],
+  },
+  viagem: {
+    svc: ["index.hover"],
+    extras: ["media.lookbook", "story.manifesto", "info.steps", "cta.split"],
+  },
+  generico: {
+    svc: ["showcase.spotlight", "index.hover"],
+    extras: ["media.filmstrip", "info.steps", "info.hours", "grid.bento"],
+  },
 };
-const SITE_EXTRAS_DEFAULT = ["media.filmstrip", "info.steps", "info.hours"];
+const SITE_LAYOUT_DEFAULT = { svc: ["index.hover"], extras: ["media.filmstrip", "info.steps", "info.hours"] };
 
 /** Espelho do hasData do registry web — elemento sem dado não entra. */
 function siteExtraHasData(id: string, config: Record<string, unknown>): boolean {
@@ -1928,10 +2057,15 @@ function siteExtraHasData(id: string, config: Record<string, unknown>): boolean 
   const fotos = isRecord(config.fotos) ? config.fotos : {};
   const galeria = Array.isArray(fotos.galeria) ? fotos.galeria.length : 0;
   const temHero = typeof fotos.hero === "string" && Boolean(fotos.hero);
+  const fotosTotal = arr("igFeed").length + galeria;
   switch (id) {
     case "showcase.spotlight":
+    case "showcase.carousel":
       return arr("servicos").filter((s) => isRecord(s) && typeof s.foto === "string" && s.foto).length >= 2;
-    case "media.lookbook": return arr("igFeed").length + galeria >= 3;
+    case "grid.bento": return arr("diferenciais").length >= 2 && (fotosTotal >= 2 || temHero);
+    case "deals.stack": return arr("ofertas").length >= 2;
+    case "cta.split": return fotosTotal >= 1 || temHero;
+    case "media.lookbook": return fotosTotal >= 3;
     case "media.beforeafter": return Array.isArray(config.compare) && Boolean(config.compare[0] && config.compare[1]);
     case "index.hover": case "menu.board": return arr("servicos").length >= 3;
     case "pricing.tiers": return arr("ofertas").length >= 2;
@@ -1953,11 +2087,32 @@ function siteExtraHasData(id: string, config: Record<string, unknown>): boolean 
   }
 }
 
-/** Pool do nicho → roda pela seed (regeneração rearranja) → filtra por dado → cap 5. */
-function composeSiteExtras(config: Record<string, unknown>, paleta: string, rot: number): string[] {
-  const pool = SITE_EXTRAS_BY_NICHE[paleta] ?? SITE_EXTRAS_DEFAULT;
-  const rotated = pool.map((_, i) => pool[(i + rot) % pool.length]);
-  return rotated.filter((id) => siteExtraHasData(id, config)).slice(0, 5);
+/** Fisher-Yates com seed — regeneração embaralha de verdade, não só roda. */
+function seededShuffle<T>(list: T[], seed: number): T[] {
+  const a = [...list];
+  for (let i = a.length - 1; i > 0; i--) {
+    seed = (seed * 1103515245 + 12345) >>> 0;
+    const j = seed % (i + 1);
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+/** Compõe o layout: 1 variante de serviços + extras por nicho, filtrados
+   por dado, com no máximo 1 banda fotográfica (galeria/IG já existem). */
+function composeSiteLayout(config: Record<string, unknown>, paleta: string, seed: number): { services?: string; extras: string[] } {
+  const pool = SITE_LAYOUT_BY_NICHE[paleta] ?? SITE_LAYOUT_DEFAULT;
+  const PHOTO_BANDS = new Set(["media.lookbook", "media.filmstrip", "hero.orbit"]);
+  const services = seededShuffle(pool.svc, seed ^ 0x9e37).find((id) => siteExtraHasData(id, config));
+  const extras: string[] = [];
+  let photoBand = false;
+  for (const id of seededShuffle(pool.extras, seed)) {
+    if (extras.length >= 5) break;
+    if (!siteExtraHasData(id, config)) continue;
+    if (PHOTO_BANDS.has(id)) { if (photoBand) continue; photoBand = true; }
+    extras.push(id);
+  }
+  return { services, extras };
 }
 
 /** Resolve referências de imagem do lead/contexto em URLs baixáveis. */
@@ -2596,6 +2751,7 @@ function configPatchSystem(lang: string): string {
     '  "profissionais": [{"nome":"…","cargo":"…","especialidade":"…"}],',
     '  "historia": {"titulo":"…","paragrafos":["…","…"]}, "diferenciais":["…"],',
     '  "ofertas": [{"titulo":"…","texto":"…","tag":"OFERTA"}],',
+    '  "compare": [0, 0],',
     '  "faq":[{"q":"…","a":"…"}], "seo":{"description":"…"}',
     lang === "pt" ? "}" : ',  "vocab":{"rotulo":"…","em":"…","desc":"…","prep":"…","marquee":"…","ctaEm":"…","ctaLabel":"…","servicosLabel":"…","servicosTitle":"…","servicosEm":"…","servicosHint":"…","ofertasTitle":"… ou null"} }',
     "REGRAS:",
@@ -2605,6 +2761,7 @@ function configPatchSystem(lang: string): string {
     "- preco/precoDe: número SOMENTE se o valor estiver literalmente escrito no material (legenda, bio, panfleto — 'de R$80 por R$68'). Sem citação explícita → null. precoDe é o preço cheio riscado (maior que preco).",
     "- foto: quando a lista FOTOS REAIS vier nos fatos, aponte o ÍNDICE da foto que melhor representa o serviço (ex.: foto de um corte → serviço 'Corte'). Só quando o casamento for claro — senão null. No máximo 4 serviços com foto, os mais vendáveis.",
     "- badge: selo curto em MAIÚSCULAS (máx 2 serviços) tipo 'MAIS PEDIDO' ou 'MELHOR CUSTO' — só quando o material sustentar (serviço mais citado nos posts/reviews, combo com desconto real). Sem evidência → null.",
+    "- compare: DOIS índices da lista FOTOS REAIS que formem um antes/depois ou par comparável do mesmo trabalho (duas fotos de cortes, de unhas, de um carro, de uma reforma — mesma natureza, ângulos parecidos). Só quando existir par claro; senão omita o campo. Em nichos sem transformação (mercado, escola) omita.",
     "- profissionais: SÓ quando nomes reais aparecerem na bio ou legendas ('@joao barbeiro', 'equipe: Maria e Ana', 'dono @x'). cargo = papel em MAIÚSCULAS ('DONO','BARBEIRO','TATUADORA'). especialidade = nicho curto ('fades','coloração'). Sem nomes reais → omita o campo.",
     "- ofertas: SÓ preencha quando o material real (legendas/fotos do Instagram) mostrar promoções, panfletos, combos, pacotes ou campanhas — ex.: panfleto de mercado, happy hour, combo de banho+tosa. tag é um selo curto ('OFERTA DA SEMANA', 'COMBO'). Sem material promocional, omita o campo. Nunca invente preço ou validade; pode mencionar valores apenas se estiverem escritos nas legendas.",
     "- tagline: elegante, max 8 palavras, no tom do negócio.",
@@ -3075,6 +3232,47 @@ async function publishPremiumSite(
       s.foto = typeof s.foto === "number" ? bySrc.get(s.foto) ?? null : null;
     }
   }
+  // compare = par de índices em FOTOS REAIS apontado pela IA (antes/
+  // depois, duas do mesmo trabalho) — resolve pra URLs re-hospedadas.
+  if (Array.isArray(config.compare)) {
+    const bySrc = new Map(publicUrls.map((x) => [x.src, x.url]));
+    const [a, b] = config.compare as unknown[];
+    const pa = typeof a === "number" ? bySrc.get(a) : undefined;
+    const pb = typeof b === "number" ? bySrc.get(b) : undefined;
+    config.compare = pa && pb && pa !== pb ? [pa, pb] : undefined;
+    if (!config.compare) delete config.compare;
+  }
+  // Casamento determinístico serviço↔foto quando a IA não casou: tokens
+  // do nome/categoria do serviço contra a descrição da visão (kind=photo)
+  // — destrava as variantes de vitrine (showcase/carousel) sem risco de
+  // foto errada: só casa quando há sobreposição real de termo.
+  if (Array.isArray(config.servicos)) {
+    const svcArr = config.servicos as Record<string, unknown>[];
+    const taken = new Set(svcArr.map((s) => s.foto).filter((f): f is string => typeof f === "string" && Boolean(f)));
+    const heroUrl = isRecord(config.fotos) ? config.fotos.hero : null;
+    const norm = (t: unknown) => String(t ?? "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+    const stop = new Set(["para", "com", "das", "dos", "the", "and", "uma", "seu", "sua", "mais", "sobre", "com", "de"]);
+    const cands = publicUrls
+      .filter((x) => x.real && verdictBySrc.get(x.src)?.kind === "photo")
+      .map((x) => ({ url: x.url, desc: norm(verdictBySrc.get(x.src)?.desc) }))
+      .filter((x) => x.url !== heroUrl && !taken.has(x.url) && x.desc.length > 8);
+    for (const s of svcArr) {
+      if (s.foto) continue;
+      const toks = norm(`${s.nome ?? ""} ${s.categoria ?? ""}`)
+        .split(/[^a-z0-9]+/).filter((t) => t.length >= 4 && !stop.has(t));
+      if (!toks.length) continue;
+      let best: { url: string } | null = null, bestScore = 0;
+      for (const c of cands) {
+        if (taken.has(c.url)) continue;
+        const score = toks.reduce((acc, t) => {
+          const stem = t.endsWith("s") ? t.slice(0, -1) : t;
+          return acc + (c.desc.includes(stem) || c.desc.includes(`${stem}s`) ? 1 : 0);
+        }, 0);
+        if (score > bestScore) { bestScore = score; best = c; }
+      }
+      if (best) { s.foto = best.url; taken.add(best.url); }
+    }
+  }
   // Tema: paleta do nicho + variante de layout (3 composições — sites
   // não ficam clones) + cores extraídas das fotos reais do lugar.
   // variantSeed rota a variante: a "nova versão" (regeneração) sai com
@@ -3181,13 +3379,13 @@ async function publishPremiumSite(
     (config.avaliacoes as Record<string, unknown>).itens = boas.length ? boas : place.reviews.slice(0, 3);
   }
 
-  // Composição da página: a faixa "extras" do layout é escolhida por
-  // nicho + mídia disponível — cada site sai com seções diferentes, e a
-  // rotação por seed faz a "nova versão" rearranjar a ordem de novo.
-  const extras = composeSiteExtras(config, paleta, h + seed);
-  if (extras.length) {
-    config.layout = { extras };
-    onStep?.(88, `Compondo a página (${extras.length} seções sob medida)`);
+  // Composição da página: variante de serviços + faixa "extras" por
+  // nicho + mídia disponível — cada site sai com estrutura diferente,
+  // e a seed faz a "nova versão" rearranjar de verdade (shuffle).
+  const layout = composeSiteLayout(config, paleta, h + seed);
+  config.layout = { extras: layout.extras, ...(layout.services ? { services: layout.services } : {}) };
+  if (layout.extras.length || layout.services) {
+    onStep?.(88, `Compondo a página (${layout.extras.length + (layout.services ? 1 : 0)} seções sob medida)`);
   }
 
   // 4) Publica.

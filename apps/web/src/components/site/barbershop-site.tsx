@@ -154,6 +154,20 @@ export function BarbershopSite({ slug, config }: { slug: string; config: SiteCon
     : undefined;
   const fontsHref = brandFontsHref(fontes);
 
+  // Contexto compartilhado da element library — compõe a variante de
+  // serviços (layout.services) e a faixa extras antes do contato.
+  const elCtx = {
+    cfg, S, money, locale: siteLocale(cfg.lang),
+    onBook: bookingEnabled
+      ? (s?: (typeof cfg.servicos)[number]) => openBook(s)
+      : waNumber
+        ? (s?: (typeof cfg.servicos)[number]) => {
+          const msg = S.waServicoMsg(cfg.vocab?.prep ?? S.prepFallback, s?.nome ?? cfg.nome);
+          window.open(`https://wa.me/${waNumber}?text=${encodeURIComponent(msg)}`, "_blank");
+        }
+        : undefined,
+  };
+
   return (
     <div className="bshop" ref={rootRef} data-variant={cfg.tema?.variant} style={themeVars}>
       {fontsHref && <link rel="stylesheet" href={fontsHref} />}
@@ -379,7 +393,10 @@ export function BarbershopSite({ slug, config }: { slug: string; config: SiteCon
         </section>
       )}
 
-      {/* ---------- SERVIÇOS (vitrine — agendar só no fim, via modal) ---------- */}
+      {/* ---------- SERVIÇOS (variante composta ou vitrine padrão — agendar só no fim, via modal) ---------- */}
+      {cfg.layout?.services
+        ? <LibrarySections ids={[cfg.layout.services]} ctx={elCtx} />
+        : (
       <section className="bshop-section" id="servicos">
         <div className="bshop-wrap">
           <div className="bshop-section-head">
@@ -425,6 +442,8 @@ export function BarbershopSite({ slug, config }: { slug: string; config: SiteCon
           </div>
         </div>
       </section>
+        )
+      }
 
       {/* ---------- DIFERENCIAIS ---------- */}
       {(cfg.diferenciais?.length ?? 0) > 0 && (
@@ -503,17 +522,7 @@ export function BarbershopSite({ slug, config }: { slug: string; config: SiteCon
       <IgFeedStrip cfg={cfg} ns="bshop" S={S} />
 
       {/* ---------- EXTRAS (composição única por site — config.layout) ---------- */}
-      <LibrarySections ids={cfg.layout?.extras} ctx={{
-        cfg, S, money, locale: siteLocale(cfg.lang),
-        onBook: bookingEnabled
-          ? (s) => openBook(s)
-          : waNumber
-            ? (s) => {
-              const msg = S.waServicoMsg(cfg.vocab?.prep ?? S.prepFallback, s?.nome ?? cfg.nome);
-              window.open(`https://wa.me/${waNumber}?text=${encodeURIComponent(msg)}`, "_blank");
-            }
-            : undefined,
-      }} />
+      <LibrarySections ids={cfg.layout?.extras} ctx={elCtx} />
 
       {/* ---------- AGENDAMENTO → modal (a reserva é o final da narrativa) ---------- */}
 

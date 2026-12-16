@@ -205,6 +205,21 @@ export function BeautySite({ slug, config, landingPortrait = false, translatedPr
     ]) as React.CSSProperties
     : undefined;
   const fontsHref = brandFontsHref(fontes);
+
+  // Contexto compartilhado da element library — compõe a variante de
+  // serviços (layout.services) e a faixa extras antes do contato.
+  const elCtx = {
+    cfg, S, money, locale: siteLocale(cfg.lang),
+    onBook: ctaKind === "agendar" && bookingEnabled
+      ? (s?: (typeof cfg.servicos)[number]) => openBook(s)
+      : waNumber
+        ? (s?: (typeof cfg.servicos)[number]) => {
+          const u = (s ? waServico(s.nome) : null) ?? `https://wa.me/${waNumber}`;
+          window.open(u, "_blank");
+        }
+        : undefined,
+  };
+
   return (
     <div className="bbeauty" data-landing-portrait={landingPortrait || undefined} lang={cfg.lang ?? "pt"} ref={rootRef} data-palette={paleta} data-variant={cfg.tema?.variant} style={themeVars}>
       {fontsHref && <link rel="stylesheet" href={fontsHref} />}
@@ -392,7 +407,10 @@ export function BeautySite({ slug, config, landingPortrait = false, translatedPr
         </section>
       )}
 
-      {/* ---------- SERVIÇOS (menu editorial por categoria) ---------- */}
+      {/* ---------- SERVIÇOS (variante composta ou menu editorial por categoria) ---------- */}
+      {cfg.layout?.services
+        ? <LibrarySections ids={[cfg.layout.services]} ctx={elCtx} />
+        : (
       <section className="bbeauty-section" id="servicos" style={{ paddingTop: 0 }}>
         <div className="bbeauty-wrap">
           <div className="bbeauty-section-head">
@@ -455,6 +473,8 @@ export function BeautySite({ slug, config, landingPortrait = false, translatedPr
           <FadeUp><p className="bbeauty-service-note">{S.serviceNote}</p></FadeUp>
         </div>
       </section>
+        )
+      }
 
       {/* ---------- OFERTAS (quando o material do IG mostra promoções) ---------- */}
       {temOfertas && (
@@ -621,14 +641,7 @@ export function BeautySite({ slug, config, landingPortrait = false, translatedPr
       <IgFeedStrip cfg={cfg} ns="bbeauty" S={S} />
 
       {/* ---------- EXTRAS (composição única por site — config.layout) ---------- */}
-      <LibrarySections ids={cfg.layout?.extras} ctx={{
-        cfg, S, money, locale: siteLocale(cfg.lang),
-        onBook: ctaKind === "agendar" && bookingEnabled
-          ? (s) => openBook(s)
-          : waNumber
-            ? (s) => { const u = (s ? waServico(s.nome) : null) ?? `https://wa.me/${waNumber}`; window.open(u, "_blank"); }
-            : undefined,
-      }} />
+      <LibrarySections ids={cfg.layout?.extras} ctx={elCtx} />
 
       <section className="bbeauty-section" id="contato" style={{ paddingTop: 0 }}>
         <div className="bbeauty-wrap">

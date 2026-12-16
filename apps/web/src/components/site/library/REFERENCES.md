@@ -1,0 +1,136 @@
+# Referências por nicho — varredura de design
+
+Mapa de padrões extraído de awwwards/codexrui/21st.dev/cases reais.
+Cada nicho lista: elementos premiados observados → como traduzimos
+pra element library (ids do registry entre `[]`).
+
+## barbearia
+Refs: PREMIUM BARBER SHOP (cinematic hero video, TV wall gallery,
+walkthrough), CRISP (home animation, portfolio), Blind Barber
+(one-page scroll), Porem ("meet our barbers" gallery), Monolith.
+- Paleta quase-preta + acento metal; display type pesada.
+- Hero cinematográfico [fixo], corredor 3D de corte [fixo],
+  equipe em galeria [fixo], manifesto linha-gigante
+  [`story.manifesto`], antes/depois [`media.beforeafter`],
+  word-band com serviços [fixo marquee], timetable não se aplica.
+- Extras válidos: manifesto, beforeafter, steps, maskvideo, tiers.
+
+## tattoo
+Refs: Monolith Studio (SOTD — near-black, type de "massa", artist
+roster CMS, scroll vertical editorial por artista), Tattoo Digital
+(works grid, garage blog), Wonderkin.
+- Roster de artistas é SEÇÃO CENTRAL [`team.roster`],
+  portfólio editorial grande [`media.lookbook`],
+  manifesto "permanência" [`story.manifesto`],
+  processo (consulta→risco→sessão→aftercare) [`info.steps`],
+  before/after cura [`media.beforeafter`].
+
+## beleza / clínica estética
+Refs: Odyssée (SOTD — evidence-based, calma, transições suaves),
+Likha (gradient transition mask), Bellezza, Aesthetic Lab (minimal
+motion, clean).
+- Vitrine de tratamentos clicável [`showcase.spotlight`],
+  antes/depois [`media.beforeafter`], lookbook sereno
+  [`media.lookbook`], tiers de pacotes [`pricing.tiers`],
+  roster de especialistas [`team.roster`].
+- Motion contido: revelações suaves, nada agressivo.
+
+## varejo / loja de roupa / ótica / flora
+Refs: Jorik (SOTD — image follows mouse), NAMESAKE (PDP gallery,
+community gallery, stadium menu), SOLE STUDIO (fly-to-cart),
+codexrui clothing store (tilt cards), WOOZ (product view),
+G-Star (drag/select).
+- VITRINE CLICÁVEL é o carro-chefe [`showcase.spotlight` —
+  clique → peça vem pra perto com tilt+glare],
+  vitrine carrossel [`showcase.carousel`],
+  index editorial com imagem seguindo o mouse [`index.hover`],
+  lookbook [`media.lookbook`], orbit chips [`hero.orbit`],
+  bento de coleção [`grid.bento`].
+
+## trattoria / café / padaria / açougue / mercado
+Refs: Quay House (parallax content + interactive menu + food
+cards), Vita Lenta (logo blend w/ video, interactive visual menu),
+Fern (fullscreen menu, wine list, day/night colorways), Tastavents
+(ingredientes → experiência, menu journey), The Olly (intro scroll),
+Ferrucci's (editorial food photography, menu como magazine).
+- Headline mascarada por vídeo de comida [`text.maskvideo`],
+  menu categorizado com leaders [`menu.board`],
+  índice de pratos c/ foto flutuante [`index.hover`],
+  lookbook de pratos [`media.lookbook`], filmstrip de fotos
+  [`media.filmstrip`], horário/visita [`info.hours`],
+  manifesto da casa [`story.manifesto`].
+
+## studio / gym / pilates
+Refs: Phive Clubs (SOTD — responsive type anim, classes timetable,
+multi-slide header), Gymbox (outlined type menu, floating video
+scroll), Fenriz (photo cut-outs + filtro único), Trevor Blount
+(scrolling storytelling), Fitlab (slideshow).
+- Timetable de aulas [`plan.timetable` — horarios estruturados],
+  passos "primeira aula" [`info.steps`], tiers/planos
+  [`pricing.tiers`], manifesto energético [`story.manifesto`],
+  bento de modalidades [`grid.bento`], reels rail [`media.reels`].
+
+## clínica / saúde
+Refs: Odyssée, Kindred Pet Care (ilustração suave), Aesthetic Lab.
+- Credibilidade > brilho: steps do atendimento [`info.steps`],
+  roster de especialistas [`team.roster`], FAQ [`info.faq`],
+  reviews spotlight [`proof.spotlight`], hours [`info.hours`].
+
+## imobiliária / arquitetura / construção
+Refs: Rietveld (SOTD — grid↔list transitions), Supra (minimal),
+JDG (rollover menu), J Davis (storytelling + rugged), Varino.
+- Portfólio em grade editorial [`media.lookbook`],
+  projetos em índice c/ preview [`index.hover`],
+  manifesto de obra [`story.manifesto`], timeline de fases
+  [`process.timeline`], before/after de obra [`media.beforeafter`],
+  bento de números [`grid.bento`].
+
+## auto / detailing / assistência
+Refs: RAYTH, J Davis (rugged+refined), Forge Automotive (SOTD).
+- Before/after é O elemento [`media.beforeafter`],
+  filmstrip de trabalhos [`media.filmstrip`],
+  steps do serviço [`info.steps`], manifesto [`story.manifesto`],
+  maskvideo de carro [`text.maskvideo`].
+
+## hotel / eventos / viagem
+Refs: Tengile MalaMala (SOTD — cinematic storytelling, timeline,
+micro-interactions), Hotel Castel (rooms/suites scroll, restaurant
+teaser), Trawelt (SOTD — 3D hero, number interactions),
+Tours Chanteclerc (destination tiles), Faith Ibiza (booking).
+- Suites/experiências em scroll [`showcase.spotlight`/`media.lookbook`],
+  timeline de estadia [`process.timeline`], stats grandes
+  [stats band fixo], manifesto [`story.manifesto`],
+  maskvideo paisagem [`text.maskvideo`].
+
+## educação
+Refs: Bettr Academy (SOTD — course cards, stack cards, bento/tab
+grids, sticker transition), ETIC (elementos interativos),
+The Online School (subject card interactions), School of Motion.
+- Cards de cursos [`showcase.spotlight`], bento [`grid.bento`],
+  steps de matrícula [`info.steps`], tiers [`pricing.tiers`].
+
+## pet / farmácia
+Refs: Kindred Pet Care (ilustração calorosa), BowlHome, dog daycare
+(playful animation + video).
+- Filmstrip de pets [`media.filmstrip`], steps [`info.steps`],
+  hours [`info.hours`], vitrine de serviços [`showcase.spotlight`].
+
+## corporativo
+Refs: Supra, Rietveld — minimal editorial.
+- Manifesto [`story.manifesto`], steps [`info.steps`],
+  roster [`team.roster`], index hover [`index.hover`],
+  bento [`grid.bento`].
+
+## Padrões transversais premiados (valem pra tudo)
+- Image-follows-cursor em listas (Jorik) → `CursorTrail`/`index.hover`
+- Masked-type sobre vídeo (Le Pain Quotidien) → `text.maskvideo`
+- Gradient transition mask (Likha) → transição de seção
+- Stack cards (Bettr) → `deals.stack`
+- Before/after slider (detailing/estética) → `media.beforeafter`
+- Timetable (Phive) → `plan.timetable`
+- Bento grid (Bettr) → `grid.bento`
+- Timeline vertical (Tengile/J Davis) → `process.timeline`
+- Split CTA final → `cta.split`
+- Números gigantes (Trawelt) → stats band (fixo)
+- Scroll-driven reveal via CSS `animation-timeline: view()`
+  (funciona no doc estático do editor, sem JS)

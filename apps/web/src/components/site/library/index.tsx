@@ -262,6 +262,13 @@ export function MenuBoard({ ctx }: { ctx: ElCtx }) {
         ))}
       </div>
       <p className="el-menu-note">{S.serviceNote}</p>
+      {ctx.onBook && (
+        <div style={{ marginTop: 26 }}>
+          <button type="button" className="el-cta" onClick={() => ctx.onBook!()}>
+            {cfg.vocab?.ctaLabel ?? S.ctaAgendar} <ArrowRight size={14} />
+          </button>
+        </div>
+      )}
     </>
   ));
 }
@@ -532,4 +539,171 @@ export function HeroOrbit({ ctx }: { ctx: ElCtx }) {
       )}
     </PointerParallax>
   );
+}
+
+/* ------------------------------------------------------------------
+   showcase.carousel — vitrine em coverflow: cards grandes com snap,
+   laterais recuadas em perspectiva (drag/scroll + setas). Clique abre
+   o booking/whatsapp direto — é a seção de serviços quando vira
+   layout.services.
+------------------------------------------------------------------ */
+export function ShowcaseCarousel({ ctx }: { ctx: ElCtx }) {
+  const { cfg, S, money } = ctx;
+  const items = (cfg.servicos ?? []).filter((s) => s.foto).slice(0, 8);
+  const [i, setI] = useState(0);
+  const n = items.length;
+  if (n < 2) return null;
+  const go = (d: number) => setI((v) => (v + d + n) % n);
+  const cur = items[i];
+  return wrap("el-cflow", (
+    <>
+      <div className="el-head">
+        {eyebrow(<><Sparkles size={11} /> {cfg.vocab?.servicosLabel ?? S.portfolioEyebrow}</>)}
+        {h2(cfg.vocab?.servicosTitle ?? S.trabalhosA, cfg.vocab?.servicosEm ?? S.emDestaque)}
+      </div>
+      <div className="el-cflow-stage">
+        {items.map((s, k) => {
+          const d = Math.min(Math.max(k - i, -2), 2);
+          const wrapd = Math.abs(k - i) > n / 2 ? (k - i > 0 ? k - i - n : k - i + n) : d;
+          return (
+            <button key={k} type="button"
+              className={`el-cflow-card${wrapd === 0 ? " on" : ""}`}
+              style={{ ["--d" as string]: wrapd }}
+              onClick={() => (wrapd === 0 ? ctx.onBook?.(s) : setI(k))}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={s.foto!} alt={s.nome} loading="lazy" decoding="async" />
+              <span className="el-cflow-meta">
+                <strong>{s.nome}</strong>
+                {s.preco ? <em>{money.format(s.preco)}</em> : null}
+              </span>
+            </button>
+          );
+        })}
+        <button type="button" className="el-cflow-nav prev" onClick={() => go(-1)} aria-label={S.anterior}>
+          <ChevronLeft size={20} />
+        </button>
+        <button type="button" className="el-cflow-nav next" onClick={() => go(1)} aria-label={S.proxima}>
+          <ChevronRight size={20} />
+        </button>
+      </div>
+      <div className="el-cflow-foot">
+        <span className="el-cflow-count">{String(i + 1).padStart(2, "0")} / {String(n).padStart(2, "0")}</span>
+        {cur?.descricao && <p>{cur.descricao}</p>}
+      </div>
+    </>
+  ));
+}
+
+/* ------------------------------------------------------------------
+   grid.bento — bento grid: foto grande + diferenciais + stat tile +
+   CTA tile (padrão Bettr Academy tab/bento — conteúdo que nunca
+   aparece no esqueleto: diferenciais reais do lugar).
+------------------------------------------------------------------ */
+export function BentoGrid({ ctx }: { ctx: ElCtx }) {
+  const { cfg, S } = ctx;
+  const difs = (cfg.diferenciais ?? []).slice(0, 3);
+  const foto = cfg.igFeed?.[1] ?? cfg.fotos.galeria[1] ?? cfg.fotos.hero;
+  const stat = cfg.avaliacoes?.nota
+    ? { v: `★ ${cfg.avaliacoes.nota}`, l: S.reviewsReal(cfg.avaliacoes.total, cfg.avaliacoes.fonte) }
+    : cfg.social?.seguidores
+      ? { v: `${Math.round(cfg.social.seguidores / 100) / 10}K`, l: S.statsSeguidores }
+      : null;
+  if (difs.length < 2 || !foto) return null;
+  return wrap("el-bento", (
+    <>
+      <div className="el-head">
+        {eyebrow(<><Sparkles size={11} /> {cfg.vocab?.rotulo ?? S.portfolioEyebrow}</>)}
+        {h2(S.deOndeViemos ?? "", "")}
+      </div>
+      <div className="el-bento-grid">
+        <InView className="el-bento-cell el-bento-foto">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={foto} alt="" loading="lazy" decoding="async" />
+        </InView>
+        {difs.map((d, i) => (
+          <InView key={i} delay={i * 80} className={`el-bento-cell el-bento-txt t${i}`}>
+            <span className="el-bento-n">{String(i + 1).padStart(2, "0")}</span>
+            <p>{d}</p>
+          </InView>
+        ))}
+        {stat && (
+          <InView delay={120} className="el-bento-cell el-bento-stat">
+            <strong>{stat.v}</strong>
+            <small>{stat.l}</small>
+          </InView>
+        )}
+        {ctx.onBook && (
+          <InView delay={160} className="el-bento-cell el-bento-cta">
+            <button type="button" className="el-cta" onClick={() => ctx.onBook!()}>
+              {cfg.vocab?.ctaLabel ?? S.ctaAgendar} <ArrowRight size={14} />
+            </button>
+          </InView>
+        )}
+      </div>
+    </>
+  ));
+}
+
+/* ------------------------------------------------------------------
+   deals.stack — ofertas/promos em pilha sticky (Bettr Academy stack
+   cards): cada card sobe e cobre o anterior conforme rola.
+------------------------------------------------------------------ */
+export function DealsStack({ ctx }: { ctx: ElCtx }) {
+  const { cfg, S } = ctx;
+  const ofertas = (cfg.ofertas ?? []).slice(0, 4);
+  if (ofertas.length < 2) return null;
+  return wrap("el-deals", (
+    <>
+      <div className="el-head">
+        {eyebrow(<><Zap size={11} /> {S.ofertasEyebrow}</>)}
+        {h2(cfg.vocab?.ofertasTitle ?? S.ofertas, "")}
+      </div>
+      <div className="el-deals-stack">
+        {ofertas.map((o, i) => (
+          <div key={i} className="el-deal-card" style={{ top: `calc(16vh + ${i * 26}px)`, zIndex: i + 1 }}>
+            <span className="el-deal-tag">{o.tag ?? `${String(i + 1).padStart(2, "0")}`}</span>
+            <div className="el-deal-body">
+              <h3>{o.titulo}</h3>
+              {o.texto && <p>{o.texto}</p>}
+              {ctx.onBook && (
+                <button type="button" className="el-cta" onClick={() => ctx.onBook!()}>
+                  {S.dealQuero ?? cfg.vocab?.ctaLabel ?? S.ctaAgendar} <ArrowRight size={14} />
+                </button>
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
+    </>
+  ));
+}
+
+/* ------------------------------------------------------------------
+   cta.split — fechamento: foto do lugar de um lado, chamada + CTA do
+   outro (editorial de hotelaria — a "última porta" antes do contato).
+------------------------------------------------------------------ */
+export function SplitCta({ ctx }: { ctx: ElCtx }) {
+  const { cfg, S } = ctx;
+  const foto = cfg.igFeed?.[2] ?? cfg.fotos.galeria[2] ?? cfg.fotos.hero;
+  if (!foto) return null;
+  return wrap("el-splitcta", (
+    <div className="el-split-grid">
+      <TiltCard className="el-split-foto" max={6}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={foto} alt="" loading="lazy" decoding="async" />
+      </TiltCard>
+      <div className="el-split-copy">
+        <span className="el-eyebrow"><Clock3 size={11} /> {S.horarios}</span>
+        <h2 className="el-split-h">
+          {cfg.vocab?.ctaEm ?? S.agendarAgora}
+        </h2>
+        <p>{cfg.tagline ?? S.heroDesc}</p>
+        {ctx.onBook && (
+          <button type="button" className="el-cta" onClick={() => ctx.onBook!()}>
+            {cfg.vocab?.ctaLabel ?? S.ctaAgendar} <ArrowRight size={15} />
+          </button>
+        )}
+      </div>
+    </div>
+  ));
 }

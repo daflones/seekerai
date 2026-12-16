@@ -103,10 +103,11 @@ export interface SiteConfig {
   /** Par antes/depois casado pela visão (tattoo, reforma, estética) —
       alimenta o slider comparativo da library. */
   compare?: [string, string];
-  /** Composição da página — lista ordenada de ids da element library
-      escolhida pela IA por nicho + mídia; renderizada na faixa "extras"
-      antes da localização. Ausente = esqueleto fixo clássico. */
-  layout?: { extras?: string[] };
+  /** Composição da página — `services` é a variante que SUBSTITUI a
+      seção de serviços padrão (vitrine/índice/menu); `extras` é a
+      lista ordenada de ids da element library renderizada antes da
+      localização. Ausente = esqueleto fixo clássico. */
+  layout?: { services?: string; extras?: string[] };
   historia?: { titulo: string; paragrafos: string[] };
   diferenciais?: string[];
   avaliacoes?: {
