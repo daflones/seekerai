@@ -61,6 +61,8 @@ export interface SiteStrings {
   statsSeguidores: string; statsPosts: string;
   /* library — status ao vivo de horário + fluxo "como funciona" */
   openNow: string; closedNow: string;
+  /* library — filtros/banda de reserva/urgência (padrões ThemeWagon) */
+  elAll: string; elGuests: string; elViewAll: string; elUrgent: string; elFrom: string;
   stepHow1T: string; stepHow1P: string;
   stepHow2T: string; stepHow2P: string;
   stepHow3T: string; stepHow3P: string;
@@ -134,6 +136,8 @@ const PT: SiteStrings = {
   igEyebrow: "No Instagram", sigaIg: (h) => `Siga @${h} no Instagram`,
   statsSeguidores: "seguidores", statsPosts: "posts",
   openNow: "Aberto agora", closedNow: "Fechado agora",
+  elAll: "Todos", elGuests: "Quantas pessoas?", elViewAll: "Ver todos",
+  elUrgent: "Precisa de atendimento agora?", elFrom: "a partir de",
   stepHow1T: "Escolha o serviço", stepHow1P: "Veja o que faz sentido pra você no cardápio de serviços.",
   stepHow2T: "Agende pelo WhatsApp", stepHow2P: "Dois toques e a confirmação chega direto no seu WhatsApp.",
   stepHow3T: "Só aparecer", stepHow3P: "Chegue no horário marcado — o resto é com a gente.",
@@ -210,6 +214,8 @@ const EN: SiteStrings = {
   igEyebrow: "On Instagram", sigaIg: (h) => `Follow @${h} on Instagram`,
   statsSeguidores: "followers", statsPosts: "posts",
   openNow: "Open now", closedNow: "Closed now",
+  elAll: "All", elGuests: "How many guests?", elViewAll: "View all",
+  elUrgent: "Need help right now?", elFrom: "from",
   stepHow1T: "Pick your service", stepHow1P: "See what makes sense for you on the service menu.",
   stepHow2T: "Book via WhatsApp", stepHow2P: "Two taps and the confirmation lands on your WhatsApp.",
   stepHow3T: "Just show up", stepHow3P: "Arrive at the booked time — the rest is on us.",
@@ -286,6 +292,8 @@ const ES: SiteStrings = {
   igEyebrow: "En Instagram", sigaIg: (h) => `Sigue a @${h} en Instagram`,
   statsSeguidores: "seguidores", statsPosts: "publicaciones",
   openNow: "Abierto ahora", closedNow: "Cerrado ahora",
+  elAll: "Todos", elGuests: "¿Cuántas personas?", elViewAll: "Ver todos",
+  elUrgent: "¿Necesitas atención ahora?", elFrom: "desde",
   stepHow1T: "Elige el servicio", stepHow1P: "Mira lo que tiene sentido para ti en el menú de servicios.",
   stepHow2T: "Agenda por WhatsApp", stepHow2P: "Dos toques y la confirmación llega a tu WhatsApp.",
   stepHow3T: "Solo aparece", stepHow3P: "Llega a la hora agendada — el resto es con nosotros.",

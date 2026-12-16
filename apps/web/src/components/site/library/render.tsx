@@ -13,6 +13,7 @@ import { ELEMENT_REGISTRY, hasData } from "./registry";
 const SLOT_ANCHORS: Record<string, string> = {
   "showcase.spotlight": "servicos", "showcase.carousel": "servicos",
   "index.hover": "servicos", "menu.board": "servicos",
+  "menu.tabs": "servicos", "listing.cards": "servicos", "feature.cards": "servicos",
   "media.lookbook": "galeria", "media.filmstrip": "galeria",
   "map.split": "contato",
 };

@@ -6,15 +6,20 @@
 import type { ComponentType } from "react";
 import type { SiteConfig } from "@/lib/sites";
 import {
-  BeforeAfter, BentoGrid, CursorIndex, DealsStack, FilmStrip, HeroOrbit,
-  HoursStatus, LookbookRail, Manifesto, MapSplit, MaskHeadline, MenuBoard,
-  PricingTiers, QuoteFeature, ReviewsSpotlight, ReviewsWall, RosterList,
+  BeforeAfter, BentoGrid, BookingBar, CategoryTiles, CursorIndex, DealsStack,
+  EmergencyStrip, FeatureCards, FilmStrip, FinderRoster, HeroOrbit,
+  HoursStatus, ListingCards, LookbookRail, Manifesto, MapSplit, MaskHeadline,
+  MenuBoard, MenuTabs, PerksBar, PlanTimetable, PricingTiers, PromoCards,
+  QuoteFeature, ReviewsSpotlight, ReviewsWall, RosterList,
   Showcase, ShowcaseCarousel, SplitCta, StepsFlow, VideoBillboard, type ElCtx,
 } from "./index";
 
 /** Ids que APRESENTAM serviços — quando um aparece em config.layout.services
     ele renderiza no lugar da seção de serviços padrão (não no extras). */
-export const SERVICE_VARIANTS = ["showcase.spotlight", "showcase.carousel", "index.hover", "menu.board"];
+export const SERVICE_VARIANTS = [
+  "showcase.spotlight", "showcase.carousel", "index.hover", "menu.board",
+  "menu.tabs", "listing.cards", "feature.cards",
+];
 /** Variantes da seção de avaliações (config.layout.reviews). */
 export const REVIEW_VARIANTS = ["reviews.wall", "proof.spotlight", "quote.feature"];
 /** Variantes da galeria (config.layout.gallery). */
@@ -24,7 +29,7 @@ export const CONTACT_VARIANTS = ["map.split"];
 
 export interface ElementMeta {
   /** Dados que o elemento precisa pra existir. */
-  needs?: "fotos" | "videos" | "servicos" | "servicosFoto" | "reviews" | "pros" | "horarios" | "ofertas" | "historia" | "compare" | "diferenciais" | "endereco";
+  needs?: "fotos" | "videos" | "servicos" | "servicosFoto" | "reviews" | "pros" | "horarios" | "ofertas" | "historia" | "compare" | "diferenciais" | "endereco" | "contato" | "difs" | "categorias";
   /** Nichos com afinidade — ausente = serve pra qualquer nicho. */
   niches?: string[];
   render: ComponentType<{ ctx: ElCtx }>;
@@ -68,6 +73,26 @@ export const ELEMENT_REGISTRY: Record<string, ElementMeta> = {
   "media.filmstrip": { needs: "fotos", render: FilmStrip },
   "hero.orbit": { needs: "fotos", render: HeroOrbit,
     niches: ["varejo", "beleza", "flora", "padaria", "cafe", "pet", "otica"] },
+  /* ---- Onda 3 — vocabulário ThemeWagon por nicho ---- */
+  "booking.bar": { render: BookingBar,
+    niches: ["trattoria", "cafe", "padaria", "hotel", "clinica", "eventos", "beleza", "barbearia", "studio", "imobiliaria", "construcao", "pet"] },
+  "menu.tabs": { needs: "servicos", render: MenuTabs,
+    niches: ["trattoria", "cafe", "padaria", "acougue", "mercado", "barbearia", "beleza", "farmacia", "pet"] },
+  "listing.cards": { needs: "servicos", render: ListingCards,
+    niches: ["imobiliaria", "hotel", "varejo", "otica", "educacao", "flora", "mercado", "viagem"] },
+  "perks.bar": { needs: "difs", render: PerksBar },
+  "emergency.strip": { needs: "contato", render: EmergencyStrip,
+    niches: ["clinica", "auto", "assistencia", "pet", "farmacia", "construcao", "carbono", "otica"] },
+  "finder.roster": { needs: "pros", render: FinderRoster,
+    niches: ["clinica", "beleza", "studio", "educacao", "tattoo", "corporativo", "eventos", "imobiliaria"] },
+  "plan.timetable": { needs: "horarios", render: PlanTimetable,
+    niches: ["studio", "educacao", "clinica", "barbearia", "beleza", "pet", "eventos"] },
+  "feature.cards": { needs: "servicosFoto", render: FeatureCards,
+    niches: ["clinica", "construcao", "corporativo", "educacao", "auto", "assistencia", "beleza", "carbono", "imobiliaria", "arquitetura", "viagem", "eventos", "hotel", "trattoria"] },
+  "promo.cards": { needs: "ofertas", render: PromoCards,
+    niches: ["trattoria", "cafe", "padaria", "acougue", "mercado", "varejo", "otica", "farmacia", "barbearia", "beleza", "pet", "eventos", "hotel"] },
+  "category.tiles": { needs: "categorias", render: CategoryTiles,
+    niches: ["varejo", "otica", "flora", "mercado", "educacao", "imobiliaria", "hotel", "trattoria", "farmacia", "padaria", "acougue", "pet"] },
 };
 
 /* Renderiza a seção do layout — false quando faltam os dados mínimos. */
@@ -88,6 +113,12 @@ export function hasData(id: string, cfg: SiteConfig): boolean {
     case "diferenciais": return (cfg.diferenciais?.length ?? 0) >= 2
       && ((cfg.igFeed?.length ?? 0) + cfg.fotos.galeria.length >= 2 || Boolean(cfg.fotos.hero));
     case "endereco": return Boolean(cfg.contato.endereco);
+    case "contato": return Boolean(cfg.contato.whatsapp || cfg.contato.telefone);
+    case "difs": return (cfg.diferenciais?.length ?? 0) >= 3;
+    case "categorias": {
+      const cats = new Set((cfg.servicos ?? []).map((s) => s.categoria).filter(Boolean));
+      return cats.size >= 2;
+    }
     default: return true;
   }
 }

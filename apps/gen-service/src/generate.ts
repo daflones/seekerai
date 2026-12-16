@@ -1941,112 +1941,112 @@ function horariosFromLabels(
    já têm galeria/corredor/IG fixos, então photo-band entra no máx. 1. */
 const SITE_LAYOUT_BY_NICHE: Record<string, { svc: string[]; extras: string[] }> = {
   barbearia: {
-    svc: ["showcase.carousel", "index.hover", "showcase.spotlight"],
-    extras: ["story.manifesto", "media.beforeafter", "info.steps", "text.maskvideo", "deals.stack", "cta.split", "video.billboard"],
+    svc: ["showcase.carousel", "index.hover", "showcase.spotlight", "menu.tabs", "feature.cards"],
+    extras: ["story.manifesto", "media.beforeafter", "info.steps", "text.maskvideo", "deals.stack", "promo.cards", "cta.split", "video.billboard", "booking.bar", "plan.timetable"],
   },
   tattoo: {
     svc: ["index.hover", "showcase.spotlight", "showcase.carousel"],
-    extras: ["team.roster", "story.manifesto", "media.beforeafter", "media.lookbook", "info.steps", "video.billboard"],
+    extras: ["team.roster", "finder.roster", "story.manifesto", "media.beforeafter", "media.lookbook", "info.steps", "video.billboard"],
   },
   beleza: {
-    svc: ["showcase.spotlight", "showcase.carousel", "index.hover"],
-    extras: ["media.beforeafter", "info.steps", "team.roster", "story.manifesto", "grid.bento", "video.billboard"],
+    svc: ["showcase.spotlight", "showcase.carousel", "index.hover", "feature.cards", "menu.tabs"],
+    extras: ["media.beforeafter", "info.steps", "team.roster", "finder.roster", "story.manifesto", "grid.bento", "video.billboard", "booking.bar", "promo.cards", "perks.bar", "plan.timetable"],
   },
   varejo: {
-    svc: ["showcase.spotlight", "showcase.carousel", "index.hover"],
-    extras: ["grid.bento", "hero.orbit", "media.lookbook", "cta.split"],
+    svc: ["showcase.spotlight", "listing.cards", "showcase.carousel", "index.hover"],
+    extras: ["grid.bento", "hero.orbit", "media.lookbook", "cta.split", "perks.bar", "category.tiles", "promo.cards"],
   },
   otica: {
-    svc: ["showcase.spotlight", "showcase.carousel"],
-    extras: ["media.lookbook", "grid.bento", "info.steps"],
+    svc: ["showcase.spotlight", "listing.cards", "showcase.carousel"],
+    extras: ["media.lookbook", "grid.bento", "info.steps", "perks.bar", "category.tiles", "emergency.strip"],
   },
   flora: {
-    svc: ["showcase.spotlight", "showcase.carousel"],
-    extras: ["hero.orbit", "media.lookbook", "info.hours", "grid.bento"],
+    svc: ["showcase.spotlight", "listing.cards", "showcase.carousel"],
+    extras: ["hero.orbit", "media.lookbook", "info.hours", "grid.bento", "category.tiles", "perks.bar"],
   },
   trattoria: {
-    svc: ["menu.board", "index.hover"],
-    extras: ["text.maskvideo", "media.lookbook", "story.manifesto", "info.hours", "deals.stack", "video.billboard"],
+    svc: ["menu.board", "menu.tabs", "index.hover", "feature.cards"],
+    extras: ["text.maskvideo", "media.lookbook", "story.manifesto", "info.hours", "deals.stack", "promo.cards", "video.billboard", "booking.bar", "category.tiles"],
   },
   cafe: {
-    svc: ["menu.board", "index.hover"],
-    extras: ["text.maskvideo", "info.hours", "info.steps", "media.filmstrip", "grid.bento"],
+    svc: ["menu.board", "menu.tabs", "index.hover"],
+    extras: ["text.maskvideo", "info.hours", "info.steps", "media.filmstrip", "grid.bento", "booking.bar", "promo.cards", "category.tiles"],
   },
   padaria: {
-    svc: ["menu.board", "showcase.spotlight"],
-    extras: ["text.maskvideo", "hero.orbit", "media.filmstrip", "info.hours", "deals.stack"],
+    svc: ["menu.board", "menu.tabs", "showcase.spotlight", "listing.cards"],
+    extras: ["text.maskvideo", "hero.orbit", "media.filmstrip", "info.hours", "deals.stack", "promo.cards", "category.tiles", "booking.bar"],
   },
   acougue: {
-    svc: ["menu.board", "showcase.spotlight"],
-    extras: ["media.filmstrip", "info.hours", "story.manifesto", "deals.stack"],
+    svc: ["menu.board", "menu.tabs", "showcase.spotlight", "listing.cards"],
+    extras: ["media.filmstrip", "info.hours", "story.manifesto", "deals.stack", "promo.cards", "category.tiles", "perks.bar"],
   },
   mercado: {
-    svc: ["menu.board", "index.hover"],
-    extras: ["deals.stack", "media.filmstrip", "info.hours", "info.steps"],
+    svc: ["menu.tabs", "menu.board", "index.hover", "listing.cards"],
+    extras: ["deals.stack", "promo.cards", "media.filmstrip", "info.hours", "info.steps", "category.tiles", "perks.bar"],
   },
   clinica: {
-    svc: ["index.hover"],
-    extras: ["info.steps", "team.roster", "media.beforeafter", "grid.bento", "info.hours"],
+    svc: ["index.hover", "feature.cards"],
+    extras: ["info.steps", "team.roster", "finder.roster", "media.beforeafter", "grid.bento", "info.hours", "plan.timetable", "emergency.strip", "booking.bar", "perks.bar"],
   },
   studio: {
     svc: ["index.hover", "showcase.carousel"],
-    extras: ["info.steps", "pricing.tiers", "story.manifesto", "grid.bento", "cta.split", "video.billboard"],
+    extras: ["info.steps", "pricing.tiers", "story.manifesto", "grid.bento", "cta.split", "video.billboard", "plan.timetable", "finder.roster", "booking.bar"],
   },
   imobiliaria: {
-    svc: ["index.hover", "showcase.spotlight"],
-    extras: ["media.lookbook", "info.steps", "grid.bento", "info.hours"],
+    svc: ["listing.cards", "index.hover", "showcase.spotlight", "feature.cards"],
+    extras: ["media.lookbook", "info.steps", "grid.bento", "info.hours", "category.tiles", "finder.roster", "booking.bar", "perks.bar"],
   },
   arquitetura: {
-    svc: ["index.hover"],
+    svc: ["index.hover", "feature.cards"],
     extras: ["media.lookbook", "story.manifesto", "grid.bento", "info.steps"],
   },
   construcao: {
-    svc: ["index.hover", "showcase.spotlight"],
-    extras: ["media.beforeafter", "info.steps", "story.manifesto", "info.hours", "video.billboard"],
+    svc: ["index.hover", "showcase.spotlight", "feature.cards"],
+    extras: ["media.beforeafter", "info.steps", "story.manifesto", "info.hours", "video.billboard", "emergency.strip", "booking.bar"],
   },
   auto: {
-    svc: ["index.hover", "showcase.spotlight"],
-    extras: ["media.beforeafter", "info.steps", "media.filmstrip", "text.maskvideo", "video.billboard"],
+    svc: ["index.hover", "showcase.spotlight", "feature.cards"],
+    extras: ["media.beforeafter", "info.steps", "media.filmstrip", "text.maskvideo", "video.billboard", "emergency.strip"],
   },
   carbono: {
-    svc: ["index.hover"],
-    extras: ["media.beforeafter", "info.steps", "media.lookbook"],
+    svc: ["index.hover", "feature.cards"],
+    extras: ["media.beforeafter", "info.steps", "media.lookbook", "emergency.strip"],
   },
   assistencia: {
-    svc: ["index.hover"],
-    extras: ["info.steps", "media.beforeafter", "info.hours", "grid.bento"],
+    svc: ["index.hover", "feature.cards"],
+    extras: ["info.steps", "media.beforeafter", "info.hours", "grid.bento", "emergency.strip"],
   },
   pet: {
-    svc: ["showcase.spotlight", "menu.board"],
-    extras: ["media.filmstrip", "info.steps", "info.hours", "grid.bento"],
+    svc: ["showcase.spotlight", "menu.board", "menu.tabs", "listing.cards"],
+    extras: ["media.filmstrip", "info.steps", "info.hours", "plan.timetable", "grid.bento", "emergency.strip", "promo.cards", "category.tiles", "booking.bar"],
   },
   farmacia: {
-    svc: ["index.hover", "menu.board"],
-    extras: ["info.hours", "media.filmstrip", "info.steps", "grid.bento"],
+    svc: ["index.hover", "menu.board", "menu.tabs"],
+    extras: ["info.hours", "media.filmstrip", "info.steps", "grid.bento", "emergency.strip", "promo.cards", "category.tiles", "perks.bar"],
   },
   eventos: {
-    svc: ["showcase.spotlight", "index.hover"],
-    extras: ["media.lookbook", "pricing.tiers", "story.manifesto", "info.steps", "video.billboard"],
+    svc: ["showcase.spotlight", "index.hover", "listing.cards", "feature.cards"],
+    extras: ["media.lookbook", "pricing.tiers", "story.manifesto", "info.steps", "video.billboard", "finder.roster", "promo.cards", "plan.timetable", "booking.bar"],
   },
   hotel: {
-    svc: ["showcase.spotlight", "index.hover"],
-    extras: ["media.lookbook", "text.maskvideo", "info.hours", "story.manifesto", "video.billboard"],
+    svc: ["listing.cards", "showcase.spotlight", "index.hover", "feature.cards"],
+    extras: ["media.lookbook", "text.maskvideo", "info.hours", "story.manifesto", "video.billboard", "booking.bar", "category.tiles", "promo.cards", "perks.bar"],
   },
   educacao: {
-    svc: ["index.hover"],
-    extras: ["info.steps", "pricing.tiers", "grid.bento", "cta.split"],
+    svc: ["index.hover", "listing.cards", "feature.cards"],
+    extras: ["info.steps", "pricing.tiers", "grid.bento", "cta.split", "category.tiles", "finder.roster", "plan.timetable", "perks.bar"],
   },
   corporativo: {
-    svc: ["index.hover"],
-    extras: ["story.manifesto", "info.steps", "team.roster", "grid.bento"],
+    svc: ["index.hover", "feature.cards"],
+    extras: ["story.manifesto", "info.steps", "team.roster", "finder.roster", "grid.bento", "perks.bar", "booking.bar"],
   },
   viagem: {
-    svc: ["index.hover"],
-    extras: ["media.lookbook", "story.manifesto", "info.steps", "cta.split"],
+    svc: ["index.hover", "listing.cards", "feature.cards"],
+    extras: ["media.lookbook", "story.manifesto", "info.steps", "cta.split", "category.tiles", "booking.bar"],
   },
   generico: {
-    svc: ["showcase.spotlight", "index.hover"],
-    extras: ["media.filmstrip", "info.steps", "info.hours", "grid.bento"],
+    svc: ["showcase.spotlight", "index.hover", "menu.tabs", "feature.cards"],
+    extras: ["media.filmstrip", "info.steps", "info.hours", "grid.bento", "perks.bar", "promo.cards", "booking.bar", "category.tiles"],
   },
 };
 const SITE_LAYOUT_DEFAULT = { svc: ["index.hover"], extras: ["media.filmstrip", "info.steps", "info.hours"] };
@@ -2097,6 +2097,26 @@ function siteExtraHasData(id: string, config: Record<string, unknown>): boolean 
     case "text.maskvideo": return arr("videos").length > 0 || temHero || galeria > 0;
     case "media.filmstrip": return arr("igFeed").length + galeria >= 4;
     case "hero.orbit": return arr("igFeed").length + galeria >= 2;
+    /* ---- Onda 3 (ThemeWagon) ---- */
+    case "booking.bar": return true; // CTA sempre resolve (wizard ou WhatsApp)
+    case "menu.tabs": case "listing.cards": return arr("servicos").length >= 3;
+    case "perks.bar": return arr("diferenciais").length >= 3;
+    case "emergency.strip": {
+      const ct = isRecord(config.contato) ? config.contato : null;
+      return Boolean(ct?.whatsapp || ct?.telefone);
+    }
+    case "finder.roster": return arr("profissionais").length > 0;
+    case "plan.timetable": {
+      const h = isRecord(config.horarios) ? config.horarios : null;
+      return Boolean(h && Object.values(h).some((v) => Array.isArray(v) && v.length));
+    }
+    case "feature.cards":
+      return arr("servicos").filter((s) => isRecord(s) && typeof s.foto === "string" && s.foto).length >= 2 || galeria >= 2;
+    case "promo.cards": return arr("ofertas").length >= 2;
+    case "category.tiles": {
+      const cats = new Set(arr("servicos").map((s) => isRecord(s) ? s.categoria : null).filter(Boolean));
+      return cats.size >= 2;
+    }
     default: return false;
   }
 }
@@ -2132,9 +2152,17 @@ function composeSiteLayout(config: Record<string, unknown>, paleta: string, seed
   const extras: string[] = [];
   // Galeria virou banda fotográfica → nenhuma banda extra (senão repete).
   let photoBand = Boolean(gallery);
+  /* Grupos mutuamente exclusivos em extras — mesma função/dado, nunca os dois. */
+  const EXCLUSIVE = [
+    new Set(["deals.stack", "promo.cards"]),
+    new Set(["team.roster", "finder.roster"]),
+    new Set(["info.hours", "plan.timetable"]),
+  ];
   for (const id of seededShuffle(pool.extras, seed)) {
     if (extras.length >= 5) break;
+    if (id === services) continue; // variante já ocupa a seção de serviços
     if (!siteExtraHasData(id, config)) continue;
+    if (EXCLUSIVE.some((g) => g.has(id) && extras.some((e) => g.has(e)))) continue;
     if (PHOTO_BANDS.has(id)) { if (photoBand) continue; photoBand = true; }
     extras.push(id);
   }

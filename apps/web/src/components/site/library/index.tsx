@@ -8,8 +8,9 @@
 
 import { useCallback, useEffect, useState } from "react";
 import {
-  ArrowRight, ChevronLeft, ChevronRight, Clock3, Instagram,
-  Sparkles, Star, X, Zap,
+  ArrowRight, BadgeCheck, CalendarDays, ChevronLeft, ChevronRight,
+  Clock3, Gift, Instagram, MapPin, Phone, ShieldCheck, Sparkles, Star,
+  Tag, Truck, Users, X, Zap,
 } from "lucide-react";
 import type { SiteConfig, SiteServico } from "@/lib/sites";
 import { igHandle, igUrl } from "@/lib/app-client";
@@ -835,4 +836,410 @@ export function VideoBillboard({ ctx }: { ctx: ElCtx }) {
       </div>
     </div>
   ), false);
+}
+
+/* ------------------------------------------------------------------
+   booking.bar — faixa de reserva (padrão Feane "Book a Table" /
+   Keto "Book a Room"): banda escura com campos visuais (data,
+   pessoas) que abrem o fluxo de agendamento + CTA + nota de
+   confirmação. Ref: ThemeWagon restaurant/hotel.
+------------------------------------------------------------------ */
+export function BookingBar({ ctx }: { ctx: ElCtx }) {
+  const { cfg, S } = ctx;
+  const wa = cfg.contato.whatsapp?.replace(/\D/g, "");
+  if (!ctx.onBook && !wa) return null;
+  const action = () => (ctx.onBook ? ctx.onBook() : window.open(`https://wa.me/${wa}`, "_blank"));
+  return wrap("el-bookbar", (
+    <InView className="el-bookbar-band">
+      <div className="el-bookbar-copy">
+        {eyebrow(<><CalendarDays size={11} /> {S.agendamento}</>)}
+        <h2>{S.reserveA} <em>{S.reserveB}</em></h2>
+        <p>{S.bookMsg}</p>
+      </div>
+      <div className="el-bookbar-fields" role="group" aria-label={S.agendamento}>
+        <button type="button" className="el-bookbar-field" onClick={action}>
+          <CalendarDays size={15} /><span>{S.stepData}</span>
+        </button>
+        <button type="button" className="el-bookbar-field" onClick={action}>
+          <Users size={15} /><span>{S.elGuests}</span>
+        </button>
+        <button type="button" className="el-bookbar-go" onClick={action}>
+          {cfg.vocab?.ctaLabel ?? S.ctaAgendar} <ArrowRight size={15} />
+        </button>
+      </div>
+    </InView>
+  ));
+}
+
+/* ------------------------------------------------------------------
+   menu.tabs — menu/cardápio com filtro por categoria (padrão Feane):
+   pills Todos+categorias filtram a grade de itens (foto opcional,
+   nome, desc, preço). Variante da seção de serviços.
+------------------------------------------------------------------ */
+export function MenuTabs({ ctx }: { ctx: ElCtx }) {
+  const { cfg, S, money } = ctx;
+  const itens = cfg.servicos ?? [];
+  const cats = [...new Set(itens.map((s) => s.categoria).filter(Boolean))] as string[];
+  const [cat, setCat] = useState<string | null>(null);
+  const shown = cat ? itens.filter((s) => s.categoria === cat) : itens;
+  if (itens.length < 3) return null;
+  return wrap("el-menutabs", (
+    <>
+      <div className="el-head">
+        {eyebrow(<><Tag size={11} /> {cfg.vocab?.servicosLabel ?? S.servicosEyebrow}</>)}
+        {h2(cfg.vocab?.servicosTitle ?? S.oQueFazemosA, cfg.vocab?.servicosEm ?? S.deMelhorB)}
+      </div>
+      {cats.length > 1 && (
+        <div className="el-menutabs-pills" role="tablist">
+          <button type="button" role="tab" aria-selected={!cat}
+            className={!cat ? "on" : ""} onClick={() => setCat(null)}>{S.elAll}</button>
+          {cats.map((c) => (
+            <button key={c} type="button" role="tab" aria-selected={cat === c}
+              className={cat === c ? "on" : ""} onClick={() => setCat(c)}>{c}</button>
+          ))}
+        </div>
+      )}
+      <div className="el-menutabs-grid">
+        {shown.slice(0, 12).map((s, i) => (
+          <InView key={`${cat ?? ""}-${s.nome}`} delay={(i % 4) * 50} className="el-mt-card">
+            {s.foto ? (
+              <span className="el-mt-foto">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={s.foto} alt={s.nome} loading="lazy" decoding="async" />
+              </span>
+            ) : null}
+            <span className="el-mt-body">
+              <strong>{s.nome}</strong>
+              {s.descricao && <small>{s.descricao}</small>}
+              <span className="el-mt-foot">
+                {s.precoDe ? <s>{money.format(s.precoDe)}</s> : null}
+                <em>{s.preco ? money.format(s.preco) : S.sobConsulta}</em>
+                {ctx.onBook && (
+                  <button type="button" className="el-mt-add" onClick={() => ctx.onBook!(s)} aria-label={S.ctaAgendar}>+</button>
+                )}
+              </span>
+            </span>
+          </InView>
+        ))}
+      </div>
+    </>
+  ));
+}
+
+/* ------------------------------------------------------------------
+   listing.cards — cards de listing (padrão Property/Kaira/Keto rooms):
+   foto 4:3 com preço em badge, nome, categoria, meta pills e CTA.
+   Fotos faltantes são preenchidas pela galeria real. Variante de
+   serviços — imobiliária, hotel, varejo, educação.
+------------------------------------------------------------------ */
+export function ListingCards({ ctx }: { ctx: ElCtx }) {
+  const { cfg, S, money } = ctx;
+  const gal = cfg.fotos.galeria;
+  const itens = (cfg.servicos ?? []).slice(0, 9).map((s, i) => ({ ...s, foto: s.foto ?? gal[i % Math.max(gal.length, 1)] }));
+  if (itens.length < 3) return null;
+  return wrap("el-listing", (
+    <>
+      <div className="el-head">
+        {eyebrow(<><Tag size={11} /> {cfg.vocab?.servicosLabel ?? S.servicosEyebrow}</>)}
+        {h2(cfg.vocab?.servicosTitle ?? S.trabalhosA, cfg.vocab?.servicosEm ?? S.emDestaque)}
+      </div>
+      <div className="el-listing-grid">
+        {itens.map((s, i) => (
+          <InView key={i} delay={(i % 3) * 70} className="el-ls-card">
+            <span className="el-ls-foto">
+              {s.foto ? (
+                /* eslint-disable-next-line @next/next/no-img-element */
+                <img src={s.foto} alt={s.nome} loading="lazy" decoding="async" />
+              ) : null}
+              {s.preco ? <em className="el-ls-price">{money.format(s.preco)}</em> : null}
+              {s.badge ? <span className="el-ls-badge">{s.badge}</span> : null}
+            </span>
+            <span className="el-ls-body">
+              {s.categoria && <span className="el-ls-cat">{s.categoria}</span>}
+              <strong>{s.nome}</strong>
+              {s.descricao && <small>{s.descricao}</small>}
+              <span className="el-ls-meta">
+                {s.duracaoMin ? <span><Clock3 size={12} /> {s.duracaoMin} min</span> : null}
+                {s.precoDe ? <s>{money.format(s.precoDe)}</s> : null}
+                {!s.preco && <em>{S.sobConsulta}</em>}
+              </span>
+              {ctx.onBook && (
+                <button type="button" className="el-ls-cta" onClick={() => ctx.onBook!(s)}>
+                  {cfg.vocab?.ctaLabel ?? S.ctaAgendar} <ArrowRight size={13} />
+                </button>
+              )}
+            </span>
+          </InView>
+        ))}
+      </div>
+    </>
+  ));
+}
+
+/* ------------------------------------------------------------------
+   perks.bar — faixa de diferenciais em ícones (padrão Kaira service
+   bar / Clinic trust badges): 3-5 itens curtos em linha, divisores
+   hairline. Consome cfg.diferenciais.
+------------------------------------------------------------------ */
+const PERK_ICONS = [BadgeCheck, Truck, ShieldCheck, Gift, Sparkles, Star, Clock3, MapPin];
+export function PerksBar({ ctx }: { ctx: ElCtx }) {
+  const { cfg, S } = ctx;
+  const items = (cfg.diferenciais ?? []).slice(0, 5);
+  if (items.length < 3) return null;
+  return wrap("el-perks", (
+    <InView className="el-perks-row" aria-label={S.experienciaEyebrow}>
+      {items.map((d, i) => {
+        const Icon = PERK_ICONS[i % PERK_ICONS.length];
+        return (
+          <span key={i} className="el-perk">
+            <Icon size={20} strokeWidth={1.6} aria-hidden />
+            <span>{d}</span>
+          </span>
+        );
+      })}
+    </InView>
+  ));
+}
+
+/* ------------------------------------------------------------------
+   emergency.strip — faixa de urgência (padrão Clinic "Emergency 24/7" /
+   CarServ): banda acento com chamada + telefone grande + WhatsApp.
+------------------------------------------------------------------ */
+export function EmergencyStrip({ ctx }: { ctx: ElCtx }) {
+  const { cfg, S } = ctx;
+  const tel = cfg.contato.telefone?.replace(/\D/g, "");
+  const wa = cfg.contato.whatsapp?.replace(/\D/g, "");
+  if (!tel && !wa) return null;
+  return wrap("el-urgent", (
+    <InView className="el-urgent-band">
+      <div className="el-urgent-copy">
+        <span className="el-urgent-dot" aria-hidden />
+        <h3>{S.elUrgent}</h3>
+      </div>
+      <div className="el-urgent-actions">
+        {tel && <a className="el-urgent-tel" href={`tel:${tel}`}><Phone size={17} /> {cfg.contato.telefone}</a>}
+        {wa && <a className="el-urgent-wa" href={`https://wa.me/${wa}`} target="_blank" rel="noopener">{S.chamarWa}</a>}
+      </div>
+    </InView>
+  ));
+}
+
+/* ------------------------------------------------------------------
+   finder.roster — especialistas com filtro (padrão Clinic "Find A
+   Doctor" / real-estate agents): pills por especialidade + cards com
+   foto|monograma, nome, especialidade, ★nota e CTA de agendar.
+------------------------------------------------------------------ */
+export function FinderRoster({ ctx }: { ctx: ElCtx }) {
+  const { cfg, S } = ctx;
+  const pros = cfg.profissionais ?? [];
+  const specs = [...new Set(pros.map((p) => p.especialidade).filter(Boolean))] as string[];
+  const [spec, setSpec] = useState<string | null>(null);
+  const shown = spec ? pros.filter((p) => p.especialidade === spec) : pros;
+  if (!pros.length) return null;
+  const nota = cfg.avaliacoes?.nota;
+  const total = cfg.avaliacoes?.total;
+  return wrap("el-finder", (
+    <>
+      <div className="el-head">
+        {eyebrow(<><Users size={11} /> {S.equipeEyebrow}</>)}
+        {h2(S.equipeA, S.equipeB)}
+      </div>
+      {specs.length > 1 && (
+        <div className="el-menutabs-pills" role="tablist">
+          <button type="button" role="tab" aria-selected={!spec}
+            className={!spec ? "on" : ""} onClick={() => setSpec(null)}>{S.elAll}</button>
+          {specs.map((c) => (
+            <button key={c} type="button" role="tab" aria-selected={spec === c}
+              className={spec === c ? "on" : ""} onClick={() => setSpec(c)}>{c}</button>
+          ))}
+        </div>
+      )}
+      <div className="el-finder-grid">
+        {shown.slice(0, 8).map((p, i) => (
+          <InView key={`${spec ?? ""}-${p.nome}`} delay={(i % 4) * 60} className="el-fd-card">
+            <span className="el-fd-foto">
+              {p.foto
+                /* eslint-disable-next-line @next/next/no-img-element */
+                ? <img src={p.foto} alt={p.nome} loading="lazy" decoding="async" />
+                : <span className="el-fd-mono">{p.nome.trim()[0]}</span>}
+            </span>
+            <strong>{p.nome}</strong>
+            {(p.especialidade ?? p.cargo) && <small>{p.especialidade ?? p.cargo}</small>}
+            {nota ? <span className="el-fd-rate"><Star size={11} /> {nota.toFixed(1)}{total ? ` (${total})` : ""}</span> : null}
+            {ctx.onBook && (
+              <button type="button" className="el-fd-cta" onClick={() => ctx.onBook!()}>
+                {cfg.vocab?.ctaLabel ?? S.ctaAgendar}
+              </button>
+            )}
+          </InView>
+        ))}
+      </div>
+    </>
+  ));
+}
+
+/* ------------------------------------------------------------------
+   plan.timetable — grade semanal de horários (padrão Phive/yoga):
+   7 colunas (dom→sáb) com as janelas do dia; coluna de hoje ganha
+   destaque no cliente. Consome cfg.horarios.
+------------------------------------------------------------------ */
+export function PlanTimetable({ ctx }: { ctx: ElCtx }) {
+  const { cfg, S } = ctx;
+  const horarios = cfg.horarios;
+  if (!horarios || !Object.keys(horarios).length) return null;
+  const today = new Date().getDay();
+  return wrap("el-timetable", (
+    <>
+      <div className="el-head">
+        {eyebrow(<><Clock3 size={11} /> {S.visitEyebrow}</>)}
+        {h2(S.horarios, "")}
+      </div>
+      <div className="el-tt-grid" role="table" aria-label={S.horarios}>
+        {S.dows.map((d, i) => {
+          const janelas = horarios[String(i)] ?? null;
+          return (
+            <div key={i} role="columnheader" className={`el-tt-col${i === today ? " today" : ""}${!janelas ? " off" : ""}`}>
+              <strong>{d}{i === today ? ` · ${S.openNow.split(" ")[0]}` : ""}</strong>
+              {janelas
+                ? janelas.map((w, j) => <span key={j} className="el-tt-slot">{w[0]}–{w[1]}</span>)
+                : <span className="el-tt-slot off">{S.closedNow.split(" ")[0]}</span>}
+            </div>
+          );
+        })}
+      </div>
+    </>
+  ));
+}
+
+/* ------------------------------------------------------------------
+   feature.cards — linhas grandes alternadas (padrão Clinic
+   departments / construção services): foto + chip de categoria +
+   nome + descrição + meta + CTA. Variante da seção de serviços.
+------------------------------------------------------------------ */
+export function FeatureCards({ ctx }: { ctx: ElCtx }) {
+  const { cfg, S, money } = ctx;
+  const gal = cfg.fotos.galeria;
+  const itens = (cfg.servicos ?? []).filter((s) => s.foto || gal.length).slice(0, 4)
+    .map((s, i) => ({ ...s, foto: s.foto ?? gal[i % gal.length] }));
+  if (itens.length < 2) return null;
+  return wrap("el-feature", (
+    <>
+      <div className="el-head">
+        {eyebrow(<><Sparkles size={11} /> {cfg.vocab?.servicosLabel ?? S.servicosEyebrow}</>)}
+        {h2(cfg.vocab?.servicosTitle ?? S.oQueFazemosA, cfg.vocab?.servicosEm ?? S.deMelhorB)}
+      </div>
+      <div className="el-feature-list">
+        {itens.map((s, i) => (
+          <InView key={i} className={`el-feat-row${i % 2 ? " rev" : ""}`}>
+            <TiltCard className="el-feat-foto" max={5}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={s.foto!} alt={s.nome} loading="lazy" decoding="async" />
+              {s.badge && <span className="el-ls-badge">{s.badge}</span>}
+            </TiltCard>
+            <div className="el-feat-copy">
+              {s.categoria && <span className="el-ls-cat">{s.categoria}</span>}
+              <h3>{s.nome}</h3>
+              {s.descricao && <p>{s.descricao}</p>}
+              <div className="el-stage-meta">
+                {s.duracaoMin ? <span><Clock3 size={13} /> {s.duracaoMin} min</span> : null}
+                {s.precoDe ? <s>{money.format(s.precoDe)}</s> : null}
+                {s.preco ? <strong>{money.format(s.preco)}</strong> : null}
+              </div>
+              {ctx.onBook && (
+                <button type="button" className="el-cta" onClick={() => ctx.onBook!(s)}>
+                  {cfg.vocab?.ctaLabel ?? S.ctaAgendar} <ArrowRight size={14} />
+                </button>
+              )}
+            </div>
+          </InView>
+        ))}
+      </div>
+    </>
+  ));
+}
+
+/* ------------------------------------------------------------------
+   promo.cards — cards de oferta (padrão Feane "20% Off"): tag +
+   título + texto + CTA, 2-3 em linha. Consome cfg.ofertas — mesma
+   fonte do deals.stack, apresentação diferente (o compositor nunca
+   coloca os dois).
+------------------------------------------------------------------ */
+export function PromoCards({ ctx }: { ctx: ElCtx }) {
+  const { cfg, S } = ctx;
+  const itens = (cfg.ofertas ?? []).slice(0, 3);
+  if (itens.length < 2) return null;
+  return wrap("el-promos", (
+    <>
+      <div className="el-head">
+        {eyebrow(<><Tag size={11} /> {cfg.vocab?.ofertasTitle ?? S.ofertas}</>)}
+        {h2(S.ofertasEyebrow, cfg.vocab?.ofertasTitle ?? "")}
+      </div>
+      <div className="el-promos-grid">
+        {itens.map((o, i) => (
+          <InView key={i} delay={i * 80} className="el-promo-card">
+            {o.tag && <span className="el-promo-tag">{o.tag}</span>}
+            <h3>{o.titulo}</h3>
+            {o.texto && <p>{o.texto}</p>}
+            {ctx.onBook && (
+              <button type="button" className="el-cta el-cta-ghost" onClick={() => ctx.onBook!()}>
+                {S.dealAproveitar} <ArrowRight size={13} />
+              </button>
+            )}
+          </InView>
+        ))}
+      </div>
+    </>
+  ));
+}
+
+/* ------------------------------------------------------------------
+   category.tiles — tiles de categoria com contagem (padrão Kaira
+   "Shop for men" / eLearning "49 Courses"): grade de imagens com
+   nome da categoria + nº de itens; clique rola pro cardápio filtrado
+   (aqui abre o primeiro item da categoria).
+------------------------------------------------------------------ */
+export function CategoryTiles({ ctx }: { ctx: ElCtx }) {
+  const { cfg, S, money } = ctx;
+  const gal = cfg.fotos.galeria;
+  const groups = new Map<string, { n: number; foto?: string; minPreco?: number; first?: SiteServico }>();
+  for (const s of cfg.servicos ?? []) {
+    const c = s.categoria?.trim();
+    if (!c) continue;
+    const g = groups.get(c) ?? { n: 0 };
+    g.n += 1;
+    g.foto = g.foto ?? s.foto ?? undefined;
+    g.first = g.first ?? s;
+    if (s.preco != null) g.minPreco = g.minPreco == null ? s.preco : Math.min(g.minPreco, s.preco);
+    groups.set(c, g);
+  }
+  const tiles = [...groups.entries()].slice(0, 6)
+    .map(([nome, g], i) => ({ nome, ...g, foto: g.foto ?? gal[i % Math.max(gal.length, 1)] }));
+  if (tiles.length < 2) return null;
+  const label = cfg.vocab?.servicosLabel ?? S.catFallback;
+  return wrap("el-cattiles", (
+    <>
+      <div className="el-head">
+        {eyebrow(<><Tag size={11} /> {cfg.vocab?.servicosLabel ?? S.servicosEyebrow}</>)}
+        {h2(cfg.vocab?.servicosTitle ?? S.trabalhosA, cfg.vocab?.servicosEm ?? S.emDestaque)}
+      </div>
+      <div className="el-cattiles-grid">
+        {tiles.map((t, i) => (
+          <InView key={t.nome} delay={(i % 3) * 70}>
+            <button type="button" className="el-cat-tile"
+              onClick={() => (t.first && ctx.onBook ? ctx.onBook(t.first) : undefined)}>
+              {t.foto ? (
+                /* eslint-disable-next-line @next/next/no-img-element */
+                <img src={t.foto} alt={t.nome} loading="lazy" decoding="async" />
+              ) : null}
+              <span className="el-cat-shade" aria-hidden />
+              <span className="el-cat-meta">
+                <strong>{t.nome}</strong>
+                <small>{t.n} {label}{t.minPreco != null ? ` · ${S.elFrom} ${money.format(t.minPreco)}` : ""}</small>
+              </span>
+            </button>
+          </InView>
+        ))}
+      </div>
+    </>
+  ));
 }
