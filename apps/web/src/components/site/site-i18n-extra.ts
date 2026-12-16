@@ -51,6 +51,8 @@ export const FR: SiteStrings = {
   reserveBarberA: "Réservez en", reserveBarberB: "30 secondes", stepProfBarber: "2. Choisissez un professionnel",
   primeiroDisp: "Premier disponible", barbeiro: "Barbier", quickTitle: "Réservez en deux gestes",
   reviewsEyebrow: c => `Les avis de ${c}`, bannerTitle: em => `Prêt à ${em} ?`,
+  igEyebrow: "Sur Instagram", sigaIg: h => `Suivez @${h} sur Instagram`,
+  statsSeguidores: "abonnés", statsPosts: "publications",
   gateTitle: "Site en pause", gateA: "Le site de", gateB: "est temporairement indisponible. Si vous en êtes le propriétaire, renouvelez votre abonnement pour le réactiver.",
   gatePay: "Renouveler l’abonnement →", gateCta: "Créé avec SeekerAi →",
 };
@@ -101,6 +103,8 @@ export const DE: SiteStrings = {
   agendarAgora: "Jetzt buchen", direitos: "Alle Rechte vorbehalten", waBarberFloat: n => `Hallo! Ich habe ${n} über die Website gefunden 💈`,
   reserveBarberA: "Buche in", reserveBarberB: "30 Sekunden", stepProfBarber: "2. Fachkraft wählen", primeiroDisp: "Erste verfügbare Fachkraft", barbeiro: "Barbier",
   quickTitle: "In zwei Schritten buchen", reviewsEyebrow: c => `Stimmen aus ${c}`, bannerTitle: em => `Bereit zum ${em}?`,
+  igEyebrow: "Auf Instagram", sigaIg: h => `Folge @${h} auf Instagram`,
+  statsSeguidores: "Follower", statsPosts: "Beiträge",
   gateTitle: "Website pausiert", gateA: "Die Website von", gateB: "ist vorübergehend nicht verfügbar. Als Inhaber kannst du dein Abonnement erneuern, um sie wieder freizuschalten.",
   gatePay: "Abonnement erneuern →", gateCta: "Erstellt mit SeekerAi →",
 };
@@ -137,5 +141,7 @@ export const IT: SiteStrings = {
   cadaDetalheA: "Ogni dettaglio", contaB: "conta", passaAquiA: "Passa a trovarci", footerBarberA: "Pronto a rinnovare", footerBarberB: "il tuo look?", agendarAgora: "Prenota ora", direitos: "Tutti i diritti riservati", waBarberFloat: n => `Ciao! Ho trovato ${n} sul vostro sito 💈`,
   reserveBarberA: "Prenota in", reserveBarberB: "30 secondi", stepProfBarber: "2. Scegli il professionista", primeiroDisp: "Primo disponibile", barbeiro: "Barbiere",
   quickTitle: "Prenota in due tocchi", reviewsEyebrow: c => `Le opinioni di ${c}`, bannerTitle: em => `Pronto per ${em}?`,
+  igEyebrow: "Su Instagram", sigaIg: h => `Segui @${h} su Instagram`,
+  statsSeguidores: "follower", statsPosts: "post",
   gateTitle: "Sito in pausa", gateA: "Il sito di", gateB: "non è temporaneamente disponibile. Se sei il proprietario, rinnova il tuo abbonamento per riattivarlo.", gatePay: "Rinnova l’abbonamento →", gateCta: "Creato con SeekerAi →",
 };

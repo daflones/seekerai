@@ -56,6 +56,9 @@ export interface SiteStrings {
      banner CTA) — compartilhados pelos dois temas */
   quickTitle: string; reviewsEyebrow: (cidade: string) => string;
   bannerTitle: (em: string) => string;
+  /* elementos de mídia real — feed do Instagram + faixa de stats */
+  igEyebrow: string; sigaIg: (h: string) => string;
+  statsSeguidores: string; statsPosts: string;
   /* gate de site pausado (página pública) */
   gateTitle: string; gateA: string; gateB: string; gatePay: string; gateCta: string;
 }
@@ -123,6 +126,8 @@ const PT: SiteStrings = {
   quickTitle: "Agende em dois toques",
   reviewsEyebrow: (c) => `O que ${c} diz`,
   bannerTitle: (em) => `Pronto para ${em}?`,
+  igEyebrow: "No Instagram", sigaIg: (h) => `Siga @${h} no Instagram`,
+  statsSeguidores: "seguidores", statsPosts: "posts",
   gateTitle: "Site em pausa",
   gateA: "O site de",
   gateB: "está temporariamente indisponível por falta de pagamento do plano. Se você é o proprietário, pague o plano agora para reativar o site — ele volta ao ar imediatamente.",
@@ -193,6 +198,8 @@ const EN: SiteStrings = {
   quickTitle: "Book in two taps",
   reviewsEyebrow: (c) => `What ${c} says`,
   bannerTitle: (em) => `Ready to ${em}?`,
+  igEyebrow: "On Instagram", sigaIg: (h) => `Follow @${h} on Instagram`,
+  statsSeguidores: "followers", statsPosts: "posts",
   gateTitle: "Site paused",
   gateA: "The website of",
   gateB: "is temporarily unavailable due to a lapsed plan. If you're the owner, pay your plan now to reactivate the site — it goes back online immediately.",
@@ -263,6 +270,8 @@ const ES: SiteStrings = {
   quickTitle: "Reserva en dos toques",
   reviewsEyebrow: (c) => `Lo que ${c} dice`,
   bannerTitle: (em) => `¿Listo para ${em}?`,
+  igEyebrow: "En Instagram", sigaIg: (h) => `Sigue a @${h} en Instagram`,
+  statsSeguidores: "seguidores", statsPosts: "publicaciones",
   gateTitle: "Sitio en pausa",
   gateA: "El sitio de",
   gateB: "no está disponible temporalmente por falta de pago del plan. Si eres el propietario, paga el plan ahora para reactivar el sitio — vuelve al aire de inmediato.",

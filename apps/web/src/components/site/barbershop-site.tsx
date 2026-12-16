@@ -20,6 +20,7 @@ import {
   useBooking, useMountedReducedMotion, useOverlayLock, VideoCard,
 } from "./primitives";
 import { QuickBook, ReviewMarquee, SvcPhotoCard } from "./premium";
+import { IgFeedStrip, StatsBand, StickyCta } from "./elements";
 import { brandFontFamily, brandFontsHref, brandRadius } from "./brand";
 import { siteLocale, siteMoney, siteStrings } from "./site-i18n";
 import { siteRuntimeJson } from "./runtime-payload";
@@ -286,6 +287,9 @@ export function BarbershopSite({ slug, config }: { slug: string; config: SiteCon
         </div>
       </div>
 
+      {/* ---------- PROVA SOCIAL (nota Google + números do Instagram) ---------- */}
+      <StatsBand cfg={cfg} ns="bshop" S={S} locale={siteLocale(cfg.lang)} />
+
       {/* ---------- HISTÓRIA + VÍDEO EM DESTAQUE + REELS ---------- */}
       {(cfg.historia || (cfg.videos?.length ?? 0) > 0) && (
         <section className="bshop-section" id="historia">
@@ -493,6 +497,9 @@ export function BarbershopSite({ slug, config }: { slug: string; config: SiteCon
         </section>
       )}
 
+      {/* ---------- INSTAGRAM (feed real do perfil) ---------- */}
+      <IgFeedStrip cfg={cfg} ns="bshop" S={S} />
+
       {/* ---------- AGENDAMENTO → modal (a reserva é o final da narrativa) ---------- */}
 
       {/* ---------- LOCALIZAÇÃO ---------- */}
@@ -644,6 +651,10 @@ export function BarbershopSite({ slug, config }: { slug: string; config: SiteCon
       {/* ---------- Modal de agendamento (mesmo fluxo, estilo pills do footer) ---------- */}
       {typeof document !== "undefined" && createPortal(
         <AnimatePresence>
+          {/* ---------- CTA flutuante (aparece depois do hero) ---------- */}
+          <StickyCta ns="bshop" label={S.ctaAgendarHorario} waNumber={waNumber}
+            onBook={bookingEnabled ? () => openBook() : undefined} />
+
           {bookOpen && (
             <motion.div className="bshop-book-modal-bg" style={themeVars}
               initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}

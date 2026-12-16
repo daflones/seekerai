@@ -2960,6 +2960,24 @@ async function publishPremiumSite(
     hero: realPhotos[0] ?? genPhotos[0],
     galeria: [...realPhotos.slice(1), ...placeImgs, ...genPhotos],
   };
+  // Feed do Instagram: as fontes [0..igImages.length) do merge são os
+  // posts do perfil (+ a foto de perfil no fim, quando entrou) — o site
+  // apresenta esse recorte como "siga no Instagram" com link pro perfil.
+  config.igFeed = publicUrls
+    .filter((u) => u.src < igImages.length || (igFoto ? imgSources[u.src] === igFoto : false))
+    .map((u) => u.url);
+  const igMetaSocial = dados.ig as { seguidores?: number | null; posts?: number | null; curtidas?: number | null } | undefined;
+  const socialHandle = (isRecord(config.contato) && typeof config.contato.instagram === "string"
+    ? config.contato.instagram : place.instagram ?? null)
+    ?.match(/instagram\.com\/(?:p\/)?([A-Za-z0-9_.]+)/i)?.[1] ?? null;
+  if (socialHandle || igMetaSocial?.seguidores || igMetaSocial?.posts) {
+    config.social = {
+      handle: socialHandle ?? undefined,
+      seguidores: igMetaSocial?.seguidores ?? null,
+      posts: igMetaSocial?.posts ?? null,
+      curtidas: igMetaSocial?.curtidas ?? null,
+    };
+  }
   // servicos[].foto vem do patch como índice na lista FOTOS REAIS
   // (sources) — resolve pra URL re-hospedada; índice inválido vira null
   // e o serviço cai no card de texto normal.

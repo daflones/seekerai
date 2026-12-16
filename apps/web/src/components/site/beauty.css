@@ -1068,3 +1068,62 @@ a.bbeauty-svc-link { display: block; text-decoration: none; color: inherit; }
   .bbeauty[data-landing-portrait] .bbeauty-hero-content { grid-template-columns:minmax(0,1fr); }
   .bbeauty[data-landing-portrait] .bbeauty-hero-photos { grid-template-columns:1fr; width:min(100%,420px); margin:auto; }
 }
+
+/* ---------- elementos novos (prova social · Instagram · CTA flutuante) ---------- */
+.bbeauty-stats { padding: 30px 5vw 10px; }
+.bbeauty-stats-row { display: flex; justify-content: center; gap: clamp(30px, 6vw, 84px); flex-wrap: wrap; }
+.bbeauty-stat { text-align: center; }
+.bbeauty-stat strong {
+  display: inline-flex; align-items: center; gap: 9px;
+  font: 500 clamp(30px, 4vw, 46px)/1 var(--bb-font-display, inherit); color: var(--bb-text);
+}
+.bbeauty-stat strong svg { color: var(--bb-accent); }
+.bbeauty-stat small {
+  display: block; margin-top: 7px; font: 600 10.5px/1.3 var(--bb-font-body, inherit);
+  text-transform: uppercase; letter-spacing: .16em; color: var(--bb-muted);
+}
+
+.bbeauty-ig { padding: clamp(44px, 7vw, 96px) 0 10px; }
+.bbeauty-ig-head {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 20px;
+  padding: 0 5vw 24px; flex-wrap: wrap;
+}
+.bbeauty-ig-follow {
+  font: 500 13.5px/1.3 var(--bb-font-body, inherit); color: var(--bb-accent);
+  letter-spacing: .04em; text-decoration: none; border-bottom: 1px solid var(--bb-accent);
+  padding-bottom: 3px;
+}
+.bbeauty-ig-track {
+  display: flex; gap: 12px; overflow-x: auto; padding: 0 5vw 12px;
+  scroll-snap-type: x mandatory; scrollbar-width: none;
+}
+.bbeauty-ig-track::-webkit-scrollbar { display: none; }
+.bbeauty-ig-thumb {
+  position: relative; flex: 0 0 clamp(150px, 19vw, 230px); aspect-ratio: 1;
+  border-radius: var(--bb-radius, 18px); overflow: hidden; scroll-snap-align: start;
+  border: 1px solid var(--bb-line);
+}
+.bbeauty-ig-thumb img { width: 100%; height: 100%; object-fit: cover; transition: transform .6s cubic-bezier(.22,1,.36,1); }
+.bbeauty-ig-thumb:hover img { transform: scale(1.07); }
+.bbeauty-ig-ico {
+  position: absolute; right: 10px; bottom: 10px; width: 32px; height: 32px;
+  display: grid; place-items: center; border-radius: 999px;
+  background: rgba(255,255,255,.55); backdrop-filter: blur(8px); color: var(--bb-espresso, #2b2119);
+  opacity: 0; transition: opacity .3s;
+}
+.bbeauty-ig-thumb:hover .bbeauty-ig-ico { opacity: 1; }
+
+@keyframes bbeauty-cta-in { from { opacity: 0; transform: translateY(26px) scale(.93); visibility: hidden; } to { opacity: 1; transform: translateY(0) scale(1); visibility: visible; } }
+.bbeauty-stickycta {
+  position: fixed; left: 50%; bottom: 18px; translate: -50% 0; z-index: 55;
+  display: inline-flex; align-items: center; gap: 8px; padding: 14px 30px;
+  border: 0; border-radius: 999px; cursor: pointer; text-decoration: none;
+  background: var(--bb-accent); color: var(--bb-accent-ink, #fff);
+  font: 600 13.5px/1 var(--bb-font-body, inherit); letter-spacing: .05em; text-transform: uppercase;
+  box-shadow: 0 14px 44px color-mix(in srgb, var(--bb-accent) 42%, transparent);
+  animation: bbeauty-cta-in linear both; animation-timeline: scroll(); animation-range: 45vh 85vh;
+}
+@supports not (animation-timeline: scroll()) { .bbeauty-stickycta { animation: none; } }
+@media (max-width: 720px) {
+  .bshop-stickycta, .bbeauty-stickycta { bottom: 12px; padding: 12px 22px; }
+}

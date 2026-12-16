@@ -21,6 +21,7 @@ import {
 } from "./primitives";
 import { conjLugar, conjNoLugar, siteLocale, siteMoney, siteStrings, siteItemLabel, siteMediaLabel } from "./site-i18n";
 import { QuickBook, ReviewMarquee, SvcPhotoCard } from "./premium";
+import { IgFeedStrip, StatsBand, StickyCta } from "./elements";
 import { brandFontFamily, brandFontsHref, brandRadius } from "./brand";
 import { siteRuntimeJson } from "./runtime-payload";
 import "./beauty.css";
@@ -331,6 +332,9 @@ export function BeautySite({ slug, config, landingPortrait = false, translatedPr
         </div>
       )}
 
+      {/* ---------- PROVA SOCIAL (nota Google + números do Instagram) ---------- */}
+      <StatsBand cfg={cfg} ns="bbeauty" S={S} locale={siteLocale(cfg.lang)} />
+
       {/* ---------- MARQUEE ---------- */}
       <div className="bbeauty-marquee" aria-hidden>
         <div className="bbeauty-marquee-track">
@@ -611,6 +615,9 @@ export function BeautySite({ slug, config, landingPortrait = false, translatedPr
       )}
 
       {/* ---------- CONTATO ---------- */}
+      {/* ---------- INSTAGRAM (feed real do perfil) ---------- */}
+      <IgFeedStrip cfg={cfg} ns="bbeauty" S={S} />
+
       <section className="bbeauty-section" id="contato" style={{ paddingTop: 0 }}>
         <div className="bbeauty-wrap">
           <div className="bbeauty-section-head">
@@ -770,6 +777,10 @@ export function BeautySite({ slug, config, landingPortrait = false, translatedPr
       {/* ---------- Modal de agendamento ---------- */}
       {typeof document !== "undefined" && createPortal(
         <AnimatePresence>
+          {/* ---------- CTA flutuante (aparece depois do hero) ---------- */}
+          <StickyCta ns="bbeauty" label={ctaLabel} waNumber={waNumber}
+            onBook={ctaKind === "agendar" && bookingEnabled ? () => openBook() : undefined} />
+
           {bookOpen && (
             <motion.div className="bbeauty-book-modal-bg" data-palette={paleta} style={themeVars}
               initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}

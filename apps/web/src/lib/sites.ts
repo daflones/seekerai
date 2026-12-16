@@ -94,6 +94,11 @@ export interface SiteConfig {
   servicos: SiteServico[];
   profissionais?: { nome: string; especialidade?: string; foto?: string; cargo?: string }[];
   fotos: { hero?: string; galeria: string[] };
+  /** Fotos reais vindas do Instagram (re-hospedadas) — o IgFeedStrip usa
+      pra apresentar o feed com link pro perfil. Subconjunto de galeria. */
+  igFeed?: string[];
+  /** Métricas do Instagram raspadas na busca — alimentam a faixa de stats. */
+  social?: { handle?: string; seguidores?: number | null; posts?: number | null; curtidas?: number | null };
   videos?: { src: string; titulo: string; descricao?: string; destaque?: boolean }[];
   historia?: { titulo: string; paragrafos: string[] };
   diferenciais?: string[];
