@@ -12,6 +12,8 @@ FROM node:22-alpine AS build
 WORKDIR /repo
 ENV NEXT_TELEMETRY_DISABLED=1
 COPY --from=deps /repo/apps/site-renderer/node_modules ./apps/site-renderer/node_modules
+# Symlink na raiz: arquivos em apps/web/src resolvem deps subindo a árvore.
+RUN ln -sfn /repo/apps/site-renderer/node_modules /repo/node_modules
 COPY apps/site-renderer ./apps/site-renderer
 COPY apps/web/src ./apps/web/src
 RUN --mount=type=cache,target=/root/.npm \
