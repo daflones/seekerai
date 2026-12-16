@@ -1942,15 +1942,15 @@ function horariosFromLabels(
 const SITE_LAYOUT_BY_NICHE: Record<string, { svc: string[]; extras: string[] }> = {
   barbearia: {
     svc: ["showcase.carousel", "index.hover", "showcase.spotlight"],
-    extras: ["story.manifesto", "media.beforeafter", "info.steps", "text.maskvideo", "deals.stack", "cta.split"],
+    extras: ["story.manifesto", "media.beforeafter", "info.steps", "text.maskvideo", "deals.stack", "cta.split", "video.billboard"],
   },
   tattoo: {
     svc: ["index.hover", "showcase.spotlight", "showcase.carousel"],
-    extras: ["team.roster", "story.manifesto", "media.beforeafter", "media.lookbook", "info.steps"],
+    extras: ["team.roster", "story.manifesto", "media.beforeafter", "media.lookbook", "info.steps", "video.billboard"],
   },
   beleza: {
     svc: ["showcase.spotlight", "showcase.carousel", "index.hover"],
-    extras: ["media.beforeafter", "info.steps", "team.roster", "story.manifesto", "grid.bento"],
+    extras: ["media.beforeafter", "info.steps", "team.roster", "story.manifesto", "grid.bento", "video.billboard"],
   },
   varejo: {
     svc: ["showcase.spotlight", "showcase.carousel", "index.hover"],
@@ -1966,7 +1966,7 @@ const SITE_LAYOUT_BY_NICHE: Record<string, { svc: string[]; extras: string[] }> 
   },
   trattoria: {
     svc: ["menu.board", "index.hover"],
-    extras: ["text.maskvideo", "media.lookbook", "story.manifesto", "info.hours", "deals.stack"],
+    extras: ["text.maskvideo", "media.lookbook", "story.manifesto", "info.hours", "deals.stack", "video.billboard"],
   },
   cafe: {
     svc: ["menu.board", "index.hover"],
@@ -1990,7 +1990,7 @@ const SITE_LAYOUT_BY_NICHE: Record<string, { svc: string[]; extras: string[] }> 
   },
   studio: {
     svc: ["index.hover", "showcase.carousel"],
-    extras: ["info.steps", "pricing.tiers", "story.manifesto", "grid.bento", "cta.split"],
+    extras: ["info.steps", "pricing.tiers", "story.manifesto", "grid.bento", "cta.split", "video.billboard"],
   },
   imobiliaria: {
     svc: ["index.hover", "showcase.spotlight"],
@@ -2002,11 +2002,11 @@ const SITE_LAYOUT_BY_NICHE: Record<string, { svc: string[]; extras: string[] }> 
   },
   construcao: {
     svc: ["index.hover", "showcase.spotlight"],
-    extras: ["media.beforeafter", "info.steps", "story.manifesto", "info.hours"],
+    extras: ["media.beforeafter", "info.steps", "story.manifesto", "info.hours", "video.billboard"],
   },
   auto: {
     svc: ["index.hover", "showcase.spotlight"],
-    extras: ["media.beforeafter", "info.steps", "media.filmstrip", "text.maskvideo"],
+    extras: ["media.beforeafter", "info.steps", "media.filmstrip", "text.maskvideo", "video.billboard"],
   },
   carbono: {
     svc: ["index.hover"],
@@ -2026,11 +2026,11 @@ const SITE_LAYOUT_BY_NICHE: Record<string, { svc: string[]; extras: string[] }> 
   },
   eventos: {
     svc: ["showcase.spotlight", "index.hover"],
-    extras: ["media.lookbook", "pricing.tiers", "story.manifesto", "info.steps"],
+    extras: ["media.lookbook", "pricing.tiers", "story.manifesto", "info.steps", "video.billboard"],
   },
   hotel: {
     svc: ["showcase.spotlight", "index.hover"],
-    extras: ["media.lookbook", "text.maskvideo", "info.hours", "story.manifesto"],
+    extras: ["media.lookbook", "text.maskvideo", "info.hours", "story.manifesto", "video.billboard"],
   },
   educacao: {
     svc: ["index.hover"],
@@ -2051,7 +2051,12 @@ const SITE_LAYOUT_BY_NICHE: Record<string, { svc: string[]; extras: string[] }> 
 };
 const SITE_LAYOUT_DEFAULT = { svc: ["index.hover"], extras: ["media.filmstrip", "info.steps", "info.hours"] };
 
-/** Espelho do hasData do registry web — elemento sem dado não entra. */
+/* Pools dos slots de seções fixas — "default" disputa a roleta e, quando
+   vence, o bloco clássico do tema fica (marquee de reviews, masonry,
+   cards de contato). Variedade real entre regenerações. */
+const REVIEW_VARIANT_POOL = ["reviews.wall", "proof.spotlight", "quote.feature", "default"];
+const GALLERY_VARIANT_POOL = ["media.lookbook", "media.filmstrip", "default"];
+const CONTACT_VARIANT_POOL = ["map.split", "default"];
 function siteExtraHasData(id: string, config: Record<string, unknown>): boolean {
   const arr = (k: string) => (Array.isArray(config[k]) ? config[k] as unknown[] : []);
   const fotos = isRecord(config.fotos) ? config.fotos : {};
@@ -2075,10 +2080,19 @@ function siteExtraHasData(id: string, config: Record<string, unknown>): boolean 
       return Boolean(h?.titulo || (Array.isArray(h?.paragrafos) && h.paragrafos[0]) || config.tagline);
     }
     case "team.roster": return arr("profissionais").length > 0;
-    case "proof.spotlight": {
+    case "proof.spotlight": case "quote.feature": {
       const av = isRecord(config.avaliacoes) ? config.avaliacoes : null;
       return Array.isArray(av?.itens) && av.itens.length > 0;
     }
+    case "reviews.wall": {
+      const av = isRecord(config.avaliacoes) ? config.avaliacoes : null;
+      return Array.isArray(av?.itens) && av.itens.length >= 3;
+    }
+    case "map.split": {
+      const ct = isRecord(config.contato) ? config.contato : null;
+      return Boolean(ct?.endereco);
+    }
+    case "video.billboard": return arr("videos").length > 0;
     case "info.steps": return true;
     case "text.maskvideo": return arr("videos").length > 0 || temHero || galeria > 0;
     case "media.filmstrip": return arr("igFeed").length + galeria >= 4;
@@ -2098,21 +2112,33 @@ function seededShuffle<T>(list: T[], seed: number): T[] {
   return a;
 }
 
-/** Compõe o layout: 1 variante de serviços + extras por nicho, filtrados
-   por dado, com no máximo 1 banda fotográfica (galeria/IG já existem). */
-function composeSiteLayout(config: Record<string, unknown>, paleta: string, seed: number): { services?: string; extras: string[] } {
+/** Compõe o layout: variantes por slot (serviços/avaliações/galeria/
+   contato) + extras por nicho, filtrados por dado, com no máximo 1 banda
+   fotográfica em extras (0 quando a galeria já virou banda). */
+function composeSiteLayout(config: Record<string, unknown>, paleta: string, seed: number): { services?: string; reviews?: string; gallery?: string; contact?: string; extras: string[] } {
   const pool = SITE_LAYOUT_BY_NICHE[paleta] ?? SITE_LAYOUT_DEFAULT;
   const PHOTO_BANDS = new Set(["media.lookbook", "media.filmstrip", "hero.orbit"]);
-  const services = seededShuffle(pool.svc, seed ^ 0x9e37).find((id) => siteExtraHasData(id, config));
+  const pickVariant = (cands: string[], s: number): string | undefined => {
+    for (const id of seededShuffle(cands, s)) {
+      if (id === "default") return undefined;
+      if (siteExtraHasData(id, config)) return id;
+    }
+    return undefined;
+  };
+  const services = pickVariant([...pool.svc, "default"], seed ^ 0x9e37);
+  const reviews = pickVariant(REVIEW_VARIANT_POOL, seed ^ 0x51a7);
+  const gallery = pickVariant(GALLERY_VARIANT_POOL, seed ^ 0x33f1);
+  const contact = pickVariant(CONTACT_VARIANT_POOL, seed ^ 0x7c4d);
   const extras: string[] = [];
-  let photoBand = false;
+  // Galeria virou banda fotográfica → nenhuma banda extra (senão repete).
+  let photoBand = Boolean(gallery);
   for (const id of seededShuffle(pool.extras, seed)) {
     if (extras.length >= 5) break;
     if (!siteExtraHasData(id, config)) continue;
     if (PHOTO_BANDS.has(id)) { if (photoBand) continue; photoBand = true; }
     extras.push(id);
   }
-  return { services, extras };
+  return { services, reviews, gallery, contact, extras };
 }
 
 /** Resolve referências de imagem do lead/contexto em URLs baixáveis. */
@@ -3413,9 +3439,16 @@ async function publishPremiumSite(
   // nicho + mídia disponível — cada site sai com estrutura diferente,
   // e a seed faz a "nova versão" rearranjar de verdade (shuffle).
   const layout = composeSiteLayout(config, paleta, h + seed);
-  config.layout = { extras: layout.extras, ...(layout.services ? { services: layout.services } : {}) };
-  if (layout.extras.length || layout.services) {
-    onStep?.(88, `Compondo a página (${layout.extras.length + (layout.services ? 1 : 0)} seções sob medida)`);
+  config.layout = {
+    extras: layout.extras,
+    ...(layout.services ? { services: layout.services } : {}),
+    ...(layout.reviews ? { reviews: layout.reviews } : {}),
+    ...(layout.gallery ? { gallery: layout.gallery } : {}),
+    ...(layout.contact ? { contact: layout.contact } : {}),
+  };
+  const bespoke = layout.extras.length + [layout.services, layout.reviews, layout.gallery, layout.contact].filter(Boolean).length;
+  if (bespoke) {
+    onStep?.(88, `Compondo a página (${bespoke} seções sob medida)`);
   }
 
   // 4) Publica.

@@ -529,8 +529,10 @@ export function BeautySite({ slug, config, landingPortrait = false, translatedPr
         </section>
       )}
 
-      {/* ---------- PORTFÓLIO (masonry + lightbox) ---------- */}
-      {galeria.length > 0 && (
+      {/* ---------- PORTFÓLIO (masonry + lightbox) — ou variante composta ---------- */}
+      {cfg.layout?.gallery
+        ? <LibrarySections ids={[cfg.layout.gallery]} ctx={elCtx} />
+        : galeria.length > 0 && (
         <section className="bbeauty-section" id="portfolio" style={{ paddingTop: 0 }}>
           <div className="bbeauty-wrap">
             <div className="bbeauty-section-head">
@@ -610,8 +612,10 @@ export function BeautySite({ slug, config, landingPortrait = false, translatedPr
         </section>
       )}
 
-      {/* ---------- AVALIAÇÕES (reviews reais em marquee estilo Google) ---------- */}
-      {cfg.avaliacoes && (
+      {/* ---------- AVALIAÇÕES (marquee Google — ou variante composta) ---------- */}
+      {cfg.layout?.reviews
+        ? <LibrarySections ids={[cfg.layout.reviews]} ctx={elCtx} />
+        : cfg.avaliacoes && (
         <section className="bbeauty-section">
           <div className="bbeauty-wrap">
             <FadeUp y={14}><span className="bbeauty-eyebrow bbeauty-eyebrow-solo">
@@ -648,6 +652,10 @@ export function BeautySite({ slug, config, landingPortrait = false, translatedPr
       {/* ---------- EXTRAS (composição única por site — config.layout) ---------- */}
       <LibrarySections ids={cfg.layout?.extras} ctx={elCtx} />
 
+      {/* ---------- CONTATO (cards padrão — ou variante composta) ---------- */}
+      {cfg.layout?.contact
+        ? <LibrarySections ids={[cfg.layout.contact]} ctx={elCtx} />
+        : (
       <section className="bbeauty-section" id="contato" style={{ paddingTop: 0 }}>
         <div className="bbeauty-wrap">
           <div className="bbeauty-section-head">
@@ -690,6 +698,8 @@ export function BeautySite({ slug, config, landingPortrait = false, translatedPr
           </div>
         </div>
       </section>
+        )
+      }
 
       {/* ---------- DÚVIDAS (cards em imagem ou acordeão) ---------- */}
       {(faqImagens.length > 0 || (cfg.faq?.length ?? 0) > 0) && (

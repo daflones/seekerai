@@ -25,8 +25,8 @@ export interface ElCtx {
   onBook?: (s?: SiteServico) => void;
 }
 
-const wrap = (cls: string, children: React.ReactNode, pad = true) => (
-  <section className={`el-sec ${cls}`}>
+const wrap = (cls: string, children: React.ReactNode, pad = true, id?: string) => (
+  <section className={`el-sec ${cls}`} id={id}>
     <div className={`el-wrap${pad ? "" : " el-wrap-full"}`}>{children}</div>
   </section>
 );
@@ -706,4 +706,133 @@ export function SplitCta({ ctx }: { ctx: ElCtx }) {
       </div>
     </div>
   ));
+}
+
+/* ------------------------------------------------------------------
+   reviews.wall — mural de avaliações em colunas masonry (alternativa
+   ao marquee: mostra muitos depoimentos de uma vez, estilo "wall of
+   love"). Variante da seção de avaliações.
+------------------------------------------------------------------ */
+export function ReviewsWall({ ctx }: { ctx: ElCtx }) {
+  const { cfg, S } = ctx;
+  const itens = (cfg.avaliacoes?.itens ?? []).slice(0, 8);
+  if (itens.length < 3) return null;
+  return wrap("el-revwall", (
+    <>
+      <div className="el-head">
+        {eyebrow(<><Star size={11} /> {S.reviewsEyebrow(cfg.cidade?.split("·")[0]?.trim() || cfg.nome)}</>)}
+        {cfg.avaliacoes?.nota && (
+          <div className="el-rev-score">
+            <CountUp to={cfg.avaliacoes.nota} />
+            <span className="stars">★★★★★</span>
+            <small>{S.reviewsReal(cfg.avaliacoes.total, cfg.avaliacoes.fonte)}</small>
+          </div>
+        )}
+      </div>
+      <div className="el-revwall-cols">
+        {itens.map((r, i) => (
+          <InView key={i} delay={(i % 3) * 70} className="el-revwall-card">
+            <span className="stars">{"★".repeat(r.nota ?? 5)}</span>
+            <p>“{r.texto}”</p>
+            <footer>
+              {r.foto
+                /* eslint-disable-next-line @next/next/no-img-element */
+                ? <img src={r.foto} alt="" loading="lazy" />
+                : <span className="el-rev-mono">{r.autor[0]}</span>}
+              <strong>{r.autor}</strong>
+              {r.quando && <small>{r.quando}</small>}
+            </footer>
+          </InView>
+        ))}
+      </div>
+    </>
+  ));
+}
+
+/* ------------------------------------------------------------------
+   quote.feature — UM depoimento em destaque editorial: aspas gigantes,
+   texto grande centrado, autor em hairline (padrão Awwwards de
+   testemunhal único — forte pra nichos elegantes/premium).
+------------------------------------------------------------------ */
+export function QuoteFeature({ ctx }: { ctx: ElCtx }) {
+  const { cfg, S } = ctx;
+  const itens = cfg.avaliacoes?.itens ?? [];
+  const best = itens.reduce<typeof itens[number] | null>(
+    (acc, r) => (r.texto.length > (acc?.texto.length ?? 0) ? r : acc), null);
+  if (!best) return null;
+  return wrap("el-quote", (
+    <figure className="el-quote-fig">
+      <span className="el-quote-mark" aria-hidden>“</span>
+      <InView><blockquote>{best.texto}</blockquote></InView>
+      <figcaption>
+        <span className="stars">{"★".repeat(best.nota ?? 5)}</span>
+        <strong>{best.autor}</strong>
+        {cfg.avaliacoes?.nota && <small>— {S.reviewsReal(cfg.avaliacoes.total, cfg.avaliacoes.fonte)}</small>}
+      </figcaption>
+    </figure>
+  ));
+}
+
+/* ------------------------------------------------------------------
+   map.split — painel de localização: endereço + horário de hoje +
+   botão de rota de um lado; mapa embutido (Google Maps sem chave,
+   ?output=embed) do outro. Substitui o bloco de contato/lista.
+------------------------------------------------------------------ */
+export function MapSplit({ ctx }: { ctx: ElCtx }) {
+  const { cfg, S } = ctx;
+  const end = cfg.contato.endereco;
+  if (!end) return null;
+  const q = encodeURIComponent(`${cfg.nome}, ${end}`);
+  const embed = `https://www.google.com/maps?q=${q}&output=embed`;
+  const route = cfg.contato.mapsUrl ?? `https://www.google.com/maps/dir/?api=1&destination=${q}`;
+  const hoje = (cfg.horariosLabel ?? [])[(new Date().getDay() + 6) % 7];
+  return wrap("el-map", (
+    <div className="el-map-grid">
+      <div className="el-map-info">
+        {eyebrow(<><Clock3 size={11} /> {S.ondeEstamos}</>)}
+        {h2(S.esperamosA, S.esperamosB)}
+        <p className="el-map-end">{end}</p>
+        {hoje && <p className="el-map-hoje"><strong>{S.horarios}</strong> · {hoje}</p>}
+        <div className="el-map-chips">
+          {cfg.contato.telefone && <a href={`tel:${cfg.contato.telefone.replace(/\D/g, "")}`}>{cfg.contato.telefone}</a>}
+          {cfg.contato.whatsapp && <a href={`https://wa.me/${cfg.contato.whatsapp.replace(/\D/g, "")}`} target="_blank" rel="noopener">{S.chamarWa}</a>}
+          {igUrl(cfg.contato.instagram) && <a href={igUrl(cfg.contato.instagram)!} target="_blank" rel="noopener">@{igHandle(cfg.contato.instagram)}</a>}
+        </div>
+        <div className="el-map-actions">
+          <a className="el-cta" href={route} target="_blank" rel="noopener">{S.tracaRota} <ArrowRight size={14} /></a>
+          {ctx.onBook && (
+            <button type="button" className="el-cta el-cta-ghost" onClick={() => ctx.onBook!()}>
+              {cfg.vocab?.ctaLabel ?? S.ctaAgendar}
+            </button>
+          )}
+        </div>
+      </div>
+      <TiltCard className="el-map-frame" max={3}>
+        <iframe title={`Mapa — ${cfg.nome}`} src={embed} loading="lazy"
+          referrerPolicy="no-referrer-when-downgrade" allowFullScreen />
+      </TiltCard>
+    </div>
+  ));
+}
+
+/* ------------------------------------------------------------------
+   video.billboard — faixa cinema: o reel em destaque toca mutado em
+   loop full-bleed com título overlay (padrão hero-video de hospitality
+   sites). Consome o vídeo marcado destaque (ou o primeiro).
+------------------------------------------------------------------ */
+export function VideoBillboard({ ctx }: { ctx: ElCtx }) {
+  const { cfg, S } = ctx;
+  const v = (cfg.videos ?? []).find((x) => x.destaque) ?? cfg.videos?.[0];
+  if (!v?.src) return null;
+  return wrap("el-billboard", (
+    <div className="el-bill-frame">
+      <video src={v.src} muted loop playsInline autoPlay preload="metadata" />
+      <div className="el-bill-shade" aria-hidden />
+      <div className="el-bill-copy">
+        {eyebrow(<><Zap size={11} /> {S.reelsEyebrow}</>)}
+        <h2 className="el-bill-h">{v.titulo}</h2>
+        {v.descricao && <p>{v.descricao}</p>}
+      </div>
+    </div>
+  ), false);
 }

@@ -7,18 +7,24 @@ import type { ComponentType } from "react";
 import type { SiteConfig } from "@/lib/sites";
 import {
   BeforeAfter, BentoGrid, CursorIndex, DealsStack, FilmStrip, HeroOrbit,
-  HoursStatus, LookbookRail, Manifesto, MaskHeadline, MenuBoard, PricingTiers,
-  ReviewsSpotlight, RosterList, Showcase, ShowcaseCarousel, SplitCta,
-  StepsFlow, type ElCtx,
+  HoursStatus, LookbookRail, Manifesto, MapSplit, MaskHeadline, MenuBoard,
+  PricingTiers, QuoteFeature, ReviewsSpotlight, ReviewsWall, RosterList,
+  Showcase, ShowcaseCarousel, SplitCta, StepsFlow, VideoBillboard, type ElCtx,
 } from "./index";
 
 /** Ids que APRESENTAM serviços — quando um aparece em config.layout.services
     ele renderiza no lugar da seção de serviços padrão (não no extras). */
 export const SERVICE_VARIANTS = ["showcase.spotlight", "showcase.carousel", "index.hover", "menu.board"];
+/** Variantes da seção de avaliações (config.layout.reviews). */
+export const REVIEW_VARIANTS = ["reviews.wall", "proof.spotlight", "quote.feature"];
+/** Variantes da galeria (config.layout.gallery). */
+export const GALLERY_VARIANTS = ["media.lookbook", "media.filmstrip"];
+/** Variante do bloco de contato/localização (config.layout.contact). */
+export const CONTACT_VARIANTS = ["map.split"];
 
 export interface ElementMeta {
   /** Dados que o elemento precisa pra existir. */
-  needs?: "fotos" | "videos" | "servicos" | "servicosFoto" | "reviews" | "pros" | "horarios" | "ofertas" | "historia" | "compare" | "diferenciais";
+  needs?: "fotos" | "videos" | "servicos" | "servicosFoto" | "reviews" | "pros" | "horarios" | "ofertas" | "historia" | "compare" | "diferenciais" | "endereco";
   /** Nichos com afinidade — ausente = serve pra qualquer nicho. */
   niches?: string[];
   render: ComponentType<{ ctx: ElCtx }>;
@@ -49,6 +55,12 @@ export const ELEMENT_REGISTRY: Record<string, ElementMeta> = {
   "team.roster": { needs: "pros", render: RosterList,
     niches: ["tattoo", "barbearia", "beleza", "studio", "clinica", "corporativo"] },
   "proof.spotlight": { needs: "reviews", render: ReviewsSpotlight },
+  "reviews.wall": { needs: "reviews", render: ReviewsWall },
+  "quote.feature": { needs: "reviews", render: QuoteFeature,
+    niches: ["beleza", "clinica", "hotel", "eventos", "corporativo", "educacao", "studio", "arquitetura", "barbearia", "tattoo"] },
+  "map.split": { needs: "endereco", render: MapSplit },
+  "video.billboard": { needs: "videos", render: VideoBillboard,
+    niches: ["barbearia", "tattoo", "beleza", "eventos", "hotel", "studio", "trattoria", "auto", "construcao"] },
   "info.steps": { render: StepsFlow,
     niches: ["studio", "clinica", "auto", "assistencia", "construcao", "educacao", "corporativo", "pet", "beleza"] },
   "text.maskvideo": { needs: "fotos", render: MaskHeadline,
@@ -75,6 +87,7 @@ export function hasData(id: string, cfg: SiteConfig): boolean {
     case "compare": return Boolean(cfg.compare?.[0] && cfg.compare[1]);
     case "diferenciais": return (cfg.diferenciais?.length ?? 0) >= 2
       && ((cfg.igFeed?.length ?? 0) + cfg.fotos.galeria.length >= 2 || Boolean(cfg.fotos.hero));
+    case "endereco": return Boolean(cfg.contato.endereco);
     default: return true;
   }
 }

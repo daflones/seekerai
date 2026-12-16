@@ -8,6 +8,15 @@
 import type { ElCtx } from "./index";
 import { ELEMENT_REGISTRY, hasData } from "./registry";
 
+/* Quando um elemento renderiza NO LUGAR de uma seção fixa (serviços,
+   galeria, contato), ele herda o id de âncora que a nav usa. */
+const SLOT_ANCHORS: Record<string, string> = {
+  "showcase.spotlight": "servicos", "showcase.carousel": "servicos",
+  "index.hover": "servicos", "menu.board": "servicos",
+  "media.lookbook": "galeria", "media.filmstrip": "galeria",
+  "map.split": "contato",
+};
+
 export function LibrarySections({ ids, ctx }: { ids?: string[]; ctx: ElCtx }) {
   if (!ids?.length) return null;
   return (
@@ -16,7 +25,9 @@ export function LibrarySections({ ids, ctx }: { ids?: string[]; ctx: ElCtx }) {
         const el = ELEMENT_REGISTRY[id];
         if (!el || !hasData(id, ctx.cfg)) return null;
         const Comp = el.render;
-        return <Comp key={id} ctx={ctx} />;
+        const anchor = SLOT_ANCHORS[id];
+        const node = <Comp key={id} ctx={ctx} />;
+        return anchor ? <div key={id} id={anchor}>{node}</div> : node;
       })}
     </>
   );

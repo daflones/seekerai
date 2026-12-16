@@ -369,8 +369,11 @@ export function BarbershopSite({ slug, config }: { slug: string; config: SiteCon
         </section>
       )}
 
-      {/* ---------- GALERIA (masonry-lightbox adaptado: @ayushmxxn) ---------- */}
-      {galeria.length > 0 && (
+      {/* ---------- GALERIA (masonry-lightbox adaptado: @ayushmxxn) — ou
+          a variante composta em config.layout.gallery ---------- */}
+      {cfg.layout?.gallery
+        ? <LibrarySections ids={[cfg.layout.gallery]} ctx={elCtx} />
+        : galeria.length > 0 && (
         <section className="bshop-section" id="galeria" style={{ paddingTop: 0 }}>
           <div className="bshop-wrap">
             <div className="bshop-section-head">
@@ -502,8 +505,10 @@ export function BarbershopSite({ slug, config }: { slug: string; config: SiteCon
         </section>
       )}
 
-      {/* ---------- AVALIAÇÕES (reviews reais em marquee estilo Google) ---------- */}
-      {cfg.avaliacoes && (
+      {/* ---------- AVALIAÇÕES (marquee Google — ou variante composta) ---------- */}
+      {cfg.layout?.reviews
+        ? <LibrarySections ids={[cfg.layout.reviews]} ctx={elCtx} />
+        : cfg.avaliacoes && (
         <section className="bshop-section">
           <div className="bshop-wrap">
             <FadeUp y={14}><span className="bshop-eyebrow bshop-eyebrow-solo">
@@ -531,7 +536,10 @@ export function BarbershopSite({ slug, config }: { slug: string; config: SiteCon
 
       {/* ---------- AGENDAMENTO → modal (a reserva é o final da narrativa) ---------- */}
 
-      {/* ---------- LOCALIZAÇÃO ---------- */}
+      {/* ---------- LOCALIZAÇÃO (cards padrão — ou variante composta) ---------- */}
+      {cfg.layout?.contact
+        ? <LibrarySections ids={[cfg.layout.contact]} ctx={elCtx} />
+        : (
       <section className="bshop-section" id="contato">
         <div className="bshop-wrap">
           <div className="bshop-section-head">
@@ -574,6 +582,8 @@ export function BarbershopSite({ slug, config }: { slug: string; config: SiteCon
           </div>
         </div>
       </section>
+        )
+      }
 
       {/* ---------- FAQ ---------- */}
       {(cfg.faq?.length ?? 0) > 0 && (

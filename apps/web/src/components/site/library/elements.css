@@ -427,3 +427,83 @@
   letter-spacing: -.02em; color: var(--el-text); text-wrap: balance;
 }
 .el-split-copy p { margin: 0 0 24px; color: var(--el-muted); font-size: 15px; line-height: 1.65; max-width: 46ch; }
+
+/* ---------- reviews.wall (wall of love — masonry) ---------- */
+.el-revwall-cols { columns: 3 280px; column-gap: 16px; }
+.el-revwall-card {
+  break-inside: avoid; margin-bottom: 16px; padding: 22px;
+  border: 1px solid var(--el-line); border-radius: var(--el-radius, 20px);
+  background: var(--el-panel); font-family: var(--el-body);
+  display: flex; flex-direction: column; gap: 12px;
+}
+.el-revwall-card .stars { color: var(--el-accent); letter-spacing: 2px; font-size: 13px; }
+.el-revwall-card p { margin: 0; font-size: 14.5px; line-height: 1.65; color: var(--el-text); }
+.el-revwall-card footer {
+  display: flex; align-items: center; gap: 10px; font-size: 13px;
+}
+.el-revwall-card footer img, .el-revwall-card .el-rev-mono {
+  width: 34px; height: 34px; border-radius: 50%; object-fit: cover; flex-shrink: 0;
+}
+.el-rev-mono { display: grid; place-items: center; background: var(--el-bg2, var(--el-panel)); color: var(--el-accent); font: 700 14px/1 var(--el-display); }
+.el-revwall-card footer strong { display: block; font-size: 13.5px; }
+.el-revwall-card footer small { color: var(--el-muted); font-size: 11.5px; }
+
+/* ---------- quote.feature ---------- */
+.el-quote { text-align: center; }
+.el-quote-fig { margin: 0 auto; max-width: 880px; position: relative; padding: 40px 0 0; }
+.el-quote-mark {
+  position: absolute; top: -10px; left: 50%; transform: translateX(-50%);
+  font: 600 clamp(90px, 12vw, 160px)/1 var(--el-display); color: var(--el-accent);
+  opacity: .5; pointer-events: none;
+}
+.el-quote blockquote {
+  margin: 0; font: 500 clamp(22px, 3.2vw, 38px)/1.35 var(--el-display);
+  color: var(--el-text); text-wrap: balance;
+}
+.el-quote figcaption {
+  margin-top: 26px; display: flex; align-items: center; justify-content: center;
+  gap: 12px; flex-wrap: wrap; font-family: var(--el-body); font-size: 13.5px;
+}
+.el-quote figcaption .stars { color: var(--el-accent); letter-spacing: 2px; }
+.el-quote figcaption small { color: var(--el-muted); }
+
+/* ---------- map.split ---------- */
+.el-map-grid {
+  display: grid; grid-template-columns: 1fr 1.1fr; gap: clamp(24px, 4vw, 56px);
+  align-items: stretch;
+}
+.el-map-info { display: flex; flex-direction: column; gap: 18px; align-items: flex-start; justify-content: center; font-family: var(--el-body); }
+.el-map-end { margin: 0; font-size: 16.5px; line-height: 1.6; color: var(--el-text); }
+.el-map-hoje { margin: 0; font-size: 14px; color: var(--el-muted); }
+.el-map-hoje strong { color: var(--el-accent); text-transform: uppercase; letter-spacing: .1em; font-size: 12px; }
+.el-map-actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 6px; }
+.el-map-chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.el-map-chips a {
+  padding: 7px 14px; border-radius: 999px; border: 1px solid var(--el-line);
+  font-size: 13px; color: var(--el-text); text-decoration: none; background: var(--el-panel);
+}
+.el-map-chips a:hover { border-color: var(--el-accent); }
+.el-cta-ghost { background: transparent !important; color: var(--el-text) !important; border: 1px solid var(--el-line); box-shadow: none; }
+.el-map-frame { border-radius: var(--el-radius, 22px); overflow: hidden; min-height: 340px; border: 1px solid var(--el-line); }
+.el-map-frame iframe { width: 100%; height: 100%; min-height: 340px; border: 0; display: block; filter: grayscale(.35) contrast(1.05); }
+@media (max-width: 860px) { .el-map-grid { grid-template-columns: 1fr; } }
+
+/* ---------- video.billboard ---------- */
+.el-billboard { padding: 0 !important; }
+.el-bill-frame { position: relative; height: clamp(420px, 72vh, 640px); overflow: hidden; }
+.el-bill-frame video {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+}
+.el-bill-shade {
+  position: absolute; inset: 0;
+  background: linear-gradient(180deg, transparent 30%, color-mix(in srgb, var(--el-bg) 88%, transparent));
+}
+.el-bill-copy {
+  position: absolute; left: 0; right: 0; bottom: 0; padding: clamp(24px, 5vw, 56px);
+  display: flex; flex-direction: column; gap: 12px; font-family: var(--el-body);
+}
+.el-bill-h {
+  margin: 0; font: 600 clamp(30px, 5vw, 64px)/1.02 var(--el-display);
+  color: var(--el-text); letter-spacing: -.01em; max-width: 16ch; text-wrap: balance;
+}
+.el-bill-copy p { margin: 0; max-width: 52ch; color: var(--el-muted); font-size: 15px; line-height: 1.65; }
