@@ -71,13 +71,9 @@ export async function GET(request: NextRequest) {
     texto = String(st.narracao_texto ?? "").trim() || String(st.texto);
     path = `steps/${chave}.mp3`;
   } else if (qual === "finish") {
-    // Encerramento: fala o desconto real configurado pelo admin, sem o
-    // nome — arquivo compartilhado por percentual (muda o %, regenera).
-    const { data: set } = await admin.from("app_settings")
-      .select("value").eq("key", "first_purchase_discount_pct").maybeSingle();
-    const pct = Math.min(90, Math.max(0, Number(set?.value) || 0));
-    texto = `Agora você já conhece o potencial do SeekerAI! Está na hora de transformar oportunidades em clientes. ${pct > 0 ? `Aproveite ${pct} por cento de desconto no primeiro plano — ` : ""}ou, se preferir, compre pacotes de créditos avulsos e use quando quiser, sem compromisso mensal. Assine e tenha a melhor ferramenta de prospecção sempre ao seu lado.`;
-    path = `steps/_finish-${pct}.mp3`;
+    // Encerramento: chamada pra ação — arquivo compartilhado, gerado uma vez.
+    texto = `E aí! Agora você já conhece o potencial do SeekerAI — e já tem a melhor ferramenta de prospecção na sua mão. Então bora começar a fazer dinheiro?`;
+    path = `steps/_finish-v2.mp3`;
   } else if (qual === "invite" || qual === "origem" || qual === "obrigado") {
     // Narrações do fluxo dedicado — levam o nome, cache por usuário.
     const nome = primeiro ? `, ${primeiro}` : "";

@@ -14,7 +14,7 @@ import { trackMeta } from "@/lib/meta";
 import {
   Check, ChevronLeft, ChevronRight, CircleEllipsis, Facebook, Globe,
   Instagram, MapPin, MessageCircle, MessagesSquare, Mic, MicOff, Pause,
-  Phone, Play, Search, Share2, Sparkles, Square, Star, Ticket,
+  Phone, Search, Share2, Sparkles, Square, Star,
   Volume2, VolumeX, Youtube, Zap,
 } from "lucide-react";
 import { toast } from "./toast-host";
@@ -31,6 +31,11 @@ type State = {
   progress: { status: string; etapa: number; bonus_creditos: number } | null;
 };
 type Phase = "boot" | "welcome" | "origem" | "invite" | "tour" | "finish";
+type TourSearch = {
+  status: "idle" | "running" | "done" | "error";
+  etapa: string | null; progresso: number | null;
+  results: { nome: string; categoria: string | null; cidade: string | null; avaliacao: number | null }[];
+};
 
 const post = (body: unknown) => fetch("/api/onboarding/tour", {
   method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
@@ -67,6 +72,8 @@ export function OnboardingFlow({ nome: nomeProp, plano }: { nome: string; plano:
   const [transcribing, setTranscribing] = useState(false);
   const [micDenied, setMicDenied] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [search, setSearch] = useState<TourSearch>({ status: "idle", etapa: null, progresso: null, results: [] });
+  const searchStarted = useRef(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const recRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
@@ -159,6 +166,50 @@ export function OnboardingFlow({ nome: nomeProp, plano }: { nome: string; plano:
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, state?.narracao, muted]);
+
+  // Busca real do tour: na etapa "busca" o radar roda de verdade —
+  // mostra o progresso ao vivo e a etapa seguinte exibe os resultados.
+  useEffect(() => {
+    if (phase !== "tour" || step?.chave !== "busca" || searchStarted.current) return;
+    searchStarted.current = true;
+    setSearch((s) => ({ ...s, status: "running" }));
+    let stop = false;
+    void (async () => {
+      const res = await fetch("/api/search-jobs", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          query: "barbearias em São Paulo",
+          serviceSlug: "sites",
+          requestRef: crypto.randomUUID(),
+          regionCode: "BR",
+        }),
+      }).catch(() => null);
+      const data = res ? await res.json().catch(() => null) : null;
+      const jobId = data?.jobId as string | undefined;
+      if (!jobId) { if (!stop) setSearch((s) => ({ ...s, status: "error" })); return; }
+      let tries = 0;
+      const poll = async () => {
+        if (stop) return;
+        const r = await fetch(`/api/search-jobs/${jobId}`, { cache: "no-store" }).catch(() => null);
+        const j = r?.ok ? await r.json().catch(() => null) : null;
+        const job = j?.job;
+        if (!job) { if (tries++ < 40) window.setTimeout(poll, 3000); else if (!stop) setSearch((s) => ({ ...s, status: "error" })); return; }
+        if (job.status === "done") {
+          const list = (Array.isArray(job.result?.leads) ? job.result.leads
+            : Array.isArray(job.result?.results) ? job.result.results : []) as TourSearch["results"];
+          if (!stop) setSearch({ status: "done", etapa: "Concluída", progresso: 100, results: list.slice(0, 4) });
+          return;
+        }
+        if (job.status === "error") { if (!stop) setSearch((s) => ({ ...s, status: "error" })); return; }
+        if (!stop) setSearch((s) => ({ ...s, status: "running", etapa: job.etapa ?? s.etapa, progresso: job.progresso ?? s.progresso }));
+        if (tries++ < 40) window.setTimeout(poll, 3000);
+        else if (!stop) setSearch((s) => ({ ...s, status: "error" }));
+      };
+      void poll();
+    })();
+    return () => { stop = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase, step?.chave]);
 
   // Etapa do tour: tick + narração (arquivo pré-gerado ou audio_url do
   // admin); avanço travado até terminar — e aí avança sozinho.
@@ -264,7 +315,9 @@ export function OnboardingFlow({ nome: nomeProp, plano }: { nome: string; plano:
     }
   }
 
-  const advanceBlocked = !!(state?.narracao && !muted && !narrDone);
+  const advanceBlocked = !!(state?.narracao && !muted && !narrDone)
+    // Na etapa do radar, espera a busca de verdade terminar (ou falhar).
+    || (phase === "tour" && step?.chave === "busca" && search.status === "running");
 
   // Teclado no tour.
   useEffect(() => {
@@ -414,22 +467,10 @@ export function OnboardingFlow({ nome: nomeProp, plano }: { nome: string; plano:
           <Sparkles size={26} className="onb-finish-ic" />
           <h2>Agora você já conhece o potencial do <span className="gradient-text">SeekerAI</span>.</h2>
           {state.narracao && audioControls}
-          <p>Está na hora de transformar oportunidades em clientes!</p>
-          {state.couponPct > 0 && (
-            <div className="onb-coupon">
-              <Ticket size={16} />
-              <div>
-                <strong>{state.couponPct}% OFF no primeiro plano</strong>
-                <small>Desconto aplicado automaticamente no checkout — ou compre pacotes de créditos avulsos, sem mensalidade.</small>
-              </div>
-            </div>
-          )}
+          <p>E aí — agora você já tem a melhor ferramenta na sua mão. Vamos começar a fazer dinheiro?</p>
           <div className="onb-invite-btns">
             <button type="button" className="onb-btn-yes" onClick={() => { stopAudio(); router.push(plano ? `/app/planos?plano=${plano}` : "/app/planos"); router.refresh(); }}>
-              Conhecer os planos <ChevronRight size={15} />
-            </button>
-            <button type="button" className="onb-btn-no" onClick={() => { stopAudio(); router.replace("/app"); router.refresh(); }}>
-              Começar a usar
+              Começar a usar <ChevronRight size={15} />
             </button>
           </div>
         </div>
@@ -441,7 +482,7 @@ export function OnboardingFlow({ nome: nomeProp, plano }: { nome: string; plano:
   return (
     <div className="onbf-shell onbf-tour" role="dialog" aria-modal="true" aria-label={step?.titulo}>
       <div className="onbf-stage">
-        <DemoPanel chave={step?.chave ?? ""} />
+        <DemoPanel chave={step?.chave ?? ""} search={search} />
       </div>
       <div className="onb-tip onbf-tip">
         <div className="onb-tip-top">
@@ -479,7 +520,8 @@ export function OnboardingFlow({ nome: nomeProp, plano }: { nome: string; plano:
 
 // ── Demos visuais por etapa — exibem lead, Brand Kit e site de exemplo.
 // Tudo não-interativo: pointer-events desligado, sem handlers.
-function DemoPanel({ chave }: { chave: string }) {
+// Na etapa "busca" o radar roda de verdade — progresso e resultados reais.
+function DemoPanel({ chave, search }: { chave: string; search: TourSearch }) {
   if (chave === "busca") {
     return (
       <div className="onbd-panel onbd-form" aria-hidden="true">
@@ -489,24 +531,43 @@ function DemoPanel({ chave }: { chave: string }) {
           <label><span>Nicho</span><b>Barbearias</b></label>
           <label><span>Cidade</span><b>São Paulo, SP</b></label>
         </div>
-        <span className="onbd-btn"><Search size={14} /> Buscar</span>
+        {search.status === "running" ? (
+          <div className="onbd-progress">
+            <span className="onbd-progress-label"><Search size={13} /> {search.etapa ?? "Varrendo estabelecimentos da região…"}</span>
+            <span className="onbd-progress-bar"><i style={{ width: `${Math.max(8, search.progresso ?? 30)}%` }} /></span>
+          </div>
+        ) : search.status === "done" ? (
+          <div className="onbd-progress done"><Check size={14} /> {search.results.length > 0 ? `${search.results.length} oportunidades encontradas` : "Busca concluída"}</div>
+        ) : (
+          <span className="onbd-btn"><Search size={14} /> Buscar</span>
+        )}
       </div>
     );
   }
   if (chave === "oportunidades") {
+    const real = search.status === "done" && search.results.length > 0;
     return (
       <div className="onbd-panel" aria-hidden="true">
         <div className="onbd-lead">
           <span className="crm-photo">{DEMO_LEAD.nome.slice(0, 1)}</span>
-          <div><strong>{DEMO_LEAD.nome}</strong>
-            <small>{DEMO_LEAD.categoria} <Star size={11} />{DEMO_LEAD.avaliacao.toFixed(1)}</small></div>
+          <div><strong>{real ? search.results[0].nome : DEMO_LEAD.nome}</strong>
+            <small>{real ? (search.results[0].categoria ?? DEMO_LEAD.categoria) : DEMO_LEAD.categoria} <Star size={11} />{(real ? search.results[0].avaliacao : DEMO_LEAD.avaliacao)?.toFixed(1)}</small></div>
           <span className="onbd-score">82</span>
         </div>
-        <ul className="onbd-signals">
-          <li><Globe size={12} /> Sem site próprio</li>
-          <li><Instagram size={12} /> Instagram parado há 3 meses</li>
-          <li><Phone size={12} /> WhatsApp verificado</li>
-        </ul>
+        {real && search.results.length > 1 && (
+          <ul className="onbd-signals">
+            {search.results.slice(1).map((r, i) => (
+              <li key={i}><Globe size={12} /> {r.nome}{r.cidade ? ` · ${r.cidade}` : ""}</li>
+            ))}
+          </ul>
+        )}
+        {!real && (
+          <ul className="onbd-signals">
+            <li><Globe size={12} /> Sem site próprio</li>
+            <li><Instagram size={12} /> Instagram parado há 3 meses</li>
+            <li><Phone size={12} /> WhatsApp verificado</li>
+          </ul>
+        )}
         <span className="onbd-btn">Salvar lead</span>
       </div>
     );

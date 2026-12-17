@@ -567,3 +567,8 @@ html[data-cursor-press] .fx-cursor-ring i { transform: scale(.78); }
 .onbd-msg { padding: 11px 13px; border-radius: 12px; border: 1px solid color-mix(in srgb,var(--cyan) 30%,transparent); background: color-mix(in srgb,var(--cyan) 7%,transparent); font-size: 12.5px; line-height: 1.5; color: var(--white); }
 .onbd-msg small { display: block; margin-bottom: 4px; font-size: 10px; text-transform: uppercase; letter-spacing: .05em; color: var(--cyan); }
 @media(max-width:560px){.onbf-origem-grid{grid-template-columns:repeat(2,1fr)}.onbd-fields{grid-template-columns:1fr}}
+.onbd-progress { display: grid; gap: 8px; padding: 12px 14px; border: 1px solid color-mix(in srgb,var(--cyan) 30%,transparent); border-radius: 12px; background: color-mix(in srgb,var(--cyan) 7%,transparent); }
+.onbd-progress-label { display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--cyan); font-weight: 600; }
+.onbd-progress-bar { height: 6px; border-radius: 999px; background: color-mix(in srgb,var(--white) 8%,transparent); overflow: hidden; }
+.onbd-progress-bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--cyan), var(--violet)); transition: width .8s ease; }
+.onbd-progress.done { display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 600; color: var(--ok,#4ade80); border-color: color-mix(in srgb,var(--ok,#4ade80) 35%,transparent); background: color-mix(in srgb,var(--ok,#4ade80) 8%,transparent); }
