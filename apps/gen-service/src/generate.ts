@@ -592,6 +592,9 @@ const REF_DESCRIBE_PROMPT =
   "even when printed as a sign or paper card photographed on top of a real scene; " +
   "graphic = menu, price list, text card, quote/poll/question card, review screenshot, social-media template " +
   "or any image where overlaid text is part of the subject — " +
+  "IMPORTANT: a real photograph with ANY overlaid sentence (motivational quote, verse, caption, greeting, " +
+  "promo line, 'frases especiais', religious text) counts as graphic even when the photo underneath is beautiful — " +
+  "the text makes it a designed post, not a clean photo; " +
   "a small brand logo or watermark alone does NOT make it graphic, keep it photo; " +
   "photo = a real photograph of the place, dishes, products, team at work or results, with no message baked into the image) " +
   "HERO: n " +
@@ -3328,8 +3331,14 @@ async function publishPremiumSite(
   // e o serviço cai no card de texto normal.
   if (Array.isArray(config.servicos)) {
     const bySrc = new Map(publicUrls.map((x) => [x.src, x.url]));
+    const seen = new Set<string>();
     for (const s of config.servicos as Record<string, unknown>[]) {
       s.foto = typeof s.foto === "number" ? bySrc.get(s.foto) ?? null : null;
+      // IA às vezes aponta o mesmo índice pra dois serviços — a mesma foto
+      // duas vezes na vitrine parece bug; o repetido vira card de texto.
+      if (typeof s.foto === "string" && s.foto) {
+        if (seen.has(s.foto)) s.foto = null; else seen.add(s.foto);
+      }
     }
   }
   // compare = par de índices em FOTOS REAIS apontado pela IA (antes/

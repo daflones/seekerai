@@ -46,6 +46,10 @@ const PATH: Required<CorridorPath> = {
   stops: 24,
 };
 
+/* Animação em 2D (scale + translateX): a versão com translateZ +
+   preserve-3d escapava do overflow:hidden — os cards vazavam ~2000px
+   pra fora da faixa e pintavam por cima das seções abaixo. A curva de
+   crescimento é a mesma (a projeção z virava scale mesmo). */
 function keyframes(dir: 1 | -1, name: string, p: Required<CorridorPath>) {
   const steps: string[] = [];
   for (let s = 0; s <= p.stops; s++) {
@@ -53,14 +57,13 @@ function keyframes(dir: 1 | -1, name: string, p: Required<CorridorPath>) {
     const scale =
       (p.birthHeight / p.cardHeight) *
       Math.pow(p.exitHeight / p.birthHeight, u);
-    const z = p.perspective * (1 - 1 / scale);
     const rail =
       p.railExit - (p.railExit - p.railBirth) * Math.pow(1 - u, p.fan);
     const turn = p.turnBirth + (p.turnExit - p.turnBirth) * u;
     steps.push(
       `${(u * 100).toFixed(2)}%{transform:translate3d(${(dir * rail).toFixed(
         2,
-      )}cqw,0,${z.toFixed(2)}cqw) rotateY(${(-dir * turn).toFixed(2)}deg)}`,
+      )}cqw,0,0) scale(${scale.toFixed(4)}) rotateY(${(-dir * turn).toFixed(2)}deg)}`,
     );
   }
   return `@keyframes ${name}{${steps.join("")}}`;
@@ -103,34 +106,38 @@ export function ImageStreamHero({
     [right, left, card, p],
   );
 
+  // Estilos inline de propósito: este componente roda no site-renderer
+  // (apps/site-renderer) que NÃO importa o Tailwind do app — classes
+  // utilitárias virariam no-ops e `position:absolute` resolveria contra
+  // a página inteira (foi o bug do corredor vazando ~2000px pra baixo).
   return (
     <div
-      className={cn("relative overflow-hidden", className)}
+      className={cn(className)}
       {...props}
-      style={{ containerType: "inline-size", ...props.style }}
+      style={{
+        containerType: "inline-size",
+        position: "relative",
+        overflow: "hidden",
+        ...props.style,
+      }}
     >
       <style>{css}</style>
 
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-0"
-        style={{
-          perspective: `${p.perspective}cqw`,
-          perspectiveOrigin: `50% ${axis}%`,
-        }}
+        style={{ position: "absolute", inset: 0, pointerEvents: "none" }}
       >
-        <div
-          className="absolute inset-0"
-          style={{ transformStyle: "preserve-3d" }}
-        >
+        <div style={{ position: "absolute", inset: 0 }}>
           {[right, left].map((name) =>
             Array.from({ length: cards }, (_, i) => {
               const img = images[i % Math.max(images.length, 1)];
               return (
                 <div
                   key={`${name}-${i}`}
-                  className={cn(card, "absolute overflow-hidden")}
+                  className={card}
                   style={{
+                    position: "absolute",
+                    overflow: "hidden",
                     left: "50%",
                     top: `${axis}%`,
                     width: `${p.cardWidth}cqw`,
@@ -150,7 +157,12 @@ export function ImageStreamHero({
                       alt={img.alt ?? ""}
                       loading="lazy"
                       decoding="async"
-                      className="h-full w-full object-cover"
+                      style={{
+                        height: "100%",
+                        width: "100%",
+                        objectFit: "cover",
+                        display: "block",
+                      }}
                       draggable={false}
                     />
                   ) : null}

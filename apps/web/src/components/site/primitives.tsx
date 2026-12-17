@@ -132,7 +132,7 @@ export function CountUp({ to }: { to: number }) {
     });
     return () => controls.stop();
   }, [inView, to, reduced]);
-  return <span ref={ref}>0.0</span>;
+  return <span ref={ref}>{to.toFixed(1)}</span>;
 }
 
 /* Card de vídeo com overlay de play. `ns` = prefixo do tema (bshop/bbeauty). */
