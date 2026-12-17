@@ -132,7 +132,20 @@ export function OnboardingFlow({ nome: nomeProp, plano, lang: langProp }: { nome
     let live = true;
     trackMeta("CompleteRegistration");
     trackMeta("StartTrial", { content_name: "free-plan" });
-    const replay = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("replay");
+    const sp = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
+    const replay = !!sp && (sp.has("replay") || sp.has("reset"));
+    if (sp?.has("reset")) {
+      // Reset de verdade (admin/teste): apaga caches de sessão do
+      // onboarding pra simular uma primeira vez sem vestígios.
+      try {
+        const kill: string[] = [];
+        for (let i = 0; i < sessionStorage.length; i++) {
+          const k = sessionStorage.key(i);
+          if (k?.startsWith("onb:")) kill.push(k);
+        }
+        kill.forEach((k) => sessionStorage.removeItem(k));
+      } catch { /* storage indisponível */ }
+    }
     const ck = `onb:cfg:${lang}`;
     const apply = (d: State | { enabled?: false } | null) => {
       if (!live) return;
