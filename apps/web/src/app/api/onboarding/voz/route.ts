@@ -85,7 +85,7 @@ export async function GET(request: NextRequest) {
     const file = known ? `${o}.mp3`
       : o ? `${createHash("sha1").update(`${lang}|${o}`).digest("hex").slice(0, 16)}.mp3`
       : "gen.mp3";
-    path = `steps/_resp/${lang}/${file}`;
+    path = `steps/_resp2/${lang}/${file}`;
   } else if (qual === "invite" || qual === "origem" || qual === "obrigado") {
     // Narrações do fluxo — levam o nome, cache por usuário×idioma.
     texto = qual === "invite" ? L.narr.invite(primeiro)
