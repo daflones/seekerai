@@ -652,6 +652,26 @@ html[data-cursor-style=cross][data-cursor-mode=link] .fx-cursor-dot { opacity: .
 .onbd-progress-bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--cyan), var(--violet)); transition: width .8s ease; }
 .onbd-progress.done { display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 600; color: var(--ok,#4ade80); border-color: color-mix(in srgb,var(--ok,#4ade80) 35%,transparent); background: color-mix(in srgb,var(--ok,#4ade80) 8%,transparent); }
 /* demos interativos do onboarding: board arrastável, site auto-scroll, posts */
+/* Demos que reutilizam a marcação real do app (seek-*, crm-*): o painel vira
+   moldura transparente e fornece os tokens que no app vêm de .shell-workspace
+   e .crm (o /onboarding fica fora do shell). */
+.onbd-panel.onbd-real { width: min(880px,94vw); padding: 0; gap: 0; background: transparent; border-color: transparent; box-shadow: none;
+  --glass: color-mix(in srgb, var(--panel) 62%, transparent);
+  --glass-2: color-mix(in srgb, var(--panel-raised) 55%, transparent);
+  --glass-brd: color-mix(in srgb, var(--white) 9%, transparent); }
+.onbd-real .workspace-v3 { display: block; }
+.onbd-real .seek-console-v3 { gap: 16px; }
+.onbd-real .onbd-grid { margin-top: 0; }
+.onbd-real .seek-card-img { height: 120px; }
+.onbd-real .onbd-mini .seek-card-img { height: 80px; }
+.onbd-real .onbd-mini .seek-card-body { gap: 6px; padding: 11px 13px 12px; }
+.onbd-real .onbd-progress { margin-top: 2px; }
+.onbd-real .crm { margin-top: 0; }
+.onbd-real .crm-lane { flex: 0 0 calc((100% - 28px) / 3); min-width: 200px; }
+.onbd-real .crm-track { padding-bottom: 6px; }
+.onbd-real .crm-stack { min-height: 240px; max-height: 340px; }
+.onbd-real .crm-hint { margin-top: 10px; }
+.onbd-real .crm-lane-tools { margin-bottom: 12px; }
 .onbd-panel.onbd-live { pointer-events: auto; }
 .onbd-board { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; }
 .onbd-lane-col { display: grid; align-content: start; gap: 8px; min-height: 170px; padding: 8px; border: 1px dashed color-mix(in srgb,var(--glass-brd) 70%,transparent); border-radius: 12px; transition: border-color .18s, background .18s; }

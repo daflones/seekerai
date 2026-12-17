@@ -15,10 +15,11 @@ import { ONB, onbLang, type OnbStrings } from "@/lib/onboarding-i18n";
 import { landingPosts, landingPostSrc } from "@/lib/landing-posts";
 import type { Lang } from "@/lib/i18n/shared";
 import {
-  Check, ChevronLeft, ChevronRight, CircleEllipsis, Facebook, Globe,
-  Instagram, MapPin, MessageCircle, MessagesSquare, Mic, MicOff, Pause,
-  Phone, Search, Share2, Sparkles, Square, Star,
-  Volume2, VolumeX, Youtube, Zap,
+  ArrowUpRight, BookmarkPlus, BriefcaseBusiness, Building2, Check,
+  ChevronDown, ChevronLeft, ChevronRight, CircleEllipsis, ExternalLink,
+  Facebook, Globe, GripVertical, Images, Instagram, MapPin, MessageCircle,
+  MessagesSquare, Mic, MicOff, Palette, Pause, Phone, Search, Share2,
+  ShieldCheck, Sparkles, Square, Star, Users, Volume2, VolumeX, Youtube, Zap,
 } from "lucide-react";
 import { toast } from "./toast-host";
 
@@ -99,6 +100,10 @@ export function OnboardingFlow({ nome: nomeProp, plano, lang: langProp }: { nome
   const [search, setSearch] = useState<TourSearch>({ status: "idle", etapa: null, progresso: null, results: [] });
   const searchStarted = useRef(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  // finish() pode disparar por 3 caminhos ao mesmo tempo (timer de auto-
+  // avanço + clique no Concluir + Enter) — o ref o torna idempotente e
+  // também impede a narração de uma etapa começar depois do encerramento.
+  const finishingRef = useRef(false);
   const recRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const idxRef = useRef(0);
@@ -295,10 +300,10 @@ export function OnboardingFlow({ nome: nomeProp, plano, lang: langProp }: { nome
         let url = step.audio_url;
         if (!url) {
           const r = await fetch(`/api/onboarding/voz?t=step&step=${encodeURIComponent(step.chave)}&lang=${lang}`, { cache: "no-store" }).catch(() => null);
-          if (cancelAudio || idxRef.current !== idxAtStep) return;
+          if (cancelAudio || idxRef.current !== idxAtStep || finishingRef.current) return;
           url = r?.ok ? ((await r.json().catch(() => ({})))?.audio ?? null) : null;
         }
-        if (cancelAudio || idxRef.current !== idxAtStep) return;
+        if (cancelAudio || idxRef.current !== idxAtStep || finishingRef.current) return;
         if (!url) { setNarrDone(true); return; }
         playUrl(url, (ended) => {
           setNarrDone(true);
@@ -317,15 +322,20 @@ export function OnboardingFlow({ nome: nomeProp, plano, lang: langProp }: { nome
   useEffect(() => { if (muted) setNarrDone(true); }, [muted]);
 
   const finish = useCallback(async () => {
-    await post({ acao: "concluir", etapa: idx });
+    // Idempotente: timer de auto-avanço, clique no Concluir e Enter podem
+    // disparar juntos — sem o guard a narração de encerramento reinicia
+    // no meio (segundo playUrl pausa e toca de novo) e soa como "dois áudios".
+    if (finishingRef.current) return;
+    finishingRef.current = true;
     stopAudio();
     setPhase("finish");
+    void post({ acao: "concluir", etapa: idx });
     if (state?.narracao && !muted) {
       bellChime();
       const url = await fetchVoiceTwice("t=finish");
       if (url) playUrl(url);
     }
-  }, [idx, stopAudio, state?.narracao, muted, playUrl, fetchVoice]);
+  }, [idx, stopAudio, state?.narracao, muted, playUrl, fetchVoiceTwice]);
 
   const abandon = useCallback(async () => {
     await post({ acao: "abandonar", etapa: idx });
@@ -634,57 +644,130 @@ export function OnboardingFlow({ nome: nomeProp, plano, lang: langProp }: { nome
   );
 }
 
-// ── Demos visuais por etapa — exibem lead, Brand Kit e site de exemplo.
+// ── Demos visuais por etapa — usam os MESMOS componentes visuais do app
+// (seek-form, seek-card, crm-ticket…) pra o tour ser fiel ao produto real.
 // Tudo não-interativo: pointer-events desligado, sem handlers.
 // Na etapa "busca" o radar roda de verdade — progresso e resultados reais.
+
+// Select falso com a cara do FancySelect fechado (o real é interativo).
+function FakeSelect({ icon, value }: { icon: React.ReactNode; value: string }) {
+  return (
+    <span className="fancy-select"><span className="fancy-trigger">
+      {icon}<span className="fancy-value">{value}</span>
+      <ChevronDown size={13} className="fancy-chevron" />
+    </span></span>
+  );
+}
+
 function DemoPanel({ chave, search, L, lang }: { chave: string; search: TourSearch; L: OnbStrings; lang: string }) {
   if (chave === "busca") {
     return (
-      <div className="onbd-panel onbd-form" aria-hidden="true">
-        <h3>{L.demoFormTitle}</h3>
-        <div className="onbd-fields">
-          <label><span>{L.demoWhat}</span><b>{L.demoWhatVal}</b></label>
-          <label><span>{L.demoNiche}</span><b>{L.demoNicheVal}</b></label>
-          <label><span>{L.demoCity}</span><b>{L.demoCityVal}</b></label>
-        </div>
-        {search.status === "running" ? (
-          <div className="onbd-progress">
-            <span className="onbd-progress-label"><Search size={13} /> {search.etapa ?? L.demoScanning}</span>
-            <span className="onbd-progress-bar"><i style={{ width: `${Math.max(8, search.progresso ?? 30)}%` }} /></span>
+      <div className="onbd-panel onbd-real" aria-hidden="true">
+        <div className="workspace-v3"><div className="seek-console seek-console-v3">
+          <div className="seek-form">
+            <div className="seek-form-heading">
+              <div><h2>{L.demoFormTitle}</h2></div>
+              <span className="seek-data-label"><ShieldCheck size={14} />{L.publicData}</span>
+            </div>
+            <label className="seek-field"><span>{L.demoWhat}</span>
+              <FakeSelect icon={<BriefcaseBusiness size={17} />} value={L.demoWhatVal} />
+            </label>
+            <label className="seek-field"><span>{L.demoNiche}</span>
+              <FakeSelect icon={<Building2 size={17} />} value={L.demoNicheVal} />
+            </label>
+            <label className="seek-field seek-field-grow"><span>{L.demoCity}</span>
+              <FakeSelect icon={<MapPin size={14} />} value={L.demoCityVal} />
+            </label>
+            <label className="seek-field seek-field-refine"><span>{L.demoRefine} <em>{L.demoRefineOpt}</em></span>
+              <input readOnly tabIndex={-1} placeholder={L.demoRefinePh} />
+            </label>
+            <span className="button button-primary"><Search size={16} />{L.demoBtn}</span>
           </div>
-        ) : search.status === "done" ? (
-          <div className="onbd-progress done"><Check size={14} /> {search.results.length > 0 ? L.demoFound(search.results.length) : L.demoDone}</div>
-        ) : (
-          <span className="onbd-btn"><Search size={14} /> {L.demoBtn}</span>
-        )}
+          {search.status === "running" ? (
+            <div className="seek-live">
+              <div className="seek-live-head">
+                <div className="seek-radar seek-radar-sm" aria-hidden="true"><span /><span /><span /><i /><b /><b /><b /></div>
+                <div className="seek-live-head-txt">
+                  <strong>{search.etapa ?? L.demoScanning}</strong>
+                  <p>{L.demoScanning}</p>
+                  <span>{Math.max(8, search.progresso ?? 30)}%</span>
+                </div>
+              </div>
+              <span className="onbd-progress-bar"><i style={{ width: `${Math.max(8, search.progresso ?? 30)}%` }} /></span>
+            </div>
+          ) : search.status === "done" ? (
+            <div className="onbd-progress done"><Check size={14} /> {search.results.length > 0 ? L.demoFound(search.results.length) : L.demoDone}</div>
+          ) : null}
+        </div></div>
       </div>
     );
   }
   if (chave === "oportunidades") {
     const real = search.status === "done" && search.results.length > 0;
+    const rest = real ? search.results.slice(1, 4) : [];
     return (
-      <div className="onbd-panel" aria-hidden="true">
-        <div className="onbd-lead">
-          <DemoPhoto big />
-          <div><strong>{real ? search.results[0].nome : DEMO_LEAD.nome}</strong>
-            <small>{real ? (search.results[0].categoria ?? L.leadCat) : L.leadCat} <Star size={11} />{(real ? search.results[0].avaliacao : DEMO_LEAD.avaliacao)?.toFixed(1)}</small></div>
-          <span className="onbd-score">82</span>
-        </div>
-        {real && search.results.length > 1 && (
-          <ul className="onbd-signals">
-            {search.results.slice(1).map((r, i) => (
-              <li key={i}><Globe size={12} /> {r.nome}{r.cidade ? ` · ${r.cidade}` : ""}</li>
+      <div className="onbd-panel onbd-real" aria-hidden="true">
+        <div className="workspace-v3"><div className="seek-console seek-console-v3">
+          <div className="seek-results-heading"><div>
+            <h2>{L.resultsT}</h2>
+            <p className="seek-meta">{real ? L.demoFound(search.results.length) : L.resultsMeta}</p>
+          </div></div>
+          <div className="seek-grid onbd-grid">
+            <article className="seek-card">
+              <div className="seek-cover">
+                {real
+                  ? <div className="seek-card-img seek-card-img-empty"><span className="seek-monogram">{search.results[0].nome.slice(0, 1)}</span></div>
+                  : <div className="seek-card-img" style={demoPhotoStyle} role="img" />}
+                <span className="seek-priority"><Sparkles size={12} />{L.prioHigh}</span>
+              </div>
+              <div className="seek-card-body">
+                <div className="seek-card-top">
+                  <h3>{real ? search.results[0].nome : DEMO_LEAD.nome}</h3>
+                  <span className="seek-score"><Star size={12} />{(real ? search.results[0].avaliacao : DEMO_LEAD.avaliacao)?.toFixed(1)}</span>
+                </div>
+                <span className="seek-category">{real ? (search.results[0].categoria ?? L.leadCat) : L.leadCat}</span>
+                <p className="seek-line"><MapPin size={12} /><span>{real ? (search.results[0].cidade ?? DEMO_LEAD.endereco) : DEMO_LEAD.endereco}</span></p>
+                {!real && <a className="seek-line"><Phone size={12} /><span>{DEMO_LEAD.telefone}</span></a>}
+                <div className="seek-badges">
+                  <span className="seek-badge seek-badge-gap"><Globe size={11} />{L.sigNoSite}</span>
+                  <span className="seek-badge seek-site-note"><Instagram size={11} />{L.sigIg}</span>
+                  <span className="seek-badge seek-badge-ok"><MessageCircle size={11} />{L.sigWa}</span>
+                </div>
+                {!real && <a className="seek-ig">
+                  <span className="seek-ig-head">
+                    {/* eslint-disable-next-line @next/next/no-img-element -- asset local da landing */}
+                    <img className="seek-ig-pic" src={DEMO_PHOTO} alt="" />
+                    <span className="seek-ig-handle">{DEMO_LEAD.instagram}</span>
+                    <ExternalLink className="seek-ig-ext" size={11} />
+                  </span>
+                  <span className="seek-ig-stats">
+                    <span className="seek-ig-stat"><Users size={11} />2,4 mil {L.igFollow}</span>
+                    <span className="seek-ig-stat">186 {L.igPostsLbl}</span>
+                  </span>
+                </a>}
+                <div className="seek-card-actions">
+                  <span className="button button-glass button-small"><BookmarkPlus size={14} />{L.saveLead}</span>
+                  <span className="text-link">Maps<ExternalLink size={12} /></span>
+                </div>
+              </div>
+            </article>
+            {rest.map((r, i) => (
+              <article key={i} className="seek-card onbd-mini">
+                <div className="seek-cover"><div className="seek-card-img seek-card-img-empty"><span className="seek-monogram">{r.nome.slice(0, 1)}</span></div></div>
+                <div className="seek-card-body">
+                  <div className="seek-card-top"><h3>{r.nome}</h3>
+                    {r.avaliacao != null && <span className="seek-score"><Star size={12} />{r.avaliacao.toFixed(1)}</span>}
+                  </div>
+                  <span className="seek-category">{r.categoria ?? L.leadCat}</span>
+                  {r.cidade && <p className="seek-line"><MapPin size={12} /><span>{r.cidade}</span></p>}
+                  <div className="seek-card-actions">
+                    <span className="button button-glass button-small"><BookmarkPlus size={14} />{L.saveLead}</span>
+                  </div>
+                </div>
+              </article>
             ))}
-          </ul>
-        )}
-        {!real && (
-          <ul className="onbd-signals">
-            <li><Globe size={12} /> {L.sigNoSite}</li>
-            <li><Instagram size={12} /> {L.sigIg}</li>
-            <li><Phone size={12} /> {L.sigWa}</li>
-          </ul>
-        )}
-        <span className="onbd-btn">{L.saveLead}</span>
+          </div>
+        </div></div>
       </div>
     );
   }
@@ -693,15 +776,15 @@ function DemoPanel({ chave, search, L, lang }: { chave: string; search: TourSear
   // com os posts de exemplo girando sozinhos e o site rolando a página.
   return (
     <div className="onbd-panel" aria-hidden="true">
-      <div className="onbd-lead">
-        <DemoPhoto big />
-        <div><strong>{DEMO_LEAD.nome}</strong>
-          <small>{L.leadCat} <Star size={11} />{DEMO_LEAD.avaliacao.toFixed(1)}</small></div>
+      <div className="crm-ticket-top onbd-ticket-top">
+        <DemoPhoto />
+        <div><strong className="crm-title">{DEMO_LEAD.nome}</strong>
+          <small>{L.leadCat} <span><Star size={11} />{DEMO_LEAD.avaliacao.toFixed(1)}</span></small></div>
       </div>
-      <div className="onbd-assets">
-        <span><Check size={12} /> {L.kitOk}</span>
-        <span><Globe size={12} /> {L.siteDemo}</span>
-        <span><MessageCircle size={12} /> {L.msgWa}</span>
+      <div className="crm-assets onbd-assets">
+        <a data-ready><Globe size={14} />{L.assSite} <b>1</b></a>
+        <a data-ready><Images size={14} />{L.assPosts} <b>3</b></a>
+        <a data-ready><Palette size={14} />{L.assKit} <Check size={13} /></a>
       </div>
       <div className="onbd-duo">
         <DemoSite L={L} />
@@ -715,8 +798,10 @@ function DemoPanel({ chave, search, L, lang }: { chave: string; search: TourSear
   );
 }
 
-// Kanban de exemplo — o card do lead pode ser arrastado entre as 3
-// colunas do funil, igual ao board real (só que todo local, nada salva).
+// Kanban de exemplo — mesma marcação do CRM real (crm-track/crm-lane/
+// crm-ticket), com o card arrastável entre as colunas (só local, nada salva).
+const LANE_VARS = ["violet-light", "info", "ok"] as const;
+
 function DemoBoard({ L }: { L: OnbStrings }) {
   const [lane, setLane] = useState(0);
   const [pos, setPos] = useState<{ dx: number; dy: number } | null>(null);
@@ -726,7 +811,7 @@ function DemoBoard({ L }: { L: OnbStrings }) {
   const lanes = [L.laneNew, L.laneContato, L.laneFechado];
 
   const laneAt = (x: number) => {
-    const cols = boardRef.current?.querySelectorAll<HTMLElement>(".onbd-lane-col");
+    const cols = boardRef.current?.querySelectorAll<HTMLElement>(".crm-lane");
     if (!cols) return -1;
     for (let i = 0; i < cols.length; i++) {
       const r = cols[i].getBoundingClientRect();
@@ -759,22 +844,54 @@ function DemoBoard({ L }: { L: OnbStrings }) {
         <DemoPhoto />
         <div><strong className="crm-title">{DEMO_LEAD.nome}</strong>
           <small>{L.leadCat} <span><Star size={11} />{DEMO_LEAD.avaliacao.toFixed(1)}</span></small></div>
+        <span aria-hidden="true" className="crm-grip"><GripVertical size={18} /></span>
       </div>
       <span className="crm-field"><MapPin /><span>{DEMO_LEAD.endereco}</span></span>
       <span className="crm-field"><Phone /><span>{DEMO_LEAD.telefone}</span><i>WhatsApp</i></span>
-      <span className="crm-field"><Instagram /><span>{DEMO_LEAD.instagram}</span></span>
+      <span className="crm-field"><Instagram /><span>{DEMO_LEAD.instagram}</span><ArrowUpRight /></span>
+      <div className="crm-assets">
+        <a data-ready><Globe size={14} />{L.assSite} <b>1</b></a>
+        <a data-ready><Images size={14} />{L.assPosts} <b>3</b></a>
+        <a data-ready><Palette size={14} />{L.assKit} <Check size={13} /></a>
+      </div>
+      <footer>
+        <label><select value={lane} onChange={(e) => setLane(Number(e.target.value))}
+          aria-label={`${DEMO_LEAD.nome}: ${L.assMove}`}>
+          {lanes.map((n, i) => <option key={n} value={i}>{n}</option>)}
+        </select><ChevronDown size={13} /></label>
+        <button type="button" tabIndex={-1}>{L.assDetails}<ArrowUpRight size={13} /></button>
+      </footer>
     </article>
   );
 
   return (
-    <div className="onbd-panel onbd-live">
-      <div className="onbd-board" ref={boardRef}>
+    <div className="onbd-panel onbd-real onbd-live">
+      <div className="crm">
+      <div className="crm-lane-tools">
+        <div role="group" className="crm-shortcuts">
+          {lanes.map((name, i) => (
+            <button type="button" key={name} aria-pressed={lane === i} onClick={() => setLane(i)}>
+              <i style={{ background: `var(--${LANE_VARS[i]})` }} />{name} <b>{i === lane ? 1 : 0}</b>
+            </button>
+          ))}
+        </div>
+        <div className="crm-arrows">
+          <button type="button" tabIndex={-1}><ChevronLeft size={16} /></button>
+          <button type="button" tabIndex={-1}><ChevronRight size={16} /></button>
+        </div>
+      </div>
+      <div className="crm-track onbd-track" ref={boardRef}>
         {lanes.map((name, i) => (
-          <section key={name} className={`onbd-lane-col${over === i ? " over" : ""}`}>
-            <header className="onbd-lane-head"><i />{name}<b>{i === lane ? 1 : 0}</b></header>
-            {i === lane ? card : <span className="onbd-lane-slot" />}
+          <section key={name} className="crm-lane" data-over={over === i}
+            style={{ "--stage": `var(--${LANE_VARS[i]})` } as CSSProperties}>
+            <header><i /><h2>{name}</h2><b>{i === lane ? 1 : 0}</b></header>
+            <div className="crm-stack">
+              {i === lane ? card : <div className="crm-empty">{L.laneEmpty}</div>}
+            </div>
           </section>
         ))}
+      </div>
+      <small className="crm-hint"><GripVertical size={14} />{L.dragHint}</small>
       </div>
     </div>
   );

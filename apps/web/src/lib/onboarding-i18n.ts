@@ -35,6 +35,10 @@ export type OnbStrings = {
   laneNew: string; laneContato: string; laneFechado: string;
   kitOk: string; siteDemo: string; msgWa: string; msgLabel: string; kitCaption: string; msgText: string;
   leadCat: string; siteCta: string; siteServ: string; siteBand: string;
+  publicData: string; demoRefine: string; demoRefineOpt: string; demoRefinePh: string;
+  resultsT: string; resultsMeta: string; prioHigh: string; igFollow: string; igPostsLbl: string;
+  assSite: string; assPosts: string; assKit: string; assDetails: string; assMove: string;
+  dragHint: string; laneEmpty: string;
   narr: {
     nome: (n: string) => string; origem: (n: string) => string;
     invite: (n: string) => string; obrigado: (n: string) => string; finish: string;
@@ -80,6 +84,12 @@ export const ONB: Record<OnbLang, OnbStrings> = {
     kitOk: "Brand Kit aprovado", siteDemo: "Site de demonstração", msgWa: "Mensagem WhatsApp",
     msgLabel: "Mensagem gerada pela IA", kitCaption: "Inter Tight · identidade da Horizonte",
     leadCat: "Barbearia", siteCta: "Agende seu horário", siteServ: "Serviços", siteBand: "Agende pelo WhatsApp",
+    publicData: "Dados públicos do Google", demoRefine: "Refinar", demoRefineOpt: "(opcional)",
+    demoRefinePh: "Ex.: corte infantil…", resultsT: "Resultados do radar",
+    resultsMeta: "Sinais ao vivo por estabelecimento", prioHigh: "Prioridade alta",
+    igFollow: "seguidores", igPostsLbl: "posts", assSite: "Sites", assPosts: "Posts", assKit: "Kit",
+    assDetails: "Detalhes", assMove: "Mover de etapa", dragHint: "Arraste o cartão entre as etapas",
+    laneEmpty: "Nada aqui",
     msgText: '"Oi, vi a Horizonte Barbearia no Instagram — montei uma prévia de site que valoriza o trabalho de vocês. Posso te mostrar?"',
     narr: {
       nome: (n) => `Seja bem-vindo ao SeekerAI${n ? `, ${n}` : ""}! Sua máquina de encontrar clientes.`,
@@ -143,6 +153,12 @@ facebook: "Que legal que você veio pelo Facebook! Agora fica com uma mensagem b
     kitOk: "Brand Kit approved", siteDemo: "Demo website", msgWa: "WhatsApp message",
     msgLabel: "AI-generated message", kitCaption: "Inter Tight · Horizonte identity",
       leadCat: "Barbershop", siteCta: "Book your slot", siteServ: "Services", siteBand: "Book via WhatsApp",
+      publicData: "Public Google data", demoRefine: "Refine", demoRefineOpt: "(optional)",
+      demoRefinePh: "E.g.: kids cuts…", resultsT: "Radar results",
+      resultsMeta: "Live signals per business", prioHigh: "High priority",
+      igFollow: "followers", igPostsLbl: "posts", assSite: "Sites", assPosts: "Posts", assKit: "Kit",
+      assDetails: "Details", assMove: "Move stage", dragHint: "Drag the card between stages",
+      laneEmpty: "Nothing here",
     msgText: '"Hi, I saw Horizonte Barbershop on Instagram — I built a website preview that highlights your work. Can I show you?"',
     narr: {
       nome: (n) => `Welcome to SeekerAI${n ? `, ${n}` : ""}! Your client-finding machine.`,
@@ -206,6 +222,12 @@ facebook: "So cool that you came from Facebook! Now, here's an important message
     kitOk: "Brand Kit aprobado", siteDemo: "Sitio de demostración", msgWa: "Mensaje WhatsApp",
     msgLabel: "Mensaje generado por IA", kitCaption: "Inter Tight · identidad de Horizonte",
       leadCat: "Barbería", siteCta: "Agenda tu horario", siteServ: "Servicios", siteBand: "Agenda por WhatsApp",
+      publicData: "Datos públicos de Google", demoRefine: "Refinar", demoRefineOpt: "(opcional)",
+      demoRefinePh: "Ej.: corte infantil…", resultsT: "Resultados del radar",
+      resultsMeta: "Señales en vivo por establecimiento", prioHigh: "Prioridad alta",
+      igFollow: "seguidores", igPostsLbl: "posts", assSite: "Sitios", assPosts: "Posts", assKit: "Kit",
+      assDetails: "Detalles", assMove: "Mover de etapa", dragHint: "Arrastra la tarjeta entre las etapas",
+      laneEmpty: "Nada aquí",
     msgText: '"Hola, vi Horizonte Barbería en Instagram — armé una vista previa de sitio que valoriza su trabajo. ¿Te la muestro?"',
     narr: {
       nome: (n) => `Bienvenido a SeekerAI${n ? `, ${n}` : ""}! Tu máquina de encontrar clientes.`,
@@ -269,6 +291,12 @@ facebook: "¡Qué bueno que viniste por Facebook! Ahora, un mensaje muy importan
     kitOk: "Brand Kit approuvé", siteDemo: "Site de démonstration", msgWa: "Message WhatsApp",
     msgLabel: "Message généré par l'IA", kitCaption: "Inter Tight · identité de Horizonte",
       leadCat: "Salon de coiffure", siteCta: "Réservez votre créneau", siteServ: "Prestations", siteBand: "Réservez via WhatsApp",
+      publicData: "Données publiques Google", demoRefine: "Affiner", demoRefineOpt: "(facultatif)",
+      demoRefinePh: "Ex. : coupe enfant…", resultsT: "Résultats du radar",
+      resultsMeta: "Signaux en direct par établissement", prioHigh: "Priorité haute",
+      igFollow: "abonnés", igPostsLbl: "posts", assSite: "Sites", assPosts: "Posts", assKit: "Kit",
+      assDetails: "Détails", assMove: "Changer d'étape", dragHint: "Glissez la carte entre les étapes",
+      laneEmpty: "Rien ici",
     msgText: '"Bonjour, j\'ai vu la Horizonte Barbearia sur Instagram — j\'ai préparé un aperçu de site qui met en valeur votre travail. Je vous le montre ?"',
     narr: {
       nome: (n) => `Bienvenue sur SeekerAI${n ? `, ${n}` : ""} ! Votre machine à trouver des clients.`,
@@ -332,6 +360,12 @@ facebook: "Super, vous venez de Facebook ! Maintenant, un message très importan
     kitOk: "Brand Kit freigegeben", siteDemo: "Demo-Website", msgWa: "WhatsApp-Nachricht",
     msgLabel: "KI-generierte Nachricht", kitCaption: "Inter Tight · Horizonte Identität",
       leadCat: "Barbershop", siteCta: "Termin buchen", siteServ: "Leistungen", siteBand: "Über WhatsApp buchen",
+      publicData: "Öffentliche Google-Daten", demoRefine: "Verfeinern", demoRefineOpt: "(optional)",
+      demoRefinePh: "Z. B.: Kinderhaarschnitt…", resultsT: "Radar-Ergebnisse",
+      resultsMeta: "Live-Signale pro Betrieb", prioHigh: "Hohe Priorität",
+      igFollow: "Follower", igPostsLbl: "Beiträge", assSite: "Websites", assPosts: "Posts", assKit: "Kit",
+      assDetails: "Details", assMove: "Phase verschieben", dragHint: "Ziehen Sie die Karte zwischen den Phasen",
+      laneEmpty: "Nichts hier",
     msgText: '"Hi, ich habe Horizonte Barbershop auf Instagram gesehen — ich habe eine Website-Vorschau gebaut, die eure Arbeit hervorhebt. Darf ich sie dir zeigen?"',
     narr: {
       nome: (n) => `Willkommen bei SeekerAI${n ? `, ${n}` : ""}! Deine Maschine, um Kunden zu finden.`,
@@ -395,6 +429,12 @@ facebook: "Cool, dass du über Facebook gekommen bist! Jetzt eine wichtige Nachr
     kitOk: "Brand Kit approvato", siteDemo: "Sito dimostrativo", msgWa: "Messaggio WhatsApp",
     msgLabel: "Messaggio generato dall'IA", kitCaption: "Inter Tight · identità di Horizonte",
       leadCat: "Barberia", siteCta: "Prenota il tuo orario", siteServ: "Servizi", siteBand: "Prenota via WhatsApp",
+      publicData: "Dati pubblici di Google", demoRefine: "Affina", demoRefineOpt: "(opzionale)",
+      demoRefinePh: "Es.: taglio bambino…", resultsT: "Risultati del radar",
+      resultsMeta: "Segnali live per attività", prioHigh: "Priorità alta",
+      igFollow: "follower", igPostsLbl: "post", assSite: "Siti", assPosts: "Post", assKit: "Kit",
+      assDetails: "Dettagli", assMove: "Sposta fase", dragHint: "Trascina la scheda tra le fasi",
+      laneEmpty: "Niente qui",
     msgText: '"Ciao, ho visto la Horizonte Barberia su Instagram — ho preparato un\'anteprima di sito che valorizza il vostro lavoro. Te la mostro?"',
     narr: {
       nome: (n) => `Benvenuto su SeekerAI${n ? `, ${n}` : ""}! La tua macchina per trovare clienti.`,
