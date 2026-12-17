@@ -27,7 +27,7 @@ export type OnbStrings = {
   inviteEyebrow: string; inviteTitle: (n: string) => string; inviteSub: string;
   bonusTitle: (n: number) => string; bonusSub: string; yesBtn: string; noBtn: string;
   finishTitle: string; finishSub: string; finishCta: string;
-  skipTour: string; back: string; next: string; conclude: string; listenHint: string;
+  skipTour: string; back: string; next: string; conclude: string; listenHint: string; speedTitle: string;
   demoFormTitle: string; demoWhat: string; demoWhatVal: string; demoNiche: string;
   demoNicheVal: string; demoCity: string; demoCityVal: string; demoBtn: string;
   demoScanning: string; demoFound: (n: number) => string; demoDone: string;
@@ -69,7 +69,7 @@ export const ONB: Record<OnbLang, OnbStrings> = {
     finishSub: "E aí — agora você já tem a melhor ferramenta na sua mão. Vamos começar a fazer dinheiro?",
     finishCta: "Começar a usar",
     skipTour: "Pular tour", back: "Voltar", next: "Próximo", conclude: "Concluir",
-    listenHint: "Ouça a explicação até o fim pra continuar",
+    listenHint: "Ouça a explicação até o fim pra continuar", speedTitle: "Velocidade da narração",
     demoFormTitle: "Defina sua próxima oportunidade",
     demoWhat: "O que você vende", demoWhatVal: "Criação de sites", demoNiche: "Nicho",
     demoNicheVal: "Barbearias", demoCity: "Cidade", demoCityVal: "São Paulo, SP", demoBtn: "Buscar",
@@ -132,7 +132,7 @@ facebook: "Que legal que você veio pelo Facebook! Agora fica com uma mensagem b
     finishSub: "So — you already have the best tool in your hands. Ready to make money?",
     finishCta: "Start using",
     skipTour: "Skip tour", back: "Back", next: "Next", conclude: "Finish",
-    listenHint: "Listen to the explanation to the end to continue",
+    listenHint: "Listen to the explanation to the end to continue", speedTitle: "Narration speed",
     demoFormTitle: "Define your next opportunity",
     demoWhat: "What you sell", demoWhatVal: "Website creation", demoNiche: "Niche",
     demoNicheVal: "Barbershops", demoCity: "City", demoCityVal: "São Paulo, SP", demoBtn: "Search",
@@ -195,7 +195,7 @@ facebook: "So cool that you came from Facebook! Now, here's an important message
     finishSub: "Y bien — ya tienes la mejor herramienta en tus manos. ¿Empezamos a ganar dinero?",
     finishCta: "Empezar a usar",
     skipTour: "Saltar tour", back: "Volver", next: "Siguiente", conclude: "Concluir",
-    listenHint: "Escucha la explicación hasta el final para continuar",
+    listenHint: "Escucha la explicación hasta el final para continuar", speedTitle: "Velocidad de la narración",
     demoFormTitle: "Define tu próxima oportunidad",
     demoWhat: "Qué vendes", demoWhatVal: "Creación de sitios", demoNiche: "Nicho",
     demoNicheVal: "Barberías", demoCity: "Ciudad", demoCityVal: "São Paulo, SP", demoBtn: "Buscar",
@@ -258,7 +258,7 @@ facebook: "¡Qué bueno que viniste por Facebook! Ahora, un mensaje muy importan
     finishSub: "Alors — vous avez déjà le meilleur outil en main. On commence à gagner de l'argent ?",
     finishCta: "Commencer",
     skipTour: "Passer", back: "Retour", next: "Suivant", conclude: "Terminer",
-    listenHint: "Écoutez l'explication jusqu'au bout pour continuer",
+    listenHint: "Écoutez l'explication jusqu'au bout pour continuer", speedTitle: "Vitesse de narration",
     demoFormTitle: "Définissez votre prochaine opportunité",
     demoWhat: "Ce que vous vendez", demoWhatVal: "Création de sites", demoNiche: "Niche",
     demoNicheVal: "Salons de coiffure", demoCity: "Ville", demoCityVal: "São Paulo, SP", demoBtn: "Rechercher",
@@ -321,7 +321,7 @@ facebook: "Super, vous venez de Facebook ! Maintenant, un message très importan
     finishSub: "Also — du hast schon das beste Werkzeug in der Hand. Fangen wir an, Geld zu verdienen?",
     finishCta: "Loslegen",
     skipTour: "Tour überspringen", back: "Zurück", next: "Weiter", conclude: "Fertig",
-    listenHint: "Hör die Erklärung bis zum Ende, um fortzufahren",
+    listenHint: "Hör die Erklärung bis zum Ende, um fortzufahren", speedTitle: "Erzähltempo",
     demoFormTitle: "Definiere deine nächste Chance",
     demoWhat: "Was du verkaufst", demoWhatVal: "Website-Erstellung", demoNiche: "Nische",
     demoNicheVal: "Barbershops", demoCity: "Stadt", demoCityVal: "São Paulo, SP", demoBtn: "Suchen",
@@ -384,7 +384,7 @@ facebook: "Cool, dass du über Facebook gekommen bist! Jetzt eine wichtige Nachr
     finishSub: "Allora — hai già lo strumento migliore in mano. Iniziamo a fare soldi?",
     finishCta: "Inizia a usare",
     skipTour: "Salta tour", back: "Indietro", next: "Avanti", conclude: "Concludi",
-    listenHint: "Ascolta la spiegazione fino alla fine per continuare",
+    listenHint: "Ascolta la spiegazione fino alla fine per continuare", speedTitle: "Velocità della narrazione",
     demoFormTitle: "Definisci la tua prossima opportunità",
     demoWhat: "Cosa vendi", demoWhatVal: "Creazione siti", demoNiche: "Nicchia",
     demoNicheVal: "Barberie", demoCity: "Città", demoCityVal: "São Paulo, SP", demoBtn: "Cerca",

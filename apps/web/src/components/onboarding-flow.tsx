@@ -84,6 +84,10 @@ export function OnboardingFlow({ nome: nomeProp, plano, lang: langProp }: { nome
   const [state, setState] = useState<State | null>(null);
   const [idx, setIdx] = useState(0);
   const [muted, setMuted] = useState(false);
+  const [rate, setRate] = useState(() => {
+    try { const v = Number(sessionStorage.getItem("onb:rate")); return v >= 0.5 && v <= 2 ? v : 1; }
+    catch { return 1; }
+  });
   const [audioOn, setAudioOn] = useState(false);
   const [narrDone, setNarrDone] = useState(true);
   const [origem, setOrigem] = useState("");
@@ -113,15 +117,22 @@ export function OnboardingFlow({ nome: nomeProp, plano, lang: langProp }: { nome
     setAudioOn(false);
   }, []);
 
+  // Troca de velocidade no meio da narração — aplica no áudio em curso.
+  useEffect(() => {
+    if (audioRef.current) audioRef.current.playbackRate = rate;
+    try { sessionStorage.setItem("onb:rate", String(rate)); } catch { /* storage indisponível */ }
+  }, [rate]);
+
   const playUrl = useCallback((url: string | null, onDone?: (ended: boolean) => void) => {
     stopAudio();
     if (!url || muted) { onDone?.(false); return; }
     const a = new Audio(url);
+    a.playbackRate = rate;
     a.onended = () => { setAudioOn(false); onDone?.(true); };
     a.onerror = () => { setAudioOn(false); onDone?.(false); };
     audioRef.current = a;
     void a.play().then(() => setAudioOn(true)).catch(() => { setAudioOn(false); onDone?.(false); });
-  }, [muted, stopAudio]);
+  }, [muted, rate, stopAudio]);
 
   const fetchVoice = useCallback(async (q: string) => {
     // URLs assinadas valem 1h — reuso por 50min dentro da sessão.
@@ -442,6 +453,12 @@ export function OnboardingFlow({ nome: nomeProp, plano, lang: langProp }: { nome
         title={muted ? "Ativar narração" : "Silenciar narração"} aria-pressed={muted}>
         {muted || !state.narracao ? <VolumeX size={15} /> : <Volume2 size={15} />}
       </button>
+      <label className="onb-rate" title={L.speedTitle}>
+        <input type="range" min={0.5} max={2} step={0.25} value={rate}
+          aria-label={L.speedTitle}
+          onChange={(e) => setRate(Math.min(2, Math.max(0.5, Number(e.target.value))))} />
+        <span>{rate}×</span>
+      </label>
       {audioOn && <span className="onb-eq" aria-hidden="true"><i /><i /><i /></span>}
     </div>
   );
