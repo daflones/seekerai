@@ -69,7 +69,7 @@ insert into public.onboarding_steps (ordem, chave, titulo, texto, rota, seletor)
    '/app/buscar', '[data-onboarding="busca-resultados"]'),
   (3, 'pipeline', 'Seu CRM de leads',
    'Todo lead salvo entra no seu funil: dados do estabelecimento, contatos e a trilha do primeiro contato ao fechado. É daqui que você acompanha cada negociação.',
-   '/app/leads', '[data-onboarding="pipeline"]'),
+   '/app/leads', '[data-onboarding="pipeline"] .crm-ticket, [data-onboarding="pipeline"]'),
   (4, 'arsenal', 'A IA monta seu arsenal',
    'Abra um lead e a IA analisa o perfil do negócio pra montar tudo em sequência: Brand Kit com cores e tipografia, site de demonstração e a mensagem de abordagem pronta pro WhatsApp.',
    '/app/leads', '[data-onboarding="lead-acoes"]'),

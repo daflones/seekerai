@@ -97,6 +97,10 @@ export function fmtCompact(n: number, lang: string): string {
   }).format(n);
 }
 
+// Lead falso injetado pelo tour guiado pra demonstrar o CRM cheio —
+// nunca vai pro banco; componentes pulam interações nele.
+export const TOUR_DEMO_LEAD_ID = "tour-demo-lead";
+
 export interface LeadRow {
   id: string;
   service_slug: string;

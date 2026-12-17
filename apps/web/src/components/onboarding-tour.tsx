@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { bellChime } from "@/lib/notify-sound";
+import { TOUR_DEMO_LEAD_ID, type LeadRow } from "@/lib/app-client";
 import {
   ChevronLeft, ChevronRight, Copy, Pause, Play, Sparkles, Ticket,
   Volume2, VolumeX, X, Zap,
@@ -31,6 +32,23 @@ const post = (body: unknown) => fetch("/api/onboarding/tour", {
   method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
 }).then((r) => r.json()).catch(() => ({}));
 
+// Lead de exemplo exibido no CRM durante as etapas em /app/leads —
+// o funil vazio ficava feio; agora o tour mostra um lead realista.
+const TOUR_DEMO_LEAD: LeadRow = {
+  id: TOUR_DEMO_LEAD_ID, service_slug: "sites", place_id: null,
+  nome: "Barbearia Estilo Norte", endereco: "Rua Augusta, 1240",
+  bairro: "Consolação", cidade: "São Paulo", uf: "SP",
+  telefone: "+55 11 99876-5432", site: null, avaliacao: 4.7,
+  total_avaliacoes: 128, categoria: "Barbearia", maps_url: null,
+  imagem: null, instagram: "@estilonorte", status: "novo",
+  whatsapp: "sim", notas: null, valor_fechado: null,
+  created_at: new Date().toISOString(),
+};
+
+function tourDemo(detail: { lead: LeadRow; board: boolean | null } | null) {
+  window.dispatchEvent(new CustomEvent("seeker:tour-demo", { detail }));
+}
+
 export function OnboardingTour() {
   const router = useRouter();
   const pathname = usePathname();
@@ -41,7 +59,10 @@ export function OnboardingTour() {
   const [muted, setMuted] = useState(false);
   const [audioOn, setAudioOn] = useState(false);
   const [narrDone, setNarrDone] = useState(true);
+  const [stepAudio, setStepAudio] = useState<string | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const idxRef = useRef(0);
+  idxRef.current = idx;
   const steps = state?.steps ?? [];
   const step = steps[idx] ?? null;
 
@@ -51,14 +72,16 @@ export function OnboardingTour() {
     setAudioOn(false);
   }, []);
 
-  const playUrl = useCallback((url: string | null, onDone?: () => void) => {
+  // onDone(ended): true só quando a narração terminou de verdade
+  // (erro/falha de play não conta — libera o avanço sem pular sozinho).
+  const playUrl = useCallback((url: string | null, onDone?: (ended: boolean) => void) => {
     stopAudio();
-    if (!url || muted) { onDone?.(); return; }
+    if (!url || muted) { onDone?.(false); return; }
     const a = new Audio(url);
-    a.onended = () => { setAudioOn(false); onDone?.(); };
-    a.onerror = () => { setAudioOn(false); onDone?.(); };
+    a.onended = () => { setAudioOn(false); onDone?.(true); };
+    a.onerror = () => { setAudioOn(false); onDone?.(false); };
     audioRef.current = a;
-    void a.play().then(() => setAudioOn(true)).catch(() => { setAudioOn(false); onDone?.(); });
+    void a.play().then(() => setAudioOn(true)).catch(() => { setAudioOn(false); onDone?.(false); });
   }, [muted, stopAudio]);
 
   // Boot: busca config + progresso. Sem decisão nesta versão → welcome.
@@ -118,14 +141,47 @@ export function OnboardingTour() {
     return { top: r.top, left: r.left, width: r.width, height: r.height };
   }, []);
 
-  // Ao entrar numa etapa: navega se preciso e localiza o elemento.
-  // Com narração, o avanço só libera quando o áudio da etapa termina.
+  // Ao entrar numa etapa: injeta o lead de exemplo nas telas de leads,
+  // navega/localiza o elemento e resolve a narração (audio_url do admin
+  // ou TTS sob demanda do texto da etapa). O avanço só libera quando a
+  // narração termina — e aí a etapa avança sozinha.
   useEffect(() => {
     if (phase !== "tour" || !step) return;
     stopAudio();
-    const needsAudio = !!(state?.narracao && step.audio_url && !muted);
-    setNarrDone(!needsAudio);
-    if (needsAudio) playUrl(step.audio_url, () => setNarrDone(true));
+    setStepAudio(null);
+
+    // Funil: simula lead realista no quadro (kanban pro CRM, grade pro arsenal).
+    if (step.rota === "/app/leads") {
+      tourDemo({ lead: TOUR_DEMO_LEAD, board: step.chave === "pipeline" ? true : step.chave === "arsenal" ? false : null });
+    } else {
+      tourDemo(null);
+    }
+
+    const idxAtStep = idx;
+    const wantsAudio = !!(state?.narracao && !muted);
+    setNarrDone(!wantsAudio);
+    let cancelAudio = false;
+    if (wantsAudio) {
+      void (async () => {
+        let url = step.audio_url;
+        if (!url) {
+          const r = await fetch(`/api/onboarding/voz?t=step&step=${encodeURIComponent(step.chave)}`, { cache: "no-store" }).catch(() => null);
+          if (cancelAudio || idxRef.current !== idxAtStep) return;
+          url = r?.ok ? ((await r.json().catch(() => ({})))?.audio ?? null) : null;
+        }
+        if (cancelAudio || idxRef.current !== idxAtStep) return;
+        setStepAudio(url);
+        if (!url) { setNarrDone(true); return; }
+        playUrl(url, (ended) => {
+          setNarrDone(true);
+          // Narração terminou → avança sozinho pro próximo passo.
+          if (ended) window.setTimeout(() => {
+            if (idxRef.current !== idxAtStep) return;
+            if (idxAtStep >= steps.length - 1) void finish(); else setIdx(idxAtStep + 1);
+          }, 750);
+        });
+      })();
+    }
     let tries = 0;
     const locate = () => {
       const r = findRect(step.seletor);
@@ -150,6 +206,7 @@ export function OnboardingTour() {
     window.addEventListener("resize", onMove);
     window.addEventListener("scroll", onMove, true);
     return () => {
+      cancelAudio = true;
       window.removeEventListener("resize", onMove);
       window.removeEventListener("scroll", onMove, true);
     };
@@ -159,11 +216,12 @@ export function OnboardingTour() {
   // Mutar no meio da etapa libera o avanço (áudio não roda mesmo).
   useEffect(() => { if (muted) setNarrDone(true); }, [muted]);
 
-  const close = useCallback(() => { stopAudio(); setPhase("hidden"); }, [stopAudio]);
+  const close = useCallback(() => { stopAudio(); tourDemo(null); setPhase("hidden"); }, [stopAudio]);
 
   const finish = useCallback(async () => {
     await post({ acao: "concluir", etapa: idx });
     stopAudio();
+    tourDemo(null);
     setPhase("finish");
   }, [idx, stopAudio]);
 
@@ -172,8 +230,10 @@ export function OnboardingTour() {
     close();
   }, [idx, close]);
 
-  // Avanço travado enquanto a narração da etapa não termina.
-  const advanceBlocked = !!(state?.narracao && step?.audio_url && !muted && !narrDone);
+  // Avanço travado enquanto a narração da etapa não termina (narração
+  // ligada + etapa atual — narDone vira true quando o áudio acaba,
+  // falha ou a etapa simplesmente não tem áudio).
+  const advanceBlocked = !!(state?.narracao && !muted && !narrDone);
 
   // Teclado: →/Enter avança (quando liberado), ← volta, Esc sai.
   useEffect(() => {
@@ -316,11 +376,15 @@ export function OnboardingTour() {
     left: Math.max(12, Math.min(vw - tipW - 12, spot.left + spot.width / 2 - tipW / 2)),
   } : { width: tipW, top: "50%", left: "50%", transform: "translate(-50%,-50%)" };
 
+  const tipLeft = typeof tipStyle.left === "number" ? tipStyle.left : vw / 2 - tipW / 2;
+  const arrowLeft = spot ? Math.max(18, Math.min(tipW - 18, spot.left + spot.width / 2 - tipLeft)) : tipW / 2;
+
   return (
     <div className="onb-tour" role="dialog" aria-modal="true" aria-label={step?.titulo}>
       <div className="onb-dim" style={clip ? { clipPath: clip } : undefined} />
       {spot && <div className="onb-spot" style={spot} />}
       <div className="onb-tip" style={tipStyle}>
+        {spot && <span className={`onb-arrow ${below ? "up" : "down"}`} style={{ left: arrowLeft }} aria-hidden="true" />}
         <div className="onb-tip-top">
           <strong>{step?.titulo}</strong>
           <span className="onb-tip-count">{idx + 1} / {steps.length}</span>
@@ -332,12 +396,21 @@ export function OnboardingTour() {
         <div className="onb-tip-btns">
           <button type="button" className="onb-link" onClick={() => void abandon()}>Pular tour</button>
           <span className="onb-tip-spacer" />
-          {state.narracao && step?.audio_url && (
+          {state.narracao && (<>
             <button type="button" className="onb-icon-btn" title={audioOn ? "Pausar narração" : "Ouvir narração"}
-              onClick={() => audioOn ? stopAudio() : playUrl(step.audio_url, () => setNarrDone(true))}>
+              onClick={() => {
+                if (audioOn) { stopAudio(); return; }
+                const url = stepAudio ?? step?.audio_url;
+                if (url) { setNarrDone(false); playUrl(url, (ended) => setNarrDone(true)); }
+              }}>
               {audioOn ? <Pause size={13} /> : <Play size={13} />}
             </button>
-          )}
+            <button type="button" className="onb-icon-btn" title={muted ? "Ativar narração" : "Desativar narração"}
+              aria-pressed={muted}
+              onClick={() => { setMuted(!muted); if (!muted) stopAudio(); }}>
+              {muted ? <VolumeX size={13} /> : <Volume2 size={13} />}
+            </button>
+          </>)}
           {idx > 0 && <button type="button" className="button button-glass button-small" onClick={() => setIdx(idx - 1)}>
             <ChevronLeft size={14} /> Voltar
           </button>}

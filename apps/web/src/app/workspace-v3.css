@@ -504,3 +504,12 @@ html[data-cursor-press] .fx-cursor-ring i { transform: scale(.78); }
 .skel-price { height: 40px; width: 55%; border-radius: 10px; }
 .skel-feat { height: 11px; border-radius: 6px; }
 .skel-feat.w80 { width: 80%; } .skel-feat.w65 { width: 65%; } .skel-feat.w90 { width: 90%; opacity: .6; }
+
+/* Spotlight lapidado: tooltip desliza entre etapas + seta pro alvo */
+.onb-tip { transition: top .45s cubic-bezier(.25,.8,.3,1), left .45s cubic-bezier(.25,.8,.3,1); }
+.onb-arrow { position: absolute; width: 14px; height: 14px; border: 1px solid var(--glass-brd); background: color-mix(in srgb,var(--panel) 97%,transparent); transform: translateX(-50%) rotate(45deg); pointer-events: none; }
+.onb-arrow.up { top: -8px; border-right: 0; border-bottom: 0; }
+.onb-arrow.down { bottom: -8px; border-left: 0; border-top: 0; }
+.onb-spot { border-radius: 16px; }
+.crm-ticket[data-demo] { border-color: color-mix(in srgb,var(--cyan) 40%,var(--glass-brd)); box-shadow: 0 0 0 3px color-mix(in srgb,var(--cyan) 10%,transparent), var(--card-shadow); }
+.lead-card[data-demo] { border-color: color-mix(in srgb,var(--cyan) 40%,var(--glass-brd)); }

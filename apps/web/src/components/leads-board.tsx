@@ -11,7 +11,7 @@ import {
   Globe, X, Heart, Instagram, Loader2, MapPin,
   MessageSquareText, Phone, Sparkles, Star, Target, Users, FileCode2,
 } from "lucide-react";
-import { callAction, fmtCompact, igHandle, igUrl, LEAD_STATUS, placeImageSrc, type LeadRow } from "@/lib/app-client";
+import { callAction, fmtCompact, igHandle, igUrl, LEAD_STATUS, placeImageSrc, TOUR_DEMO_LEAD_ID, type LeadRow } from "@/lib/app-client";
 import { isCreditsError, OutOfCredits } from "./out-of-credits";
 import { UpgradeModal } from "./upgrade-modal";
 import { GenActivity, type GenEvent } from "./gen-activity";
@@ -78,6 +78,15 @@ export function LeadsBoard({ initialLeads, inventory = {}, serviceNames, service
   const loc = { lang, currency, region: currency === "brl" ? "BR" : "US", isBrazil: currency === "brl" };
   const [wonLead, setWonLead] = useState<LeadRow | null>(null);
   const [wonValue, setWonValue] = useState("");
+  // Tour guiado injeta um lead de exemplo quando o funil está vazio
+  // (evento seeker:tour-demo) — nunca vai pro banco.
+  const [tourDemo, setTourDemo] = useState<{ lead: LeadRow; board: boolean | null } | null>(null);
+  useEffect(() => {
+    const on = (e: Event) => setTourDemo(((e as CustomEvent).detail ?? null) as typeof tourDemo);
+    window.addEventListener("seeker:tour-demo", on);
+    return () => window.removeEventListener("seeker:tour-demo", on);
+  }, []);
+  useEffect(() => { if (tourDemo?.board != null) setBoard(tourDemo.board); }, [tourDemo]);
   const [siteJobs, setSiteJobs] = useState<Record<string, { progresso: number; etapa: string | null; eventos: GenEvent[] }>>({});
   const sitePollers = useRef<Record<string, { poll?: ReturnType<typeof setInterval>; stream?: EventSource }>>({});
 
@@ -123,6 +132,8 @@ export function LeadsBoard({ initialLeads, inventory = {}, serviceNames, service
   const inspected = leads.find(lead => lead.id === inspect);
   const counts: Record<string, number> = { todos: matched.length };
   for (const l of matched) counts[l.status] = (counts[l.status] ?? 0) + 1;
+  // Lead de exemplo do tour — só aparece quando o funil está vazio de verdade.
+  const demoLead = tourDemo && matched.length === 0 ? tourDemo.lead : null;
 
   function pick(f: string) { setFilter(f); setPage(0); }
 
@@ -319,11 +330,12 @@ export function LeadsBoard({ initialLeads, inventory = {}, serviceNames, service
   }
 
   function card(lead: LeadRow) {
+        const isDemo = lead.id === TOUR_DEMO_LEAD_ID;
         const actions = serviceActions[lead.service_slug] ?? [];
         const serviceName = serviceNames[lead.service_slug] ?? lead.service_slug;
         const ig = (lead.dados?.ig ?? null) as
           { seguidores?: number | null; posts?: number | null; curtidas?: number | null; foto?: string | null; bio?: string | null } | null;
-        return <article key={lead.id} className="lead-card">
+        return <article key={lead.id} className="lead-card" data-demo={isDemo || undefined}>
           <div className="lead-card-media">
             {placeImageSrc(lead.imagem)
               // eslint-disable-next-line @next/next/no-img-element -- URL externa do provedor de lugares
@@ -332,7 +344,7 @@ export function LeadsBoard({ initialLeads, inventory = {}, serviceNames, service
             <select
               aria-label={`${lead.nome}`}
               value={lead.status}
-              disabled={busy !== null}
+              disabled={busy !== null || isDemo}
               onChange={(e) => pickStatus(lead, e.target.value as LeadRow["status"])}
               className={`lead-status lead-status-${lead.status}`}
             >
@@ -341,7 +353,7 @@ export function LeadsBoard({ initialLeads, inventory = {}, serviceNames, service
           </div>
 
           <div className="lead-card-body">
-            <h3><Link href={`/app/leads/${lead.id}`}>{lead.nome}</Link></h3>
+            <h3>{isDemo ? lead.nome : <Link href={`/app/leads/${lead.id}`}>{lead.nome}</Link>}</h3>
             <p className="lead-row-meta">
               {lead.categoria && <span>{lead.categoria}</span>}
               {[lead.cidade, lead.uf].filter(Boolean).length > 0 &&
@@ -394,7 +406,7 @@ export function LeadsBoard({ initialLeads, inventory = {}, serviceNames, service
                   </Link>;
                 }
                 return <button key={kind} type="button" className="lead-action"
-                  disabled={busy !== null || costs[kind] === null}
+                  disabled={busy !== null || costs[kind] === null || isDemo}
                   title={label}
                   onClick={() => void generate(lead, kind)}>
                   {busy === key ? <Loader2 size={13} className="spin" /> : <Icon size={13} />}
@@ -402,13 +414,15 @@ export function LeadsBoard({ initialLeads, inventory = {}, serviceNames, service
                 </button>;
               })}
               <button type="button" className="lead-action"
-                disabled={busy !== null}
+                disabled={busy !== null || isDemo}
                 title={t.actSocial}
                 onClick={() => void openSocial(lead)}>
                 {busy === `${lead.id}:social` ? <Loader2 size={13} className="spin" /> : <Instagram size={13} />}
                 {t.actSocial}
               </button>
-              <Link className="lead-open" href={`/app/leads/${lead.id}`}>{t.open} <ArrowUpRight size={13} /></Link>
+              {isDemo
+                ? <span className="lead-open" aria-disabled="true">{t.open} <ArrowUpRight size={13} /></span>
+                : <Link className="lead-open" href={`/app/leads/${lead.id}`}>{t.open} <ArrowUpRight size={13} /></Link>}
             </div>
             {!board && siteJobs[lead.id] && <GenActivity events={siteJobs[lead.id].eventos} running lang={lang} />}
             {!board && notices[lead.id] && <p className="lead-notice"><CheckCircle2 size={12} />{notices[lead.id]}</p>}
@@ -438,11 +452,11 @@ export function LeadsBoard({ initialLeads, inventory = {}, serviceNames, service
       <Link href={`/app/leads/${l.id}`}>{l.nome} · {notices[l.id]}</Link>
       {siteJobs[l.id] && <GenActivity events={siteJobs[l.id].eventos} running lang={lang} />}
     </div> : null)}
-    {!visible.length ? <p className="seek-empty">{m.empty}</p> : board ?
-      <div data-onboarding="pipeline"><Pipeline leads={matched} inventory={inventory} lang={lang} currency={currency}
+    {!visible.length && !demoLead ? <p className="seek-empty">{m.empty}</p> : board ?
+      <div data-onboarding="pipeline"><Pipeline leads={demoLead ? [demoLead, ...matched] : matched} inventory={inventory} lang={lang} currency={currency}
         generated={id => !!done[id]?.has("generate_site")} busy={!!busy}
         choose={pickStatus} inspect={lead => setInspect(lead.id)} /></div>
-      : <div className="lead-grid">{pageItems.map(card)}</div>}
+      : <div className="lead-grid">{(demoLead ? [demoLead, ...pageItems] : pageItems).map(card)}</div>}
     {inspected && <Dialog.Root open onOpenChange={open => { if (!open) setInspect(null); }}>
       <Dialog.Portal><Dialog.Overlay className="crm-scrim" />
         <Dialog.Content className="crm-sheet">

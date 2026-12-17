@@ -48,23 +48,38 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ audio: null, motivo: "voz não configurada" }, { status: 204 });
   }
 
-  // Qual texto falar: "nome" → frase completa personalizada (melhor
-  // entonação que nome isolado); "frase" → fallback fixo.
-  const qual = new URL(request.url).searchParams.get("t") === "nome" ? "nome" : "frase";
+  const params = new URL(request.url).searchParams;
+  const qual = params.get("t") === "nome" ? "nome" : params.get("t") === "step" ? "step" : "frase";
   const primeiro = session.profile?.nome?.trim().split(/\s+/)[0] ?? "";
-  // "Seekerai" numa palavra só força a leitura correta da marca ("síquerai")
-  // — "Seeker AI" separado saía soletrado. Texto descritivo e caloroso.
-  const texto = qual === "nome" && primeiro
-    ? `Seja bem-vindo ao Seekerai, ${primeiro}! Sua máquina de encontrar clientes.`
-    : "Seja bem-vindo ao Seekerai! Sua máquina de encontrar clientes.";
+  const admin = createSupabaseAdminClient();
+
+  let texto: string;
+  let folder: string;
+  if (qual === "step") {
+    // Narração de etapa: TTS sob demanda do texto da etapa — cache
+    // compartilhado por etapa (todos os usuários usam o mesmo áudio).
+    const chave = (params.get("step") ?? "").replace(/[^a-z0-9-_]/gi, "").slice(0, 40);
+    if (!chave) return NextResponse.json({ error: "etapa inválida" }, { status: 400 });
+    const { data: st } = await admin.from("onboarding_steps")
+      .select("texto,narracao_texto").eq("chave", chave).eq("ativo", true).maybeSingle();
+    if (!st) return NextResponse.json({ audio: null }, { status: 404 });
+    texto = String(st.narracao_texto ?? "").trim() || String(st.texto);
+    folder = "steps";
+  } else {
+    // "Seekerai" numa palavra só força a leitura correta da marca ("síquerai")
+    // — "Seeker AI" separado saía soletrado. Texto descritivo e caloroso.
+    texto = qual === "nome" && primeiro
+      ? `Seja bem-vindo ao Seekerai, ${primeiro}! Sua máquina de encontrar clientes.`
+      : "Seja bem-vindo ao Seekerai! Sua máquina de encontrar clientes.";
+    folder = session.user.id;
+  }
 
   const model = process.env.ELEVENLABS_MODEL || "eleven_v3";
   const hash = createHash("sha1").update(`${texto}|${voiceId}|${model}`).digest("hex").slice(0, 12);
-  const path = `${session.user.id}/${slugify(texto) || "voz"}-${hash}.mp3`;
-  const admin = createSupabaseAdminClient();
+  const path = `${folder}/${slugify(texto) || "voz"}-${hash}.mp3`;
 
   // Cache hit → URL assinada (1h). Miss → gera, sobe, assina.
-  const { data: exists } = await admin.storage.from("onboarding-audio").list(session.user.id, { search: path.split("/")[1] });
+  const { data: exists } = await admin.storage.from("onboarding-audio").list(folder, { search: path.split("/")[1] });
   if (!exists?.length) {
     let res = await synth(apiKey, voiceId, texto, model);
     if (!res?.ok && model !== FALLBACK_MODEL) res = await synth(apiKey, voiceId, texto, FALLBACK_MODEL);

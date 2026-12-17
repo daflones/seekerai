@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import Link from "next/link";
 import { motion, useReducedMotion } from "framer-motion";
 import { ArrowDownUp, ArrowUpRight, Check, ChevronDown, ChevronLeft, ChevronRight, CircleDollarSign, Globe, GripVertical, Images, Instagram, Kanban, LayoutGrid, MapPin, Palette, Phone, Search, SlidersHorizontal, Star, Users, Workflow, X } from "lucide-react";
-import { igHandle, igUrl, LEAD_STATUS, placeImageSrc, type LeadRow } from "@/lib/app-client";
+import { igHandle, igUrl, LEAD_STATUS, placeImageSrc, TOUR_DEMO_LEAD_ID, type LeadRow } from "@/lib/app-client";
 import { formatMoney, type Currency, type Lang } from "@/lib/i18n/shared";
 import { crmMessages } from "@/lib/i18n/crm-messages";
 import { getMessages } from "@/lib/i18n/messages";
@@ -124,16 +124,17 @@ export function Pipeline({ lang, currency, leads, inventory, generated, busy, ch
           <header><i /><h2>{t.status[stage]}</h2><b>{rows.length}</b></header>
           <div className="crm-stack">
             {rows.slice(0, limit).map(lead => {
+              const isDemo = lead.id === TOUR_DEMO_LEAD_ID;
               const image = placeImageSrc(lead.imagem);
               const url = igUrl(lead.instagram);
               const address = [lead.endereco, lead.cidade, lead.uf].filter(Boolean).join(" · ");
               return <motion.article layout={reduced ? false : "position"} key={lead.id}
                 transition={{ type: "spring", stiffness: 430, damping: 36 }}
-                className="crm-ticket" data-lifted={drag.moving?.id === lead.id}
-                {...(!busy && drag.handle(lead))}>
+                className="crm-ticket" data-lifted={drag.moving?.id === lead.id} data-demo={isDemo || undefined}
+                {...(!busy && !isDemo && drag.handle(lead))}>
                 <div className="crm-ticket-top">
                   <span className="crm-photo" style={image ? { backgroundImage: `url(${JSON.stringify(image)})` } : undefined}>{!image && lead.nome.slice(0, 1)}</span>
-                  <div><button type="button" className="crm-title" onClick={() => inspect(lead)}>{lead.nome}</button>
+                  <div><button type="button" className="crm-title" onClick={() => !isDemo && inspect(lead)}>{lead.nome}</button>
                     <small>{lead.categoria}{lead.avaliacao != null && <span><Star size={11} />{lead.avaliacao.toFixed(1)}</span>}</small>
                   </div>
                   <span aria-hidden="true" className="crm-grip" title={m.hint}><GripVertical size={18} /></span>
@@ -145,11 +146,11 @@ export function Pipeline({ lang, currency, leads, inventory, generated, busy, ch
                 <LeadAssets lang={lang} lead={lead} inventory={inventory[lead.id]} generated={generated(lead.id)} />
                 {stage === "ganho" && lead.valor_fechado != null && <strong className="crm-amount">{formatMoney(Math.round(lead.valor_fechado * 100), currency, lang)}</strong>}
                 <footer>
-                  <label><select aria-label={`${lead.nome}: ${m.move}`} disabled={busy} value={stage}
+                  <label><select aria-label={`${lead.nome}: ${m.move}`} disabled={busy || isDemo} value={stage}
                     onChange={e => choose(lead, e.target.value as Stage)}>
                     {columns.map(col => <option key={col.stage} value={col.stage}>{t.status[col.stage]}</option>)}
                   </select><ChevronDown size={13} /></label>
-                  <button type="button" onClick={() => inspect(lead)}>{m.details}<ArrowUpRight size={13} /></button>
+                  <button type="button" onClick={() => !isDemo && inspect(lead)}>{m.details}<ArrowUpRight size={13} /></button>
                 </footer>
               </motion.article>;
             })}
