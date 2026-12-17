@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { verifiedSession } from "@/lib/auth/session";
 import { allowedOrigin } from "@/lib/auth/validation";
 import { authRateLimit } from "@/lib/auth/rate-limit";
+import { SCRIBE_LANG, onbLang } from "@/lib/onboarding-i18n";
 
 // Escuta do onboarding — a pergunta "por onde você conheceu" aceita
 // resposta falada. O áudio (webm/ogg do MediaRecorder) vai pro ElevenLabs
@@ -32,9 +33,10 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Áudio inválido." }, { status: 400 });
   }
 
+  const lang = onbLang(request.nextUrl.searchParams.get("lang") ?? undefined);
   const body = new FormData();
   body.append("model_id", "scribe_v1");
-  body.append("language_code", "por");
+  body.append("language_code", SCRIBE_LANG[lang]);
   body.append("file", blob, "resposta.webm");
 
   const res = await fetch("https://api.elevenlabs.io/v1/speech-to-text", {

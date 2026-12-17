@@ -11,6 +11,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { bellChime, stepTick } from "@/lib/notify-sound";
 import { trackMeta } from "@/lib/meta";
+import { ONB, onbLang, type OnbStrings } from "@/lib/onboarding-i18n";
 import {
   Check, ChevronLeft, ChevronRight, CircleEllipsis, Facebook, Globe,
   Instagram, MapPin, MessageCircle, MessagesSquare, Mic, MicOff, Pause,
@@ -42,13 +43,13 @@ const post = (body: unknown) => fetch("/api/onboarding/tour", {
 }).then((r) => r.json()).catch(() => ({}));
 
 const ORIGENS = [
-  { value: "instagram", label: "Instagram", icon: Instagram },
-  { value: "tiktok", label: "TikTok", icon: Share2 },
-  { value: "youtube", label: "YouTube", icon: Youtube },
-  { value: "google", label: "Pesquisei no Google", icon: Search },
-  { value: "indicacao", label: "Indicação de alguém", icon: MessagesSquare },
-  { value: "whatsapp", label: "WhatsApp", icon: MessageCircle },
-  { value: "facebook", label: "Facebook", icon: Facebook },
+  { value: "instagram", icon: Instagram },
+  { value: "tiktok", icon: Share2 },
+  { value: "youtube", icon: Youtube },
+  { value: "google", icon: Search },
+  { value: "indicacao", icon: MessagesSquare },
+  { value: "whatsapp", icon: MessageCircle },
+  { value: "facebook", icon: Facebook },
 ];
 
 // Lead de exemplo mostrado nas etapas do CRM/arsenal — só visual.
@@ -58,8 +59,10 @@ const DEMO_LEAD = {
   telefone: "+55 11 99876-5432", avaliacao: 4.7, instagram: "@estilonorte",
 };
 
-export function OnboardingFlow({ nome: nomeProp, plano }: { nome: string; plano: string | null }) {
+export function OnboardingFlow({ nome: nomeProp, plano, lang: langProp }: { nome: string; plano: string | null; lang?: string }) {
   const router = useRouter();
+  const lang = onbLang(langProp);
+  const L: OnbStrings = ONB[lang];
   const [phase, setPhase] = useState<Phase>("boot");
   const [state, setState] = useState<State | null>(null);
   const [idx, setIdx] = useState(0);
@@ -82,6 +85,10 @@ export function OnboardingFlow({ nome: nomeProp, plano }: { nome: string; plano:
   const steps = state?.steps ?? [];
   const step = steps[idx] ?? null;
   const nome = state?.nome || nomeProp;
+  const stepText = (s: Step | null) => {
+    const t = s && lang !== "pt" ? L.steps[s.chave as keyof typeof L.steps] : undefined;
+    return { titulo: t?.titulo ?? s?.titulo ?? "", corpo: t?.texto ?? s?.narracao_texto ?? s?.texto ?? "" };
+  };
 
   const stopAudio = useCallback(() => {
     audioRef.current?.pause();
@@ -100,9 +107,9 @@ export function OnboardingFlow({ nome: nomeProp, plano }: { nome: string; plano:
   }, [muted, stopAudio]);
 
   const fetchVoice = useCallback(async (t: string) => {
-    const r = await fetch(`/api/onboarding/voz?t=${t}`, { cache: "no-store" }).catch(() => null);
+    const r = await fetch(`/api/onboarding/voz?t=${t}&lang=${lang}`, { cache: "no-store" }).catch(() => null);
     return r?.ok ? ((await r.json().catch(() => ({})))?.audio ?? null) : null;
-  }, []);
+  }, [lang]);
 
   // Boot: config + etapas + progresso.
   useEffect(() => {
@@ -225,7 +232,7 @@ export function OnboardingFlow({ nome: nomeProp, plano }: { nome: string; plano:
       void (async () => {
         let url = step.audio_url;
         if (!url) {
-          const r = await fetch(`/api/onboarding/voz?t=step&step=${encodeURIComponent(step.chave)}`, { cache: "no-store" }).catch(() => null);
+          const r = await fetch(`/api/onboarding/voz?t=step&step=${encodeURIComponent(step.chave)}&lang=${lang}`, { cache: "no-store" }).catch(() => null);
           if (cancelAudio || idxRef.current !== idxAtStep) return;
           url = r?.ok ? ((await r.json().catch(() => ({})))?.audio ?? null) : null;
         }
@@ -297,13 +304,13 @@ export function OnboardingFlow({ nome: nomeProp, plano }: { nome: string; plano:
         setTranscribing(true);
         const fd = new FormData();
         fd.append("audio", blob, "resposta.webm");
-        const r = await fetch("/api/onboarding/escuta", { method: "POST", body: fd }).catch(() => null);
+        const r = await fetch(`/api/onboarding/escuta?lang=${lang}`, { method: "POST", body: fd }).catch(() => null);
         const d = r?.ok ? await r.json().catch(() => ({})) : null;
         setTranscribing(false);
         if (d?.texto) {
           setOrigem("outro");
           setOrigemOutro(String(d.texto).slice(0, 80));
-          toast("Entendi: " + String(d.texto).slice(0, 60));
+          toast(L.heardToast(String(d.texto).slice(0, 60)));
         }
       };
       recRef.current = rec;
@@ -359,14 +366,14 @@ export function OnboardingFlow({ nome: nomeProp, plano }: { nome: string; plano:
             <circle className="splash-dot" cx="27" cy="27" r="4.5" />
           </svg>
           <h1 className="onb-welcome-title">
-            Seja bem-vindo ao <span className="gradient-text">SeekerAI</span>
+            {L.welcomePre} <span className="gradient-text">SeekerAI</span>
             {nome ? <>, <em className="onb-name">{nome}</em></> : null}!
           </h1>
-          <p className="onb-welcome-sub">Sua máquina de encontrar e conquistar clientes.</p>
+          <p className="onb-welcome-sub">{L.welcomeSub}</p>
           {audioControls}
           <button type="button" className="onb-btn-yes" disabled={advanceBlocked}
             onClick={() => { stopAudio(); setPhase("origem"); }}>
-            Continuar <ChevronRight size={15} />
+            {L.continueBtn} <ChevronRight size={15} />
           </button>
         </div>
       </div>
@@ -379,42 +386,42 @@ export function OnboardingFlow({ nome: nomeProp, plano }: { nome: string; plano:
       <div className="onbf-shell" role="dialog" aria-modal="true" aria-label="Como você conheceu o SeekerAI">
         <span className="onb-invite-glow" aria-hidden="true" />
         <div className="onb-card onb-invite onbf-origem">
-          <span className="eyebrow"><Sparkles size={12} /> ANTES DE COMEÇARMOS</span>
-          <h2>{nome ? `${nome}, me` : "Me"} conta: por onde você conheceu a nossa plataforma?</h2>
-          <p>Pode <strong>falar</strong> — segura o microfone e me diz — ou toca numa opção.</p>
+          <span className="eyebrow"><Sparkles size={12} /> {L.origemEyebrow}</span>
+          <h2>{L.origemTitle(nome)}</h2>
+          <p>{L.origemSub}</p>
           {audioControls}
           <div className="onbf-origem-grid">
-            {ORIGENS.map(({ value, label, icon: Icon }) => (
+            {ORIGENS.map(({ value, icon: Icon }) => (
               <button key={value} type="button" aria-pressed={origem === value}
                 className={origem === value ? "on" : ""} onClick={() => setOrigem(value)}>
-                <Icon size={17} /><span>{label}</span>
+                <Icon size={17} /><span>{L.origemLabels[value] ?? value}</span>
               </button>
             ))}
             <button type="button" aria-pressed={origem === "outro"}
               className={origem === "outro" ? "on" : ""} onClick={() => setOrigem("outro")}>
-              <CircleEllipsis size={17} /><span>Outro</span>
+              <CircleEllipsis size={17} /><span>{L.outroLabel}</span>
             </button>
           </div>
           {origem === "outro" && (
             <input className="onbf-outro" value={origemOutro} maxLength={80} autoFocus
-              placeholder="Escreve aqui ou fala no microfone…"
+              placeholder={L.outroPh}
               onChange={(e) => setOrigemOutro(e.target.value)} />
           )}
           <div className="onb-invite-btns">
             <button type="button" className={`onbf-mic${recording ? " rec" : ""}`} disabled={transcribing}
               onClick={() => void toggleMic()}
-              title={micDenied ? "Microfone bloqueado — escreve ou toca numa opção" : recording ? "Parar e transcrever" : "Falar a resposta"}>
+              title={micDenied ? L.micDenied : recording ? L.micStop : L.micTalk}>
               {transcribing ? <span className="onb-eq mini"><i /><i /><i /></span>
                 : recording ? <Square size={14} /> : micDenied ? <MicOff size={15} /> : <Mic size={15} />}
-              {transcribing ? "Transcrevendo…" : recording ? "Parar" : "Falar"}
+              {transcribing ? L.micTranscribing : recording ? L.micStop : L.micTalk}
             </button>
             <button type="button" className="onb-btn-yes" disabled={busy || !origem || (origem === "outro" && !origemOutro.trim())}
               onClick={() => void saveOrigem()}>
-              Continuar <ChevronRight size={15} />
+              {L.continueBtn} <ChevronRight size={15} />
             </button>
           </div>
           <button type="button" className="onb-link" disabled={busy} onClick={() => { setOrigem(""); void saveOrigem(); }}>
-            Prefiro não dizer
+            {L.noSay}
           </button>
         </div>
       </div>
@@ -430,27 +437,27 @@ export function OnboardingFlow({ nome: nomeProp, plano }: { nome: string; plano:
           <span className="onb-invite-mark" aria-hidden="true">
             <svg viewBox="0 0 64 64" fill="none"><circle cx="27" cy="27" r="17" /><path d="M39.5 39.5 54 54" /><circle cx="27" cy="27" r="4.5" /></svg>
           </span>
-          <span className="eyebrow"><Sparkles size={12} /> TOUR GUIADO</span>
-          <h2>Quer conhecer tudo o que o SeekerAI pode fazer por você{nome ? `, ${nome}` : ""}?</h2>
-          <p>Preparamos uma apresentação rápida pra mostrar como encontrar oportunidades, conquistar clientes e transformar negócios com nossas ferramentas.</p>
+          <span className="eyebrow"><Sparkles size={12} /> {L.inviteEyebrow}</span>
+          <h2>{L.inviteTitle(nome)}</h2>
+          <p>{L.inviteSub}</p>
           {audioControls}
           {state.bonus > 0 && <div className="onb-bonus-chip">
             <span className="onb-bonus-icon" aria-hidden="true"><Zap size={17} /></span>
-            <div><strong>+{state.bonus} créditos de boas-vindas</strong>
-              <small>A primeira busca sai por nossa conta — comece já.</small></div>
+            <div><strong>{L.bonusTitle(state.bonus)}</strong>
+              <small>{L.bonusSub}</small></div>
           </div>}
           <div className="onb-invite-btns">
             <button type="button" className="onb-btn-yes" onClick={async () => {
               stopAudio();
               const r = await post({ acao: "iniciar" });
-              if (r.creditos > 0) toast(`+${r.creditos} créditos de boas-vindas!`);
+              if (r.creditos > 0) toast(L.bonusTitle(r.creditos) + "!");
               setIdx(0);
               setPhase("tour");
             }}>
-              <Sparkles size={15} /> Sim, quero conhecer
+              <Sparkles size={15} /> {L.yesBtn}
             </button>
             <button type="button" className="onb-btn-no" onClick={async () => { stopAudio(); await post({ acao: "recusar" }); router.replace("/app"); }}>
-              Não, obrigado
+              {L.noBtn}
             </button>
           </div>
         </div>
@@ -465,12 +472,12 @@ export function OnboardingFlow({ nome: nomeProp, plano }: { nome: string; plano:
         <div className="onb-card onb-finish">
           <div className="onb-finish-glow" />
           <Sparkles size={26} className="onb-finish-ic" />
-          <h2>Agora você já conhece o potencial do <span className="gradient-text">SeekerAI</span>.</h2>
+          <h2>{L.finishTitle}</h2>
           {state.narracao && audioControls}
-          <p>E aí — agora você já tem a melhor ferramenta na sua mão. Vamos começar a fazer dinheiro?</p>
+          <p>{L.finishSub}</p>
           <div className="onb-invite-btns">
             <button type="button" className="onb-btn-yes" onClick={() => { stopAudio(); router.push(plano ? `/app/planos?plano=${plano}` : "/app/planos"); router.refresh(); }}>
-              Começar a usar <ChevronRight size={15} />
+              {L.finishCta} <ChevronRight size={15} />
             </button>
           </div>
         </div>
@@ -482,35 +489,35 @@ export function OnboardingFlow({ nome: nomeProp, plano }: { nome: string; plano:
   return (
     <div className="onbf-shell onbf-tour" role="dialog" aria-modal="true" aria-label={step?.titulo}>
       <div className="onbf-stage">
-        <DemoPanel chave={step?.chave ?? ""} search={search} />
+        <DemoPanel chave={step?.chave ?? ""} search={search} L={L} />
       </div>
       <div className="onb-tip onbf-tip">
         <div className="onb-tip-top">
-          <strong>{step?.titulo}</strong>
+          <strong>{stepText(step).titulo}</strong>
           <span className="onb-tip-count">{idx + 1} / {steps.length}</span>
         </div>
-        <p>{step?.narracao_texto || step?.texto}</p>
+        <p>{stepText(step).corpo}</p>
         <div className="onb-tip-dots">
           {steps.map((s, i) => <i key={s.id} className={i === idx ? "on" : i < idx ? "done" : ""} />)}
         </div>
         <div className="onb-tip-btns">
-          <button type="button" className="onb-link" onClick={() => void abandon()}>Pular tour</button>
+          <button type="button" className="onb-link" onClick={() => void abandon()}>{L.skipTour}</button>
           <span className="onb-tip-spacer" />
           {state.narracao && (
-            <button type="button" className="onb-icon-btn" title={muted ? "Ativar narração" : "Desativar narração"}
+            <button type="button" className="onb-icon-btn" title={L.listenHint}
               aria-pressed={muted}
               onClick={() => { setMuted(!muted); if (!muted) stopAudio(); }}>
               {muted ? <VolumeX size={13} /> : audioOn ? <Pause size={13} /> : <Volume2 size={13} />}
             </button>
           )}
           {idx > 0 && <button type="button" className="button button-glass button-small" onClick={() => setIdx(idx - 1)}>
-            <ChevronLeft size={14} /> Voltar
+            <ChevronLeft size={14} /> {L.back}
           </button>}
           <button type="button" className="button button-primary button-small" disabled={advanceBlocked}
-            title={advanceBlocked ? "Ouça a explicação até o fim pra continuar" : undefined}
+            title={advanceBlocked ? L.listenHint : undefined}
             onClick={() => idx >= steps.length - 1 ? void finish() : setIdx(idx + 1)}>
             {advanceBlocked && <span className="onb-eq mini" aria-hidden="true"><i /><i /><i /></span>}
-            {idx >= steps.length - 1 ? "Concluir" : "Próximo"} <ChevronRight size={14} />
+            {idx >= steps.length - 1 ? L.conclude : L.next} <ChevronRight size={14} />
           </button>
         </div>
       </div>
@@ -521,25 +528,25 @@ export function OnboardingFlow({ nome: nomeProp, plano }: { nome: string; plano:
 // ── Demos visuais por etapa — exibem lead, Brand Kit e site de exemplo.
 // Tudo não-interativo: pointer-events desligado, sem handlers.
 // Na etapa "busca" o radar roda de verdade — progresso e resultados reais.
-function DemoPanel({ chave, search }: { chave: string; search: TourSearch }) {
+function DemoPanel({ chave, search, L }: { chave: string; search: TourSearch; L: OnbStrings }) {
   if (chave === "busca") {
     return (
       <div className="onbd-panel onbd-form" aria-hidden="true">
-        <h3>Defina sua próxima oportunidade</h3>
+        <h3>{L.demoFormTitle}</h3>
         <div className="onbd-fields">
-          <label><span>O que você vende</span><b>Criação de sites</b></label>
-          <label><span>Nicho</span><b>Barbearias</b></label>
-          <label><span>Cidade</span><b>São Paulo, SP</b></label>
+          <label><span>{L.demoWhat}</span><b>{L.demoWhatVal}</b></label>
+          <label><span>{L.demoNiche}</span><b>{L.demoNicheVal}</b></label>
+          <label><span>{L.demoCity}</span><b>{L.demoCityVal}</b></label>
         </div>
         {search.status === "running" ? (
           <div className="onbd-progress">
-            <span className="onbd-progress-label"><Search size={13} /> {search.etapa ?? "Varrendo estabelecimentos da região…"}</span>
+            <span className="onbd-progress-label"><Search size={13} /> {search.etapa ?? L.demoScanning}</span>
             <span className="onbd-progress-bar"><i style={{ width: `${Math.max(8, search.progresso ?? 30)}%` }} /></span>
           </div>
         ) : search.status === "done" ? (
-          <div className="onbd-progress done"><Check size={14} /> {search.results.length > 0 ? `${search.results.length} oportunidades encontradas` : "Busca concluída"}</div>
+          <div className="onbd-progress done"><Check size={14} /> {search.results.length > 0 ? L.demoFound(search.results.length) : L.demoDone}</div>
         ) : (
-          <span className="onbd-btn"><Search size={14} /> Buscar</span>
+          <span className="onbd-btn"><Search size={14} /> {L.demoBtn}</span>
         )}
       </div>
     );
@@ -563,19 +570,19 @@ function DemoPanel({ chave, search }: { chave: string; search: TourSearch }) {
         )}
         {!real && (
           <ul className="onbd-signals">
-            <li><Globe size={12} /> Sem site próprio</li>
-            <li><Instagram size={12} /> Instagram parado há 3 meses</li>
-            <li><Phone size={12} /> WhatsApp verificado</li>
+            <li><Globe size={12} /> {L.sigNoSite}</li>
+            <li><Instagram size={12} /> {L.sigIg}</li>
+            <li><Phone size={12} /> {L.sigWa}</li>
           </ul>
         )}
-        <span className="onbd-btn">Salvar lead</span>
+        <span className="onbd-btn">{L.saveLead}</span>
       </div>
     );
   }
   if (chave === "pipeline") {
     return (
       <div className="onbd-panel onbd-lane" aria-hidden="true">
-        <header className="onbd-lane-head"><i />Novo <b>1</b></header>
+        <header className="onbd-lane-head"><i />{L.laneNew} <b>1</b></header>
         <article className="crm-ticket" data-demo>
           <div className="crm-ticket-top">
             <span className="crm-photo">{DEMO_LEAD.nome.slice(0, 1)}</span>
@@ -598,17 +605,17 @@ function DemoPanel({ chave, search }: { chave: string; search: TourSearch }) {
           <small>{DEMO_LEAD.categoria} <Star size={11} />{DEMO_LEAD.avaliacao.toFixed(1)}</small></div>
       </div>
       <div className="onbd-assets">
-        <span><Check size={12} /> Brand Kit aprovado</span>
-        <span><Globe size={12} /> Site de demonstração</span>
-        <span><MessageCircle size={12} /> Mensagem WhatsApp</span>
+        <span><Check size={12} /> {L.kitOk}</span>
+        <span><Globe size={12} /> {L.siteDemo}</span>
+        <span><MessageCircle size={12} /> {L.msgWa}</span>
       </div>
       <div className="onbd-kit">
         <i style={{ background: "#6d4ff2" }} /><i style={{ background: "#22d3ee" }} /><i style={{ background: "#f4c779" }} />
-        <b>Aa</b><span>Inter Tight · identidade do Estilo Norte</span>
+        <b>Aa</b><span>{L.kitCaption}</span>
       </div>
       <div className="onbd-msg">
-        <small>Mensagem gerada pela IA</small>
-        "Oi, vi a Barbearia Estilo Norte no Instagram — montei uma prévia de site que valoriza o trabalho de vocês. Posso te mostrar?"
+        <small>{L.msgLabel}</small>
+        {L.msgText}
       </div>
     </div>
   );
