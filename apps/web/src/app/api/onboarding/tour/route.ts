@@ -113,7 +113,7 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ ok: true, creditos: 0, ja: true });
       }
       await setStatus("iniciado", 0, cfg.bonus);
-      // Bônus no início: cobre busca + brand kit + primeiro site.
+      // Bônus no início: cobre exatamente uma busca (brandkit/site só apresentados).
       // Ref único por usuário×versão — replay/reload nunca duplica.
       let creditos = 0;
       if (cfg.bonus > 0) {

@@ -64,7 +64,7 @@
 .ws-topbar-renew:hover .ws-renew-cta { transform: translateX(2px); box-shadow: 0 9px 24px -7px color-mix(in srgb,var(--violet) 75%,transparent); }
 /* Mini: rolagem deixa a faixa fina — fica só título + CTA. */
 .ws-topbar.renew-mini .ws-topbar-renew { margin-top: 8px; padding: 5px 12px; }
-.ws-topbar.renew-mini .ws-topbar.renew-mini .ws-renew-copy small { opacity: 0; max-width: 0; }
+.ws-topbar.renew-mini .ws-renew-copy small { opacity: 0; max-width: 0; }
 .ws-topbar.renew-mini .ws-renew-cta { padding: 5px 12px; font-size: 12px; }
 @media(max-width:640px){.ws-renew-copy small{display:none}}
 .ws-topbar { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 76px; padding: 14px 36px; border-bottom: 1px solid var(--border); background: color-mix(in srgb, var(--ink) 68%, transparent); -webkit-backdrop-filter: blur(18px) saturate(1.25); backdrop-filter: blur(18px) saturate(1.25); }

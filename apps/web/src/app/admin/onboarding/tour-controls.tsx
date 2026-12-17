@@ -75,7 +75,7 @@ export function TourControls() {
     <span className="eyebrow">EXPERIÊNCIA</span>
     <h1>Tour guiado<span className="gradient-text">.</span></h1>
     <p className="private-intro">
-      Boas-vindas com narração, spotlight nas páginas reais e recompensa de créditos. O bônus cai no <strong>início</strong> — cobre busca + Brand Kit + primeiro site.
+      Boas-vindas com narração, spotlight nas páginas reais e recompensa de créditos. O bônus cai no <strong>início</strong> — cobre exatamente uma busca. Brand Kit, site e mensagem são só apresentados no tour.
     </p>
 
     {stats && <div className="stat-grid" style={{ marginBottom: 18 }}>
@@ -112,8 +112,8 @@ export function TourControls() {
         </label>
         <label className="editor-block-label">Áudio de boas-vindas (URL)
           <input value={cfg.welcomeAudio} onChange={(e) => setCfg({ ...cfg, welcomeAudio: e.target.value })}
-            placeholder="https://… mp3 'Seja bem-vindo'" />
-          <small className="dash-hint">O nome do usuário é falado pela voz clonada em seguida.</small>
+            placeholder="vazio = ElevenLabs fala a frase com o nome" />
+          <small className="dash-hint">Vazio: a voz narra "Seja bem-vindo…, {'{nome}'}!". URL fixa serve de fallback.</small>
         </label>
       </div>
       <div style={{ marginTop: 12 }}>
