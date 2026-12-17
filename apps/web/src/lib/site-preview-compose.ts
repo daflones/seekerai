@@ -204,8 +204,29 @@ function seededShuffle<T>(list: T[], seed: number): T[] {
 }
 
 export type PreviewLayout = {
-  services?: string; reviews?: string; gallery?: string; contact?: string; extras: string[]; order?: string[];
+  hero?: string; services?: string; reviews?: string; gallery?: string; contact?: string; extras: string[]; order?: string[];
 };
+
+const HERO_POOLS: Record<string, string[]> = {
+  trattoria: ["centered", "split", "editorial"],
+  cafe: ["centered", "split", "editorial"],
+  padaria: ["centered", "split", "editorial"],
+  restaurante: ["centered", "split", "editorial"],
+  mercado: ["editorial", "split", "centered"],
+  clinica: ["editorial", "split", "collage"],
+  beleza: ["editorial", "collage", "split"],
+  imobiliaria: ["split", "collage", "editorial"],
+  arquitetura: ["split", "collage", "editorial"],
+  studio: ["collage", "editorial", "centered"],
+  tattoo: ["collage", "editorial", "split"],
+  varejo: ["editorial", "collage", "split"],
+  otica: ["editorial", "split", "collage"],
+  auto: ["split", "editorial", "collage"],
+  lavacar: ["split", "editorial", "collage"],
+  lavarapido: ["split", "editorial", "collage"],
+  lavaruto: ["split", "editorial", "collage"],
+};
+const HERO_DEFAULT = ["editorial", "editorial", "split", "collage", "centered"];
 
 const ORDER_GROUPS: Record<string, string[][]> = {
   trattoria: [["marquee", "sobre"], ["servicos", "ofertas"], ["moment", "galeria"], ["avaliacoes"], ["diferenciais", "equipe", "ig"]],
@@ -238,6 +259,7 @@ export function composeSiteLayoutPreview(config: Record<string, unknown>, paleta
     }
     return undefined;
   };
+  const hero = seededShuffle(HERO_POOLS[paleta] ?? HERO_POOLS[SITE_LAYOUT_ALIAS[paleta] ?? ""] ?? HERO_DEFAULT, seed ^ 0x2fa9)[0];
   const services = pickVariant([...pool.svc, "default"], seed ^ 0x9e37);
   const reviews = pickVariant(REVIEW_VARIANT_POOL, seed ^ 0x51a7);
   const gallery = pickVariant(GALLERY_VARIANT_POOL, seed ^ 0x33f1);
@@ -272,5 +294,5 @@ export function composeSiteLayoutPreview(config: Record<string, unknown>, paleta
     seed = (seed * 1103515245 + 12345) >>> 0;
   }
   order.push("contato", "faq", "banner");
-  return { services, reviews, gallery, contact, extras, order };
+  return { hero, services, reviews, gallery, contact, extras, order };
 }

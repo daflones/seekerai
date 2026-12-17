@@ -415,6 +415,67 @@
   box-shadow: 0 30px 70px -28px color-mix(in srgb, var(--bb-espresso) 40%, transparent), 0 0 0 6px color-mix(in srgb, var(--bb-panel-2) 60%, transparent);
 }
 .bbeauty-hero-side-photo img { width: 100%; height: 100%; object-fit: cover; }
+
+/* ---------- Hero variants ---------- */
+/* split: foto única sangrando até a borda direita do viewport */
+.bbeauty-hero--split .bbeauty-hero-content { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.bbeauty-hero-bleed {
+  position: relative; margin: 0; overflow: hidden; justify-self: stretch;
+  width: calc(100% + (100vw - 100%) / 2); margin-right: calc((100vw - 100%) / -2);
+  height: min(82vh, 780px); border-radius: 30px 0 0 30px;
+  border: 1px solid var(--bb-line-2); border-right: 0;
+  box-shadow: -40px 60px 120px -50px color-mix(in srgb, var(--bb-espresso) 40%, transparent);
+}
+.bbeauty-hero-bleed img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.bbeauty-hero-bleed::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(200deg, #ffffff22, transparent 45%);
+}
+
+/* centered: foto full-bleed ao fundo com véu da paleta + tipografia central */
+.bbeauty-hero--centered { justify-content: center; }
+.bbeauty-hero-bg { position: absolute; inset: 0; overflow: hidden; }
+.bbeauty-hero-bg img {
+  width: 100%; height: 112%; object-fit: cover; display: block;
+}
+.bbeauty-hero-bg::after {
+  content: ""; position: absolute; inset: 0;
+  background:
+    linear-gradient(180deg,
+      color-mix(in srgb, var(--bb-bg) 55%, transparent) 0%,
+      color-mix(in srgb, var(--bb-bg) 78%, transparent) 46%,
+      var(--bb-bg) 100%);
+}
+.bbeauty-hero--centered .bbeauty-hero-content {
+  grid-template-columns: minmax(0, 1fr); text-align: center; justify-items: center;
+}
+.bbeauty-hero--centered .bbeauty-eyebrow::before { display: none; }
+.bbeauty-hero--centered .bbeauty-hero-bottom { align-items: center; }
+.bbeauty-hero--centered .bbeauty-hero-desc { margin-inline: auto; }
+.bbeauty-hero--centered .bbeauty-scroll-hint { align-items: center; }
+.bbeauty-hero--centered .bbeauty-rating-chip {
+  background: color-mix(in srgb, var(--bb-panel) 62%, transparent);
+}
+
+/* collage: headline à esquerda + cluster de fotos sobrepostas à direita */
+.bbeauty-hero-collage {
+  position: relative; min-height: 560px; height: min(72vh, 640px);
+}
+.bbeauty-hero-col {
+  position: absolute; margin: 0; overflow: hidden; border-radius: 22px;
+  border: 1px solid var(--bb-line-2);
+  box-shadow: 0 44px 90px -34px color-mix(in srgb, var(--bb-espresso) 42%, transparent), 0 0 0 7px color-mix(in srgb, var(--bb-panel-2) 55%, transparent);
+}
+.bbeauty-hero-col img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.bbeauty-hero-col.c1 { inset: 0 auto auto 0; width: 58%; height: 88%; rotate: -2deg; z-index: 1; }
+.bbeauty-hero-col.c2 { right: 0; top: 8%; width: 42%; height: 62%; rotate: 2.5deg; z-index: 2; }
+.bbeauty-hero-col.c3 { right: 8%; bottom: 0; width: 36%; height: 42%; rotate: -1.5deg; z-index: 3; }
+@media (max-width: 900px) {
+  .bbeauty-hero--split .bbeauty-hero-content { grid-template-columns: 1fr; }
+  .bbeauty-hero-bleed { order: -1; width: 100%; margin-right: 0; height: 52vh; border-radius: 22px; border-right: 1px solid var(--bb-line-2); }
+  .bbeauty-hero-collage { height: 60vh; min-height: 0; }
+  .bbeauty-hero--centered .bbeauty-hero-main { text-align: center; }
+}
 @media (max-width: 900px) {
   .bbeauty-hero { padding-top: 104px; }
   .bbeauty-hero-content { grid-template-columns: 1fr; }
@@ -606,6 +667,13 @@ a.bbeauty-nav-cta, a.bbeauty-mobile-cta { text-decoration: none; display: inline
 .bbeauty-strip-track img:nth-child(even) { margin-top: 26px; height: clamp(170px, 22vw, 300px); }
 @keyframes bbeauty-strip-scroll { to { transform: translate3d(-50%, 0, 0); } }
 @media (prefers-reduced-motion: reduce) { .bbeauty-strip-track { animation: none; } }
+.bbeauty-strip-static {
+  display: flex; gap: 18px; justify-content: center; align-items: flex-start; flex-wrap: wrap;
+}
+.bbeauty-strip-static img {
+  height: clamp(200px, 24vw, 320px); width: auto; border-radius: 16px;
+  object-fit: cover; box-shadow: 0 18px 40px -18px rgba(40, 30, 20, .35);
+}
 
 /* ---------- Corredor 3D ---------- */
 .bbeauty-corridor { position: relative; }

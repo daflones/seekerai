@@ -134,6 +134,7 @@ export function BeautySite({ slug, config, landingPortrait = false, translatedPr
   });
 
   const vocab = cfg.vocab;
+  const heroKind = cfg.layout?.hero ?? "editorial";
   const S = siteStrings(cfg.lang);
   const money = siteMoney(cfg.lang);
   const dows = S.dows;
@@ -274,8 +275,14 @@ export function BeautySite({ slug, config, landingPortrait = false, translatedPr
         <CtaButton className="bbeauty-mobile-cta" onClick={() => setMenuOpen(false)}>{ctaLabel}</CtaButton>
       </div>
 
-      {/* ---------- HERO editorial ---------- */}
-      <header className="bbeauty-hero" id="top">
+      {/* ---------- HERO — layout.hero: editorial (padrão) | split | centered | collage ---------- */}
+      <header className={`bbeauty-hero${heroKind !== "editorial" ? ` bbeauty-hero--${heroKind}` : ""}`} id="top">
+        {heroKind === "centered" && cfg.fotos.hero && (
+          <div className="bbeauty-hero-bg" aria-hidden>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img ref={heroImgRef} src={cfg.fotos.hero} alt="" />
+          </div>
+        )}
         <div className="bbeauty-hero-content bbeauty-wrap">
           <div className="bbeauty-hero-main">
             <motion.span className="bbeauty-eyebrow"
@@ -312,31 +319,55 @@ export function BeautySite({ slug, config, landingPortrait = false, translatedPr
             </div>
           </div>
 
-          {/* Composição editorial: foto principal + coluna de apoio */}
-          <div className="bbeauty-hero-photos">
-            {cfg.fotos.hero && (
-              <motion.figure className="bbeauty-hero-photo"
-                initial={{ opacity: 0, y: 40, scale: 0.96 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                transition={{ duration: 1.1, delay: 0.4, ease: EASE }}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img ref={heroImgRef} src={cfg.fotos.hero} alt={`${cfg.nome} — ${siteMediaLabel("work", cfg.lang)}`} />
-              </motion.figure>
-            )}
-            {galeria.length > 0 && (
-              <div className="bbeauty-hero-side">
-                {galeria.slice(0, 2).map((src, i) => (
-                  <motion.figure key={src} className="bbeauty-hero-side-photo"
-                    initial={{ opacity: 0, y: 30 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 1, delay: 0.7 + i * 0.15, ease: EASE }}>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={src} alt={`${cfg.nome} — ${siteMediaLabel("detail", cfg.lang)}`} loading="lazy" decoding="async" />
-                  </motion.figure>
-                ))}
-              </div>
-            )}
-          </div>
+          {/* Composição fotográfica por variante de hero */}
+          {heroKind === "editorial" && (
+            <div className="bbeauty-hero-photos">
+              {cfg.fotos.hero && (
+                <motion.figure className="bbeauty-hero-photo"
+                  initial={{ opacity: 0, y: 40, scale: 0.96 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  transition={{ duration: 1.1, delay: 0.4, ease: EASE }}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img ref={heroImgRef} src={cfg.fotos.hero} alt={`${cfg.nome} — ${siteMediaLabel("work", cfg.lang)}`} />
+                </motion.figure>
+              )}
+              {galeria.length > 0 && (
+                <div className="bbeauty-hero-side">
+                  {galeria.slice(0, 2).map((src, i) => (
+                    <motion.figure key={src} className="bbeauty-hero-side-photo"
+                      initial={{ opacity: 0, y: 30 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 1, delay: 0.7 + i * 0.15, ease: EASE }}>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={src} alt={`${cfg.nome} — ${siteMediaLabel("detail", cfg.lang)}`} loading="lazy" decoding="async" />
+                    </motion.figure>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+          {heroKind === "split" && cfg.fotos.hero && (
+            <motion.figure className="bbeauty-hero-bleed"
+              initial={{ opacity: 0, x: 60 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ duration: 1.1, delay: 0.35, ease: EASE }}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img ref={heroImgRef} src={cfg.fotos.hero} alt={`${cfg.nome} — ${siteMediaLabel("work", cfg.lang)}`} />
+            </motion.figure>
+          )}
+          {heroKind === "collage" && (cfg.fotos.hero || galeria.length > 0) && (
+            <div className="bbeauty-hero-collage" aria-hidden={false}>
+              {[cfg.fotos.hero, ...galeria].filter((s): s is string => Boolean(s)).slice(0, 3).map((src, i) => (
+                <motion.figure key={src} className={`bbeauty-hero-col c${i + 1}`}
+                  initial={{ opacity: 0, y: 44, rotate: 0 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 1, delay: 0.4 + i * 0.16, ease: EASE }}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={src} alt={`${cfg.nome} — ${siteMediaLabel(i === 0 ? "work" : "detail", cfg.lang)}`} loading={i === 0 ? undefined : "lazy"} decoding="async" />
+                </motion.figure>
+              ))}
+            </div>
+          )}
         </div>
         <motion.div className="bbeauty-hero-scroll" aria-hidden
           animate={reduced ? {} : { y: [0, 8, 0] }} transition={{ duration: 1.8, repeat: Infinity, ease: "easeInOut" }}>
@@ -514,7 +545,9 @@ export function BeautySite({ slug, config, landingPortrait = false, translatedPr
       // Corredor 3D nas paletas escuras; nas claras a mesma geometria
       // virava faixa fina de miniaturas no vazio — faixa editorial
       // (marquee de fotos, sempre cheia) no lugar.
-      moment: galeria.length > 0 && (["studio", "tattoo", "carbono"].includes(paleta ?? "") ? (
+      // A galeria em variante de banda (lookbook/filmstrip) já é a
+      // quebra visual — sem moment por cima, senão dobra faixa de fotos.
+      moment: galeria.length > 0 && !cfg.layout?.gallery && (["studio", "tattoo", "carbono"].includes(paleta ?? "") && galeria.length >= 5 ? (
         <section className="bbeauty-corridor" aria-label={`${S.trabalhosA} ${deLugar}`}>
           <ImageStreamHero
             images={galeria.map((src, i) => ({ src, alt: `${cfg.nome} — ${S.trabalhosA.toLowerCase()} ${i + 1}` }))}
@@ -535,14 +568,23 @@ export function BeautySite({ slug, config, landingPortrait = false, translatedPr
               <RevealText text={S.corridorA} /> <em><RevealText text={S.corridorB} delay={0.3} /></em>
             </h2>
           </div>
-          <div className="bbeauty-strip-marquee" aria-hidden={galeria.length < 4 || undefined}>
-            <div className="bbeauty-strip-track">
-              {[...galeria, ...galeria].map((src, i) => (
+          {galeria.length >= 4 ? (
+            <div className="bbeauty-strip-marquee">
+              <div className="bbeauty-strip-track">
+                {[...galeria, ...galeria].map((src, i) => (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img key={i} src={src} alt={i < galeria.length ? `${cfg.nome} — ${S.trabalhosA.toLowerCase()} ${i + 1}` : ""} loading="lazy" decoding="async" />
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div className="bbeauty-strip-static bbeauty-wrap">
+              {galeria.map((src, i) => (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img key={i} src={src} alt={i < galeria.length ? `${cfg.nome} — ${S.trabalhosA.toLowerCase()} ${i + 1}` : ""} loading="lazy" decoding="async" />
+                <img key={i} src={src} alt={`${cfg.nome} — ${S.trabalhosA.toLowerCase()} ${i + 1}`} loading="lazy" decoding="async" />
               ))}
             </div>
-          </div>
+          )}
         </section>
       )),
 

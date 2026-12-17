@@ -107,7 +107,7 @@ export interface SiteConfig {
       seção de serviços padrão (vitrine/índice/menu); `extras` é a
       lista ordenada de ids da element library renderizada antes da
       localização. Ausente = esqueleto fixo clássico. */
-  layout?: { services?: string; reviews?: string; gallery?: string; contact?: string; extras?: string[]; order?: string[] };
+  layout?: { hero?: string; services?: string; reviews?: string; gallery?: string; contact?: string; extras?: string[]; order?: string[] };
   historia?: { titulo: string; paragrafos: string[] };
   diferenciais?: string[];
   avaliacoes?: {
