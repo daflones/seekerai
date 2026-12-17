@@ -41,7 +41,7 @@ export async function middleware(request: NextRequest) {
   const host = (request.headers.get("host") ?? "").split(":")[0].toLowerCase();
   const path = request.nextUrl.pathname;
 
-  if (path.startsWith("/site/") || path === "/health") return NextResponse.next();
+  if (path.startsWith("/site/") || path === "/health" || path === "/testes") return NextResponse.next();
 
   // <slug>.seekerai.com.br / <slug>.seekerai.digital — wildcard DNS cai aqui.
   for (const base of SLUG_BASES) {

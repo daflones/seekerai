@@ -15,6 +15,7 @@ import { isRecord } from "../src/common.ts";
 const args = process.argv.slice(2);
 const paletaArg = args.find((a) => !a.startsWith("--"));
 const DRY = args.includes("--dry");
+const slugLike = args.find((a) => a.startsWith("--slug="))?.slice(7);
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? process.env.SUPABASE_URL;
 const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -32,10 +33,12 @@ const paletaOf = (cfg: Record<string, unknown>): string => {
 };
 
 async function main() {
-  const { data, error } = await sb.from("sites")
+  let q = sb.from("sites")
     .select("slug,tipo,config")
     .eq("publicado", true)
     .order("slug");
+  if (slugLike) q = q.like("slug", slugLike);
+  const { data, error } = await q;
   if (error) throw error;
   const rows = (data ?? []) as Row[];
   const alvo = paletaArg ? rows.filter((r) => paletaOf(r.config ?? {}) === paletaArg) : rows;

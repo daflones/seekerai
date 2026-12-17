@@ -63,7 +63,9 @@ const NVIDIA_IMAGE_MODEL = optionalEnv("NVIDIA_IMAGE_MODEL") ?? "black-forest-la
 // Modelos de visão pra descrever fotos reais — gemma ":free" primeiro
 // (custo zero), gemini pago só quando os gratuitos não respondem.
 const VISION_MODELS = (optionalEnv("VISION_MODEL")
-  ?? "google/gemma-4-26b-a4b-it:free,google/gemma-4-31b-it:free,google/gemini-2.5-flash-lite")
+  // gemini-flash-lite primeiro: ~$0.00004/imagem, responde em ~2s.
+  // gemma ":free" fica de backup (429 rate-limit frequente).
+  ?? "google/gemini-2.5-flash-lite,google/gemma-4-26b-a4b-it:free,google/gemma-4-31b-it:free")
   .split(",").map((s) => s.trim()).filter(Boolean);
 // Groq (api.groq.com) — gratuito, OpenAI-compatible, latência baixa.
 const GROQ_TEXT_MODEL = optionalEnv("GROQ_TEXT_MODEL") ?? "openai/gpt-oss-120b";
@@ -608,7 +610,7 @@ interface ImgVerdict {
  * referência visual nos prompts de gap-fill — OpenRouter → NVIDIA.
  * Também classifica a peça: anúncio/panfleto nunca vira hero nem galeria.
  */
-async function describeReferenceImage(
+export async function describeReferenceImage(
   apiKey: string | null,
   imageUrl: string,
 ): Promise<ImgVerdict | null> {
@@ -655,20 +657,8 @@ async function describeReferenceImage(
   // a mesma key do resto do pipeline). Sem visão não há curadoria de foto
   // nem casamento serviço↔imagem — o site inteiro fica mais pobre.
   const visionFallbacks: [string, () => Promise<Response | null>][] = [
-    ["groq-vision", async () => {
-      const key = await getSecret("GROQ_API_KEY");
-      if (!key) return null;
-      return fetch("https://api.groq.com/openai/v1/chat/completions", {
-        method: "POST",
-        headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-        body: JSON.stringify({
-          model: "meta-llama/llama-4-scout-17b-16e-instruct",
-          max_tokens: 280,
-          messages: [{ role: "user", content }],
-        }),
-        signal: AbortSignal.timeout(40_000),
-      }).catch(() => null);
-    }],
+    // Groq não tem modelo multimodal nesta conta (llama-4-scout 404) —
+    // o fallback real é a NVIDIA llama-3.2-90b-vision (mesma key do pipeline).
     ["nvidia-vision", async () => {
       const key = await getSecret("NVIDIA_API_KEY");
       if (!key || Date.now() < nvidiaDownUntil) return null;
@@ -1941,7 +1931,7 @@ function horariosFromLabels(
    já têm galeria/corredor/IG fixos, então photo-band entra no máx. 1. */
 const SITE_LAYOUT_BY_NICHE: Record<string, { svc: string[]; extras: string[] }> = {
   barbearia: {
-    svc: ["showcase.carousel", "index.hover", "showcase.spotlight", "menu.tabs", "feature.cards"],
+    svc: ["showcase.carousel", "index.hover", "showcase.spotlight", "feature.cards"],
     extras: ["story.manifesto", "media.beforeafter", "info.steps", "text.maskvideo", "deals.stack", "promo.cards", "cta.split", "video.billboard", "booking.bar", "plan.timetable"],
   },
   tattoo: {
@@ -1949,7 +1939,7 @@ const SITE_LAYOUT_BY_NICHE: Record<string, { svc: string[]; extras: string[] }> 
     extras: ["team.roster", "finder.roster", "story.manifesto", "media.beforeafter", "media.lookbook", "info.steps", "video.billboard"],
   },
   beleza: {
-    svc: ["showcase.spotlight", "showcase.carousel", "index.hover", "feature.cards", "menu.tabs"],
+    svc: ["showcase.spotlight", "showcase.carousel", "index.hover", "feature.cards"],
     extras: ["media.beforeafter", "info.steps", "team.roster", "finder.roster", "story.manifesto", "grid.bento", "video.billboard", "booking.bar", "promo.cards", "perks.bar", "plan.timetable"],
   },
   varejo: {
@@ -2017,11 +2007,11 @@ const SITE_LAYOUT_BY_NICHE: Record<string, { svc: string[]; extras: string[] }> 
     extras: ["info.steps", "media.beforeafter", "info.hours", "grid.bento", "emergency.strip"],
   },
   pet: {
-    svc: ["showcase.spotlight", "menu.board", "menu.tabs", "listing.cards"],
+    svc: ["showcase.spotlight", "menu.board", "listing.cards"],
     extras: ["media.filmstrip", "info.steps", "info.hours", "plan.timetable", "grid.bento", "emergency.strip", "promo.cards", "category.tiles", "booking.bar"],
   },
   farmacia: {
-    svc: ["index.hover", "menu.board", "menu.tabs"],
+    svc: ["index.hover", "menu.board"],
     extras: ["info.hours", "media.filmstrip", "info.steps", "grid.bento", "emergency.strip", "promo.cards", "category.tiles", "perks.bar"],
   },
   eventos: {
@@ -2045,7 +2035,7 @@ const SITE_LAYOUT_BY_NICHE: Record<string, { svc: string[]; extras: string[] }> 
     extras: ["media.lookbook", "story.manifesto", "info.steps", "cta.split", "category.tiles", "booking.bar"],
   },
   generico: {
-    svc: ["showcase.spotlight", "index.hover", "menu.tabs", "feature.cards"],
+    svc: ["showcase.spotlight", "index.hover", "feature.cards"],
     extras: ["media.filmstrip", "info.steps", "info.hours", "grid.bento", "perks.bar", "promo.cards", "booking.bar", "category.tiles"],
   },
 };
@@ -2165,6 +2155,12 @@ export function composeSiteLayout(config: Record<string, unknown>, paleta: strin
     new Set(["deals.stack", "promo.cards"]),
     new Set(["team.roster", "finder.roster"]),
     new Set(["info.hours", "plan.timetable"]),
+    // texto gigante sobre mídia — só um por página
+    new Set(["text.maskvideo", "video.billboard"]),
+    new Set(["story.manifesto", "text.maskvideo"]),
+    // reserva/agenda — um formato só
+    new Set(["booking.bar", "cta.split"]),
+    new Set(["grid.bento", "perks.bar"]),
   ];
   for (const id of seededShuffle(pool.extras, seed)) {
     if (extras.length >= 5) break;
@@ -3123,9 +3119,8 @@ async function publishPremiumSite(
   // Foto de perfil do Instagram (raspada na busca) — logo/fachada real.
   const igFoto = ((lead.dados as Record<string, unknown> | null)?.ig as
     { foto?: string | null } | undefined)?.foto;
-  if (igFoto && merged.length < MAX_SITE_IMAGES && !merged.includes(igFoto)) {
-    merged.push(igFoto);
-  }
+  const igFotoSrc = igFoto && merged.length < MAX_SITE_IMAGES && !merged.includes(igFoto)
+    ? (merged.push(igFoto), merged.length - 1) : -1;
   const imgSources = merged;
   // Reels do Instagram: download/re-hospedagem começa JUNTO com as
   // imagens — o resultado real (videos.length) decide o gap-fill de IA,
@@ -3286,7 +3281,7 @@ async function publishPremiumSite(
   // Curadoria de mídia: a visão já classificou cada foto real (KIND/HERO).
   // Anúncio panfleto/gráfico textual nunca vira hero nem entra na galeria
   // quando existem fotos de verdade — a ordem segue a nota de apelo.
-  const realRanked = publicUrls.filter((x) => x.real).map((x) => {
+  const realRanked = publicUrls.filter((x) => x.real && x.src !== igFotoSrc).map((x) => {
     const v = verdictBySrc.get(x.src);
     return { url: x.url, hero: v?.hero ?? 5, kind: v?.kind ?? ("photo" as const) };
   });
@@ -3302,7 +3297,20 @@ async function publishPremiumSite(
   // apresenta esse recorte como "siga no Instagram" com link pro perfil.
   config.igFeed = publicUrls
     .filter((u) => u.src < igImages.length || (igFoto ? imgSources[u.src] === igFoto : false))
+    // mesmo filtro da galeria: panfleto/anúncio não entra no feed —
+    // quando a visão classificou (sem veredito, mantém pra não esvaziar)
+    .filter((u) => {
+      const k = verdictBySrc.get(u.src)?.kind;
+      return !k || k === "photo";
+    })
     .map((u) => u.url);
+  // Foto de perfil do IG = logo real da marca — o nav/footer preferem ela
+  // à letra-monograma. Só entra se subiu como asset (kind já filtrado não
+  // se aplica: foto de perfil costuma ser o letreiro, não um post).
+  if (igFoto) {
+    const logoUrl = publicUrls.find((u) => u.src === igFotoSrc)?.url;
+    if (logoUrl && typeof logoUrl === "string") config.logo = logoUrl;
+  }
   const igMetaSocial = dados.ig as { seguidores?: number | null; posts?: number | null; curtidas?: number | null } | undefined;
   const socialHandle = (isRecord(config.contato) && typeof config.contato.instagram === "string"
     ? config.contato.instagram : place.instagram ?? null)

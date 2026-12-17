@@ -27,6 +27,7 @@
   --bb-font-display: "Cormorant Garamond", Georgia, serif;
   --bb-font-body: "Manrope", "Inter", system-ui, sans-serif;
   /* aliases pros elementos da library (tema-agnósticos) */
+  --el-veil-blend: screen; --el-veil-ink: #16130e;
   --el-bg: var(--bb-bg); --el-bg2: var(--bb-bg-2); --el-panel: var(--bb-panel);
   --el-line: var(--bb-line); --el-text: var(--bb-text); --el-muted: var(--bb-muted);
   --el-accent: var(--bb-accent); --el-accent-ink: var(--bb-accent-ink);
@@ -62,6 +63,7 @@
   --bb-accent: #25808f; --bb-accent-2: #67b7c9; --bb-accent-ink: #f2fbfd; --bb-espresso: #0e2126;
 }
 .bbeauty[data-palette="studio"], .bbeauty-book-modal-bg[data-palette="studio"], .bbeauty-lightbox[data-palette="studio"] {
+  --el-veil-blend: multiply; --el-veil-ink: #fff;
   --bb-bg: #141518; --bb-bg-2: #191b1f; --bb-panel: #1e2126; --bb-panel-2: #23262c;
   --bb-line: #ffffff14; --bb-line-2: #ffffff26; --bb-text: #eef1f3; --bb-muted: #9aa3ad;
   --bb-accent: #8fd14f; --bb-accent-2: #b9e58a; --bb-accent-ink: #8fd14f; --bb-espresso: #0b0c0e;

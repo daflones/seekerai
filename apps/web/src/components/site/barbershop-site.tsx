@@ -356,8 +356,8 @@ export function BarbershopSite({ slug, config }: { slug: string; config: SiteCon
         <section className="bshop-corridor" aria-label={S.corridorBarberEyebrow}>
           <ImageStreamHero
             images={galeria.map((src, i) => ({ src, alt: `${cfg.nome} — foto ${i + 1}` }))}
-            cards={9}
-            speed={22}
+            cards={16}
+            speed={30}
             className="bshop-corridor-stream">
             <div className="bshop-corridor-overlay">
               <FadeUp><span className="bshop-eyebrow">{S.corridorBarberEyebrow}</span></FadeUp>
@@ -455,11 +455,11 @@ export function BarbershopSite({ slug, config }: { slug: string; config: SiteCon
 
       {/* ---------- DIFERENCIAIS ---------- */}
       {(cfg.diferenciais?.length ?? 0) > 0 && (
-        <section className="bshop-section" style={{ paddingTop: 0 }}>
+        <section className="bshop-section" style={{ paddingTop: 0, paddingBottom: 40 }}>
           <div className="bshop-wrap">
-            <div className="bshop-section-head">
+            <div className="bshop-section-head" style={{ marginBottom: 26 }}>
               <FadeUp y={16}><span className="bshop-eyebrow">{S.experienciaEyebrow}</span></FadeUp>
-              <h2 className="bshop-h2"><RevealText text={S.cadaDetalheA} /> <em><RevealText text={S.contaB} delay={0.25} /></em></h2>
+              <h2 className="bshop-h2" style={{ fontSize: "clamp(34px,5vw,64px)" }}><RevealText text={S.cadaDetalheA} /> <em><RevealText text={S.contaB} delay={0.25} /></em></h2>
             </div>
             <div className="bshop-perks">
               {(cfg.diferenciais ?? []).map((d, i) => (

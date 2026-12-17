@@ -34,13 +34,15 @@ const PATH: Required<CorridorPath> = {
   cardWidth: 18,
   cardHeight: 25,
   cardRadius: 0.4,
-  birthHeight: 2.6,
-  exitHeight: 46,
-  railBirth: -11,
-  railExit: 44,
+  // cards nascem maiores e saem menos de lado/rotacionados — a faixa
+  // visível fica cheia em vez de "fios" diagonais no vazio.
+  birthHeight: 5.5,
+  exitHeight: 34,
+  railBirth: -8,
+  railExit: 38,
   fan: 3.3,
-  turnBirth: 6,
-  turnExit: 28,
+  turnBirth: 4,
+  turnExit: 15,
   stops: 24,
 };
 

@@ -12,10 +12,11 @@ import { ART_NATY_SLUG, DONA_FULO_SLUG, previewLang } from "@/lib/landing-featur
 import { localizeDonaFuloPreview } from "@/lib/i18n/dona-fulo-preview";
 import { localizeArtNaty } from "@/lib/i18n/art-naty";
 import { BeautySite } from "@/components/site/beauty-site";
+import { composeSiteLayoutPreview } from "@/lib/site-preview-compose";
 
 export const dynamic = "force-dynamic";
 
-type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ preview_lang?: string }> };
+type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ preview_lang?: string; seed?: string }> };
 
 /** Trial de 7 dias e tolerância pós-plano/pós-domínio: 7 dias. */
 const TRIAL_MS = 7 * 24 * 3600 * 1000;
@@ -156,8 +157,15 @@ export default async function SitePage({ params, searchParams }: Props) {
       );
     }
     const displayConfig = selected ? (slug === ART_NATY_SLUG ? localizeArtNaty : localizeDonaFuloPreview)(site.config, selected) : site.config;
+    // ?seed=N — preview de variantes: recompõe o layout em memória
+    // (não persiste) pra mostrar as composições possíveis do nicho.
+    const seedParam = parseInt((await searchParams).seed ?? "", 10);
+    if (Number.isFinite(seedParam)) {
+      const paleta = (displayConfig as { tema?: { paleta?: string } }).tema?.paleta ?? "generico";
+      displayConfig.layout = composeSiteLayoutPreview(displayConfig as unknown as Record<string, unknown>, paleta, seedParam) as typeof displayConfig.layout;
+    }
     if (site.tipo === "beleza") return <BeautySite slug={slug} config={displayConfig} landingPortrait={!!selected && slug === ART_NATY_SLUG} translatedPreview={Boolean(selected && selected !== "pt" && slug === DONA_FULO_SLUG)} />;
-    return <BarbershopSite slug={slug} config={site.config} />;
+    return <BarbershopSite slug={slug} config={displayConfig} />;
   }
 
   // Fallback: sites antigos gerados como HTML cru em lead_outputs (siteSlug do lead).

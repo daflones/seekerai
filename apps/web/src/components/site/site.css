@@ -26,6 +26,7 @@
   --bs-font-display: "Bebas Neue", "Archivo", sans-serif;
   --bs-font-body: "Manrope", "Inter", system-ui, sans-serif;
   /* aliases pros elementos da library (tema-agnósticos) */
+  --el-veil-blend: multiply; --el-veil-ink: #fff;
   --el-bg: var(--bs-bg); --el-bg2: var(--bs-bg-2); --el-panel: var(--bs-panel);
   --el-line: var(--bs-line); --el-text: var(--bs-text); --el-muted: var(--bs-muted);
   --el-accent: var(--bs-accent); --el-accent-ink: var(--bs-accent-ink);
@@ -169,7 +170,7 @@
   line-height: .88; letter-spacing: .015em; margin: 0;
   text-transform: uppercase;
 }
-.bshop-hero h1 .h1-sub { display: block; font-size: .32em; letter-spacing: .3em; color: var(--bs-accent-2); margin-top: 6px; }
+.bshop-hero h1 .h1-sub { display: block; font-size: .32em; letter-spacing: .3em; color: var(--bs-accent-2); margin-top: 22px; }
 .bshop-hero-bottom { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; flex-wrap: wrap; margin-top: 26px; }
 .bshop-hero-desc { max-width: 460px; color: var(--bs-muted); font-size: 15px; line-height: 1.65; }
 .bshop-hero-actions { display: flex; gap: 12px; flex-wrap: wrap; }
@@ -584,7 +585,7 @@
 
 /* ---------- Corredor 3D (image-stream-hero) ---------- */
 .bshop-corridor { position: relative; z-index: 1; }
-.bshop-corridor-stream { height: 92vh; background: var(--bs-bg); }
+.bshop-corridor-stream { height: 68vh; background: var(--bs-bg); }
 .bshop-corridor-stream::after {
   content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 2;
   background:

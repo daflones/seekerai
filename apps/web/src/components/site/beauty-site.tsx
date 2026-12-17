@@ -516,8 +516,8 @@ export function BeautySite({ slug, config, landingPortrait = false, translatedPr
         <section className="bbeauty-corridor" aria-label={`${S.trabalhosA} ${deLugar}`}>
           <ImageStreamHero
             images={galeria.map((src, i) => ({ src, alt: `${cfg.nome} — ${S.trabalhosA.toLowerCase()} ${i + 1}` }))}
-            cards={9}
-            speed={24}
+            cards={16}
+            speed={30}
             className="bbeauty-corridor-stream">
             <div className="bbeauty-corridor-overlay">
               <FadeUp><span className="bbeauty-eyebrow">{S.portfolioEyebrow}</span></FadeUp>

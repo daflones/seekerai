@@ -485,7 +485,10 @@ export function MaskHeadline({ ctx }: { ctx: ElCtx }) {
         /* eslint-disable-next-line @next/next/no-img-element */
         <img className="el-mask-media" src={img} alt="" loading="lazy" />
       ) : null}
-      <h2 className="el-mask-h">{text}</h2>
+      {/* véu na cor do fundo + blend: a mídia só aparece dentro dos glifos */}
+      <div className="el-mask-veil" aria-hidden>
+        <h2 className="el-mask-h">{text}</h2>
+      </div>
     </section>
   );
 }
@@ -694,7 +697,7 @@ export function SplitCta({ ctx }: { ctx: ElCtx }) {
         <img src={foto} alt="" loading="lazy" decoding="async" />
       </TiltCard>
       <div className="el-split-copy">
-        <span className="el-eyebrow"><Clock3 size={11} /> {S.horarios}</span>
+        <span className="el-eyebrow"><Clock3 size={11} /> {S.agendamento}</span>
         <h2 className="el-split-h">
           {cfg.vocab?.ctaEm ?? S.agendarAgora}
         </h2>
@@ -913,7 +916,7 @@ export function MenuTabs({ ctx }: { ctx: ElCtx }) {
               {s.descricao && <small>{s.descricao}</small>}
               <span className="el-mt-foot">
                 {s.precoDe ? <s>{money.format(s.precoDe)}</s> : null}
-                <em>{s.preco ? money.format(s.preco) : S.sobConsulta}</em>
+                {s.preco ? <em>{money.format(s.preco)}</em> : null}
                 {ctx.onBook && (
                   <button type="button" className="el-mt-add" onClick={() => ctx.onBook!(s)} aria-label={S.ctaAgendar}>+</button>
                 )}
@@ -961,7 +964,6 @@ export function ListingCards({ ctx }: { ctx: ElCtx }) {
               <span className="el-ls-meta">
                 {s.duracaoMin ? <span><Clock3 size={12} /> {s.duracaoMin} min</span> : null}
                 {s.precoDe ? <s>{money.format(s.precoDe)}</s> : null}
-                {!s.preco && <em>{S.sobConsulta}</em>}
               </span>
               {ctx.onBook && (
                 <button type="button" className="el-ls-cta" onClick={() => ctx.onBook!(s)}>
