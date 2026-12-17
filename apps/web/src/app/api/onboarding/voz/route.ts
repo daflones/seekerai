@@ -6,12 +6,21 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 // Voz do onboarding — ElevenLabs server-side (a chave nunca vai pro
 // client). O nome sai do perfil autenticado, nunca do query param.
-// Cache: ${uid}/${hash(nome+voz+modelo)}.mp3 no bucket privado
-// onboarding-audio — regen só quando nome ou voz muda.
+//
+// Narrações fixas (etapas + encerramento) vivem em arquivos pré-gerados
+// no bucket privado onboarding-audio: steps/{chave}.mp3 e
+// steps/_finish-{pct}.mp3 — servidas via URL assinada, sem chamar a
+// ElevenLabs. Ela só é usada em runtime pro welcome personalizado com o
+// nome (cache ${uid}/voz-{hash}.mp3) ou pra regenerar um arquivo fixo
+// que esteja faltando.
 
-// Modelo expressivo por padrão (mesma família do AudioKit); se a voz não
-// suportar, cai no multilingual_v2 com settings ajustados pra entonação.
 const FALLBACK_MODEL = "eleven_multilingual_v2";
+
+// A marca é falada "Síquêr Êi Ái" — a grafia fonética força a pronúncia
+// certa em pt-BR (literal "SeekerAI" saía soletrado/americanizado).
+function speakify(texto: string) {
+  return texto.replace(/\bseeker\s?ai\b|\bseekerai\b|\bseeker\b/gi, "Síquêr Êi Ái");
+}
 
 async function synth(apiKey: string, voiceId: string, texto: string, model: string) {
   const expressive = model.startsWith("eleven_v");
@@ -19,7 +28,7 @@ async function synth(apiKey: string, voiceId: string, texto: string, model: stri
     method: "POST",
     headers: { "xi-api-key": apiKey, "Content-Type": "application/json", Accept: "audio/mpeg" },
     body: JSON.stringify({
-      text: expressive ? `[warmly] ${texto}` : texto,
+      text: expressive ? `[warmly] ${speakify(texto)}` : speakify(texto),
       model_id: model, language_code: "pt",
       // v3/v4: entonação dirigida pelo próprio modelo + stability médio.
       // v2: style levemente alto + speaker boost = fala natural, não robótica.
@@ -42,12 +51,6 @@ export async function GET(request: NextRequest) {
   const limit = await authRateLimit("app-action", session.user.id, request.headers);
   if (!limit.allowed) return NextResponse.json({ error: "Aguarde um instante." }, { status: 429 });
 
-  const apiKey = process.env.ELEVENLABS_API_KEY;
-  const voiceId = process.env.ELEVENLABS_VOICE_ID;
-  if (!apiKey || !voiceId) {
-    return NextResponse.json({ audio: null, motivo: "voz não configurada" }, { status: 204 });
-  }
-
   const params = new URL(request.url).searchParams;
   const qualParam = params.get("t");
   const qual = qualParam === "nome" || qualParam === "step" || qualParam === "finish" ? qualParam : "frase";
@@ -55,43 +58,48 @@ export async function GET(request: NextRequest) {
   const admin = createSupabaseAdminClient();
 
   let texto: string;
-  let folder: string;
+  let path: string;
   if (qual === "step") {
-    // Narração de etapa: TTS sob demanda do texto da etapa — cache
-    // compartilhado por etapa (todos os usuários usam o mesmo áudio).
+    // Etapa: arquivo fixo steps/{chave}.mp3 — gerado uma vez e servido
+    // pra sempre. ElevenLabs só roda se o arquivo estiver faltando.
     const chave = (params.get("step") ?? "").replace(/[^a-z0-9-_]/gi, "").slice(0, 40);
     if (!chave) return NextResponse.json({ error: "etapa inválida" }, { status: 400 });
     const { data: st } = await admin.from("onboarding_steps")
       .select("texto,narracao_texto").eq("chave", chave).eq("ativo", true).maybeSingle();
     if (!st) return NextResponse.json({ audio: null }, { status: 404 });
     texto = String(st.narracao_texto ?? "").trim() || String(st.texto);
-    folder = "steps";
+    path = `steps/${chave}.mp3`;
   } else if (qual === "finish") {
-    // Tela de conclusão: fala o desconto real configurado pelo admin e
-    // vende as duas portas — plano ou créditos avulsos — com tom caloroso.
+    // Encerramento: fala o desconto real configurado pelo admin, sem o
+    // nome — arquivo compartilhado por percentual (muda o %, regenera).
     const { data: set } = await admin.from("app_settings")
       .select("value").eq("key", "first_purchase_discount_pct").maybeSingle();
     const pct = Math.min(90, Math.max(0, Number(set?.value) || 0));
-    texto = primeiro
-      ? `Agora você já conhece o potencial do Seekerai, ${primeiro}! Está na hora de transformar oportunidades em clientes. ${pct > 0 ? `Aproveite ${pct} por cento de desconto no seu primeiro plano — ` : ""}ou, se preferir, compre pacotes de créditos avulsos e use quando quiser, sem compromisso mensal. Assine e tenha a melhor ferramenta de prospecção sempre ao seu lado.`
-      : `Agora você já conhece o potencial do Seekerai! Está na hora de transformar oportunidades em clientes. ${pct > 0 ? `Aproveite ${pct} por cento de desconto no primeiro plano — ` : ""}ou compre pacotes de créditos avulsos e use quando quiser, sem compromisso mensal.`;
-    folder = session.user.id; // pode levar o nome — cache por usuário
+    texto = `Agora você já conhece o potencial do SeekerAI! Está na hora de transformar oportunidades em clientes. ${pct > 0 ? `Aproveite ${pct} por cento de desconto no primeiro plano — ` : ""}ou, se preferir, compre pacotes de créditos avulsos e use quando quiser, sem compromisso mensal. Assine e tenha a melhor ferramenta de prospecção sempre ao seu lado.`;
+    path = `steps/_finish-${pct}.mp3`;
   } else {
-    // "Seekerai" numa palavra só força a leitura correta da marca ("síquerai")
-    // — "Seeker AI" separado saía soletrado. Texto descritivo e caloroso.
+    // Welcome: ÚNICA narração gerada em runtime — leva o primeiro nome
+    // do usuário. Cache por usuário; regen só quando nome/voz muda.
     texto = qual === "nome" && primeiro
-      ? `Seja bem-vindo ao Seekerai, ${primeiro}! Sua máquina de encontrar clientes.`
-      : "Seja bem-vindo ao Seekerai! Sua máquina de encontrar clientes.";
-    folder = session.user.id;
+      ? `Seja bem-vindo ao SeekerAI, ${primeiro}! Sua máquina de encontrar clientes.`
+      : "Seja bem-vindo ao SeekerAI! Sua máquina de encontrar clientes.";
+    const model = process.env.ELEVENLABS_MODEL || "eleven_v3";
+    const voiceId = process.env.ELEVENLABS_VOICE_ID ?? "";
+    const hash = createHash("sha1").update(`${speakify(texto)}|${voiceId}|${model}`).digest("hex").slice(0, 12);
+    path = `${session.user.id}/voz-${slugify(texto) || "voz"}-${hash}.mp3`;
   }
 
-  const model = process.env.ELEVENLABS_MODEL || "eleven_v3";
-  const hash = createHash("sha1").update(`${texto}|${voiceId}|${model}`).digest("hex").slice(0, 12);
-  const path = `${folder}/${slugify(texto) || "voz"}-${hash}.mp3`;
-
-  // Cache hit → URL assinada (1h). Miss → gera, sobe, assina.
-  const { data: exists } = await admin.storage.from("onboarding-audio").list(folder, { search: path.split("/")[1] });
+  // Hit → URL assinada direto (nunca toca na ElevenLabs, nem precisa de chave).
+  const file = path.split("/").pop()!;
+  const folder = path.slice(0, path.lastIndexOf("/"));
+  const { data: exists } = await admin.storage.from("onboarding-audio").list(folder, { search: file });
   if (!exists?.length) {
+    const apiKey = process.env.ELEVENLABS_API_KEY;
+    const voiceId = process.env.ELEVENLABS_VOICE_ID;
+    if (!apiKey || !voiceId) {
+      return NextResponse.json({ audio: null, motivo: "voz não configurada" }, { status: 204 });
+    }
+    const model = process.env.ELEVENLABS_MODEL || "eleven_v3";
     let res = await synth(apiKey, voiceId, texto, model);
     if (!res?.ok && model !== FALLBACK_MODEL) res = await synth(apiKey, voiceId, texto, FALLBACK_MODEL);
     if (!res?.ok) return NextResponse.json({ audio: null }, { status: 502 });

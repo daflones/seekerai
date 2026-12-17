@@ -6,7 +6,7 @@
 // não decidiu nesta versão — estado persiste em onboarding_progress.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { bellChime } from "@/lib/notify-sound";
+import { bellChime, stepTick } from "@/lib/notify-sound";
 import { TOUR_DEMO_LEAD_ID, type LeadRow } from "@/lib/app-client";
 import {
   ChevronLeft, ChevronRight, Copy, Pause, Play, Sparkles, Ticket,
@@ -159,6 +159,7 @@ export function OnboardingTour() {
 
     const idxAtStep = idx;
     const wantsAudio = !!(state?.narracao && !muted);
+    if (wantsAudio) stepTick(); // efeito sonoro de transição
     setNarrDone(!wantsAudio);
     let cancelAudio = false;
     if (wantsAudio) {
@@ -225,6 +226,7 @@ export function OnboardingTour() {
     setPhase("finish");
     // Narração do encerramento: cupom + planos/créditos, tom caloroso.
     if (state?.narracao && !muted) {
+      bellChime();
       const r = await fetch("/api/onboarding/voz?t=finish", { cache: "no-store" }).catch(() => null);
       const url = r?.ok ? ((await r.json().catch(() => ({})))?.audio ?? null) : null;
       if (url) playUrl(url);
