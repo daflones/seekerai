@@ -163,15 +163,30 @@ export function AccountSettings({ nome, email, telefone, documento, razaoSocial,
       <label className="acct-label" style={{ marginTop: 14 }}>{tc.servT}</label>
       <p className="acct-sub">{tc.servSub}</p>
       <div className="svc-list">
-        {svcs.length === 0 && <small className="acct-hint">{tc.servEmpty}</small>}
+        {svcs.length === 0 && (
+          <button type="button" className="svc-empty" onClick={() => setSvcs([{ id: newId(), nome: "", valor: 0 }])}>
+            <Plus size={14} /> {tc.servEmpty}
+          </button>
+        )}
+        {svcs.length > 0 && (
+          <div className="svc-head" aria-hidden="true">
+            <span>{tc.servName}</span><span>{tc.servPrice}</span><span />
+          </div>
+        )}
         {svcs.map((s) => (
           <div key={s.id} className="svc-row">
             <input className="svc-name" value={s.nome} placeholder={tc.servNamePh} maxLength={120}
+              aria-label={tc.servName}
               onChange={(e) => setSvcs(svcs.map((x) => x.id === s.id ? { ...x, nome: e.target.value } : x))} />
-            <input className="svc-val" type="number" min={0} step="0.01" value={s.valor} placeholder={tc.servPricePh}
-              onChange={(e) => setSvcs(svcs.map((x) => x.id === s.id ? { ...x, valor: Number(e.target.value) || 0 } : x))} />
-            <button type="button" className="svc-del" onClick={() => setSvcs(svcs.filter((x) => x.id !== s.id))}>
-              <Trash2 size={13} />
+            <label className="svc-price">
+              <span aria-hidden="true">R$</span>
+              <input className="svc-val" type="number" min={0} step="0.01" value={s.valor} placeholder={tc.servPricePh}
+                aria-label={tc.servPrice}
+                onChange={(e) => setSvcs(svcs.map((x) => x.id === s.id ? { ...x, valor: Number(e.target.value) || 0 } : x))} />
+            </label>
+            <button type="button" className="svc-del" aria-label={tc.servDel} title={tc.servDel}
+              onClick={() => setSvcs(svcs.filter((x) => x.id !== s.id))}>
+              <Trash2 size={14} />
             </button>
           </div>
         ))}
