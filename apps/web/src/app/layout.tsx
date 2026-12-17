@@ -78,6 +78,15 @@ export async function generateMetadata(): Promise<Metadata> {
     description,
     creator: "@seekerai",
   },
+  manifest: "/manifest.webmanifest",
+  appleWebApp: {
+    capable: true,
+    title: "SeekerAI",
+    statusBarStyle: "black-translucent",
+  },
+  icons: {
+    apple: "/icons/apple-touch.png",
+  },
   };
 }
 

@@ -71,7 +71,15 @@ const messages = {
     "copilotRecording": "Gravando… toque para enviar",
     "copilotActionError": "Não consegui executar essa ação.",
     "copilotMsgSaved": "Mensagem criada e salva no lead.",
-    "copilotGo": "Abrir"
+    "copilotGo": "Abrir",
+    "installTitle": "Instale o app SeekerAI",
+    "installDesc": "Acesso rápido direto da sua área de trabalho — abre em janela própria, sem navegador.",
+    "installIos": "No iPhone/iPad o app instala pelo Safari:",
+    "installIosSteps": "Compartilhar → Adicionar à Tela de Início",
+    "installBtn": "Instalar app",
+    "installLater": "Depois",
+    "notifyBtn": "Ativar notificações",
+    "notifyOn": "Notificações ativas"
   },
   "en": {
     "leadTotal": "My leads",
@@ -143,7 +151,15 @@ const messages = {
     "copilotRecording": "Recording… tap to send",
     "copilotActionError": "I couldn't run that action.",
     "copilotMsgSaved": "Message created and saved to the lead.",
-    "copilotGo": "Open"
+    "copilotGo": "Open",
+    "installTitle": "Install the SeekerAI app",
+    "installDesc": "Quick access straight from your desktop — opens in its own window, no browser.",
+    "installIos": "On iPhone/iPad the app installs via Safari:",
+    "installIosSteps": "Share → Add to Home Screen",
+    "installBtn": "Install app",
+    "installLater": "Later",
+    "notifyBtn": "Enable notifications",
+    "notifyOn": "Notifications on"
   },
   "es": {
     "leadTotal": "Mis leads",
@@ -215,7 +231,15 @@ const messages = {
     "copilotRecording": "Grabando… toca para enviar",
     "copilotActionError": "No pude ejecutar esa acción.",
     "copilotMsgSaved": "Mensaje creado y guardado en el lead.",
-    "copilotGo": "Abrir"
+    "copilotGo": "Abrir",
+    "installTitle": "Instala la app SeekerAI",
+    "installDesc": "Acceso rápido desde tu escritorio — abre en ventana propia, sin navegador.",
+    "installIos": "En iPhone/iPad la app se instala desde Safari:",
+    "installIosSteps": "Compartir → Añadir a pantalla de inicio",
+    "installBtn": "Instalar app",
+    "installLater": "Después",
+    "notifyBtn": "Activar notificaciones",
+    "notifyOn": "Notificaciones activas"
   },
   "fr": {
     "leadTotal": "Mes leads",
@@ -287,7 +311,15 @@ const messages = {
     "copilotRecording": "Enregistrement… touchez pour envoyer",
     "copilotActionError": "Je n'ai pas pu exécuter cette action.",
     "copilotMsgSaved": "Message créé et enregistré sur le lead.",
-    "copilotGo": "Ouvrir"
+    "copilotGo": "Ouvrir",
+    "installTitle": "Installez l'app SeekerAI",
+    "installDesc": "Accès rapide depuis votre bureau — s'ouvre dans sa propre fenêtre, sans navigateur.",
+    "installIos": "Sur iPhone/iPad, l'app s'installe via Safari :",
+    "installIosSteps": "Partager → Sur l'écran d'accueil",
+    "installBtn": "Installer l'app",
+    "installLater": "Plus tard",
+    "notifyBtn": "Activer les notifications",
+    "notifyOn": "Notifications actives"
   },
   "de": {
     "leadTotal": "Meine Leads",
@@ -359,7 +391,15 @@ const messages = {
     "copilotRecording": "Aufnahme… tippen zum Senden",
     "copilotActionError": "Diese Aktion konnte nicht ausgeführt werden.",
     "copilotMsgSaved": "Nachricht erstellt und im Lead gespeichert.",
-    "copilotGo": "Öffnen"
+    "copilotGo": "Öffnen",
+    "installTitle": "SeekerAI-App installieren",
+    "installDesc": "Schnellzugriff direkt vom Desktop — öffnet in einem eigenen Fenster, ohne Browser.",
+    "installIos": "Auf iPhone/iPad wird die App über Safari installiert:",
+    "installIosSteps": "Teilen → Zum Home-Bildschirm",
+    "installBtn": "App installieren",
+    "installLater": "Später",
+    "notifyBtn": "Benachrichtigungen aktivieren",
+    "notifyOn": "Benachrichtigungen an"
   },
   "it": {
     "leadTotal": "I miei lead",
@@ -431,7 +471,15 @@ const messages = {
     "copilotRecording": "Registrazione… tocca per inviare",
     "copilotActionError": "Non sono riuscito a eseguire l'azione.",
     "copilotMsgSaved": "Messaggio creato e salvato nel lead.",
-    "copilotGo": "Apri"
+    "copilotGo": "Apri",
+    "installTitle": "Installa l'app SeekerAI",
+    "installDesc": "Accesso rapido direttamente dal desktop — si apre in una finestra dedicata, senza browser.",
+    "installIos": "Su iPhone/iPad l'app si installa da Safari:",
+    "installIosSteps": "Condividi → Aggiungi a Home",
+    "installBtn": "Installa app",
+    "installLater": "Dopo",
+    "notifyBtn": "Attiva notifiche",
+    "notifyOn": "Notifiche attive"
   }
 };
 

@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Activity, ChevronDown, CircleDollarSign, ClipboardList, Compass, Globe, Headset, Images, LayoutDashboard, LogOut, MessageCircle, PanelsTopLeft, Radar, Scissors, Shapes, ShieldCheck, Sparkles, UserRound, Users, Wrench, Zap } from "lucide-react";
+import { Activity, BellRing, ChevronDown, CircleDollarSign, ClipboardList, Compass, Globe, Headset, Images, LayoutDashboard, LogOut, MessageCircle, PanelsTopLeft, Radar, Scissors, Shapes, ShieldCheck, Sparkles, UserRound, Users, Wrench, Zap } from "lucide-react";
 import { WorkspaceShell } from "./workspace-shell";
 import { Brand } from "./brand";
 import { LocaleSwitcher } from "./locale-switcher";
 import { ThemeToggle } from "./theme-toggle";
+import { CursorFX } from "./cursor-fx";
 import type { Locale, Theme } from "@/lib/i18n/shared";
 import type { Messages } from "@/lib/i18n/messages";
 
@@ -44,6 +45,7 @@ const ADMIN_NAV = [
   { href: "/admin/landing", label: "Landing page", icon: Globe },
   { href: "/admin/ferramentas", label: "Ferramentas", icon: Wrench },
   { href: "/admin/busca", label: "Busca de leads", icon: Radar },
+  { href: "/admin/followup", label: "Follow-up & Push", icon: BellRing },
   { href: "/admin/integracoes", label: "Integrações", icon: ShieldCheck },
 ];
 
@@ -137,5 +139,6 @@ export function PrivateShell({
     <div className="shell-main">
       <main id="conteudo" className="shell-content" key={pathname}>{children}</main>
     </div>
+    <CursorFX />
   </div>;
 }
