@@ -81,12 +81,16 @@ export async function POST(request: NextRequest, context: { params: Promise<{ ac
       if (DEV_NO_CAPTCHA && error) console.warn("[auth dev] login falhou:", error.code, error.message);
       if (error || !data.user?.email_confirmed_at) return authError(error?.code);
       const { data: profile, error: profileError } = await supabase.from("profiles")
-        .select("role,consentimento_em,onboarding_concluido").eq("id", data.user.id).single();
+        .select("role,consentimento_em,onboarding_concluido,onboarding_visto_em").eq("id", data.user.id).single();
       if (profileError || !profile) return reply({ error: "Conta autenticada, mas o perfil aguarda provisionamento. Contate o suporte." }, 500);
       let next = safeNext(input.next);
       if (profile.role === "admin" && next === "/app") next = "/admin";
       if (profile.role !== "admin" && (next === "/admin" || next.startsWith("/admin/"))) next = "/app";
       if (!profile.consentimento_em || !profile.onboarding_concluido) next = `/completar-cadastro?next=${encodeURIComponent(next)}`;
+      // Cadastro pronto mas onboarding não visto → direto nele, sem
+      // carregar o shell do app antes.
+      else if (!profile.onboarding_visto_em && next.startsWith("/app"))
+        next = next.startsWith("/app?plano=") ? `/onboarding${next.slice(4)}` : "/onboarding";
       return reply({ redirect: next, session: sessionPayload(data.session) });
     }
 
@@ -180,7 +184,10 @@ export async function POST(request: NextRequest, context: { params: Promise<{ ac
       p_name: input.name, p_phone: input.phone, p_accept_terms: input.terms, p_marketing: input.marketing,
     });
     if (profileError) return reply({ error: "Não foi possível concluir o perfil. Tente novamente." }, 500);
-    return reply({ redirect: safeNext(input.next) });
+    // Cadastro concluído → cai direto no onboarding dedicado (leve),
+    // sem passar pelo shell do app; quem já viu segue pro `next`.
+    const { data: prof } = await supabase.from("profiles").select("onboarding_visto_em").eq("id", user.id).single();
+    return reply({ redirect: prof?.onboarding_visto_em ? safeNext(input.next) : "/onboarding" });
   } catch (error) {
     if (error instanceof ZodError) return reply({ error: error.issues[0]?.message || "Confira os dados informados." }, 400);
     return reply({ error: "Serviço temporariamente indisponível. Nenhuma informação sensível foi registrada." }, 500);

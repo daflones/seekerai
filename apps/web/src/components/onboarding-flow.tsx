@@ -1,6 +1,6 @@
 "use client";
 
-// Onboarding dedicado (/app/onboarding): welcome narrado com o nome,
+// Onboarding dedicado /onboarding): welcome narrado com o nome,
 // pergunta "por onde conheceu" (voz via microfone transcrita pelo
 // ElevenLabs Scribe, ou sugestões clicáveis), convite narrado pro tour,
 // 4 etapas com demos embutidos (lead, Brand Kit e site de exemplo —
@@ -43,6 +43,11 @@ type TourSearch = {
 const post = (body: unknown) => fetch("/api/onboarding/tour", {
   method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
 }).then((r) => r.json()).catch(() => ({}));
+
+// Cache por sessão (sessionStorage): config/etapas e URLs assinadas
+// das narrações não refetcham a cada entrada — alivia o servidor.
+const cacheGet = (k: string) => { try { const v = sessionStorage.getItem(k); return v ? JSON.parse(v) : null; } catch { return null; } };
+const cacheSet = (k: string, v: unknown) => { try { sessionStorage.setItem(k, JSON.stringify(v)); } catch { /* modo privado */ } };
 
 const ORIGENS = [
   { value: "instagram", icon: Instagram },
@@ -109,8 +114,14 @@ export function OnboardingFlow({ nome: nomeProp, plano, lang: langProp }: { nome
   }, [muted, stopAudio]);
 
   const fetchVoice = useCallback(async (q: string) => {
+    // URLs assinadas valem 1h — reuso por 50min dentro da sessão.
+    const vk = `onb:v:${q}:${lang}`;
+    const hit = cacheGet(vk);
+    if (hit?.u && Date.now() - hit.t < 50 * 60 * 1000) return hit.u as string;
     const r = await fetch(`/api/onboarding/voz?${q}&lang=${lang}`, { cache: "no-store" }).catch(() => null);
-    return r?.ok ? ((await r.json().catch(() => ({})))?.audio ?? null) : null;
+    const url = r?.ok ? ((await r.json().catch(() => ({})))?.audio ?? null) : null;
+    if (url) cacheSet(vk, { u: url, t: Date.now() });
+    return url;
   }, [lang]);
 
   // Boot: config + etapas + progresso.
@@ -118,17 +129,22 @@ export function OnboardingFlow({ nome: nomeProp, plano, lang: langProp }: { nome
     let live = true;
     trackMeta("CompleteRegistration");
     trackMeta("StartTrial", { content_name: "free-plan" });
-    void fetch("/api/onboarding/tour", { cache: "no-store" })
+    const replay = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("replay");
+    const ck = `onb:cfg:${lang}`;
+    const apply = (d: State | { enabled?: false } | null) => {
+      if (!live) return;
+      if (!d || !("enabled" in d) || d.enabled !== true) { router.replace("/app"); return; }
+      const s = d as State;
+      setState(s);
+      if (s.progress?.status === "iniciado") { setIdx(Math.min(s.progress.etapa, s.steps.length - 1)); setPhase("tour"); }
+      else if (s.progress?.status === "concluido") router.replace("/app");
+      else setPhase("welcome");
+    };
+    const cached = replay ? null : (cacheGet(ck) as State | null);
+    if (cached) apply(cached);
+    else void fetch("/api/onboarding/tour", { cache: "no-store" })
       .then((r) => r.ok ? r.json() : null)
-      .then((d: State | { enabled?: false } | null) => {
-        if (!live) return;
-        if (!d || !("enabled" in d) || d.enabled !== true) { router.replace("/app"); return; }
-        const s = d as State;
-        setState(s);
-        if (s.progress?.status === "iniciado") { setIdx(Math.min(s.progress.etapa, s.steps.length - 1)); setPhase("tour"); }
-        else if (s.progress?.status === "concluido") router.replace("/app");
-        else setPhase("welcome");
-      })
+      .then((d) => { if (d?.enabled) cacheSet(ck, d); apply(d); })
       .catch(() => router.replace("/app"));
     return () => { live = false; stopAudio(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
