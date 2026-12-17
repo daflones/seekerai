@@ -41,6 +41,9 @@ export async function GET() {
   if (!session) return NextResponse.json({ error: "Entre novamente." }, { status: 401 });
   const cfg = await readConfig();
   if (!cfg.enabled) return NextResponse.json({ enabled: false });
+  // Quiz de boas-vindas primeiro — sem ele concluído o tour não acorda
+  // (evita dois onboardings brigando pela mesma primeira visita).
+  if (!session.profile?.onboarding_visto_em) return NextResponse.json({ enabled: false });
 
   const [{ data: steps }, { data: progress }] = await Promise.all([
     session.supabase.from("onboarding_steps")

@@ -236,12 +236,20 @@ export function OnboardingTour() {
     return (
       <div className="onb-dim-full" role="dialog" aria-modal="true">
         <div className="onb-card onb-invite">
+          <span className="onb-invite-glow" aria-hidden="true" />
+          <span className="onb-invite-mark" aria-hidden="true">
+            <svg viewBox="0 0 64 64" fill="none"><circle cx="27" cy="27" r="17" /><path d="M39.5 39.5 54 54" /><circle cx="27" cy="27" r="4.5" /></svg>
+          </span>
           <span className="eyebrow"><Sparkles size={12} /> TOUR GUIADO</span>
           <h2>Quer conhecer tudo o que o Seeker pode fazer por você?</h2>
           <p>Preparamos uma apresentação rápida pra mostrar como encontrar oportunidades, conquistar clientes e transformar negócios com nossas ferramentas.</p>
-          {state.bonus > 0 && <p className="onb-bonus"><Zap size={13} /> Começando agora você já ganha <strong>{state.bonus} créditos</strong> — a primeira busca sai por nossa conta.</p>}
+          {state.bonus > 0 && <div className="onb-bonus-chip">
+            <span className="onb-bonus-icon" aria-hidden="true"><Zap size={17} /></span>
+            <div><strong>+{state.bonus} créditos de boas-vindas</strong>
+              <small>A primeira busca sai por nossa conta — comece já.</small></div>
+          </div>}
           <div className="onb-invite-btns">
-            <button type="button" className="button button-primary" onClick={async () => {
+            <button type="button" className="onb-btn-yes" onClick={async () => {
               const r = await post({ acao: "iniciar" });
               if (r.creditos > 0) toast(`+${r.creditos} créditos de boas-vindas!`);
               setIdx(0);
@@ -249,7 +257,7 @@ export function OnboardingTour() {
             }}>
               <Sparkles size={15} /> Sim, quero conhecer
             </button>
-            <button type="button" className="button button-glass" onClick={async () => { await post({ acao: "recusar" }); close(); }}>
+            <button type="button" className="onb-btn-no" onClick={async () => { await post({ acao: "recusar" }); close(); }}>
               Não, obrigado
             </button>
           </div>

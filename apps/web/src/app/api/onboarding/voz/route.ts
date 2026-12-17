@@ -19,7 +19,8 @@ async function synth(apiKey: string, voiceId: string, texto: string, model: stri
     method: "POST",
     headers: { "xi-api-key": apiKey, "Content-Type": "application/json", Accept: "audio/mpeg" },
     body: JSON.stringify({
-      text: texto, model_id: model, language_code: "pt",
+      text: expressive ? `[warmly] ${texto}` : texto,
+      model_id: model, language_code: "pt",
       // v3/v4: entonação dirigida pelo próprio modelo + stability médio.
       // v2: style levemente alto + speaker boost = fala natural, não robótica.
       voice_settings: expressive
@@ -51,9 +52,11 @@ export async function GET(request: NextRequest) {
   // entonação que nome isolado); "frase" → fallback fixo.
   const qual = new URL(request.url).searchParams.get("t") === "nome" ? "nome" : "frase";
   const primeiro = session.profile?.nome?.trim().split(/\s+/)[0] ?? "";
+  // "Seekerai" numa palavra só força a leitura correta da marca ("síquerai")
+  // — "Seeker AI" separado saía soletrado. Texto descritivo e caloroso.
   const texto = qual === "nome" && primeiro
-    ? `Seja bem-vindo ao Seeker AI, ${primeiro}!`
-    : "Seja bem-vindo ao Seeker AI!";
+    ? `Seja bem-vindo ao Seekerai, ${primeiro}! Sua máquina de encontrar clientes.`
+    : "Seja bem-vindo ao Seekerai! Sua máquina de encontrar clientes.";
 
   const model = process.env.ELEVENLABS_MODEL || "eleven_v3";
   const hash = createHash("sha1").update(`${texto}|${voiceId}|${model}`).digest("hex").slice(0, 12);
