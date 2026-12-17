@@ -1,0 +1,522 @@
+/* ══════════════════════════════════════════════════════════════════
+   ADMIN UI v2 — design system do painel administrativo.
+   Tudo escopado em .shell-area-admin para nunca vazar pro app do
+   usuário. Linguagem: glass panels, bordas com brilho, micro-lift no
+   hover, dados com animação de entrada.
+   ══════════════════════════════════════════════════════════════════ */
+
+/* ---------- Cabeçalho de página ---------- */
+.shell-area-admin .adm-pagehead { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; flex-wrap: wrap; margin: 4px 0 22px; }
+.shell-area-admin .adm-pagehead-main { min-width: 0; }
+.shell-area-admin .adm-pagehead .eyebrow { margin-bottom: 10px; display: inline-flex; align-items: center; gap: 7px; }
+.shell-area-admin .adm-pagehead h1 { margin: 0 0 8px; font-size: clamp(24px, 3.4vw, 32px); letter-spacing: -.045em; }
+.shell-area-admin .adm-pagehead .private-intro, .shell-area-admin .adm-pagehead .page-sub { margin: 0; max-width: 640px; font-size: 13.5px; line-height: 1.65; }
+.shell-area-admin .adm-pagehead-side { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+/* ---------- Stat cards (KPIs) ---------- */
+.shell-area-admin .stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(215px, 1fr)); gap: 14px; margin: 0 0 22px; }
+.shell-area-admin .stat-card {
+  position: relative; overflow: hidden;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--panel-raised) 88%, var(--violet) 4%), var(--panel-raised));
+  border: 1px solid color-mix(in srgb, var(--violet) 16%, var(--border));
+  border-radius: 16px; padding: 18px 18px 16px;
+  display: flex; flex-direction: column; gap: 6px;
+  transition: transform .18s ease, border-color .18s ease, box-shadow .25s ease;
+}
+.shell-area-admin .stat-card::before {
+  content: ""; position: absolute; inset: 0 0 auto; height: 2px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--violet) 55%, transparent), transparent 70%);
+}
+.shell-area-admin .stat-card:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--violet) 34%, var(--border)); box-shadow: 0 14px 38px -18px color-mix(in srgb, var(--violet) 45%, transparent); }
+.shell-area-admin .stat-icon { width: 36px; height: 36px; border-radius: 11px; background: linear-gradient(150deg, color-mix(in srgb, var(--violet) 18%, transparent), color-mix(in srgb, var(--cyan) 10%, transparent)); border: 1px solid color-mix(in srgb, var(--violet) 24%, transparent); color: var(--violet-light); display: grid; place-items: center; margin-bottom: 6px; }
+.shell-area-admin .stat-card small { font-size: 9.5px; letter-spacing: .11em; color: var(--muted); font-weight: 800; }
+.shell-area-admin .stat-card strong { font-size: 26px; color: var(--white); letter-spacing: -.03em; font-variant-numeric: tabular-nums; line-height: 1.15; }
+.shell-area-admin .stat-sub { font-size: 11.5px; color: var(--muted); line-height: 1.5; }
+.shell-area-admin .stat-spark { position: absolute; right: 14px; bottom: 14px; display: flex; align-items: flex-end; gap: 2.5px; height: 26px; opacity: .85; }
+.shell-area-admin .stat-spark i { display: block; width: 5px; border-radius: 2px 2px 0 0; background: linear-gradient(180deg, var(--cyan), color-mix(in srgb, var(--cyan) 35%, transparent)); animation: adm-rise .5s ease both; }
+.shell-area-admin .stat-spark i:nth-child(odd) { background: linear-gradient(180deg, var(--violet-light), color-mix(in srgb, var(--violet) 30%, transparent)); }
+@keyframes adm-rise { from { transform: scaleY(0); } }
+
+/* ---------- Painéis ---------- */
+.shell-area-admin .dash-panel {
+  position: relative;
+  background: linear-gradient(165deg, color-mix(in srgb, var(--panel-raised) 92%, var(--violet) 3%), var(--panel-raised));
+  border: 1px solid color-mix(in srgb, var(--violet) 14%, var(--border));
+  border-radius: 16px; padding: 20px 22px;
+  box-shadow: 0 10px 34px -24px rgba(0,0,0,.55);
+  transition: border-color .18s ease;
+}
+.shell-area-admin .dash-panel:hover { border-color: color-mix(in srgb, var(--violet) 26%, var(--border)); }
+.shell-area-admin .dash-panel h2 { font-size: 14.5px; font-weight: 650; letter-spacing: -.015em; color: var(--white); display: flex; align-items: center; gap: 9px; margin: 0 0 12px; }
+.shell-area-admin .dash-panel h2 svg { color: var(--violet-light); }
+.shell-area-admin .dash-panel h3 { font-size: 13px; font-weight: 650; color: var(--white); display: flex; align-items: center; gap: 8px; margin: 0 0 10px; }
+.shell-area-admin .dash-panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.shell-area-admin .dash-panel-heading h2 { margin: 0; }
+.shell-area-admin .dash-grid { gap: 16px; }
+.shell-area-admin .dash-hint { font-size: 12px; color: var(--muted); line-height: 1.6; }
+.shell-area-admin .dash-empty { font-size: 13px; color: var(--muted); line-height: 1.7; padding: 14px 0; }
+.shell-area-admin .dash-links { display: flex; gap: 16px; margin-top: 10px; padding-top: 10px; border-top: 1px solid color-mix(in srgb, var(--violet) 10%, transparent); flex-wrap: wrap; }
+
+/* Contador nos títulos de painel */
+.shell-area-admin .adm-count { display: inline-grid; place-items: center; min-width: 22px; height: 20px; padding: 0 7px; margin-left: auto; border-radius: 999px; font-size: 10.5px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--violet-light); background: color-mix(in srgb, var(--violet) 13%, transparent); border: 1px solid color-mix(in srgb, var(--violet) 24%, transparent); }
+
+/* ---------- Strip de status ---------- */
+.shell-area-admin .adm-strip { display: flex; flex-wrap: wrap; gap: 9px; margin: 2px 0 18px; }
+.shell-area-admin .adm-pill { display: inline-flex; align-items: center; gap: 7px; font-size: 11px; font-weight: 700; letter-spacing: .03em; padding: 7px 13px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--violet) 24%, var(--border)); background: color-mix(in srgb, var(--panel-raised) 70%, transparent); backdrop-filter: blur(6px); }
+.shell-area-admin .adm-pill svg { width: 12px; }
+.shell-area-admin .adm-pill-ok { color: var(--cyan); border-color: color-mix(in srgb, var(--cyan) 34%, transparent); background: color-mix(in srgb, var(--cyan) 9%, transparent); }
+.shell-area-admin .adm-pill-warn { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 40%, transparent); background: color-mix(in srgb, var(--warn) 10%, transparent); }
+.shell-area-admin .adm-pill-danger { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 40%, transparent); background: color-mix(in srgb, var(--danger) 10%, transparent); }
+
+/* ---------- Deltas ---------- */
+.shell-area-admin .adm-delta { display: inline-flex; align-items: center; gap: 3px; font-size: 10.5px; font-weight: 700; letter-spacing: .02em; padding: 2px 8px; border-radius: 999px; }
+.shell-area-admin .adm-delta-up { color: var(--ok); background: color-mix(in srgb, var(--ok) 10%, transparent); }
+.shell-area-admin .adm-delta-down { color: var(--danger); background: color-mix(in srgb, var(--danger) 10%, transparent); }
+.shell-area-admin .adm-delta-flat { color: var(--muted); background: color-mix(in srgb, var(--white) 4%, transparent); }
+
+/* ---------- Mini gráficos de barras ---------- */
+.shell-area-admin .adm-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin-bottom: 16px; }
+.shell-area-admin .adm-chart { background: linear-gradient(165deg, color-mix(in srgb, var(--panel) 80%, var(--violet) 3%), var(--panel)); border: 1px solid color-mix(in srgb, var(--violet) 12%, var(--border)); border-radius: 14px; padding: 15px 16px 11px; display: flex; flex-direction: column; gap: 9px; transition: border-color .18s; }
+.shell-area-admin .adm-chart:hover { border-color: color-mix(in srgb, var(--violet) 26%, var(--border)); }
+.shell-area-admin .adm-chart-head small { font-size: 9.5px; font-weight: 800; letter-spacing: .09em; color: var(--muted); }
+.shell-area-admin .adm-chart-head strong { font-size: 19px; font-weight: 800; color: var(--white); font-variant-numeric: tabular-nums; }
+.shell-area-admin .adm-bars { gap: 3px; height: 72px; }
+.shell-area-admin .adm-bar-wrap { align-items: flex-end; }
+.shell-area-admin .adm-bar { border-radius: 3px 3px 0 0; background: linear-gradient(180deg, var(--violet-light), color-mix(in srgb, var(--violet) 40%, transparent)); transition: filter .15s; animation: adm-rise .45s ease both; }
+.shell-area-admin .adm-bar-wrap:nth-child(4n) .adm-bar { background: linear-gradient(180deg, var(--cyan), color-mix(in srgb, var(--cyan) 32%, transparent)); }
+.shell-area-admin .adm-bar-wrap:hover .adm-bar { filter: brightness(1.3); }
+.shell-area-admin .adm-chart-foot { font-size: 9.5px; color: var(--muted); }
+
+/* ---------- Distribuições ---------- */
+.shell-area-admin .adm-dist { gap: 9px; }
+.shell-area-admin .adm-dist-row { font-size: 12px; }
+.shell-area-admin .adm-dist-label { font-size: 11.5px; }
+.shell-area-admin .adm-dist-track { height: 8px; border-radius: 999px; background: color-mix(in srgb, var(--violet) 8%, transparent); overflow: hidden; }
+.shell-area-admin .adm-dist-fill { background: linear-gradient(90deg, var(--violet), var(--cyan)); animation: adm-fill .7s cubic-bezier(.22,.8,.3,1) both; }
+@keyframes adm-fill { from { transform: scaleX(0); transform-origin: left; } }
+.shell-area-admin .adm-dist-row strong { font-size: 12px; font-variant-numeric: tabular-nums; }
+
+/* ---------- Feeds ---------- */
+.shell-area-admin .adm-feed { gap: 7px; }
+.shell-area-admin .adm-feed-row { padding: 9px 12px; background: color-mix(in srgb, var(--violet) 5%, transparent); border: 1px solid color-mix(in srgb, var(--violet) 9%, transparent); border-radius: 10px; transition: border-color .15s, background .15s; }
+.shell-area-admin .adm-feed-row:hover { border-color: color-mix(in srgb, var(--violet) 26%, transparent); background: color-mix(in srgb, var(--violet) 9%, transparent); }
+.shell-area-admin .adm-feed-row small { font-size: 10px; }
+
+/* Tags de status com ponto */
+.shell-area-admin .adm-tag { display: inline-flex; align-items: center; gap: 5px; font-size: 9px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; padding: 3px 9px; border-radius: 999px; }
+.shell-area-admin .adm-tag::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+.shell-area-admin .adm-tag-paid { background: color-mix(in srgb, var(--cyan) 13%, transparent); color: var(--cyan); }
+.shell-area-admin .adm-tag-pending { background: color-mix(in srgb, var(--warn) 14%, transparent); color: var(--warn); }
+.shell-area-admin .adm-tag-failed, .shell-area-admin .adm-tag-expired, .shell-area-admin .adm-tag-manual_review { background: color-mix(in srgb, var(--danger) 13%, transparent); color: var(--danger); }
+.shell-area-admin .adm-tag-manual_review { background: color-mix(in srgb, var(--warn) 14%, transparent); color: var(--warn); }
+.shell-area-admin .adm-tag-refunded, .shell-area-admin .adm-tag-manual { background: color-mix(in srgb, var(--violet) 13%, transparent); color: var(--violet-light); }
+
+/* ---------- Filtros segmentados ---------- */
+.shell-area-admin .chamados-filters, .shell-area-admin .lead-filters {
+  display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px;
+  border-radius: 12px; border: 1px solid color-mix(in srgb, var(--violet) 14%, var(--border));
+  background: color-mix(in srgb, var(--ink) 55%, transparent); margin-bottom: 16px;
+}
+.shell-area-admin .chamados-filters button, .shell-area-admin .lead-filters button {
+  border: 0; border-radius: 8px; padding: 7px 13px; font-size: 11.5px; font-weight: 650;
+  background: transparent; color: var(--muted); cursor: pointer; transition: .15s;
+}
+.shell-area-admin .chamados-filters button:hover, .shell-area-admin .lead-filters button:hover { color: var(--white); }
+.shell-area-admin .chamados-filters button.active, .shell-area-admin .lead-filters button.active {
+  background: color-mix(in srgb, var(--violet) 20%, transparent); color: var(--white);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--violet) 30%, transparent), 0 4px 14px -6px color-mix(in srgb, var(--violet) 50%, transparent);
+}
+
+/* ---------- Inputs & botões no admin ---------- */
+.shell-area-admin .dash-panel input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+.shell-area-admin .dash-panel select,
+.shell-area-admin .dash-panel textarea,
+.shell-area-admin .cred-section input:not([type="checkbox"]),
+.shell-area-admin .cred-section select,
+.shell-area-admin .editor-fields input:not([type="checkbox"]),
+.shell-area-admin .editor-fields select,
+.shell-area-admin .editor-fields textarea,
+.shell-area-admin .admin-users-search,
+.shell-area-admin .adm-create-search {
+  background: color-mix(in srgb, var(--ink) 60%, transparent);
+  border: 1px solid color-mix(in srgb, var(--violet) 16%, var(--border));
+  border-radius: 9px; color: var(--white); font-size: 12.5px; padding: 8px 11px;
+  transition: border-color .15s, box-shadow .15s;
+}
+.shell-area-admin .dash-panel input:focus, .shell-area-admin .dash-panel select:focus, .shell-area-admin .dash-panel textarea:focus,
+.shell-area-admin .cred-section input:focus, .shell-area-admin .cred-section select:focus,
+.shell-area-admin .editor-fields input:focus, .shell-area-admin .editor-fields select:focus, .shell-area-admin .editor-fields textarea:focus,
+.shell-area-admin .admin-users-search:focus-within, .shell-area-admin .adm-create-search:focus {
+  outline: none; border-color: color-mix(in srgb, var(--violet) 55%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--violet) 14%, transparent);
+}
+.shell-area-admin .dash-panel select, .shell-area-admin .cred-section select, .shell-area-admin .editor-fields select { cursor: pointer; }
+.shell-area-admin .dash-panel input::placeholder, .shell-area-admin .editor-fields input::placeholder, .shell-area-admin .editor-fields textarea::placeholder { color: var(--muted); opacity: .7; }
+
+/* Checkboxes como switches */
+.shell-area-admin .dash-panel input[type="checkbox"], .shell-area-admin .editor-checks input[type="checkbox"],
+.shell-area-admin .editor-fields input[type="checkbox"], .shell-area-admin .flow-controls input[type="checkbox"] {
+  appearance: none; width: 34px; height: 19px; border-radius: 999px; position: relative; cursor: pointer; flex-shrink: 0;
+  background: color-mix(in srgb, var(--ink) 70%, transparent); border: 1px solid color-mix(in srgb, var(--violet) 22%, var(--border));
+  transition: background .2s, border-color .2s; vertical-align: -5px;
+}
+.shell-area-admin .dash-panel input[type="checkbox"]::after, .shell-area-admin .editor-checks input[type="checkbox"]::after,
+.shell-area-admin .editor-fields input[type="checkbox"]::after, .shell-area-admin .flow-controls input[type="checkbox"]::after {
+  content: ""; position: absolute; top: 2px; left: 2px; width: 13px; height: 13px; border-radius: 50%;
+  background: var(--muted); transition: transform .2s, background .2s;
+}
+.shell-area-admin .dash-panel input[type="checkbox"]:checked, .shell-area-admin .editor-checks input[type="checkbox"]:checked,
+.shell-area-admin .editor-fields input[type="checkbox"]:checked, .shell-area-admin .flow-controls input[type="checkbox"]:checked {
+  background: linear-gradient(120deg, var(--violet), color-mix(in srgb, var(--violet) 75%, var(--cyan))); border-color: var(--violet);
+}
+.shell-area-admin .dash-panel input[type="checkbox"]:checked::after, .shell-area-admin .editor-checks input[type="checkbox"]:checked::after,
+.shell-area-admin .editor-fields input[type="checkbox"]:checked::after, .shell-area-admin .flow-controls input[type="checkbox"]:checked::after { transform: translateX(15px); background: #fff; }
+
+/* Botões admin */
+.shell-area-admin .btn-admin {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  padding: 8px 15px; border-radius: 10px; font-size: 12px; font-weight: 700; cursor: pointer;
+  border: 1px solid color-mix(in srgb, var(--violet) 38%, transparent);
+  background: linear-gradient(140deg, color-mix(in srgb, var(--violet) 18%, transparent), color-mix(in srgb, var(--violet) 8%, transparent));
+  color: var(--white); transition: transform .15s, box-shadow .2s, border-color .15s, filter .15s;
+}
+.shell-area-admin .btn-admin:hover:not(:disabled) { transform: translateY(-1px); border-color: var(--violet); box-shadow: 0 8px 22px -8px color-mix(in srgb, var(--violet) 60%, transparent); }
+.shell-area-admin .btn-admin:disabled { opacity: .45; cursor: default; }
+.shell-area-admin .btn-admin-danger { border-color: color-mix(in srgb, var(--danger) 45%, transparent); background: linear-gradient(140deg, color-mix(in srgb, var(--danger) 18%, transparent), color-mix(in srgb, var(--danger) 8%, transparent)); color: var(--danger); }
+.shell-area-admin .btn-admin-danger:hover:not(:disabled) { border-color: var(--danger); box-shadow: 0 8px 22px -8px color-mix(in srgb, var(--danger) 55%, transparent); }
+
+/* ---------- Usuários ---------- */
+.shell-area-admin .admin-users { display: flex; flex-direction: column; gap: 14px; }
+.shell-area-admin .admin-users-toolbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.shell-area-admin .admin-users-search { display: inline-flex; align-items: center; gap: 8px; flex: 1; min-width: 230px; max-width: 360px; padding: 0 12px; color: var(--muted); }
+.shell-area-admin .admin-users-search input { flex: 1; border: 0; background: transparent; color: var(--white); font-size: 12.5px; padding: 8px 0; }
+.shell-area-admin .admin-users-search input:focus { outline: none; }
+.shell-area-admin .admin-users-list { display: flex; flex-direction: column; gap: 10px; }
+.shell-area-admin .admin-user {
+  background: linear-gradient(165deg, color-mix(in srgb, var(--panel-raised) 90%, var(--violet) 3%), var(--panel-raised));
+  border: 1px solid color-mix(in srgb, var(--violet) 13%, var(--border)); border-radius: 14px; overflow: hidden;
+  transition: border-color .18s, box-shadow .2s;
+}
+.shell-area-admin .admin-user:hover { border-color: color-mix(in srgb, var(--violet) 28%, var(--border)); }
+.shell-area-admin .admin-user.is-open { border-color: color-mix(in srgb, var(--violet) 38%, transparent); box-shadow: 0 16px 44px -24px color-mix(in srgb, var(--violet) 50%, transparent); }
+.shell-area-admin .admin-user-head { display: flex; align-items: center; gap: 12px; width: 100%; padding: 13px 16px; background: none; border: 0; cursor: pointer; text-align: left; color: inherit; flex-wrap: wrap; }
+.shell-area-admin .admin-user-avatar { width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; flex-shrink: 0; background: linear-gradient(150deg, color-mix(in srgb, var(--violet) 22%, transparent), color-mix(in srgb, var(--cyan) 12%, transparent)); color: var(--violet-light); border: 1px solid color-mix(in srgb, var(--violet) 26%, transparent); }
+.shell-area-admin .admin-user-id { display: flex; flex-direction: column; min-width: 0; flex: 1.4; }
+.shell-area-admin .admin-user-id strong { font-size: 13px; color: var(--white); }
+.shell-area-admin .admin-user-id small { font-size: 10.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.shell-area-admin .admin-user-plan { display: inline-flex; align-items: center; gap: 5px; font-size: 10.5px; font-weight: 700; color: var(--muted); padding: 4px 10px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--violet) 14%, var(--border)); }
+.shell-area-admin .admin-user-plan.is-active { color: var(--warn2); background: color-mix(in srgb, var(--warn) 12%, transparent); border-color: color-mix(in srgb, var(--warn) 34%, transparent); }
+.shell-area-admin .admin-user-saldo { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 700; color: var(--cyan); font-variant-numeric: tabular-nums; }
+.shell-area-admin .admin-user-meta { font-size: 11px; color: var(--muted); }
+.shell-area-admin .admin-user-date { font-size: 10.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.shell-area-admin .admin-user-caret { color: var(--muted); transition: transform .2s; }
+.shell-area-admin .admin-user.is-open .admin-user-caret { transform: rotate(180deg); }
+.shell-area-admin .admin-user-body { padding: 4px 16px 16px; border-top: 1px solid color-mix(in srgb, var(--violet) 10%, transparent); animation: adm-fade .25s ease both; }
+@keyframes adm-fade { from { opacity: 0; transform: translateY(-5px); } }
+.shell-area-admin .admin-user-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; padding: 14px 0; }
+.shell-area-admin .admin-user-cols h4, .shell-area-admin .au-action h4 { font-size: 10.5px; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; }
+.shell-area-admin .admin-user-dl { display: flex; flex-direction: column; gap: 6px; margin: 0; }
+.shell-area-admin .admin-user-dl > div { display: flex; gap: 8px; font-size: 12px; }
+.shell-area-admin .admin-user-dl dt { color: var(--muted); min-width: 96px; flex-shrink: 0; }
+.shell-area-admin .admin-user-dl dd { margin: 0; color: var(--fg2); }
+.shell-area-admin .admin-user-stages { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; }
+.shell-area-admin .admin-user-stages li { display: flex; justify-content: space-between; align-items: center; font-size: 11.5px; padding: 5px 9px; border-radius: 7px; background: color-mix(in srgb, var(--violet) 6%, transparent); }
+.shell-area-admin .admin-user-stages strong { font-variant-numeric: tabular-nums; }
+.shell-area-admin .admin-user-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; padding: 14px; border-radius: 12px; background: color-mix(in srgb, var(--ink) 45%, transparent); border: 1px solid color-mix(in srgb, var(--violet) 10%, transparent); }
+.shell-area-admin .au-action-row { display: flex; gap: 8px; }
+.shell-area-admin .au-action-row input, .shell-area-admin .au-action-row select {
+  flex: 1; min-width: 0; background: color-mix(in srgb, var(--ink) 60%, transparent);
+  border: 1px solid color-mix(in srgb, var(--violet) 16%, var(--border)); border-radius: 9px;
+  color: var(--white); font-size: 12px; padding: 8px 10px;
+}
+.shell-area-admin .au-action-row input:focus, .shell-area-admin .au-action-row select:focus { outline: none; border-color: color-mix(in srgb, var(--violet) 50%, transparent); }
+.shell-area-admin .au-chips { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+.shell-area-admin .au-chip { padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; cursor: pointer; border: 1px solid color-mix(in srgb, var(--violet) 22%, transparent); background: color-mix(in srgb, var(--violet) 8%, transparent); color: var(--violet-light); transition: .15s; }
+.shell-area-admin .au-chip:hover { border-color: var(--violet); color: var(--white); }
+.shell-area-admin .au-wa { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; font-size: 10.5px; font-weight: 700; color: var(--ok); }
+.shell-area-admin .admin-user-note { font-size: 11px; color: var(--muted); margin: 10px 0 0; }
+.shell-area-admin .admin-user-error { font-size: 12px; color: var(--danger); }
+.shell-area-admin .admin-user-jobs { display: flex; gap: 10px; font-size: 11px; margin: 8px 0 0; }
+.shell-area-admin .admin-user-jobs .is-running { color: var(--info); }
+.shell-area-admin .admin-user-jobs .is-error { color: var(--danger); }
+
+/* ---------- Chamados ---------- */
+.shell-area-admin .ticket-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.shell-area-admin .ticket-list > li { background: linear-gradient(165deg, color-mix(in srgb, var(--panel-raised) 90%, var(--violet) 3%), var(--panel-raised)); border: 1px solid color-mix(in srgb, var(--violet) 13%, var(--border)); border-radius: 14px; overflow: hidden; transition: border-color .18s; }
+.shell-area-admin .ticket-list > li:hover { border-color: color-mix(in srgb, var(--violet) 30%, var(--border)); }
+.shell-area-admin .ticket-open { display: flex; align-items: center; justify-content: space-between; gap: 14px; width: 100%; padding: 13px 16px; background: none; border: 0; cursor: pointer; text-align: left; color: inherit; }
+.shell-area-admin .ticket-open strong { font-size: 13px; color: var(--white); display: block; }
+.shell-area-admin .ticket-open small { font-size: 11px; color: var(--muted); display: block; margin-top: 3px; }
+.shell-area-admin .ticket-open-right { display: flex; align-items: center; gap: 9px; flex-shrink: 0; color: var(--muted); }
+.shell-area-admin .ticket-ia { display: inline-grid; place-items: center; padding: 3px 8px; border-radius: 7px; font-size: 9.5px; font-weight: 800; letter-spacing: .05em; color: var(--violet-light); background: color-mix(in srgb, var(--violet) 15%, transparent); border: 1px solid color-mix(in srgb, var(--violet) 28%, transparent); }
+.shell-area-admin .ticket-status { font-size: 10px; font-weight: 700; letter-spacing: .04em; padding: 4px 10px; border-radius: 999px; }
+.shell-area-admin .ticket-chat-wrap { padding: 4px 16px 16px; border-top: 1px solid color-mix(in srgb, var(--violet) 10%, transparent); animation: adm-fade .25s ease both; }
+.shell-area-admin .chamados-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 12px 0; }
+.shell-area-admin .chamados-actions > span { font-size: 11px; font-weight: 700; color: var(--muted); }
+.shell-area-admin .status-btn { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 9px; font-size: 11.5px; font-weight: 650; cursor: pointer; border: 1px solid color-mix(in srgb, var(--violet) 20%, transparent); background: color-mix(in srgb, var(--violet) 7%, transparent); color: var(--muted); transition: .15s; }
+.shell-area-admin .status-btn:hover:not(:disabled) { color: var(--white); border-color: color-mix(in srgb, var(--violet) 40%, transparent); }
+.shell-area-admin .status-btn:disabled { opacity: .5; cursor: default; }
+.shell-area-admin .status-btn.active { color: var(--white); border-color: var(--violet); background: color-mix(in srgb, var(--violet) 20%, transparent); }
+.shell-area-admin .status-resolvido { border-color: color-mix(in srgb, var(--ok) 30%, transparent); color: var(--ok); }
+.shell-area-admin .status-resolvido:hover:not(:disabled), .shell-area-admin .status-btn.status-resolvido.active { background: color-mix(in srgb, var(--ok) 14%, transparent); border-color: var(--ok); color: var(--ok); }
+.shell-area-admin .status-cancelado { border-color: color-mix(in srgb, var(--danger) 30%, transparent); color: var(--danger); }
+.shell-area-admin .status-cancelado:hover:not(:disabled), .shell-area-admin .status-btn.status-cancelado.active { background: color-mix(in srgb, var(--danger) 12%, transparent); border-color: var(--danger); color: var(--danger); }
+.shell-area-admin .status-ia { border-color: color-mix(in srgb, var(--cyan) 30%, transparent); color: var(--cyan); }
+.shell-area-admin .status-ia:hover:not(:disabled) { background: color-mix(in srgb, var(--cyan) 12%, transparent); border-color: var(--cyan); }
+
+/* ---------- Jobs ---------- */
+.shell-area-admin .adm-jobs-bar { margin-bottom: 16px; }
+.shell-area-admin .adm-jobs-live { color: var(--cyan); }
+.shell-area-admin .adm-jobs-live::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 10px var(--cyan); animation: adm-blink 1.6s ease-in-out infinite; }
+@keyframes adm-blink { 0%,100% { opacity: 1; } 50% { opacity: .35; } }
+.shell-area-admin .adm-job { border-radius: 14px; border: 1px solid color-mix(in srgb, var(--violet) 12%, var(--border)); background: linear-gradient(165deg, color-mix(in srgb, var(--panel-raised) 90%, var(--violet) 3%), var(--panel-raised)); }
+.shell-area-admin .adm-job-running { border-color: color-mix(in srgb, var(--info) 32%, transparent); }
+.shell-area-admin .adm-job-error { border-color: color-mix(in srgb, var(--danger) 34%, transparent); }
+.shell-area-admin .adm-job-ico { width: 36px; height: 36px; border-radius: 11px; border: 1px solid transparent; }
+.shell-area-admin .adm-job-ico-busca { background: color-mix(in srgb, var(--info) 12%, transparent); color: var(--info); border-color: color-mix(in srgb, var(--info) 24%, transparent); }
+.shell-area-admin .adm-job-ico-ia { background: color-mix(in srgb, var(--violet) 13%, transparent); color: var(--violet-light); border-color: color-mix(in srgb, var(--violet) 26%, transparent); }
+.shell-area-admin .adm-job-ico-estudio { background: color-mix(in srgb, var(--cyan) 11%, transparent); color: var(--cyan); border-color: color-mix(in srgb, var(--cyan) 24%, transparent); }
+.shell-area-admin .adm-job-track { background: color-mix(in srgb, var(--violet) 9%, transparent); }
+.shell-area-admin .adm-job-itens li { border-radius: 8px; }
+
+/* ---------- Painéis de configuração (cred-*) ---------- */
+.shell-area-admin .cred-section { background: linear-gradient(165deg, color-mix(in srgb, var(--panel-raised) 92%, var(--violet) 3%), var(--panel-raised)); border: 1px solid color-mix(in srgb, var(--violet) 14%, var(--border)); border-radius: 16px; padding: 20px 22px; margin-bottom: 16px; }
+.shell-area-admin .cred-head h3 { font-size: 14.5px; font-weight: 650; color: var(--white); }
+.shell-area-admin .cred-head p { font-size: 12px; color: var(--muted); }
+.shell-area-admin .cred-row { background: color-mix(in srgb, var(--ink) 45%, transparent); border: 1px solid color-mix(in srgb, var(--violet) 10%, transparent); border-radius: 10px; }
+.shell-area-admin .cred-num { font-variant-numeric: tabular-nums; }
+.shell-area-admin .cred-save { display: inline-flex; align-items: center; gap: 6px; }
+.shell-area-admin .editor-saved { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--ok); }
+
+/* ---------- Segredos / integrações ---------- */
+.shell-area-admin .secrets-list li { padding: 10px 13px; border-radius: 10px; background: color-mix(in srgb, var(--ink) 45%, transparent); border: 1px solid color-mix(in srgb, var(--violet) 10%, transparent); }
+.shell-area-admin .secret-fonte { font-size: 10px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; padding: 3px 10px; border-radius: 999px; }
+.shell-area-admin .secret-supabase { color: var(--ok); background: color-mix(in srgb, var(--ok) 12%, transparent); }
+.shell-area-admin .secret-painel { color: var(--warn); background: color-mix(in srgb, var(--warn) 12%, transparent); }
+.shell-area-admin .secret-ausente { color: var(--danger); background: color-mix(in srgb, var(--danger) 12%, transparent); }
+.shell-area-admin .meta-capi-log { width: 100%; border-collapse: collapse; font-size: 11.5px; margin-top: 8px; }
+.shell-area-admin .meta-capi-log th { text-align: left; font-size: 9.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); padding: 8px 10px; border-bottom: 1px solid color-mix(in srgb, var(--violet) 16%, transparent); }
+.shell-area-admin .meta-capi-log td { padding: 8px 10px; border-bottom: 1px solid color-mix(in srgb, var(--violet) 7%, transparent); color: var(--fg2); }
+.shell-area-admin .meta-capi-log tr:hover td { background: color-mix(in srgb, var(--violet) 5%, transparent); }
+.shell-area-admin .meta-capi-log code { font-size: 11px; color: var(--violet-light); }
+
+/* ---------- Onboarding admin ---------- */
+.shell-area-admin .adm-onb-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin-bottom: 18px; }
+.shell-area-admin .adm-onb-table { display: flex; flex-direction: column; gap: 6px; }
+.shell-area-admin .adm-onb-row, .shell-area-admin .adm-quiz-row { display: grid; grid-template-columns: 1.4fr 1fr 1fr .8fr; gap: 10px; align-items: center; padding: 9px 12px; border-radius: 9px; font-size: 12px; }
+.shell-area-admin .adm-quiz-row { grid-template-columns: 1.2fr .5fr 1fr 1fr 1fr .7fr .7fr; }
+.shell-area-admin .adm-onb-row:nth-child(even), .shell-area-admin .adm-quiz-row:nth-child(even) { background: color-mix(in srgb, var(--violet) 5%, transparent); }
+.shell-area-admin .adm-onb-head { font-size: 9.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); background: none !important; }
+.shell-area-admin .adm-onb-user { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.shell-area-admin .adm-onb-user a { display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; color: var(--ok); }
+.shell-area-admin .adm-onb-user small { font-size: 10px; color: var(--muted); }
+.shell-area-admin .adm-onb-skip { color: var(--muted); font-style: italic; }
+.shell-area-admin .adm-onb-date { font-size: 10.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.shell-area-admin .flow-controls { display: flex; flex-direction: column; gap: 8px; margin-bottom: 20px; }
+.shell-area-admin .flow-controls label { display: flex; align-items: center; gap: 9px; font-size: 13px; color: var(--fg2); }
+.shell-area-admin .flow-controls .button { align-self: flex-start; margin-top: 8px; }
+.shell-area-admin .flow-controls [role="status"] { font-size: 11.5px; color: var(--ok); }
+@media (max-width: 700px) {
+  .shell-area-admin .adm-onb-row { grid-template-columns: 1fr 1fr; }
+  .shell-area-admin .adm-quiz-row { grid-template-columns: 1fr 1fr; }
+}
+
+/* ---------- Domínios ---------- */
+.shell-area-admin .adm-dom-card { border-radius: 14px; border: 1px solid color-mix(in srgb, var(--violet) 13%, var(--border)); background: linear-gradient(165deg, color-mix(in srgb, var(--panel-raised) 90%, var(--violet) 3%), var(--panel-raised)); }
+.shell-area-admin .dom-steps { display: flex; gap: 8px; flex-wrap: wrap; }
+.shell-area-admin .dom-step { display: inline-flex; align-items: center; gap: 6px; font-size: 10.5px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: color-mix(in srgb, var(--ok) 12%, transparent); color: var(--ok); }
+.shell-area-admin .dom-step-todo { background: color-mix(in srgb, var(--white) 5%, transparent); color: var(--muted); }
+.shell-area-admin .dom-err { font-size: 11px; color: var(--danger); }
+.shell-area-admin .dom-copy { font-size: 11px; color: var(--cyan); cursor: pointer; }
+
+/* ---------- Ferramentas de teste ---------- */
+.shell-area-admin .adm-tool-btn { border-radius: 10px; transition: .15s; }
+.shell-area-admin .adm-tool-btn:hover:not(:disabled) { transform: translateY(-1px); border-color: var(--violet); color: var(--white); box-shadow: 0 6px 18px -8px color-mix(in srgb, var(--violet) 55%, transparent); }
+
+/* ---------- Notificações ---------- */
+.shell-area-admin .notify-tpl { border-radius: 12px; transition: .15s; }
+.shell-area-admin .notify-tpl:hover { transform: translateY(-1px); }
+.shell-area-admin .notify-tpl.on { border-color: var(--violet); box-shadow: 0 0 0 2px color-mix(in srgb, var(--violet) 22%, transparent), 0 10px 26px -14px color-mix(in srgb, var(--violet) 55%, transparent); }
+
+/* ---------- Pager ---------- */
+.shell-area-admin .fin-pager, .shell-area-admin .lead-pager { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 14px; }
+.shell-area-admin .fin-pager button, .shell-area-admin .lead-pager button { display: inline-flex; align-items: center; gap: 5px; padding: 7px 13px; border-radius: 9px; font-size: 11.5px; font-weight: 650; cursor: pointer; border: 1px solid color-mix(in srgb, var(--violet) 20%, transparent); background: color-mix(in srgb, var(--violet) 7%, transparent); color: var(--muted); transition: .15s; }
+.shell-area-admin .fin-pager button:hover:not(:disabled), .shell-area-admin .lead-pager button:hover:not(:disabled) { color: var(--white); border-color: var(--violet); }
+.shell-area-admin .fin-pager button:disabled, .shell-area-admin .lead-pager button:disabled { opacity: .4; cursor: default; }
+.shell-area-admin .fin-pager span, .shell-area-admin .lead-pager span { font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.shell-area-admin .fin-pager em, .shell-area-admin .lead-pager em { font-style: normal; opacity: .6; }
+
+/* ---------- Financeiro extra ---------- */
+.shell-area-admin .fin-range { background: color-mix(in srgb, var(--ink) 55%, transparent); border: 1px solid color-mix(in srgb, var(--violet) 14%, var(--border)); border-radius: 10px; }
+.shell-area-admin .fin-range button { transition: .15s; }
+.shell-area-admin .fin-range button.on { background: color-mix(in srgb, var(--violet) 22%, transparent); color: var(--white); box-shadow: 0 0 0 1px color-mix(in srgb, var(--violet) 30%, transparent); }
+.shell-area-admin .fin-mrr-hero { border-radius: 14px; background: linear-gradient(150deg, color-mix(in srgb, var(--violet) 16%, transparent), color-mix(in srgb, var(--cyan) 7%, transparent)); border: 1px solid color-mix(in srgb, var(--violet) 20%, transparent); }
+.shell-area-admin .fin-saldo::before { background: linear-gradient(90deg, color-mix(in srgb, var(--ok) 60%, transparent), transparent 70%); }
+.shell-area-admin .fin-hero-chart, .shell-area-admin .fin-mrr { margin-bottom: 16px; }
+.shell-area-admin .fin-caixa { border-radius: 16px; }
+
+/* ---------- Agente IA / Social / Logo Lab heads ---------- */
+.shell-area-admin .ai-page { display: flex; flex-direction: column; }
+.shell-area-admin .ai-page-head { margin-bottom: 18px; }
+.shell-area-admin .ai-page-head h1 { display: flex; align-items: center; gap: 10px; font-size: clamp(24px, 3.4vw, 32px); letter-spacing: -.045em; margin: 0 0 8px; }
+.shell-area-admin .ai-page-head h1 svg { color: var(--violet-light); }
+.shell-area-admin .ai-page-head p { color: var(--muted); font-size: 13.5px; line-height: 1.65; max-width: 640px; margin: 0; }
+
+/* ---------- Tabelas genéricas no admin ---------- */
+.shell-area-admin table { border-collapse: collapse; }
+.shell-area-admin .dash-panel table th { font-size: 9.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+
+/* ---------- Animação de entrada dos blocos ---------- */
+.shell-area-admin .stat-grid > *, .shell-area-admin .adm-charts > *, .shell-area-admin .dash-grid > *, .shell-area-admin .fin-donuts > * { animation: adm-card-in .45s cubic-bezier(.22,.8,.3,1) both; }
+.shell-area-admin .stat-grid > *:nth-child(2), .shell-area-admin .adm-charts > *:nth-child(2), .shell-area-admin .dash-grid > *:nth-child(2), .shell-area-admin .fin-donuts > *:nth-child(2) { animation-delay: .05s; }
+.shell-area-admin .stat-grid > *:nth-child(3), .shell-area-admin .adm-charts > *:nth-child(3), .shell-area-admin .dash-grid > *:nth-child(3), .shell-area-admin .fin-donuts > *:nth-child(3) { animation-delay: .1s; }
+.shell-area-admin .stat-grid > *:nth-child(4), .shell-area-admin .adm-charts > *:nth-child(4), .shell-area-admin .dash-grid > *:nth-child(4), .shell-area-admin .fin-donuts > *:nth-child(4) { animation-delay: .15s; }
+.shell-area-admin .stat-grid > *:nth-child(5), .shell-area-admin .dash-grid > *:nth-child(5) { animation-delay: .2s; }
+.shell-area-admin .stat-grid > *:nth-child(6), .shell-area-admin .dash-grid > *:nth-child(6) { animation-delay: .25s; }
+@keyframes adm-card-in { from { opacity: 0; transform: translateY(10px); } }
+
+/* ---------- Forms de configuração (cred/editor/pack) ---------- */
+.shell-area-admin .cred-editor { gap: 18px; }
+.shell-area-admin .cred-section { transition: border-color .18s; }
+.shell-area-admin .cred-section:hover { border-color: color-mix(in srgb, var(--violet) 26%, var(--border)); }
+.shell-area-admin .cred-head h3 svg { color: var(--violet-light); }
+.shell-area-admin .cred-rows { gap: 8px; }
+.shell-area-admin .cred-row { padding: 10px 14px; transition: border-color .15s, background .15s; }
+.shell-area-admin .cred-row:hover { border-color: color-mix(in srgb, var(--violet) 28%, transparent); }
+.shell-area-admin .cred-row.is-dirty { border-color: color-mix(in srgb, var(--violet) 52%, transparent); background: color-mix(in srgb, var(--violet) 8%, transparent); }
+.shell-area-admin .cred-num { background: color-mix(in srgb, var(--ink) 60%, transparent); border: 1px solid color-mix(in srgb, var(--violet) 18%, var(--border)); border-radius: 9px; padding: 8px 11px; font-size: 13px; }
+.shell-area-admin .cred-num:focus { border-color: var(--violet); box-shadow: 0 0 0 3px color-mix(in srgb, var(--violet) 14%, transparent); }
+.shell-area-admin .cred-save { background: linear-gradient(125deg, var(--violet), color-mix(in srgb, var(--violet) 80%, var(--cyan))); border: 0; border-radius: 9px; padding: 8px 14px; font-size: 11.5px; box-shadow: 0 4px 16px -6px color-mix(in srgb, var(--violet) 55%, transparent); transition: transform .15s, box-shadow .2s; }
+.shell-area-admin .cred-save:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 8px 22px -6px color-mix(in srgb, var(--violet) 65%, transparent); }
+.shell-area-admin .cred-check { border-radius: 10px; transition: border-color .15s, background .15s; }
+.shell-area-admin .cred-check:hover { border-color: color-mix(in srgb, var(--violet) 30%, transparent); background: color-mix(in srgb, var(--violet) 8%, transparent); }
+.shell-area-admin .cred-check input[type="checkbox"] { appearance: auto; width: 15px; height: 15px; accent-color: var(--violet); }
+.shell-area-admin .cred-switch { border-color: color-mix(in srgb, var(--violet) 22%, transparent); }
+.shell-area-admin .cred-reason textarea { background: color-mix(in srgb, var(--ink) 60%, transparent); border: 1px solid color-mix(in srgb, var(--violet) 18%, var(--border)); border-radius: 9px; transition: border-color .15s, box-shadow .15s; }
+.shell-area-admin .cred-reason textarea:focus { border-color: var(--violet); box-shadow: 0 0 0 3px color-mix(in srgb, var(--violet) 14%, transparent); }
+
+/* Pacotes de crédito */
+.shell-area-admin .pack-row { border-radius: 14px; border: 1px solid color-mix(in srgb, var(--violet) 13%, var(--border)); background: linear-gradient(160deg, color-mix(in srgb, var(--panel-raised) 90%, var(--violet) 4%), var(--panel-raised)); transition: border-color .15s, transform .15s; }
+.shell-area-admin .pack-row:hover { border-color: color-mix(in srgb, var(--violet) 30%, var(--border)); transform: translateY(-1px); }
+.shell-area-admin .pack-section-nosub { border-radius: 14px; }
+
+/* ---------- Editor de planos ---------- */
+.shell-area-admin .plan-editor { display: flex; flex-direction: column; gap: 14px; }
+.shell-area-admin .editor-plan-tabs, .shell-area-admin .editor-cur-tabs {
+  display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px;
+  border-radius: 12px; border: 1px solid color-mix(in srgb, var(--violet) 14%, var(--border));
+  background: color-mix(in srgb, var(--ink) 55%, transparent);
+}
+.shell-area-admin .editor-plan-tabs button, .shell-area-admin .editor-cur-tabs button {
+  border: 0; border-radius: 9px; padding: 8px 14px; font-size: 12px; font-weight: 650;
+  background: transparent; color: var(--muted); cursor: pointer; transition: .15s;
+  display: inline-flex; flex-direction: column; align-items: flex-start; gap: 1px;
+}
+.shell-area-admin .editor-cur-tabs button { flex-direction: row; padding: 7px 12px; }
+.shell-area-admin .editor-plan-tabs button:hover, .shell-area-admin .editor-cur-tabs button:hover { color: var(--white); }
+.shell-area-admin .editor-plan-tabs button[aria-pressed="true"], .shell-area-admin .editor-cur-tabs button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--violet) 20%, transparent); color: var(--white);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--violet) 32%, transparent), 0 4px 14px -6px color-mix(in srgb, var(--violet) 50%, transparent);
+}
+.shell-area-admin .editor-plan-tabs button small { font-size: 9px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+.shell-area-admin .editor-plan-tabs button[aria-pressed="true"] small { color: var(--violet-light); }
+
+.shell-area-admin .editor-layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 18px; align-items: start; }
+.shell-area-admin .editor-form { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.shell-area-admin .editor-form fieldset {
+  border: 1px solid color-mix(in srgb, var(--violet) 14%, var(--border)); border-radius: 14px;
+  padding: 16px 18px; margin: 0;
+  background: linear-gradient(165deg, color-mix(in srgb, var(--panel-raised) 92%, var(--violet) 3%), var(--panel-raised));
+}
+.shell-area-admin .editor-form fieldset:disabled { opacity: .6; }
+.shell-area-admin .editor-form legend {
+  font-size: 10.5px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase;
+  color: var(--violet-light); padding: 0 8px; float: none; width: auto;
+}
+.shell-area-admin .editor-fields { display: flex; flex-direction: column; gap: 12px; }
+.shell-area-admin .editor-fields label:not(.editor-block-label) { display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: var(--muted); font-weight: 600; }
+.shell-area-admin .editor-block-label { display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: var(--muted); font-weight: 600; }
+.shell-area-admin .editor-block-label select { background: color-mix(in srgb, var(--ink) 60%, transparent); border: 1px solid color-mix(in srgb, var(--violet) 18%, var(--border)); border-radius: 9px; }
+.shell-area-admin .editor-checks { display: flex; flex-direction: column; gap: 9px; margin-top: 6px; }
+.shell-area-admin .editor-checks label { display: flex; align-items: center; gap: 9px; font-size: 12.5px; color: var(--fg2); cursor: pointer; }
+.shell-area-admin .editor-hint { font-size: 11.5px; color: var(--muted); line-height: 1.6; }
+.shell-area-admin .editor-features { display: flex; flex-direction: column; gap: 8px; }
+.shell-area-admin .editor-feature { display: flex; gap: 8px; align-items: center; padding: 8px 10px; border-radius: 10px; background: color-mix(in srgb, var(--ink) 45%, transparent); border: 1px solid color-mix(in srgb, var(--violet) 10%, transparent); }
+.shell-area-admin .editor-feature > input { flex: 1; }
+.shell-area-admin .editor-feature > div { display: flex; align-items: center; gap: 7px; flex-shrink: 0; }
+.shell-area-admin .editor-feature button { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; border: 1px solid color-mix(in srgb, var(--violet) 18%, transparent); background: transparent; color: var(--muted); cursor: pointer; transition: .15s; }
+.shell-area-admin .editor-feature button:hover:not(:disabled) { color: var(--white); border-color: var(--violet); }
+.shell-area-admin .editor-feature button:disabled { opacity: .35; cursor: default; }
+.shell-area-admin .editor-feature label { display: inline-flex; align-items: center; gap: 5px; font-size: 10.5px; color: var(--muted); flex-direction: row !important; }
+.shell-area-admin .editor-add { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: var(--violet-light); background: none; border: 0; cursor: pointer; padding: 6px 0; }
+.shell-area-admin .editor-add:hover { color: var(--white); }
+.shell-area-admin .editor-remove { border-radius: 8px; transition: .15s; }
+.shell-area-admin .editor-preview {
+  position: sticky; top: 16px; display: flex; flex-direction: column; gap: 12px;
+  padding: 18px; border-radius: 16px;
+  background: linear-gradient(165deg, color-mix(in srgb, var(--panel) 80%, var(--violet) 4%), var(--panel));
+  border: 1px solid color-mix(in srgb, var(--violet) 16%, var(--border));
+}
+.shell-area-admin .editor-preview > span { display: inline-flex; align-items: center; gap: 7px; font-size: 10px; font-weight: 800; letter-spacing: .1em; color: var(--violet-light); }
+.shell-area-admin .editor-preview > p { font-size: 11px; color: var(--muted); margin: 0; }
+@media (max-width: 1100px) { .shell-area-admin .editor-layout { grid-template-columns: 1fr; } .shell-area-admin .editor-preview { position: static; } }
+
+/* ---------- Notificações (follow-up) ---------- */
+.shell-area-admin .notify-grid { gap: 18px; }
+.shell-area-admin .notify-edit, .shell-area-admin .notify-list { min-width: 0; }
+.shell-area-admin .notify-edit { position: sticky; top: 16px; }
+@media (max-width: 900px) { .shell-area-admin .notify-edit { position: static; } }
+
+/* ---------- Toolbar de ferramentas ---------- */
+.shell-area-admin .adm-tools-bar { gap: 8px; }
+.shell-area-admin .adm-tool-btn { display: inline-flex; align-items: center; gap: 7px; padding: 8px 14px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--violet) 22%, transparent); background: color-mix(in srgb, var(--panel-raised) 70%, transparent); color: var(--fg2); font-size: 12px; font-weight: 650; cursor: pointer; text-decoration: none; transition: transform .15s, border-color .15s, color .15s, box-shadow .2s; }
+.shell-area-admin .adm-tool-btn:hover:not(:disabled) { transform: translateY(-1px); border-color: var(--violet); color: var(--white); box-shadow: 0 6px 18px -8px color-mix(in srgb, var(--violet) 55%, transparent); }
+
+/* ---------- Busca admin ---------- */
+.shell-area-admin .admin-users-filters { margin-bottom: 0; }
+
+/* ---------- Domínios: status ---------- */
+.shell-area-admin .domain-status { display: inline-flex; align-items: center; gap: 5px; font-size: 9.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; padding: 3px 10px; border-radius: 999px; }
+.shell-area-admin .domain-status::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+.shell-area-admin .domain-status-active { color: var(--ok); background: color-mix(in srgb, var(--ok) 12%, transparent); }
+.shell-area-admin .domain-status-pending_setup { color: var(--warn); background: color-mix(in srgb, var(--warn) 13%, transparent); }
+.shell-area-admin .domain-status-pending_payment { color: var(--muted); background: color-mix(in srgb, var(--white) 5%, transparent); }
+
+/* ---------- Ferramentas (ft-*) ---------- */
+.shell-area-admin .ft-tabs { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--violet) 14%, var(--border)); background: color-mix(in srgb, var(--ink) 55%, transparent); margin-bottom: 16px; }
+.shell-area-admin .ft-tabs button { border: 0; border-radius: 8px; padding: 8px 14px; font-size: 12px; font-weight: 650; background: transparent; color: var(--muted); cursor: pointer; transition: .15s; }
+.shell-area-admin .ft-tabs button:hover { color: var(--white); }
+.shell-area-admin .ft-tabs button.active { background: color-mix(in srgb, var(--violet) 20%, transparent); color: var(--white); box-shadow: 0 0 0 1px color-mix(in srgb, var(--violet) 30%, transparent); }
+.shell-area-admin .ft-panel, .shell-area-admin .ft-card, .shell-area-admin .ft-tool { border-radius: 14px; border: 1px solid color-mix(in srgb, var(--violet) 13%, var(--border)); background: linear-gradient(165deg, color-mix(in srgb, var(--panel-raised) 90%, var(--violet) 3%), var(--panel-raised)); }
+.shell-area-admin .ft-drop { border: 1.5px dashed color-mix(in srgb, var(--violet) 30%, var(--border)); border-radius: 14px; transition: border-color .2s, background .2s; }
+.shell-area-admin .ft-drop:hover { border-color: var(--violet); background: color-mix(in srgb, var(--violet) 6%, transparent); }
+.shell-area-admin .ft-page, .shell-area-admin .ft-thumbs > *, .shell-area-admin .ft-thumb-rm { border-radius: 10px; }
+.shell-area-admin .ft-canvas-wrap { border-radius: 14px; border: 1px solid color-mix(in srgb, var(--violet) 14%, var(--border)); background: color-mix(in srgb, var(--ink) 55%, transparent); }
+.shell-area-admin .ft-actions, .shell-area-admin .ft-page-ops { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* ---------- Landing builder (lb-*) ---------- */
+.shell-area-admin .lb-grid { display: grid; gap: 12px; }
+.shell-area-admin .lb-field { display: flex; flex-direction: column; gap: 5px; }
+.shell-area-admin .lb-field input, .shell-area-admin .lb-field textarea, .shell-area-admin .lb-field select {
+  background: color-mix(in srgb, var(--ink) 60%, transparent);
+  border: 1px solid color-mix(in srgb, var(--violet) 16%, var(--border));
+  border-radius: 9px; color: var(--white); font-size: 12.5px; padding: 8px 11px;
+}
+.shell-area-admin .lb-field input:focus, .shell-area-admin .lb-field textarea:focus, .shell-area-admin .lb-field select:focus { outline: none; border-color: var(--violet); }
+
+/* ---------- Notices ---------- */
+.shell-area-admin .notice-ok { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ok); }
+.shell-area-admin .admin-notify { display: flex; flex-direction: column; gap: 14px; }
+.shell-area-admin .upgrade-discount-input { background: color-mix(in srgb, var(--ink) 60%, transparent); border: 1px solid color-mix(in srgb, var(--violet) 16%, var(--border)); border-radius: 9px; color: var(--white); }
+.shell-area-admin .meta-capi-controls, .shell-area-admin .meta-capi-events, .shell-area-admin .meta-capi-master { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* ---------- Tickets: status colors ---------- */
+.shell-area-admin .ticket-aberto { color: var(--info); background: color-mix(in srgb, var(--info) 12%, transparent); }
+.shell-area-admin .ticket-em_andamento, .shell-area-admin .ticket-pendente { color: var(--warn); background: color-mix(in srgb, var(--warn) 12%, transparent); }
+.shell-area-admin .ticket-resolvido { color: var(--ok); background: color-mix(in srgb, var(--ok) 12%, transparent); }
+.shell-area-admin .ticket-cancelado, .shell-area-admin .ticket-expirado { color: var(--muted); background: color-mix(in srgb, var(--white) 5%, transparent); }
+
+@media (prefers-reduced-motion: reduce) {
+  .shell-area-admin .stat-grid > *, .shell-area-admin .adm-charts > *, .shell-area-admin .dash-grid > *,
+  .shell-area-admin .adm-bar, .shell-area-admin .adm-dist-fill, .shell-area-admin .stat-spark i { animation: none !important; }
+}

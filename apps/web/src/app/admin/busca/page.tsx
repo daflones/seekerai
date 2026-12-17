@@ -10,9 +10,13 @@ export default async function AdminSearchPage() {
   const config = { ...LEAD_SEARCH_DEFAULTS, ...raw } as LeadSearchConfig;
 
   return <>
-    <span className="eyebrow">RADAR DE OPORTUNIDADES</span>
-    <h1>Busca de leads<span className="gradient-text">.</span></h1>
-    <p className="page-sub">Como o radar qualifica e expande a busca de estabelecimentos por plano.</p>
+    <header className="adm-pagehead">
+      <div className="adm-pagehead-main">
+        <span className="eyebrow">RADAR DE OPORTUNIDADES</span>
+        <h1>Busca de leads<span className="gradient-text">.</span></h1>
+        <p className="page-sub">Como o radar qualifica e expande a busca de estabelecimentos por plano.</p>
+      </div>
+    </header>
     <AdminSearch initial={config} />
   </>;
 }

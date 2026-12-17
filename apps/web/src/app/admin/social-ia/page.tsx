@@ -8,12 +8,15 @@ export const metadata: Metadata = { title: "Social IA", robots: { index: false, 
 export default function AdminSocialIaPage() {
   return (
     <div className="ai-page">
-      <header className="ai-page-head">
-        <h1><ImageIcon size={22} /> Social Studio — Inteligência Artificial</h1>
-        <p>
-          Motor visual: modelos de imagem, revisão, Ideogram, prompts e o laboratório
-          de comparação — teste integrações, ajuste parâmetros e compare artes lado a lado.
-        </p>
+      <header className="adm-pagehead">
+        <div className="adm-pagehead-main">
+          <span className="eyebrow"><ImageIcon size={11} /> MOTOR VISUAL</span>
+          <h1>Social Studio IA<span className="gradient-text">.</span></h1>
+          <p className="private-intro">
+            Motor visual: modelos de imagem, revisão, Ideogram, prompts e o laboratório
+            de comparação — teste integrações, ajuste parâmetros e compare artes lado a lado.
+          </p>
+        </div>
       </header>
       <AdminSocialIa />
     </div>

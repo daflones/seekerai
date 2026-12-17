@@ -8,6 +8,10 @@ import {
 
 // Paleta no tema do dashboard (violeta/ciano + apoios).
 const PALETTE = ["#a879d1", "#6be3cc", "#ffd166", "#ff8fa3", "#7b8cff", "#8de28d", "#f2a35c"];
+// Ticks/grid via tokens — legíveis nos temas claro e escuro.
+const TICK = "var(--muted)";
+const GRID = "color-mix(in srgb, var(--violet) 12%, transparent)";
+const AXIS = "color-mix(in srgb, var(--violet) 22%, transparent)";
 
 const brl = (cents: number) =>
   (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -57,10 +61,10 @@ export function FinRevenueChart({ series }: { series: RevPoint[] }) {
                 <stop offset="100%" stopColor="#a879d1" stopOpacity={0.02} />
               </linearGradient>
             </defs>
-            <CartesianGrid stroke="rgba(168,121,209,.10)" vertical={false} />
-            <XAxis dataKey="label" interval={every - 1} tick={{ fontSize: 10, fill: "#9c8fb8" }}
-              tickLine={false} axisLine={{ stroke: "rgba(168,121,209,.18)" }} />
-            <YAxis tick={{ fontSize: 10, fill: "#9c8fb8" }} tickLine={false} axisLine={false}
+            <CartesianGrid stroke={GRID} vertical={false} />
+            <XAxis dataKey="label" interval={every - 1} tick={{ fontSize: 10, fill: TICK }}
+              tickLine={false} axisLine={{ stroke: AXIS }} />
+            <YAxis tick={{ fontSize: 10, fill: TICK }} tickLine={false} axisLine={false}
               width={56} tickFormatter={(v: number) => `R$ ${Math.round(v / 100)}`} />
             <Tooltip contentStyle={TIP_STYLE} cursor={{ stroke: "rgba(168,121,209,.4)" }}
               formatter={(v) => [brl(Number(v)), "Receita"]} labelStyle={{ color: "#c9b8e8" }} />
@@ -118,8 +122,8 @@ export function FinMrrBars({ items }: { items: FinSlice[] }) {
           margin={{ top: 0, right: 12, bottom: 0, left: 0 }}>
           <XAxis type="number" hide />
           <YAxis type="category" dataKey="name" width={86}
-            tick={{ fontSize: 11, fill: "#c9b8e8" }} tickLine={false} axisLine={false} />
-          <Tooltip contentStyle={TIP_STYLE} cursor={{ fill: "rgba(168,121,209,.08)" }}
+            tick={{ fontSize: 11, fill: TICK }} tickLine={false} axisLine={false} />
+          <Tooltip contentStyle={TIP_STYLE} cursor={{ fill: GRID }}
             formatter={(v, _n, item) => [money(Number(v), (item?.payload as FinSlice | undefined)?.cur), "MRR"]} />
           <Bar dataKey="value" radius={[0, 6, 6, 0]} barSize={18}>
             {items.map((_, i) => <Cell key={i} fill={PALETTE[i % PALETTE.length]} />)}

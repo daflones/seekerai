@@ -9,7 +9,7 @@ import { AdminUpgradeDiscount } from "@/components/admin-upgrade-discount";
 import { AdminLandingPrices } from "@/components/admin-landing-prices";
 import { AdminDiscount } from "@/components/admin-discount";
 import { AdminCreditos } from "@/components/admin-creditos";
-import { Coins } from "lucide-react";
+import { Coins, PanelsTopLeft } from "lucide-react";
 
 export default async function PlanAdminPage() {
   const { supabase } = await requireSession("/admin/planos", { admin: true });
@@ -52,8 +52,16 @@ export default async function PlanAdminPage() {
     });
   }
   return <>
-    <span className="eyebrow">A OFERTA, DO SEU JEITO</span><h1>Planos e apresentação<span className="gradient-text">.</span></h1>
-    <p className="private-intro">Configure o preço real do plano e a apresentação do card. A prévia usa o mesmo componente da landing.</p>
+    <header className="adm-pagehead">
+      <div className="adm-pagehead-main">
+        <span className="eyebrow">A OFERTA, DO SEU JEITO</span>
+        <h1>Planos e apresentação<span className="gradient-text">.</span></h1>
+        <p className="private-intro">Configure o preço real do plano e a apresentação do card. A prévia usa o mesmo componente da landing.</p>
+      </div>
+      <div className="adm-pagehead-side">
+        <span className="adm-pill"><PanelsTopLeft size={12} /> {plans.length} planos · {plans.filter((p) => p.visible).length} visíveis</span>
+      </div>
+    </header>
     {error ? <p role="alert" className="auth-error">Não foi possível carregar os planos.</p> : plans.length ? <PlanEditor initialPlans={plans} /> : <p className="auth-notice">Nenhum plano inicial foi provisionado. Execute o seed antes de editar.</p>}
     <AdminDiscount initialPct={discountPct} />
     <section className="dash-panel">

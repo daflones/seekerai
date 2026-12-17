@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Globe } from "lucide-react";
 import { requireSession } from "@/lib/auth/session";
 import { parseLandingContent } from "@/lib/landing-content";
 import { parseLandingOverrides } from "@/lib/landing-overrides";
@@ -24,9 +25,16 @@ export default async function AdminLandingPage() {
   const overrides = parseLandingOverrides(rows?.find((r) => r.key === "landing_overrides")?.value);
   const options = (sites ?? []).filter((s) => s.publicado).map((s) => ({ slug: s.slug, name: s.nome }));
   return <>
-    <span className="eyebrow">A PRIMEIRA IMPRESSÃO</span>
-    <h1>Landing page<span className="gradient-text">.</span></h1>
-    <p className="private-intro">Editor visual completo: clique no preview para editar textos, cores, tamanhos e espaçamentos; arraste as seções; adicione blocos. Abaixo ficam o vídeo, a vitrine e os preços.</p>
+    <header className="adm-pagehead">
+      <div className="adm-pagehead-main">
+        <span className="eyebrow">A PRIMEIRA IMPRESSÃO</span>
+        <h1>Landing page<span className="gradient-text">.</span></h1>
+        <p className="private-intro">Editor visual completo: clique no preview para editar textos, cores, tamanhos e espaçamentos; arraste as seções; adicione blocos. Abaixo ficam o vídeo, a vitrine e os preços.</p>
+      </div>
+      <div className="adm-pagehead-side">
+        <span className="adm-pill"><Globe size={12} /> {options.length} sites na vitrine</span>
+      </div>
+    </header>
     <section className="cred-section">
       <header className="cred-head"><h3>Contadores da landing</h3>
         <p>Defina o valor exibido agora. Ele acompanha as variações da base: sites publicados somam, sites expirados ou retirados do ar descontam.</p>

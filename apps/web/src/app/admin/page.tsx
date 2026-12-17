@@ -12,8 +12,9 @@ import { AdminProviderCredits } from "@/components/admin-provider-credits";
 import { AdminTools } from "@/components/admin-tools";
 import {
   addCents, CUR_LABEL, emptyTotals, fmtMoney, fmtTotals, PAY_CURRENCIES, payCurrency,
-  type CurTotals, type PayCurrency,
+  type CurTotals,
 } from "@/lib/admin/money";
+import { lastPlanPays, mrrTotals } from "@/lib/admin/mrr";
 
 const ACTION_LABELS: Record<string, string> = {
   search: "Busca",
@@ -88,6 +89,16 @@ function sumDays(dates: string[], days: number, skip = 0): number {
   }).length;
 }
 
+function Spark({ data }: { data: { label: string; value: number }[] }) {
+  const vals = data.slice(-10).map((d) => d.value);
+  const max = Math.max(1, ...vals);
+  return (
+    <span className="stat-spark" aria-hidden>
+      {vals.map((v, i) => <i key={i} style={{ height: `${Math.max(8, (v / max) * 100)}%`, animationDelay: `${i * 30}ms` }} />)}
+    </span>
+  );
+}
+
 function Delta({ now, before, suffix = "7d" }: { now: number; before: number; suffix?: string }) {
   if (now === 0 && before === 0) return null;
   const diff = now - before;
@@ -154,18 +165,19 @@ export default async function AdminPage() {
     { count: domainsCount },
     { data: audit },
     { data: plansData },
+    paidPlanPays,
   ] = await Promise.all([
     supabase.from("profiles").select("id", { count: "exact", head: true }),
     fetchAllRows<{ created_at: string }>(
       (f, t) => supabase.from("profiles").select("created_at").gte("created_at", since60).range(f, t)),
     supabase.from("credit_settings").select("welcome_credits").single(),
     supabase.from("credit_action_rules").select("action,cost,enabled").order("action"),
-    supabase.from("subscriptions").select("status,billing_months,currency, plans(slug,nome,preco_centavos,intl_prices)").eq("status", "active"),
+    supabase.from("subscriptions").select("status,billing_months,currency,user_id,plan_id, plans(slug,nome,preco_centavos,intl_prices)").eq("status", "active"),
     fetchAllRows<{ status: string }>(
       (f, t) => supabase.from("leads").select("status").range(f, t)),
     fetchAllRows<{ action: string; cost: number; status: string; created_at: string }>(
       (f, t) => supabase.from("credit_operations").select("action,cost,status,created_at").gte("created_at", since60).range(f, t)),
-    supabase.from("support_tickets").select("status,atendente").limit(500),
+    supabase.from("support_tickets").select("status,atendente,created_at").limit(500),
     fetchAllRows<{ status: string; provider: string | null; method: string | null; amount_cents: number; currency: string | null; metadata: unknown; created_at: string; user_id: string | null }>(
       (f, t) => supabase.from("payments").select("status,provider,method,amount_cents,currency,metadata,created_at,user_id").gte("created_at", since60).range(f, t)),
     fetchAllRows<{ status: string; created_at: string }>(
@@ -176,6 +188,9 @@ export default async function AdminPage() {
     supabase.from("domains").select("id", { count: "exact", head: true }).in("status", ["active", "pending_setup"]),
     supabase.from("audit_log").select("acao,alvo,diff,created_at").order("created_at", { ascending: false }).limit(8),
     supabase.from("plans").select("id,slug,nome,creditos_mensais").eq("ativo", true).order("ordem"),
+    // Última cobrança paga de cada assinante — base do MRR por valor real.
+    fetchAllRows<{ user_id: string | null; plan_id: string | null; amount_cents: number; currency: string | null; metadata: unknown }>(
+      (f, t) => supabase.from("payments").select("user_id,plan_id,amount_cents,currency,metadata").eq("status", "paid").order("created_at", { ascending: false }).range(f, t)),
   ]);
 
   const signDates = (profilesRecent ?? []).map((p) => p.created_at as string);
@@ -211,16 +226,10 @@ export default async function AdminPage() {
   ).sort((a, b) => b[1] - a[1]);
   const maxAcao = Math.max(1, ...porAcao.map(([, v]) => v));
 
-  const mrr = emptyTotals();
-  for (const s of subs ?? []) {
-    const raw = String((s as { currency?: string | null }).currency ?? "brl").toLowerCase();
-    const cur: PayCurrency = raw === "usd" || raw === "eur" || raw === "gbp" ? raw : "brl";
-    const plano = s.plans as unknown as { preco_centavos?: number; intl_prices?: Record<string, number> } | null;
-    const months = (s as { billing_months?: number }).billing_months ?? 1;
-    const factor = months === 12 ? 0.8 : months === 3 ? 0.9 : 1;
-    const base = cur === "brl" ? (plano?.preco_centavos ?? 0) : (plano?.intl_prices?.[cur] ?? 0);
-    addCents(mrr, cur, Math.round(base * factor));
-  }
+  // MRR pelo valor real pago (mesma fonte do /admin/financeiro) — última
+  // cobrança do assinante normalizada pra mensal; cortesias ficam de fora.
+  const mrrPayMap = lastPlanPays(paidPlanPays ?? []);
+  const { totals: mrr, free: mrrFree } = mrrTotals(subs ?? [], mrrPayMap);
   const byPlan = (subs ?? []).reduce<Record<string, number>>((acc, s) => {
     const slug = (s.plans as unknown as { slug?: string })?.slug ?? "?";
     acc[slug] = (acc[slug] ?? 0) + 1;
@@ -240,13 +249,12 @@ export default async function AdminPage() {
     return acc;
   }, {});
   const maxTicket = Math.max(1, ...Object.values(ticketByStatus));
-  const ticketByAtt = (tickets ?? []).reduce<Record<string, number>>((acc, t) => {
-    acc[t.atendente] = (acc[t.atendente] ?? 0) + 1;
-    return acc;
-  }, {});
+
   const openStatuses = ["aberto", "em_andamento", "pendente"];
-  const openTickets = (tickets ?? []).filter((t) => openStatuses.includes(t.status)).length;
-  const humanQueue = (tickets ?? []).filter((t) => openStatuses.includes(t.status) && t.atendente === "admin").length;
+  const openTicketRows = (tickets ?? []).filter((t) => openStatuses.includes(t.status));
+  const openTickets = openTicketRows.length;
+  const humanQueue = openTicketRows.filter((t) => t.atendente === "admin").length;
+  const iaQueue = openTicketRows.filter((t) => t.atendente === "ia").length;
 
   const tally = (rows: { status: string }[] | null) =>
     (rows ?? []).reduce<Record<string, number>>((a, r) => {
@@ -264,6 +272,14 @@ export default async function AdminPage() {
   const search7 = sumDays(searchesDates, 7);
   const searchPrev7 = sumDays(searchesDates, 7, 7);
 
+  const signSeries = daySeries(signDates);
+  const searchSeries = daySeries(searchesDates);
+  const revSeriesBrl = daySum(
+    paidRows.filter((p) => payCur(p) === "brl").map((p) => ({ date: p.created_at as string, amount: p.amount_cents ?? 0 })),
+  );
+  const creditSeries = daySeries(creditDates);
+  const ticketSeries = daySeries((tickets ?? []).map((t) => t.created_at as string));
+
   const lastPayments = [...(payments60 ?? [])]
     .sort((a, b) => (b.created_at as string).localeCompare(a.created_at as string))
     .slice(0, 8);
@@ -276,12 +292,21 @@ export default async function AdminPage() {
   const payUser = new Map((payProfiles ?? []).map((u) => [u.id, u]));
 
   return <>
-    <span className="eyebrow">CONTROLE TOTAL</span>
-    <h1>Painel administrativo<span className="gradient-text">.</span></h1>
-    <p className="private-intro">
-      Visão viva da operação — usuários, receita, radar, créditos, chamados, fila e
-      auditoria. Acesso autorizado por sessão e role no servidor.
-    </p>
+    <header className="adm-pagehead">
+      <div className="adm-pagehead-main">
+        <span className="eyebrow">CONTROLE TOTAL</span>
+        <h1>Painel administrativo<span className="gradient-text">.</span></h1>
+        <p className="private-intro">
+          Visão viva da operação — usuários, receita, radar, créditos, chamados, fila e
+          auditoria.
+        </p>
+      </div>
+      <div className="adm-pagehead-side">
+        <Link href="/admin/financeiro" className="adm-tool-btn"><ReceiptText size={13} /> Financeiro</Link>
+        <Link href="/admin/usuarios" className="adm-tool-btn"><Users size={13} /> Usuários</Link>
+        <Link href="/admin/chamados" className="adm-tool-btn"><Headset size={13} /> Chamados</Link>
+      </div>
+    </header>
 
     <div className="adm-strip">
       <span className={`adm-pill ${authReady() ? "adm-pill-ok" : "adm-pill-warn"}`}>
@@ -299,10 +324,11 @@ export default async function AdminPage() {
     <div className="stat-grid">
       <section className="stat-card"><span className="stat-icon"><Users size={18} /></span>
         <small>USUÁRIOS</small><strong>{usuarios ?? "—"}</strong>
-        <span className="stat-sub"><Delta now={signup7} before={signupPrev7} /></span></section>
+        <span className="stat-sub"><Delta now={signup7} before={signupPrev7} /></span>
+        <Spark data={signSeries} /></section>
       <section className="stat-card"><span className="stat-icon"><CreditCard size={18} /></span>
         <small>ASSINATURAS ATIVAS</small><strong>{(subs ?? []).length}</strong>
-        <span className="stat-sub">MRR ≈ {fmtTotals(mrr)}</span></section>
+        <span className="stat-sub">MRR ≈ {fmtTotals(mrr)}{mrrFree ? ` · ${mrrFree} cortesia${mrrFree === 1 ? "" : "s"}` : ""}</span></section>
       {PAY_CURRENCIES.filter((c) => c === "brl" || paidCents30[c] !== 0).map((c) => (
         <section className="stat-card" key={`rev-${c}`}>
           <span className="stat-icon"><ReceiptText size={18} /></span>
@@ -311,26 +337,28 @@ export default async function AdminPage() {
           <span className="stat-sub">{paidCentsPrev[c] > 0
             ? `vs ${fmtMoney(paidCentsPrev[c], c)} nos 30d anteriores`
             : `${paidRows.length} pagamentos em 60d`}</span>
+          {c === "brl" && <Spark data={revSeriesBrl} />}
         </section>
       ))}
       <section className="stat-card"><span className="stat-icon"><Compass size={18} /></span>
         <small>BUSCAS 30D</small><strong>{sumDays(searchesDates, 30)}</strong>
-        <span className="stat-sub"><Delta now={search7} before={searchPrev7} /></span></section>
+        <span className="stat-sub"><Delta now={search7} before={searchPrev7} /></span>
+        <Spark data={searchSeries} /></section>
       <section className="stat-card"><span className="stat-icon"><TrendingUp size={18} /></span>
         <small>CRÉDITOS 30D</small><strong>{creditSum30}</strong>
-        <span className="stat-sub">consumidos em operações concluídas</span></section>
+        <span className="stat-sub">consumidos em operações concluídas</span>
+        <Spark data={creditSeries} /></section>
       <section className="stat-card"><span className="stat-icon"><Headset size={18} /></span>
         <small>CHAMADOS ABERTOS</small><strong>{openTickets}</strong>
-        <span className="stat-sub">{humanQueue} aguardando humano · {ticketByAtt.ia ?? 0} sob a IA</span></section>
+        <span className="stat-sub">{humanQueue} aguardando humano · {iaQueue} sob a IA</span>
+        <Spark data={ticketSeries} /></section>
     </div>
 
     <div className="adm-charts">
-      <ChartCard title="NOVOS USUÁRIOS / DIA" hint="30 dias" data={daySeries(signDates)} />
-      <ChartCard title="BUSCAS / DIA" hint="30 dias" data={daySeries(searchesDates)} />
-      <ChartCard title="RECEITA / DIA · SOMENTE R$" hint="30 dias" money data={daySum(
-        paidRows.filter((p) => payCur(p) === "brl").map((p) => ({ date: p.created_at as string, amount: p.amount_cents ?? 0 })),
-      )} />
-      <ChartCard title="CRÉDITOS / DIA" hint="30 dias" data={daySeries(creditDates)} />
+      <ChartCard title="NOVOS USUÁRIOS / DIA" hint="30 dias" data={signSeries} />
+      <ChartCard title="BUSCAS / DIA" hint="30 dias" data={searchSeries} />
+      <ChartCard title="RECEITA / DIA · SOMENTE R$" hint="30 dias" money data={revSeriesBrl} />
+      <ChartCard title="CRÉDITOS / DIA" hint="30 dias" data={creditSeries} />
     </div>
 
     <div className="dash-grid">
@@ -381,8 +409,8 @@ export default async function AdminPage() {
           ))}
         </ul>
         <p className="adm-note">
-          <span className="ticket-ia">IA</span> conduz {ticketByAtt.ia ?? 0} chamado(s) ·
-          humano conduz {ticketByAtt.admin ?? 0}
+          <span className="ticket-ia">IA</span> conduz {iaQueue} aberto(s) ·
+          humano conduz {humanQueue}
         </p>
         <div className="dash-links">
           <Link href="/admin/chamados" className="text-link">Abrir chamados <ArrowUpRight size={13} /></Link>

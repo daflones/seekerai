@@ -52,11 +52,20 @@ export default async function AdminDominiosPage() {
   const ativos = rows.filter((r) => r.status === "active").length;
 
   return <>
-    <span className="eyebrow">DOMÍNIOS CUSTOMIZADOS</span>
-    <h1>Domínios próprios<span className="gradient-text">.</span></h1>
-    <p className="private-intro">
-      {rows.length} pedidos · {ativos} ativos · {pendentes} aguardando configuração.
-    </p>
+    <header className="adm-pagehead">
+      <div className="adm-pagehead-main">
+        <span className="eyebrow">DOMÍNIOS CUSTOMIZADOS</span>
+        <h1>Domínios próprios<span className="gradient-text">.</span></h1>
+        <p className="private-intro">
+          Pedidos, ativação via nameservers e configuração Cloudflare dos domínios vendidos.
+        </p>
+      </div>
+      <div className="adm-pagehead-side">
+        <span className="adm-pill"><Globe size={12} /> {rows.length} pedidos</span>
+        <span className="adm-pill adm-pill-ok">{ativos} ativos</span>
+        {pendentes > 0 && <span className="adm-pill adm-pill-warn">{pendentes} aguardando setup</span>}
+      </div>
+    </header>
     <AdminDomains rows={rows} priceCents={priceCents} automation={domainAutomationReady()} />
     <p className="private-disclaimer">
       <Globe size={13} /> Registre no registro.br e delegue os nameservers — a ativação

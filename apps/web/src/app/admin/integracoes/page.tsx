@@ -31,10 +31,20 @@ export default async function IntegrationsAdminPage() {
     http_status: number | null; created_at: string;
   }[];
 
+  const configured = status.filter((s) => s.fonte !== "ausente").length;
   return <>
-    <span className="eyebrow">INTEGRAÇÕES</span>
-    <h1>Chaves e provedores<span className="gradient-text">.</span></h1>
-    <p className="private-intro">Chaves ficam criptografadas no banco ou como secrets das Edge Functions — nunca vão para o servidor web nem para o navegador.</p>
+    <header className="adm-pagehead">
+      <div className="adm-pagehead-main">
+        <span className="eyebrow">INTEGRAÇÕES</span>
+        <h1>Chaves e provedores<span className="gradient-text">.</span></h1>
+        <p className="private-intro">Chaves ficam criptografadas no banco ou como secrets das Edge Functions — nunca vão para o servidor web nem para o navegador.</p>
+      </div>
+      <div className="adm-pagehead-side">
+        <span className={`adm-pill ${status.length - configured ? "adm-pill-warn" : "adm-pill-ok"}`}>
+          <KeyRound size={12} /> {configured}/{status.length} chaves configuradas
+        </span>
+      </div>
+    </header>
 
     <section className="dash-panel secrets-status">
       <h2><KeyRound size={16} /> Onde cada chave está configurada</h2>

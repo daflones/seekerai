@@ -95,7 +95,11 @@ function Delta({ now, before }: { now: CurTotals; before: CurTotals }) {
 }
 
 function DistRow({ label, value, max }: { label: string; value: number | CurTotals | string; max: number }) {
-  const n = typeof value === "object" ? value.brl : typeof value === "number" ? value : 0;
+  // Largura da barra usa a soma de centavos de todas as moedas da linha —
+  // a mesma métrica que gera `distMax`, então linhas USD/EUR não somem.
+  const n = typeof value === "object"
+    ? value.brl + value.usd + value.eur + value.gbp
+    : typeof value === "number" ? value : 0;
   const pct = Math.max(2, (n / Math.max(1, max)) * 100);
   const text = typeof value === "string" ? value : fmtTotals(typeof value === "object" ? value : { brl: value, usd: 0, eur: 0, gbp: 0 });
   return (
@@ -334,12 +338,20 @@ export default async function AdminFinanceiroPage() {
     .sort((a, b) => String(b.current_period_end ?? "").localeCompare(String(a.current_period_end ?? "")));
 
   return <>
-    <span className="eyebrow">FINANCEIRO</span>
-    <h1>Centro financeiro<span className="gradient-text">.</span></h1>
-    <p className="private-intro">
-      Receita, conversão de pagamento, assinaturas, follow-up de quem não concluiu
-      e saque PIX do saldo MercosulPay.
-    </p>
+    <header className="adm-pagehead">
+      <div className="adm-pagehead-main">
+        <span className="eyebrow">FINANCEIRO</span>
+        <h1>Centro financeiro<span className="gradient-text">.</span></h1>
+        <p className="private-intro">
+          Receita, conversão de pagamento, assinaturas, follow-up de quem não concluiu
+          e saque PIX do saldo MercosulPay.
+        </p>
+      </div>
+      <div className="adm-pagehead-side">
+        <span className="adm-pill adm-pill-ok"><Target size={12} /> conversão {convRate}%</span>
+        <span className="adm-pill"><TrendingUp size={12} /> MRR {fmtTotals(mrr)}</span>
+      </div>
+    </header>
 
     <AdminFinanceiro />
 

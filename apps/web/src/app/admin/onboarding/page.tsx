@@ -139,26 +139,33 @@ export default async function AdminOnboardingPage() {
   const distObj = distQuiz(quizList, "objetivo");
 
   return <>
-    <span className="eyebrow">AQUISIÇÃO</span>
-    <h1>Quiz de boas-vindas<span className="gradient-text">.</span></h1>
-    <p className="private-intro">
-      Veja como os usuários conheceram o SeekerAi. Respostas de perfil de cadastros anteriores continuam disponíveis no histórico.
-    </p>
+    <header className="adm-pagehead">
+      <div className="adm-pagehead-main">
+        <span className="eyebrow">AQUISIÇÃO</span>
+        <h1>Quiz de boas-vindas<span className="gradient-text">.</span></h1>
+        <p className="private-intro">
+          Veja como os usuários conheceram o SeekerAi. Respostas de perfil de cadastros anteriores continuam disponíveis no histórico.
+        </p>
+      </div>
+      <div className="adm-pagehead-side">
+        <span className="adm-pill adm-pill-ok"><UserCheck size={12} /> taxa de resposta {taxa}%</span>
+      </div>
+    </header>
 
     <FlowControls settings={settings} />
     <div className="stat-grid">
       <section className="stat-card"><span className="stat-icon"><UserCheck size={18} /></span>
-        <strong>{responderam.length}</strong>
-        <span className="stat-sub">responderam · taxa {taxa}%</span></section>
+        <small>RESPONDERAM</small><strong>{responderam.length}</strong>
+        <span className="stat-sub">taxa {taxa}% do quiz</span></section>
       <section className="stat-card"><span className="stat-icon"><UserX size={18} /></span>
-        <strong>{pularam}</strong>
-        <span className="stat-sub">pularam o quiz</span></section>
+        <small>PULARAM</small><strong>{pularam}</strong>
+        <span className="stat-sub">viram e não responderam</span></section>
       <section className="stat-card"><span className="stat-icon"><Users size={18} /></span>
-        <strong>{pendentes}</strong>
+        <small>PENDENTES</small><strong>{pendentes}</strong>
         <span className="stat-sub">não chegaram ainda (de {totalUsers ?? 0} contas)</span></section>
       <section className="stat-card"><span className="stat-icon"><ClipboardList size={18} /></span>
-        <strong>{distOrigem[0]?.label ?? "—"}</strong>
-        <span className="stat-sub">principal origem · {distDif[0]?.label ?? "—"}</span></section>
+        <small>TOP ORIGEM</small><strong style={{ fontSize: 20 }}>{distOrigem[0]?.label ?? "—"}</strong>
+        <span className="stat-sub">maior dificuldade: {distDif[0]?.label ?? "—"}</span></section>
     </div>
 
     <div className="adm-onb-charts">
@@ -217,24 +224,31 @@ export default async function AdminOnboardingPage() {
       </div>
     </section>
 
-    <span className="eyebrow">PERFIL DO PÚBLICO</span>
-    <h1>Quiz de conversão<span className="gradient-text">.</span></h1>
-    <p className="private-intro">
-      Dores, expectativas e plano de interesse informados nas boas-vindas ou no recepcionista.
-    </p>
+    <header className="adm-pagehead" style={{ marginTop: 30 }}>
+      <div className="adm-pagehead-main">
+        <span className="eyebrow">PERFIL DO PÚBLICO</span>
+        <h1>Quiz de conversão<span className="gradient-text">.</span></h1>
+        <p className="private-intro">
+          Dores, expectativas e plano de interesse informados nas boas-vindas ou no recepcionista.
+        </p>
+      </div>
+      <div className="adm-pagehead-side">
+        <span className="adm-pill"><Users size={12} /> {quizList.length} respostas</span>
+      </div>
+    </header>
 
     <div className="stat-grid">
       <section className="stat-card"><span className="stat-icon"><UserCheck size={18} /></span>
-        <strong>{quizList.length}</strong>
+        <small>RESPONDENDO</small><strong>{quizList.length}</strong>
         <span className="stat-sub">responderam sobre o perfil</span></section>
       <section className="stat-card"><span className="stat-icon"><ClipboardList size={18} /></span>
-        <strong>{distDor[0]?.label ?? "—"}</strong>
-        <span className="stat-sub">principal dor</span></section>
+        <small>MAIOR DOR</small><strong style={{ fontSize: 20 }}>{distDor[0]?.label ?? "—"}</strong>
+        <span className="stat-sub">principal bloqueio</span></section>
       <section className="stat-card"><span className="stat-icon"><ClipboardList size={18} /></span>
-        <strong>{distAjuda[0]?.label ?? "—"}</strong>
-        <span className="stat-sub">mais pedido do Seeker</span></section>
+        <small>MAIS PEDIDO</small><strong style={{ fontSize: 20 }}>{distAjuda[0]?.label ?? "—"}</strong>
+        <span className="stat-sub">o que querem do Seeker</span></section>
       <section className="stat-card"><span className="stat-icon"><ClipboardList size={18} /></span>
-        <strong>{distObj[0]?.label ?? "—"}</strong>
+        <small>OBJETIVO TOP</small><strong style={{ fontSize: 20 }}>{distObj[0]?.label ?? "—"}</strong>
         <span className="stat-sub">objetivo mais comum</span></section>
     </div>
 
