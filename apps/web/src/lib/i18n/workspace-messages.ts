@@ -86,6 +86,7 @@ const messages = {
     "notifyDisable": "Desativar",
     "notifEmpty": "Nada por aqui ainda — avisos de sites, buscas e novidades aparecem neste sino.",
     "notifMarkAll": "Marcar todas como lidas",
+    "notifDel": "Apagar aviso",
     "copied": "Copiado!"
   },
   "en": {
@@ -173,6 +174,7 @@ const messages = {
     "notifyDisable": "Disable",
     "notifEmpty": "Nothing here yet — site alerts, search results and news show up in this bell.",
     "notifMarkAll": "Mark all as read",
+    "notifDel": "Delete notification",
     "copied": "Copied!"
   },
   "es": {
@@ -260,6 +262,7 @@ const messages = {
     "notifyDisable": "Desactivar",
     "notifEmpty": "Nada por aquí todavía — avisos de sitios, búsquedas y novedades llegan a esta campana.",
     "notifMarkAll": "Marcar todas como leídas",
+    "notifDel": "Eliminar aviso",
     "copied": "¡Copiado!"
   },
   "fr": {
@@ -347,6 +350,7 @@ const messages = {
     "notifyDisable": "Désactiver",
     "notifEmpty": "Rien pour l'instant — alertes de sites, recherches et nouveautés arrivent dans cette cloche.",
     "notifMarkAll": "Tout marquer comme lu",
+    "notifDel": "Supprimer la notification",
     "copied": "Copié !"
   },
   "de": {
@@ -434,6 +438,7 @@ const messages = {
     "notifyDisable": "Deaktivieren",
     "notifEmpty": "Noch nichts hier — Website-Hinweise, Suchergebnisse und News landen in dieser Glocke.",
     "notifMarkAll": "Alle als gelesen markieren",
+    "notifDel": "Hinweis löschen",
     "copied": "Kopiert!"
   },
   "it": {
@@ -520,7 +525,8 @@ const messages = {
     "notifyDenied": "Bloccate dal browser — consentile nelle impostazioni del sito.",
     "notifyDisable": "Disattiva",
     "notifEmpty": "Niente qui per ora — avvisi sui siti, ricerche e novità arrivano in questa campana.",
-    "notifMarkAll": "Segna tutte come lette",
+    "notifMarkAll": "Segna tutte como lette",
+    "notifDel": "Elimina avviso",
     "copied": "Copiato!"
   }
 };

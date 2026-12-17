@@ -31,3 +31,24 @@ export async function PATCH(request: NextRequest) {
   if (error) return NextResponse.json({ error: "Falha ao atualizar." }, { status: 500 });
   return NextResponse.json({ ok: true });
 }
+
+// DELETE apaga o aviso de vez — some do sino e dos avisos da dashboard.
+// Body: { id } apaga um; { all: true } limpa tudo (RLS restringe ao dono).
+export async function DELETE(request: NextRequest) {
+  if (!allowedOrigin(request.headers.get("origin"))) {
+    return NextResponse.json({ error: "Origem não permitida." }, { status: 403 });
+  }
+  const session = await verifiedSession();
+  if (!session) return NextResponse.json({ error: "Entre novamente." }, { status: 401 });
+  let body: unknown;
+  try { body = await request.json().catch(() => ({})); } catch { body = {}; }
+  const { id, all } = (body ?? {}) as { id?: unknown; all?: unknown };
+  const q = session.supabase.from("notifications").delete();
+  const { error } = typeof id === "string" && id
+    ? await q.eq("id", id)
+    : all === true
+      ? await q.neq("id", "00000000-0000-0000-0000-000000000000")
+      : { error: { message: "id ausente" } };
+  if (error) return NextResponse.json({ error: "Falha ao apagar." }, { status: 500 });
+  return NextResponse.json({ ok: true });
+}

@@ -598,6 +598,12 @@ a.lead-action { text-decoration: none; }
 .dash-notifs ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .dash-notifs li a { display: flex; align-items: center; gap: 12px; padding: 11px 14px; border-radius: 11px; border: 1px solid #ffffff10; background: #ffffff05; color: inherit; text-decoration: none; transition: border-color .15s, background .15s; }
 .dash-notifs li a:hover { border-color: #a78bfa55; background: #a78bfa0d; }
+.dash-notifs li { position: relative; }
+.dash-notifs li a { padding-right: 38px; }
+.dash-notif-del { position: absolute; top: 8px; right: 8px; display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 8px; border: 1px solid transparent; background: transparent; color: var(--muted, #a7a3b8); cursor: pointer; opacity: 0; transition: opacity .15s, color .15s, background .15s, border-color .15s; }
+.dash-notifs li:hover .dash-notif-del, .dash-notif-del:focus-visible { opacity: 1; }
+.dash-notif-del:hover { color: var(--danger, #ff8fa3); border-color: color-mix(in srgb, var(--danger, #ff8fa3) 40%, transparent); background: color-mix(in srgb, var(--danger, #ff8fa3) 10%, transparent); }
+@media (hover: none) { .dash-notif-del { opacity: .75; } }
 .dash-notifs li.is-unread a { border-color: #a78bfa3d; }
 .dash-notif-icon { color: #a78bfa; flex-shrink: 0; }
 .dash-notifs li.is-unread .dash-notif-icon { color: var(--cyan, #6be3cc); }

@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { ArrowUpRight, Bell, CheckCheck, Globe, LifeBuoy, Sparkles, Zap } from "lucide-react";
+import { useEffect, useState } from "react";
+import { ArrowUpRight, Bell, CheckCheck, Globe, LifeBuoy, Sparkles, X, Zap } from "lucide-react";
+import { emitNotifDismissed, onNotifDismissed } from "@/lib/notif-events";
 
 export interface DashNotif {
   id: string;
@@ -14,7 +15,8 @@ export interface DashNotif {
 }
 
 // Avisos do app na dashboard — chamado respondido, chat do admin,
-// domínio/plano vencendo. Clicar marca como lida e leva ao destino.
+// domínio/plano vencendo. Clicar marca como lida e leva ao destino;
+// o X apaga de vez (some do sino também, via evento compartilhado).
 const ICONS: Record<string, typeof Bell> = {
   chamado_respondido: LifeBuoy,
   chat_admin: LifeBuoy,
@@ -32,15 +34,20 @@ const LINKS: Record<string, string> = {
   plano_expirado: "/app/planos",
 };
 
-export function DashNotifications({ items, title, markAll }: {
+export function DashNotifications({ items, title, markAll, del }: {
   items: DashNotif[];
   title: string;
   markAll: string;
+  del: string;
 }) {
   const router = useRouter();
   const [list, setList] = useState(items);
   const unread = list.filter((n) => !n.lida);
-  if (!list.length) return null;
+
+  // Apagou no sino (ou outra aba do app) → some aqui na hora.
+  useEffect(() => onNotifDismissed((id) => {
+    setList((l) => l.filter((n) => n.id !== id));
+  }), []);
 
   async function markRead(ids: string[]) {
     if (!ids.length) return;
@@ -51,6 +58,18 @@ export function DashNotifications({ items, title, markAll }: {
       body: JSON.stringify({ ids }),
     }).catch(() => {});
   }
+
+  async function dismiss(id: string) {
+    setList((l) => l.filter((n) => n.id !== id));
+    emitNotifDismissed(id);
+    await fetch("/api/notifications", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id }),
+    }).catch(() => {});
+  }
+
+  if (!list.length) return null;
 
   return (
     <section className="dash-notifs" aria-label={title}>
@@ -76,6 +95,10 @@ export function DashNotifications({ items, title, markAll }: {
                 </span>
                 <ArrowUpRight size={14} />
               </Link>
+              <button type="button" className="dash-notif-del" title={del} aria-label={del}
+                onClick={() => void dismiss(n.id)}>
+                <X size={13} />
+              </button>
             </li>
           );
         })}

@@ -71,7 +71,7 @@ export default async function AppPage({ searchParams }: { searchParams: Promise<
   const ganhosCount = allWon?.length ?? ganhos.length;
 
   return <>
-    <DashNotifications items={notifs ?? []} title={t.notifT} markAll={t.notifMarkAll} />
+    <DashNotifications items={notifs ?? []} title={t.notifT} markAll={t.notifMarkAll} del={t.notifDel} />
     {assinatura && (wallet?.saldo ?? 0) <= 0 && (
       <div className="pay-banner pay-banner-warn" role="status">
         <Zap size={18} className="pay-banner-icon" />

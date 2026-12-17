@@ -4,8 +4,9 @@
 // site, jobs prontos, promos do admin) + toggle de Web Push no rodapé.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Bell, BellOff, BellRing, Check, CheckCheck, Loader2 } from "lucide-react";
+import { Bell, BellOff, BellRing, Check, CheckCheck, Loader2, X } from "lucide-react";
 import { getWorkspaceMessages } from "@/lib/i18n/workspace-messages";
+import { emitNotifDismissed, onNotifDismissed } from "@/lib/notif-events";
 import { pushState, pushSupported, subscribePush, unsubscribePush } from "@/lib/push-client";
 import { armBellAudio, bellChime } from "@/lib/notify-sound";
 import type { Lang } from "@/lib/i18n/shared";
@@ -54,7 +55,18 @@ export function NotificationBell({ lang }: { lang: Lang }) {
       }
     };
     navigator.serviceWorker?.addEventListener("message", onMsg);
-    return () => navigator.serviceWorker?.removeEventListener("message", onMsg);
+    // Apagou nos avisos da dashboard (ou outra aba) → some do sino.
+    const offDismissed = onNotifDismissed((id) => {
+      setItems((prev) => {
+        const next = prev.filter((x) => x.id !== id);
+        setUnread(next.filter((x) => !x.lida).length);
+        return next;
+      });
+    });
+    return () => {
+      navigator.serviceWorker?.removeEventListener("message", onMsg);
+      offDismissed();
+    };
   }, []);
 
   const load = useCallback(async () => {
@@ -107,6 +119,20 @@ export function NotificationBell({ lang }: { lang: Lang }) {
     }
   }, [router]);
 
+  const dismiss = useCallback(async (id: string) => {
+    setItems((prev) => {
+      const next = prev.filter((x) => x.id !== id);
+      setUnread(next.filter((x) => !x.lida).length);
+      return next;
+    });
+    emitNotifDismissed(id);
+    await fetch("/api/notifications", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id }),
+    }).catch(() => {});
+  }, []);
+
   const toggle = useCallback(async () => {
     if (state === "on") {
       setState("busy");
@@ -137,14 +163,20 @@ export function NotificationBell({ lang }: { lang: Lang }) {
       <div className="nb-list">
         {items.length === 0 && <p className="nb-empty">{w.notifEmpty}</p>}
         {items.map((n) => (
-          <button key={n.id} type="button" className={`nb-item${n.lida ? "" : " is-unread"}${n.link_url ? " has-link" : ""}`}
-            onClick={() => void open(n)}>
-            <span className="nb-item-top">
-              <strong>{n.titulo}</strong>
-              <time>{timeAgo(n.created_at, lang)}</time>
-            </span>
-            {n.corpo && <span className="nb-item-body">{n.corpo}</span>}
-          </button>
+          <div key={n.id} className="nb-item-wrap">
+            <button type="button" className={`nb-item${n.lida ? "" : " is-unread"}${n.link_url ? " has-link" : ""}`}
+              onClick={() => void open(n)}>
+              <span className="nb-item-top">
+                <strong>{n.titulo}</strong>
+                <time>{timeAgo(n.created_at, lang)}</time>
+              </span>
+              {n.corpo && <span className="nb-item-body">{n.corpo}</span>}
+            </button>
+            <button type="button" className="nb-del" title={w.notifDel} aria-label={w.notifDel}
+              onClick={() => void dismiss(n.id)}>
+              <X size={12} />
+            </button>
+          </div>
         ))}
       </div>
       {supported && (
