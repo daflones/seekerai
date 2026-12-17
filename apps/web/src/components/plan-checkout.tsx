@@ -10,7 +10,8 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CalendarClock, Check, CheckCircle2, ChevronDown, ChevronRight, Copy, CreditCard, Loader2, Lock, QrCode, Zap, Coins, Crown, Layers3, Sparkles } from "lucide-react";
+import { CalendarClock, Check, CheckCircle2, ChevronDown, ChevronRight, Copy, CreditCard, Loader2, Lock, QrCode, Zap, Coins, Layers3 } from "lucide-react";
+import { CrownBrandIcon, PercentBadgeIcon, RadarIcon, SeekerMarkIcon } from "./plan-icons";
 import type { BillingStatus } from "./checkout-success";
 import { callAction } from "@/lib/app-client";
 import { metaCookies, trackMeta } from "@/lib/meta";
@@ -298,7 +299,7 @@ export function PlanCheckout({ plans, allPlans, hasSubscription, currentPlanSlug
     return <article key={plan.slug} className={`plan-card-checkout${plan.featured ? " featured" : ""}`}
       style={{ "--plan-accent": tierAccent(plan.slug) } as CSSProperties}>
       {badge && <span className="plan-flag">{planText(badge, locale.lang)}</span>}
-      <div className="billing-plan-name"><span className="billing-plan-icon" aria-hidden="true">{plan.slug === "king" ? <Crown size={21} /> : plan.featured ? <Sparkles size={21} /> : <Zap size={21} />}</span><h3>{planText(plan.name, locale.lang)}</h3></div>
+      <div className="billing-plan-name"><span className="billing-plan-icon" aria-hidden="true">{plan.slug === "king" ? <CrownBrandIcon size={21} /> : plan.featured ? <SeekerMarkIcon size={21} /> : <RadarIcon size={21} />}</span><h3>{planText(plan.name, locale.lang)}</h3></div>
       <div className="plan-price billing-plan-price">
         {!isFree && pct > 0 && <s className="plan-price-was">{money(priceFor(plan))}</s>}
         <p className="billing-price-main"><span>{sym}</span><strong>{isFree ? num(0) : num(off(priceFor(plan)))}</strong>{!isFree && <small>{t.perMonth}</small>}</p>
@@ -421,7 +422,7 @@ export function PlanCheckout({ plans, allPlans, hasSubscription, currentPlanSlug
       const sPct = sheet.pack ? 0 : effPctFor(sheet.slug);
       const sCents = sheet.pack ? packCents(sheet.pack) : sPlan ? effOff(totalFor(sPlan), sPct) : 0;
       const sTitle = sheet.pack ? `+${sheet.pack.credits} ${t.packCredits}` : sPlan ? planText(sPlan.name, locale.lang) : "";
-      const sIcon = sheet.pack ? <Coins size={24} /> : sheet.slug === "king" ? <Crown size={24} /> : sPlan?.featured ? <Sparkles size={24} /> : <Zap size={24} />;
+      const sIcon = sheet.pack ? <Coins size={24} /> : sheet.slug === "king" ? <CrownBrandIcon size={24} /> : sPlan?.featured ? <SeekerMarkIcon size={24} /> : <RadarIcon size={24} />;
       const sAccent = sheet.pack ? "var(--warn2)" : tierAccent(sheet.slug);
       const pay = async () => {
         const outcome = await checkout(sheet.slug, sheet.method, sheet.pack);
