@@ -611,11 +611,13 @@ export function BarbershopSite({ slug, config }: { slug: string; config: SiteCon
         </section>
       )}
 
-      {/* ---------- BANNER CTA (foto de fundo — "ready for your best cut?") ---------- */}
-      {(galeria[0] || cfg.fotos.hero) && (
+      {/* ---------- BANNER CTA (foto de fundo — "ready for your best cut?")
+          quando a composição já traz um CTA de faixa (cta.split/booking.bar),
+          este banner sai — senão a página termina com 3 CTAs iguais colados ---------- */}
+      {!cfg.layout?.extras?.some((e) => e === "cta.split" || e === "booking.bar") && (galeria[0] || cfg.fotos.hero) && (
         <section className="bshop-banner" aria-label={S.agendarAgora}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img className="bshop-banner-bg" src={galeria[0] ?? cfg.fotos.hero} alt="" aria-hidden loading="lazy" decoding="async" />
+          <img className="bshop-banner-bg" src={galeria[1] ?? galeria[0] ?? cfg.fotos.hero} alt="" aria-hidden loading="lazy" decoding="async" />
           <div className="bshop-banner-body">
             <FadeUp>
               <h2>{S.bannerTitle(cfg.vocab?.ctaEm ?? S.ctaEmFb)}</h2>

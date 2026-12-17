@@ -6,7 +6,7 @@
    kit (barbearia → --bs-*, beleza → --bb-*). Interações: TiltCard,
    PointerParallax, InView, CursorTrail — motion.tsx. */
 
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 import {
   ArrowRight, BadgeCheck, CalendarDays, ChevronLeft, ChevronRight,
   Clock3, Gift, Instagram, MapPin, Phone, ShieldCheck, Sparkles, Star,
@@ -360,7 +360,12 @@ export function Manifesto({ ctx }: { ctx: ElCtx }) {
   return wrap("el-mani", (
     <p className="el-mani-line">
       {words.map((w, i) => (
-        <span key={i} className="el-mani-w" style={{ ["--i" as string]: i }}>{w} </span>
+        /* espaço FORA do span: dentro do inline-block ele colapsa na borda
+           e as palavras grudam ("AArtedaBarbearia") */
+        <Fragment key={i}>
+          {i > 0 && " "}
+          <span className="el-mani-w" style={{ ["--i" as string]: i }}>{w}</span>
+        </Fragment>
       ))}
     </p>
   ));

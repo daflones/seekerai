@@ -743,11 +743,12 @@ export function BeautySite({ slug, config, landingPortrait = false, translatedPr
         </section>
       )}
 
-      {/* ---------- BANNER CTA (foto de fundo — "ready for your best…?") ---------- */}
-      {(galeria[0] || cfg.fotos.hero) && (
+      {/* ---------- BANNER CTA (foto de fundo) — suprimido quando a
+          composição já traz faixa de CTA (cta.split/booking.bar) ---------- */}
+      {!cfg.layout?.extras?.some((e) => e === "cta.split" || e === "booking.bar") && (galeria[0] || cfg.fotos.hero) && (
         <section className="bbeauty-banner" aria-label={ctaLabel}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img className="bbeauty-banner-bg" src={galeria[0] ?? cfg.fotos.hero} alt="" aria-hidden loading="lazy" decoding="async" />
+          <img className="bbeauty-banner-bg" src={galeria[1] ?? galeria[0] ?? cfg.fotos.hero} alt="" aria-hidden loading="lazy" decoding="async" />
           <div className="bbeauty-banner-body">
             <FadeUp>
               <h2>{S.bannerTitle(vocab?.ctaEm ?? S.ctaEmFb)}</h2>
