@@ -11,7 +11,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties } from "re
 import { useRouter } from "next/navigation";
 import { bellChime, stepTick } from "@/lib/notify-sound";
 import { trackMeta } from "@/lib/meta";
-import { ONB, onbLang, type OnbStrings } from "@/lib/onboarding-i18n";
+import { ONB, onbLang, speakify, type OnbStrings } from "@/lib/onboarding-i18n";
 import { landingPosts, landingPostSrc } from "@/lib/landing-posts";
 import type { Lang } from "@/lib/i18n/shared";
 import {
@@ -68,6 +68,17 @@ const DEMO_LEAD = {
   telefone: "+55 11 99876-5432", avaliacao: 4.8, instagram: "@horizontebarbearia",
   site: "horizontebarbearia.com.br",
 };
+// Segundo cliente do board e resultados extras do radar — usados quando a
+// busca de verdade do tour retorna poucos (ou nenhum) estabelecimento.
+const DEMO_LEAD2 = {
+  nome: "Navalha Barbearia", endereco: "Vila Madalena · São Paulo · SP",
+  telefone: "+55 11 98765-4321", avaliacao: 4.6, instagram: "@navalhabarbearia",
+};
+const DEMO_RESULTS = [
+  { nome: "Dom Capelli Barber", categoria: null, cidade: "Pinheiros · São Paulo", avaliacao: 4.7 },
+  { nome: "Barba & Navalha Club", categoria: null, cidade: "Itaim Bibi · São Paulo", avaliacao: 4.5 },
+  { nome: "Cortês Barber Co.", categoria: null, cidade: "Perdizes · São Paulo", avaliacao: 4.9 },
+];
 const DEMO_PHOTO = "/images/landing/post-horizonte-barbearia.webp";
 // A foto do Instagram como avatar — enquadra o rosto do post do Brand Kit.
 const demoPhotoStyle: CSSProperties = {
@@ -111,6 +122,7 @@ export function OnboardingFlow({ nome: nomeProp, plano, lang: langProp }: { nome
   const steps = state?.steps ?? [];
   const step = steps[idx] ?? null;
   const nome = state?.nome || nomeProp;
+  const primeiro = nome.trim().split(/\s+/)[0] ?? "";
   const stepText = (s: Step | null) => {
     const t = s && lang !== "pt" ? L.steps[s.chave as keyof typeof L.steps] : undefined;
     return { titulo: t?.titulo ?? s?.titulo ?? "", corpo: t?.texto ?? s?.narracao_texto ?? s?.texto ?? "" };
@@ -119,8 +131,26 @@ export function OnboardingFlow({ nome: nomeProp, plano, lang: langProp }: { nome
   const stopAudio = useCallback(() => {
     audioRef.current?.pause();
     audioRef.current = null;
+    try { window.speechSynthesis?.cancel(); } catch { /* sem voz nativa */ }
     setAudioOn(false);
   }, []);
+
+  // Voz de emergência: quando o servidor não consegue gerar o áudio
+  // (quota da ElevenLabs, timeout), narra com a voz nativa do navegador
+  // — o tour nunca fica mudo. Volta pro ElevenLabs sozinho no próximo
+  // fetch bem-sucedido.
+  const speakFallback = useCallback((texto: string, onDone?: (ended: boolean) => void) => {
+    if (muted || typeof window === "undefined" || !window.speechSynthesis) { onDone?.(false); return; }
+    const BCP47: Record<string, string> = { pt: "pt-BR", en: "en-US", es: "es-ES", fr: "fr-FR", de: "de-DE", it: "it-IT" };
+    stopAudio();
+    const u = new SpeechSynthesisUtterance(speakify(texto, lang as Parameters<typeof speakify>[1]));
+    u.lang = BCP47[lang] ?? "pt-BR";
+    u.rate = Math.min(2, Math.max(0.5, rate));
+    u.onend = () => { setAudioOn(false); onDone?.(true); };
+    u.onerror = () => { setAudioOn(false); onDone?.(false); };
+    window.speechSynthesis.speak(u);
+    setAudioOn(true);
+  }, [muted, lang, rate, stopAudio]);
 
   // Troca de velocidade no meio da narração — aplica no áudio em curso.
   useEffect(() => {
@@ -209,8 +239,11 @@ export function OnboardingFlow({ nome: nomeProp, plano, lang: langProp }: { nome
       bellChime();
       const url = await fetchVoiceTwice("t=nome");
       if (cancelled || muted) { setNarrDone(true); return; }
-      if (!url && state.welcomeAudio) playUrl(state.welcomeAudio, (ended) => { if (ended) setNarrDone(true); else setNarrDone(true); });
-      else if (!url) setNarrDone(true);
+      if (!url && state.welcomeAudio) playUrl(state.welcomeAudio, () => setNarrDone(true));
+      else if (!url) speakFallback(L.narr.nome(primeiro), (ended) => {
+        setNarrDone(true);
+        if (ended) window.setTimeout(() => { if (!cancelled) setPhase("origem"); }, 900);
+      });
       else playUrl(url, () => { setNarrDone(true); window.setTimeout(() => { if (!cancelled) setPhase("origem"); }, 900); });
     })();
     return () => { cancelled = true; };
@@ -223,7 +256,8 @@ export function OnboardingFlow({ nome: nomeProp, plano, lang: langProp }: { nome
     let cancelled = false;
     void (async () => {
       const url = await fetchVoiceTwice("t=origem");
-      if (!cancelled) playUrl(url);
+      if (cancelled) return;
+      if (url) playUrl(url); else speakFallback(L.narr.origem(primeiro));
     })();
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -235,7 +269,8 @@ export function OnboardingFlow({ nome: nomeProp, plano, lang: langProp }: { nome
     let cancelled = false;
     void (async () => {
       const url = await fetchVoiceTwice("t=invite");
-      if (!cancelled) playUrl(url);
+      if (cancelled) return;
+      if (url) playUrl(url); else speakFallback(L.narr.invite(primeiro));
     })();
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -296,22 +331,28 @@ export function OnboardingFlow({ nome: nomeProp, plano, lang: langProp }: { nome
     setNarrDone(!wantsAudio);
     let cancelAudio = false;
     if (wantsAudio) {
+      const done = (ended: boolean) => {
+        setNarrDone(true);
+        if (ended) window.setTimeout(() => {
+          if (idxRef.current !== idxAtStep) return;
+          if (idxAtStep >= steps.length - 1) void finish(); else setIdx(idxAtStep + 1);
+        }, 750);
+      };
       void (async () => {
         let url = step.audio_url;
         if (!url) {
-          const r = await fetch(`/api/onboarding/voz?t=step&step=${encodeURIComponent(step.chave)}&lang=${lang}`, { cache: "no-store" }).catch(() => null);
+          url = await fetchVoiceTwice(`t=step&step=${encodeURIComponent(step.chave)}`);
           if (cancelAudio || idxRef.current !== idxAtStep || finishingRef.current) return;
-          url = r?.ok ? ((await r.json().catch(() => ({})))?.audio ?? null) : null;
         }
-        if (cancelAudio || idxRef.current !== idxAtStep || finishingRef.current) return;
-        if (!url) { setNarrDone(true); return; }
-        playUrl(url, (ended) => {
-          setNarrDone(true);
-          if (ended) window.setTimeout(() => {
-            if (idxRef.current !== idxAtStep) return;
-            if (idxAtStep >= steps.length - 1) void finish(); else setIdx(idxAtStep + 1);
-          }, 750);
-        });
+        if (!url) {
+          // Sem áudio no servidor (quota/timeout) → voz nativa do navegador.
+          const narrTexto = lang !== "pt"
+            ? (L.steps[step.chave as keyof typeof L.steps]?.narracao ?? step.texto ?? "")
+            : (step.narracao_texto ?? step.texto ?? "");
+          speakFallback(narrTexto, done);
+          return;
+        }
+        playUrl(url, done);
       })();
     }
     void post({ acao: "etapa", etapa: idx });
@@ -333,9 +374,9 @@ export function OnboardingFlow({ nome: nomeProp, plano, lang: langProp }: { nome
     if (state?.narracao && !muted) {
       bellChime();
       const url = await fetchVoiceTwice("t=finish");
-      if (url) playUrl(url);
+      if (url) playUrl(url); else speakFallback(L.narr.finish);
     }
-  }, [idx, stopAudio, state?.narracao, muted, playUrl, fetchVoiceTwice]);
+  }, [idx, stopAudio, state?.narracao, muted, playUrl, fetchVoiceTwice, speakFallback, L]);
 
   const abandon = useCallback(async () => {
     await post({ acao: "abandonar", etapa: idx });
@@ -355,7 +396,10 @@ export function OnboardingFlow({ nome: nomeProp, plano, lang: langProp }: { nome
     stopAudio();
     if (state?.narracao && !muted) {
       const url = await fetchVoiceTwice(`t=resposta&o=${encodeURIComponent(value || "nao_informado")}`);
-      playUrl(url, () => setPhase("invite"));
+      if (url) { playUrl(url, () => setPhase("invite")); return; }
+      const o = value || "nao_informado";
+      const texto = o in L.resp.origens ? L.resp.origens[o] : L.resp.outro(o);
+      speakFallback(texto, () => setPhase("invite"));
     } else setPhase("invite");
   }
 
@@ -704,7 +748,8 @@ function DemoPanel({ chave, search, L, lang }: { chave: string; search: TourSear
   }
   if (chave === "oportunidades") {
     const real = search.status === "done" && search.results.length > 0;
-    const rest = real ? search.results.slice(1, 4) : [];
+    // Resultados reais primeiro; completa com exemplos pra grid nunca ficar vazia.
+    const rest = [...(real ? search.results.slice(1, 4) : []), ...DEMO_RESULTS].slice(0, 3);
     return (
       <div className="onbd-panel onbd-real" aria-hidden="true">
         <div className="workspace-v3"><div className="seek-console seek-console-v3">
@@ -771,7 +816,7 @@ function DemoPanel({ chave, search, L, lang }: { chave: string; search: TourSear
       </div>
     );
   }
-  if (chave === "pipeline") return <DemoBoard L={L} />;
+  if (chave === "pipeline") return <DemoBoard L={L} results={search.results} />;
   // arsenal / fallback: Brand Kit + site + mensagem prontos no lead —
   // com os posts de exemplo girando sozinhos e o site rolando a página.
   return (
@@ -799,16 +844,35 @@ function DemoPanel({ chave, search, L, lang }: { chave: string; search: TourSear
 }
 
 // Kanban de exemplo — mesma marcação do CRM real (crm-track/crm-lane/
-// crm-ticket), com o card arrastável entre as colunas (só local, nada salva).
+// crm-ticket), com dois clientes e cards arrastáveis entre as colunas.
+// O drag usa position:fixed (o transform antigo era cortado pelo
+// overflow das colunas — o CRM real faz o mesmo via crm-ghost).
 const LANE_VARS = ["violet-light", "info", "ok"] as const;
 
-function DemoBoard({ L }: { L: OnbStrings }) {
-  const [lane, setLane] = useState(0);
-  const [pos, setPos] = useState<{ dx: number; dy: number } | null>(null);
+type BoardCard = {
+  nome: string; cat: string; nota: number | null;
+  endereco?: string; telefone?: string; instagram?: string;
+  photo: boolean; assetsReady: boolean;
+};
+
+function DemoBoard({ L, results }: { L: OnbStrings; results: TourSearch["results"] }) {
+  const lanes = [L.laneNew, L.laneContato, L.laneFechado];
+  const second = results.length > 1
+    ? { nome: results[1].nome, cat: results[1].categoria ?? L.leadCat, nota: results[1].avaliacao,
+        endereco: results[1].cidade ?? undefined, photo: false, assetsReady: false }
+    : { nome: DEMO_LEAD2.nome, cat: L.leadCat, nota: DEMO_LEAD2.avaliacao,
+        endereco: DEMO_LEAD2.endereco, telefone: DEMO_LEAD2.telefone, instagram: DEMO_LEAD2.instagram,
+        photo: false, assetsReady: false };
+  const deck: BoardCard[] = [
+    { nome: DEMO_LEAD.nome, cat: L.leadCat, nota: DEMO_LEAD.avaliacao,
+      endereco: DEMO_LEAD.endereco, telefone: DEMO_LEAD.telefone, instagram: DEMO_LEAD.instagram,
+      photo: true, assetsReady: true },
+    second,
+  ];
+  const [laneOf, setLaneOf] = useState([0, 1]);
+  const [drag, setDrag] = useState<{ i: number; x: number; y: number; w: number; ox: number; oy: number } | null>(null);
   const [over, setOver] = useState(-1);
   const boardRef = useRef<HTMLDivElement>(null);
-  const grab = useRef<{ x: number; y: number } | null>(null);
-  const lanes = [L.laneNew, L.laneContato, L.laneFechado];
 
   const laneAt = (x: number) => {
     const cols = boardRef.current?.querySelectorAll<HTMLElement>(".crm-lane");
@@ -820,49 +884,59 @@ function DemoBoard({ L }: { L: OnbStrings }) {
     return -1;
   };
 
-  const card = (
-    <article className={`crm-ticket onbd-drag${pos ? " dragging" : ""}`}
-      style={pos ? { transform: `translate(${pos.dx}px, ${pos.dy}px)` } : undefined}
-      onPointerDown={(e) => {
-        e.preventDefault();
-        (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
-        grab.current = { x: e.clientX, y: e.clientY };
-        setPos({ dx: 0, dy: 0 });
-      }}
-      onPointerMove={(e) => {
-        if (!grab.current) return;
-        setPos({ dx: e.clientX - grab.current.x, dy: e.clientY - grab.current.y });
-        setOver(laneAt(e.clientX));
-      }}
-      onPointerUp={(e) => {
-        const j = laneAt(e.clientX);
-        if (j >= 0) setLane(j);
-        grab.current = null; setPos(null); setOver(-1);
-      }}
-      onPointerCancel={() => { grab.current = null; setPos(null); setOver(-1); }}>
-      <div className="crm-ticket-top">
-        <DemoPhoto />
-        <div><strong className="crm-title">{DEMO_LEAD.nome}</strong>
-          <small>{L.leadCat} <span><Star size={11} />{DEMO_LEAD.avaliacao.toFixed(1)}</span></small></div>
-        <span aria-hidden="true" className="crm-grip"><GripVertical size={18} /></span>
-      </div>
-      <span className="crm-field"><MapPin /><span>{DEMO_LEAD.endereco}</span></span>
-      <span className="crm-field"><Phone /><span>{DEMO_LEAD.telefone}</span><i>WhatsApp</i></span>
-      <span className="crm-field"><Instagram /><span>{DEMO_LEAD.instagram}</span><ArrowUpRight /></span>
-      <div className="crm-assets">
-        <a data-ready><Globe size={14} />{L.assSite} <b>1</b></a>
-        <a data-ready><Images size={14} />{L.assPosts} <b>3</b></a>
-        <a data-ready><Palette size={14} />{L.assKit} <Check size={13} /></a>
-      </div>
-      <footer>
-        <label><select value={lane} onChange={(e) => setLane(Number(e.target.value))}
-          aria-label={`${DEMO_LEAD.nome}: ${L.assMove}`}>
-          {lanes.map((n, i) => <option key={n} value={i}>{n}</option>)}
-        </select><ChevronDown size={13} /></label>
-        <button type="button" tabIndex={-1}>{L.assDetails}<ArrowUpRight size={13} /></button>
-      </footer>
-    </article>
-  );
+  const countIn = (li: number) => laneOf.filter((l, i) => l === li && drag?.i !== i).length;
+
+  const renderCard = (c: BoardCard, i: number) => {
+    const isDrag = drag?.i === i;
+    return (
+      <article key={i} className={`crm-ticket onbd-drag${isDrag ? " dragging" : ""}`}
+        style={isDrag ? { position: "fixed", left: drag.x, top: drag.y, width: drag.w, zIndex: 70 } : undefined}
+        onPointerDown={(e) => {
+          if (e.button !== 0 && e.pointerType === "mouse") return;
+          if ((e.target as HTMLElement).closest("select,button,a,input")) return;
+          e.preventDefault();
+          const el = e.currentTarget as HTMLElement;
+          const r = el.getBoundingClientRect();
+          el.setPointerCapture?.(e.pointerId);
+          setDrag({ i, x: r.left, y: r.top, w: r.width, ox: e.clientX - r.left, oy: e.clientY - r.top });
+        }}
+        onPointerMove={(e) => {
+          if (!drag || drag.i !== i) return;
+          setDrag({ ...drag, x: e.clientX - drag.ox, y: e.clientY - drag.oy });
+          setOver(laneAt(e.clientX));
+        }}
+        onPointerUp={(e) => {
+          if (!drag || drag.i !== i) return;
+          const j = laneAt(e.clientX);
+          if (j >= 0) setLaneOf((ls) => ls.map((l, ci) => (ci === i ? j : l)));
+          setDrag(null); setOver(-1);
+        }}
+        onPointerCancel={() => { setDrag(null); setOver(-1); }}>
+        <div className="crm-ticket-top">
+          {c.photo ? <DemoPhoto />
+            : <span className="crm-photo onbd-photo onbd-photo-mono" aria-hidden="true">{c.nome.slice(0, 1)}</span>}
+          <div><strong className="crm-title">{c.nome}</strong>
+            <small>{c.cat} {c.nota != null && <span><Star size={11} />{c.nota.toFixed(1)}</span>}</small></div>
+          <span aria-hidden="true" className="crm-grip"><GripVertical size={18} /></span>
+        </div>
+        {c.endereco && <span className="crm-field"><MapPin /><span>{c.endereco}</span></span>}
+        {c.telefone && <span className="crm-field"><Phone /><span>{c.telefone}</span><i>WhatsApp</i></span>}
+        {c.instagram && <span className="crm-field"><Instagram /><span>{c.instagram}</span><ArrowUpRight /></span>}
+        <div className="crm-assets">
+          <a data-ready={c.assetsReady || undefined}><Globe size={14} />{L.assSite} <b>{c.assetsReady ? 1 : 0}</b></a>
+          <a data-ready={c.assetsReady || undefined}><Images size={14} />{L.assPosts} <b>{c.assetsReady ? 3 : 0}</b></a>
+          <a data-ready={c.assetsReady || undefined}><Palette size={14} />{L.assKit} {c.assetsReady ? <Check size={13} /> : <b>0</b>}</a>
+        </div>
+        <footer>
+          <label><select value={laneOf[i]} onChange={(e) => setLaneOf((ls) => ls.map((l, ci) => (ci === i ? Number(e.target.value) : l)))}
+            aria-label={`${c.nome}: ${L.assMove}`}>
+            {lanes.map((n, li) => <option key={n} value={li}>{n}</option>)}
+          </select><ChevronDown size={13} /></label>
+          <button type="button" tabIndex={-1}>{L.assDetails}<ArrowUpRight size={13} /></button>
+        </footer>
+      </article>
+    );
+  };
 
   return (
     <div className="onbd-panel onbd-real onbd-live">
@@ -870,8 +944,9 @@ function DemoBoard({ L }: { L: OnbStrings }) {
       <div className="crm-lane-tools">
         <div role="group" className="crm-shortcuts">
           {lanes.map((name, i) => (
-            <button type="button" key={name} aria-pressed={lane === i} onClick={() => setLane(i)}>
-              <i style={{ background: `var(--${LANE_VARS[i]})` }} />{name} <b>{i === lane ? 1 : 0}</b>
+            <button type="button" key={name} aria-pressed={countIn(i) > 0}
+              onClick={() => boardRef.current?.querySelectorAll<HTMLElement>(".crm-lane")[i]?.scrollIntoView({ inline: "start", block: "nearest", behavior: "smooth" })}>
+              <i style={{ background: `var(--${LANE_VARS[i]})` }} />{name} <b>{countIn(i)}</b>
             </button>
           ))}
         </div>
@@ -881,12 +956,14 @@ function DemoBoard({ L }: { L: OnbStrings }) {
         </div>
       </div>
       <div className="crm-track onbd-track" ref={boardRef}>
-        {lanes.map((name, i) => (
-          <section key={name} className="crm-lane" data-over={over === i}
-            style={{ "--stage": `var(--${LANE_VARS[i]})` } as CSSProperties}>
-            <header><i /><h2>{name}</h2><b>{i === lane ? 1 : 0}</b></header>
+        {lanes.map((name, li) => (
+          <section key={name} className="crm-lane" data-over={over === li}
+            style={{ "--stage": `var(--${LANE_VARS[li]})` } as CSSProperties}>
+            <header><i /><h2>{name}</h2><b>{countIn(li)}</b></header>
             <div className="crm-stack">
-              {i === lane ? card : <div className="crm-empty">{L.laneEmpty}</div>}
+              {deck.map((c, i) => (laneOf[i] === li && drag?.i !== i ? renderCard(c, i) : null))}
+              {deck.map((c, i) => (laneOf[i] === li && drag?.i === i ? renderCard(c, i) : null))}
+              {countIn(li) === 0 && <div className="crm-empty">{L.laneEmpty}</div>}
             </div>
           </section>
         ))}
