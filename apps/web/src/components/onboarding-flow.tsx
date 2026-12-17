@@ -59,11 +59,14 @@ const ORIGENS = [
   { value: "facebook", icon: Facebook },
 ];
 
-// Lead de exemplo mostrado nas etapas do CRM/arsenal — só visual.
+// Lead de exemplo mostrado nas etapas do CRM/arsenal — o mesmo
+// estabelecimento do hero da landing (Art Naty TATTOO STUDIO), pra
+// experiência ficar consistente e populada. Só visual.
 const DEMO_LEAD = {
-  nome: "Barbearia Estilo Norte", categoria: "Barbearia",
-  endereco: "Rua Augusta, 1240 · São Paulo · SP",
-  telefone: "+55 11 99876-5432", avaliacao: 4.7, instagram: "@estilonorte",
+  nome: "Art Naty TATTOO STUDIO", categoria: "Estúdio de tatuagem",
+  endereco: "Tijuca · Rio de Janeiro · RJ",
+  telefone: "+55 21 99876-5432", avaliacao: 4.9, instagram: "@artnatytattoo",
+  site: "artnaty.com.br",
 };
 
 export function OnboardingFlow({ nome: nomeProp, plano, lang: langProp }: { nome: string; plano: string | null; lang?: string }) {
@@ -136,8 +139,9 @@ export function OnboardingFlow({ nome: nomeProp, plano, lang: langProp }: { nome
       if (!d || !("enabled" in d) || d.enabled !== true) { router.replace("/app"); return; }
       const s = d as State;
       setState(s);
-      if (s.progress?.status === "iniciado") { setIdx(Math.min(s.progress.etapa, s.steps.length - 1)); setPhase("tour"); }
-      else if (s.progress?.status === "concluido") router.replace("/app");
+      // replay=1 (teste): ignora progresso e recomeça do welcome sempre.
+      if (!replay && s.progress?.status === "iniciado") { setIdx(Math.min(s.progress.etapa, s.steps.length - 1)); setPhase("tour"); }
+      else if (!replay && s.progress?.status === "concluido") router.replace("/app");
       else setPhase("welcome");
     };
     const cached = replay ? null : (cacheGet(ck) as State | null);
@@ -203,7 +207,7 @@ export function OnboardingFlow({ nome: nomeProp, plano, lang: langProp }: { nome
       const res = await fetch("/api/search-jobs", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          query: "barbearias em São Paulo",
+          query: "estúdios de tatuagem em São Paulo",
           serviceSlug: "sites",
           requestRef: crypto.randomUUID(),
           regionCode: "BR",
@@ -299,8 +303,8 @@ export function OnboardingFlow({ nome: nomeProp, plano, lang: langProp }: { nome
       body: JSON.stringify({ origem: value || "nao_informado" }),
     }).catch(() => null);
     stopAudio();
-    if (state?.narracao && !muted && value) {
-      const url = await fetchVoice(`t=resposta&o=${encodeURIComponent(value)}`);
+    if (state?.narracao && !muted) {
+      const url = await fetchVoice(`t=resposta&o=${encodeURIComponent(value || "nao_informado")}`);
       playUrl(url, () => setPhase("invite"));
     } else setPhase("invite");
   }
@@ -479,7 +483,7 @@ export function OnboardingFlow({ nome: nomeProp, plano, lang: langProp }: { nome
               {L.continueBtn} <ChevronRight size={15} />
             </button>
           </div>
-          <button type="button" className="onb-link" disabled={busy} onClick={() => { setOrigem(""); void saveOrigem(); }}>
+          <button type="button" className="onb-link" disabled={busy} onClick={() => { setBusy(true); void respondOrigem(""); }}>
             {L.noSay}
           </button>
         </div>
@@ -748,10 +752,10 @@ function DemoSite() {
   }, []);
   return (
     <div className="onbd-site">
-      <div className="onbd-site-bar"><i /><i /><i /><span>estilonorte.com.br</span></div>
+      <div className="onbd-site-bar"><i /><i /><i /><span>{DEMO_LEAD.site}</span></div>
       <div className="onbd-site-view" ref={viewRef}>
         <div className="onbd-site-sec hero">
-          <b>ESTILO NORTE</b><strong>Barbearia &amp; Corte</strong><span>Agende seu horário</span>
+          <b>ART NATY</b><strong>Tattoo Studio</strong><span>Agende seu horário</span>
         </div>
         <div className="onbd-site-sec grid3"><i /><i /><i /></div>
         <div className="onbd-site-sec txt"><b>Serviços</b><i /><i /><i /></div>

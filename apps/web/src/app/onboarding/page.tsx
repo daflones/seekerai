@@ -14,11 +14,13 @@ export const metadata: Metadata = { title: "Boas-vindas ao SeekerAI", robots: { 
 export default async function OnboardingPage({ searchParams }: {
   searchParams: Promise<{ plano?: string; replay?: string; lang?: string }>;
 }) {
-  const [{ profile }, params, loc] = await Promise.all([requireSession("/onboarding"), searchParams, getLocale()]);
+  const [{ user, profile }, params, loc] = await Promise.all([requireSession("/onboarding"), searchParams, getLocale()]);
   const plano = typeof params.plano === "string" && /^[a-z0-9-]{1,40}$/.test(params.plano) ? params.plano : null;
   // ?lang= força o idioma (cookie/IP da sessão é o padrão).
   const lang = onbLang(typeof params.lang === "string" ? params.lang : loc.lang);
+  // Contas de teste podem reentrar infinito, sem ?replay.
+  const testUser = (process.env.ONBOARDING_TEST_EMAILS ?? "").split(",").map((e) => e.trim().toLowerCase()).includes(user.email?.toLowerCase() ?? "");
   // Já viu o onboarding e não pediu replay → vai direto pro app.
-  if (profile.onboarding_visto_em && params.replay !== "1") redirect("/app");
+  if (profile.onboarding_visto_em && params.replay !== "1" && !testUser) redirect("/app");
   return <OnboardingFlow nome={profile.nome ?? ""} plano={plano} lang={lang} />;
 }

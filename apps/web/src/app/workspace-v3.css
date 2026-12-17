@@ -644,7 +644,25 @@ html[data-cursor-press] .fx-cursor-ring i { transform: scale(.78); }
 .onbf-shell .splash-mark { width: 96px; height: 96px; }
 .onbf-shell .onb-welcome-sub { font-size: clamp(14px,1.8vw,17px); }
 .onbf-tour { align-content: center; }
-.onbd-panel { width: min(560px,94vw); padding: 26px; gap: 14px; }
-.onb-tip.onbf-tip { width: min(620px,100%) !important; }
+.onbd-panel { width: min(700px,94vw); padding: 30px; gap: 16px; }
+.onb-tip.onbf-tip { width: min(700px,100%) !important; }
+.onb-tip.onbf-tip p { font-size: 14.5px; }
+.onb-tip.onbf-tip strong { font-size: 17px; }
 .onbf-shell .onb-finish h2 { font-size: clamp(24px,3.4vw,34px); }
-@media(max-width:560px){ .onbf-origem-grid{grid-template-columns:repeat(2,1fr)} .onbf-shell .onb-card{padding:16px 8px} }
+/* kanban do demo com a profundidade do board real */
+.onbd-board { gap: 12px; }
+.onbd-lane-col { min-height: 230px; padding: 12px; border-style: solid; border-color: color-mix(in srgb,var(--violet) 18%,transparent); background: linear-gradient(180deg, color-mix(in srgb,var(--violet) 7%,transparent), color-mix(in srgb,var(--cyan) 4%,transparent)); border-radius: 14px; }
+.onbd-lane-col .onbd-lane-head { font-size: 11.5px; padding-bottom: 6px; border-bottom: 1px solid color-mix(in srgb,var(--glass-brd) 60%,transparent); }
+.onbd-lane-slot { min-height: 150px; }
+.onbd-drag { border: 1px solid color-mix(in srgb,var(--violet) 22%,transparent); box-shadow: 0 8px 24px -10px rgba(60,40,120,.28); }
+.onbd-site-view { height: 190px; }
+.onbd-site-sec { min-height: 190px; padding: 18px; }
+.onbd-site-sec.hero strong { font-size: 19px; }
+.onbd-posts img { border-radius: 11px; }
+.onbd-form h3 { font-size: 17px; }
+.onbd-fields b { font-size: 14px; padding: 12px 14px; }
+.onbd-lead strong { font-size: 15.5px; }
+.onbd-lead small, .onbd-signals li { font-size: 13px; }
+.onbd-msg { font-size: 13.5px; padding: 13px 15px; }
+.onbd-assets span { font-size: 12px; padding: 7px 12px; }
+@media(max-width:560px){ .onbf-origem-grid{grid-template-columns:repeat(2,1fr)} .onbf-shell .onb-card{padding:16px 8px} .onbd-panel{width:min(440px,92vw);padding:22px;gap:12px} .onbd-lane-col{min-height:170px} .onbd-site-view{height:130px} .onbd-site-sec{min-height:130px} }
