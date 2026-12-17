@@ -46,7 +46,17 @@ async function main() {
     const drop = new Set<string>();
     for (const u of urls) {
       const k = await kindOf(u);
-      if (k === "ad" || k === "graphic") drop.add(u);
+      if (k === "ad" || k === "graphic") { drop.add(u); console.log(`   ${k.padEnd(7)} ${u.slice(-70)}`); continue; }
+      if (k === "?") {
+        // "?" = provider não processou — geralmente blob morto no S3.
+        // Confirma com GET range: 4xx → poda (img quebrada no site).
+        const dead = await fetch(u, { headers: { Range: "bytes=0-1" }, signal: AbortSignal.timeout(12_000) })
+          .then((r) => !r.ok)
+          .catch(() => true);
+        if (dead) { drop.add(u); console.log(`   dead    ${u.slice(-70)}`); }
+        else console.log(`   ?       ${u.slice(-70)}`);
+        continue;
+      }
       console.log(`   ${k.padEnd(7)} ${u.slice(-70)}`);
     }
     if (!drop.size) { console.log(`${s.slug}: limpo (${urls.length} ok)`); continue; }

@@ -65,7 +65,7 @@ const NVIDIA_IMAGE_MODEL = optionalEnv("NVIDIA_IMAGE_MODEL") ?? "black-forest-la
 const VISION_MODELS = (optionalEnv("VISION_MODEL")
   // gemini-flash-lite primeiro: ~$0.00004/imagem, responde em ~2s.
   // gemma ":free" fica de backup (429 rate-limit frequente).
-  ?? "google/gemini-2.5-flash-lite,google/gemma-4-26b-a4b-it:free,google/gemma-4-31b-it:free")
+  ?? "google/gemini-2.5-flash-lite,google/gemma-4-26b-a4b-it:free,google/gemma-4-31b-it:free,nvidia/nemotron-3.5-super-vl:free")
   .split(",").map((s) => s.trim()).filter(Boolean);
 // Groq (api.groq.com) — gratuito, OpenAI-compatible, latência baixa.
 const GROQ_TEXT_MODEL = optionalEnv("GROQ_TEXT_MODEL") ?? "openai/gpt-oss-120b";
@@ -617,8 +617,22 @@ export async function describeReferenceImage(
   apiKey: string | null,
   imageUrl: string,
 ): Promise<ImgVerdict | null> {
+  // Providers (Google/Gemma via OpenRouter) falham ao baixar URLs do
+  // nosso storage — manda os bytes inline em data-URI. Se o download
+  // local falhar, segue com a URL remota como última tentativa.
+  let imgRef = imageUrl;
+  try {
+    const r = await fetch(imageUrl, { signal: AbortSignal.timeout(20_000) });
+    if (r.ok) {
+      const buf = Buffer.from(await r.arrayBuffer());
+      if (buf.length > 0 && buf.length <= 8 * 1024 * 1024) {
+        const mime = r.headers.get("content-type")?.split(";")[0] || "image/jpeg";
+        imgRef = `data:${mime};base64,${buf.toString("base64")}`;
+      }
+    }
+  } catch { /* segue com URL remota */ }
   const content = [
-    { type: "image_url", image_url: { url: imageUrl } },
+    { type: "image_url", image_url: { url: imgRef } },
     { type: "text", text: REF_DESCRIBE_PROMPT },
   ];
   const extract = (data: Record<string, unknown>): ImgVerdict | null => {
@@ -767,7 +781,17 @@ const BRAND_VISION_PROMPT = `Analise as imagens do Instagram deste negócio e de
 /** Visão multi-imagem do Brand Kit: modelos pagos do OpenRouter primeiro,
     ":free" com visão depois. Devolve o JSON parseado ou null. */
 async function brandVision(apiKey: string | null, urls: string[]): Promise<Record<string, unknown> | null> {
-  const imgs = urls.slice(0, 4);
+  // data-URI inline — providers não conseguem baixar do nosso storage.
+  const imgs = (await Promise.all(urls.slice(0, 4).map(async (u) => {
+    try {
+      const r = await fetch(u, { signal: AbortSignal.timeout(15_000) });
+      if (!r.ok) return u;
+      const buf = Buffer.from(await r.arrayBuffer());
+      if (buf.length === 0 || buf.length > 8 * 1024 * 1024) return u;
+      const mime = r.headers.get("content-type")?.split(";")[0] || "image/jpeg";
+      return `data:${mime};base64,${buf.toString("base64")}`;
+    } catch { return u; }
+  })));
   if (!imgs.length) return null;
   const parseContent = (c: unknown): Record<string, unknown> | null => {
     if (typeof c !== "string") return null;
