@@ -4,8 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import * as Dialog from "@radix-ui/react-dialog";
-import { ChevronDown, ChevronRight, CircleDollarSign, Compass, Globe, Headset, Images, LayoutDashboard, LogOut, Menu, PanelLeftClose, PanelLeftOpen, ShieldCheck, Sparkles, TimerOff, UserRound, Users, X, Zap } from "lucide-react";
-import { PercentBadgeIcon } from "./plan-icons";
+import { ChevronDown, ChevronRight, CircleDollarSign, Compass, Globe, Headset, Images, LayoutDashboard, LogOut, Menu, PanelLeftClose, PanelLeftOpen, ShieldCheck, Sparkles, UserRound, Users, X, Zap } from "lucide-react";
 import { Brand } from "./brand";
 import { CopilotDock } from "./copilot-dock";
 import { NotificationBell } from "./notification-bell";
@@ -101,7 +100,6 @@ export function WorkspaceShell({ name, email, avatar = null, admin, credits, unr
         <div className="ws-breadcrumb"><Dialog.Root open={mobileOpen} onOpenChange={setMobileOpen}><Dialog.Trigger className="ws-icon-button ws-mobile-trigger" aria-label={w.openMenu}><Menu size={20} /></Dialog.Trigger><Dialog.Portal><Dialog.Overlay className="ws-mobile-overlay" /><Dialog.Content className="workspace-drawer"><Dialog.Title className="sr-only">{t.navAria}</Dialog.Title><Dialog.Description className="sr-only">{w.workspace}</Dialog.Description>{sidebar(true)}</Dialog.Content></Dialog.Portal></Dialog.Root><span>{w.workspace}</span><ChevronRight size={13} /><strong>{activeItem?.label ?? t.dashboard}</strong></div>
         <div className="ws-topbar-tools"><button type="button" className={`ws-copilot-btn${copilotOpen ? " on" : ""}`} onClick={() => setCopilotOpen(!copilotOpen)} aria-pressed={copilotOpen}><Sparkles size={15} /><span>{w.copilotTitle}</span></button><NotificationBell lang={locale?.lang ?? "pt"} /><ThemeToggle theme={theme} /><details className="workspace-account" key={pathname} onKeyDown={event => { if (event.key === "Escape") { event.currentTarget.open = false; event.currentTarget.querySelector("summary")?.focus(); } }}><summary aria-label={t.myAccount}><span className="shell-avatar">{avatar ? <img src={avatar} alt="" referrerPolicy="no-referrer" loading="lazy" decoding="async" /> : initials}</span><ChevronDown size={13} /></summary><div className="workspace-account-popover"><div className="shell-user-meta"><strong>{name || t.myAccount}</strong><small>{email}</small></div>{locale && <LocaleSwitcher current={locale} />}{admin && <Link href="/admin" className="shell-admin-link"><ShieldCheck size={15} />{t.adminPanel}</Link>}<Link href="/app/conta" className="shell-admin-link"><UserRound size={15} />{t.myAccount}</Link><Link href="/app/suporte" className="shell-admin-link"><Headset size={15} />{t.support}</Link><button type="button" onClick={() => void logout()} className="shell-logout"><LogOut size={15} />{t.logout}</button></div></details></div>
         {renewal && <Link href="/app/planos" className={`ws-topbar-renew${renewal.mode === "first" ? " is-first" : ""}`}>
-          <span className="ws-renew-icon" aria-hidden="true">{renewal.mode === "renew" ? <TimerOff size={15} /> : <PercentBadgeIcon size={15} />}</span>
           <span className="ws-renew-copy">
             <strong>{renewal.mode === "renew" ? t.planExpiredBanner : t.firstPlanBanner.replace("{pct}", String(renewal.pct))}</strong>
             <small>{renewal.mode === "renew"
