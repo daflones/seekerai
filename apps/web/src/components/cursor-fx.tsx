@@ -62,14 +62,14 @@ export function CursorFX() {
     let rx = tx, ry = ty;                             // anel com inércia
     let raf = 0, seen = false;
 
-    const onMove = (e: MouseEvent) => {
-      tx = e.clientX; ty = e.clientY;
+    const at = (x: number, y: number, el: Element | null) => {
+      tx = x; ty = y;
       if (!seen) { seen = true; rx = tx; ry = ty; }
-      const el = e.target instanceof Element ? e.target : null;
       const mode = el?.closest(TEXTUAL) ? "text" : el?.closest(INTERACTIVE) ? "link" : "default";
       root.dataset.cursorMode = mode;
       if (mode === "text") beam.style.transform = `translate(${tx}px,${ty}px)`;
     };
+    const onMove = (e: MouseEvent) => at(e.clientX, e.clientY, e.target instanceof Element ? e.target : null);
 
     const tick = () => {
       rx += (tx - rx) * 0.18;
@@ -85,11 +85,63 @@ export function CursorFX() {
     const onUp = () => { delete root.dataset.cursorPress; };
     const onPrefs = (e: Event) => applyPrefs((e as CustomEvent<CursorPrefs>).detail ?? readCursorPrefs());
 
-    // pointermove também: durante um drag com pointer capture + preventDefault
-    // o navegador suprime os mousemove de compatibilidade — sem isso o cursor
-    // congela no ponto onde o arrasto começou (kanban do onboarding).
+    // HTML5 drag & drop (blocos do editor, cards do kanban): mousemove e
+    // pointermove PARAM de disparar durante o arrasto — sem dragover o
+    // cursor congela no ponto inicial e vira "fantasma". DragEvent herda
+    // MouseEvent; a inércia do anel é zerada pra não arrastar atrás.
+    const onDragMove = (e: DragEvent) => {
+      if (!e.clientX && !e.clientY) return; // dragend dropa coordenadas
+      at(e.clientX, e.clientY, e.target instanceof Element ? e.target : null);
+      rx = tx; ry = ty;
+    };
+
+    // Mouse/drag dentro de iframes same-origin (canvas do editor, preview
+    // do site): os eventos não sobem pro document pai — escuta dentro do
+    // document do iframe e converte pro viewport do pai via bounding rect.
+    const iframeCleanups = new Map<HTMLIFrameElement, () => void>();
+    const attachIframe = (frame: HTMLIFrameElement) => {
+      if (iframeCleanups.has(frame)) return;
+      let docOff = () => {};
+      iframeCleanups.set(frame, () => { docOff(); frame.removeEventListener("load", wire); });
+      const wire = () => {
+        const doc = frame.contentDocument;
+        if (!doc) return;
+        docOff();
+        const rel = (e: Event) => {
+          const me = e as MouseEvent;
+          if (e instanceof DragEvent && !me.clientX && !me.clientY) return;
+          const r = frame.getBoundingClientRect();
+          const el = me.target instanceof Element ? me.target : null;
+          const snap = e instanceof DragEvent;
+          at(r.left + me.clientX, r.top + me.clientY, el);
+          if (snap) { rx = tx; ry = ty; }
+        };
+        doc.addEventListener("mousemove", rel, { passive: true });
+        doc.addEventListener("pointermove", rel, { passive: true });
+        doc.addEventListener("dragover", rel, { passive: true });
+        docOff = () => {
+          doc.removeEventListener("mousemove", rel);
+          doc.removeEventListener("pointermove", rel);
+          doc.removeEventListener("dragover", rel);
+        };
+      };
+      wire();
+      frame.addEventListener("load", wire);
+    };
+    document.querySelectorAll("iframe").forEach(attachIframe);
+    const iframeWatch = new MutationObserver((recs) => {
+      for (const rec of recs) for (const node of rec.addedNodes) {
+        if (node instanceof HTMLIFrameElement) attachIframe(node);
+        else if (node instanceof Element) node.querySelectorAll("iframe").forEach(attachIframe);
+      }
+    });
+    iframeWatch.observe(document.body, { childList: true, subtree: true });
+
     addEventListener("mousemove", onMove, { passive: true });
     addEventListener("pointermove", onMove as unknown as (e: PointerEvent) => void, { passive: true });
+    addEventListener("dragover", onDragMove, { passive: true });
+    addEventListener("dragenter", onDragMove, { passive: true });
+    addEventListener("drop", onDragMove, { passive: true });
     addEventListener("mousedown", onDown);
     addEventListener("mouseup", onUp);
     document.addEventListener("mouseleave", onLeave);
@@ -101,6 +153,12 @@ export function CursorFX() {
       cancelAnimationFrame(raf);
       removeEventListener("mousemove", onMove);
       removeEventListener("pointermove", onMove as unknown as (e: PointerEvent) => void);
+      removeEventListener("dragover", onDragMove);
+      removeEventListener("dragenter", onDragMove);
+      removeEventListener("drop", onDragMove);
+      iframeWatch.disconnect();
+      for (const un of iframeCleanups.values()) un();
+      iframeCleanups.clear();
       removeEventListener("mousedown", onDown);
       removeEventListener("mouseup", onUp);
       document.removeEventListener("mouseleave", onLeave);
