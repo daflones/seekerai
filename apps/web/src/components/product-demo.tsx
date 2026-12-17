@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { copyText } from "./toast-host";
 import Link from "next/link";
 import { ArrowDownUp, ArrowRight, ArrowUpRight, Bookmark, Check, Copy, Globe, Instagram, LayoutGrid, ListFilter, Loader2, Lock, MapPin, MessageCircle, Radar, Search, Sparkles, Star, X } from "lucide-react";
 import * as Dialog from "@radix-ui/react-dialog";
@@ -132,7 +133,7 @@ export function ProductDemo({ full = false, loc, t, compactLabels }: {
 
   async function copy() {
     try {
-      await navigator.clipboard.writeText(message);
+      await copyText(message);
       setCopied(true); setCopyError(false);
     } catch {
       setCopyError(true);

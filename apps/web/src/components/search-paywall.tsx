@@ -1,6 +1,7 @@
 "use client";
 
 import { leaveForCheckout } from "@/lib/payments/return";
+import { copyText } from "./toast-host";
 import { PaymentLight } from "./payment-light";
 
 import { useEffect, useRef, useState } from "react";
@@ -161,7 +162,7 @@ export function SearchPaywall({ loc, t, initialOpen = null, onPaid, beforeChecko
   }
 
   async function copyPix(code: string) {
-    await navigator.clipboard.writeText(code).catch(() => {});
+    await copyText(code, "Código Pix copiado!");
     setCopied(true);
     setTimeout(() => setCopied(false), 2500);
   }

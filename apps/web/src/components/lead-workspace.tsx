@@ -18,6 +18,7 @@ import { LeadAssistant } from "./lead-assistant";
 import { GenActivity, type GenEvent } from "./gen-activity";
 import { isCreditsError, OutOfCredits } from "./out-of-credits";
 import { UpgradeModal } from "./upgrade-modal";
+import { copyText } from "./toast-host";
 
 interface OutputRow {
   id: string;
@@ -577,7 +578,7 @@ export function LeadWorkspace({ lead: initialLead, outputs: initialOutputs, serv
   }
 
   async function copy(text: string) {
-    await navigator.clipboard.writeText(text).catch(() => {});
+    await copyText(text, t.copied);
     setNotice(t.copied);
   }
 

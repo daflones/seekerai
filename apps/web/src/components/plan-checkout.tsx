@@ -1,6 +1,7 @@
 "use client";
 
 import * as Dialog from "@radix-ui/react-dialog";
+import { copyText } from "./toast-host";
 import { leaveForCheckout, type CheckoutSelection } from "@/lib/payments/return";
 import { receiptCopy } from "@/lib/i18n/checkout-return";
 import { PaymentLight } from "./payment-light";
@@ -256,7 +257,7 @@ export function PlanCheckout({ plans, allPlans, hasSubscription, currentPlanSlug
   }, []);
 
   async function copyPix(code: string) {
-    await navigator.clipboard.writeText(code).catch(() => {});
+    await copyText(code, "Código Pix copiado!");
     setCopied(true);
     setTimeout(() => setCopied(false), 2500);
   }

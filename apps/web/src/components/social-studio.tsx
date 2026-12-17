@@ -5,6 +5,7 @@
 // planejamento semanal/mensal, biblioteca de assets e histórico. Tudo é
 // job assíncrono (poll /api/social/jobs) — a pessoa pode sair e voltar.
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { copyText } from "./toast-host";
 import {
   AlertTriangle, ArrowRight, BadgeCheck, BarChart3, Brush, CalendarDays,
   Check, ChevronLeft, ChevronRight, Copy, Download, FileText, Hash,
@@ -711,7 +712,7 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
     }
     if (net === "wa") window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank");
     else {
-      void navigator.clipboard.writeText(text);
+      void copyText(text);
       window.open(net === "tk" ? "https://www.tiktok.com/upload" : "https://www.instagram.com/", "_blank");
     }
   }
@@ -1906,7 +1907,7 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
                       <div className="ps-caption">
                         <pre>{artCaption.caption}{artCaption.hashtags ? `\n\n${artCaption.hashtags}` : ""}</pre>
                         <button type="button" className="ps-copy" onClick={() => {
-                          void navigator.clipboard.writeText(`${artCaption.caption}${artCaption.hashtags ? `\n\n${artCaption.hashtags}` : ""}`);
+                          void copyText(`${artCaption.caption}${artCaption.hashtags ? `\n\n${artCaption.hashtags}` : ""}`);
                           setCapCopied(true); setTimeout(() => setCapCopied(false), 1500);
                         }}>{capCopied ? <Check size={13} /> : <Copy size={13} />} {t.copyCaption}</button>
                       </div>
@@ -1982,7 +1983,7 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
                         <div className="ps-caption">
                           <pre>{lastArt.caption}{lastArt.hashtags ? `\n\n${lastArt.hashtags}` : ""}</pre>
                           <button type="button" className="ps-copy" onClick={() => {
-                            void navigator.clipboard.writeText(`${lastArt.caption}${lastArt.hashtags ? `\n\n${lastArt.hashtags}` : ""}`);
+                            void copyText(`${lastArt.caption}${lastArt.hashtags ? `\n\n${lastArt.hashtags}` : ""}`);
                             setCapCopied(true); setTimeout(() => setCapCopied(false), 1500);
                           }}>{capCopied ? <Check size={13} /> : <Copy size={13} />} {t.copyCaption}</button>
                         </div>
@@ -2125,7 +2126,7 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
                                   <>
                                     <button className="button button-glass sm" title={t.copyCaption}
                                       onClick={() => {
-                                        void navigator.clipboard.writeText(`${i.caption}${i.hashtags ? `\n\n${i.hashtags}` : ""}`);
+                                        void copyText(`${i.caption}${i.hashtags ? `\n\n${i.hashtags}` : ""}`);
                                         setCopiedPlan(i.id);
                                         setTimeout(() => setCopiedPlan(null), 1600);
                                       }}>
@@ -2513,7 +2514,7 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
                 <div className="ps-caption">
                   <pre>{viewPost.caption}{viewPost.hashtags ? `\n\n${viewPost.hashtags}` : ""}</pre>
                   <button className="ps-copy" onClick={() => {
-                    void navigator.clipboard.writeText(`${viewPost.caption}${viewPost.hashtags ? `\n\n${viewPost.hashtags}` : ""}`);
+                    void copyText(`${viewPost.caption}${viewPost.hashtags ? `\n\n${viewPost.hashtags}` : ""}`);
                     setCopied(true); setTimeout(() => setCopied(false), 1500);
                   }}>{copied ? <Check size={13} /> : <Copy size={13} />} {t.copyCaption}</button>
                 </div>

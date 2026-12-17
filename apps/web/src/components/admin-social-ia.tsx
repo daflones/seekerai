@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { copyText } from "./toast-host";
 import {
   Check, Download, FlaskConical, Loader2, Play, Save,
   Star, TestTube, ZoomIn,
@@ -785,7 +786,7 @@ function Lab({ workspaces, modelos, onDone }: {
               {String(prev.prompt_enviado ?? "")}
             </pre>
             <button type="button" className="button button-glass button-small"
-              onClick={() => void navigator.clipboard.writeText(String(prev.prompt_enviado ?? ""))}>
+              onClick={() => void copyText(String(prev.prompt_enviado ?? ""), "Prompt copiado!")}>
               Copiar prompt
             </button>
             {snapId && !genImg && (

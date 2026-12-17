@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { copyText } from "./toast-host";
 import { useRouter } from "next/navigation";
 import { BadgeCheck, CheckCircle2, CircleDollarSign, Clipboard, ExternalLink, Globe, Hourglass, RefreshCw, Save, Trash2, XCircle } from "lucide-react";
 
@@ -28,7 +29,7 @@ function CopyBtn({ text }: { text: string }) {
   const [copied, setCopied] = useState(false);
   return <button type="button" className="dom-copy" title="Copiar"
     onClick={() => {
-      void navigator.clipboard.writeText(text).then(() => {
+      void copyText(text).then(() => {
         setCopied(true);
         setTimeout(() => setCopied(false), 1500);
       });

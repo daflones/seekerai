@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { copyText } from "./toast-host";
 import { useEffect, useState } from "react";
 import {
   BadgeCheck, BellRing, CheckCircle2, Copy, CreditCard, ExternalLink,
@@ -120,7 +121,7 @@ export function DomainManager({ sites, domains, notifications, priceCents, initi
   }
 
   async function copyPix(code: string) {
-    await navigator.clipboard.writeText(code).catch(() => {});
+    await copyText(code, "Código Pix copiado!");
     setCopied(true);
     setTimeout(() => setCopied(false), 2500);
   }

@@ -9,6 +9,7 @@ import { refundCreditAction } from "@/lib/billing/refund";
 import { liveSubscriptionFilter } from "@/lib/plans/capabilities";
 import { genServiceUrl } from "@/lib/gen-service";
 import { demoFirstSearch } from "@/lib/demo-search";
+import { notifyUser } from "@/lib/notifications";
 
 // Jobs de busca: a chamada à edge roda no servidor em background,
 // então trocar de aba ou sair da página não cancela o radar.
@@ -63,11 +64,28 @@ async function runJob(jobId: string, userId: string, token: string, payload: z.i
         .update({ status: "error", erro, updated_at: new Date().toISOString() })
         .eq("id", jobId).eq("user_id", userId);
       await refundCreditAction(admin, userId, payload.requestRef);
+      await notifyUser(admin, userId, {
+        tipo: "job_erro",
+        titulo: `Busca "${payload.query.slice(0, 60)}" falhou`,
+        corpo: "Os créditos foram devolvidos. Tente outra busca.",
+        link_url: "/app/buscar",
+      });
       return;
     }
     await admin.from("search_jobs")
       .update({ status: "done", result: data, progresso: 100, etapa: "Concluída", updated_at: new Date().toISOString() })
       .eq("id", jobId).eq("user_id", userId);
+    const found = Array.isArray(data.leads) ? data.leads.length
+      : Array.isArray(data.results) ? data.results.length
+      : typeof data.encontrados === "number" ? data.encontrados : null;
+    await notifyUser(admin, userId, {
+      tipo: "busca_pronta",
+      titulo: `Busca "${payload.query.slice(0, 60)}" concluída`,
+      corpo: found != null && found > 0
+        ? `${found} leads novos no seu funil — abre o radar pra ver.`
+        : "A busca terminou — confira os resultados no radar.",
+      link_url: "/app/buscar",
+    });
   } catch {
     await admin.from("search_jobs")
       .update({ status: "error", erro: "Serviço indisponível no momento.", updated_at: new Date().toISOString() })

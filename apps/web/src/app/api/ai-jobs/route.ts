@@ -7,6 +7,7 @@ import { supabasePublicConfig } from "@/lib/auth/config";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { refundCreditAction } from "@/lib/billing/refund";
 import { genServiceUrl } from "@/lib/gen-service";
+import { notifyUser } from "@/lib/notifications";
 
 // Geração pesada (site completo) roda detached: a edge pode demorar minutos
 // quando o provedor principal falha e o fallback gratuito assume. O cliente
@@ -65,6 +66,12 @@ async function runJob(jobId: string, leadId: string, userId: string, token: stri
         .update({ status: "error", erro, updated_at: new Date().toISOString() })
         .eq("id", jobId);
       await refundCreditAction(admin, userId, payload.requestRef);
+      await notifyUser(admin, userId, {
+        tipo: "job_erro",
+        titulo: payload.tipo === "generate_site" ? "A geração do site falhou" : "A geração falhou",
+        corpo: "Os créditos foram devolvidos. Tente gerar de novo.",
+        link_url: `/app/leads/${leadId}`,
+      });
       return;
     }
     // Grava o output direto no lead — se o usuário já saiu, o site está lá quando voltar.
@@ -94,12 +101,29 @@ async function runJob(jobId: string, leadId: string, userId: string, token: stri
     await admin.from("ai_jobs")
       .update({ status: "done", result: { modelo: data.modelo ?? null, siteSlug, siteUrl }, progresso: 100, etapa: "Concluída", updated_at: new Date().toISOString() })
       .eq("id", jobId);
+    const leadNome = typeof leadRow?.nome === "string" ? leadRow.nome : "seu lead";
+    await notifyUser(admin, userId, {
+      tipo: "job_pronto",
+      titulo: payload.tipo === "generate_site"
+        ? `Site de ${leadNome} pronto para enviar`
+        : `Brand kit de ${leadNome} gerado`,
+      corpo: payload.tipo === "generate_site"
+        ? "Abra o workspace do lead pra copiar o link e mandar a proposta."
+        : "Confira no workspace do lead.",
+      link_url: `/app/leads/${leadId}`,
+    });
   } catch {
     await admin.from("ai_jobs")
       .update({ status: "error", erro: "A geração demorou demais ou o serviço está indisponível.", updated_at: new Date().toISOString() })
       .eq("id", jobId)
       .then(() => {}, () => {});
     await refundCreditAction(admin, userId, payload.requestRef);
+    await notifyUser(admin, userId, {
+      tipo: "job_erro",
+      titulo: "A geração demorou demais",
+      corpo: "Os créditos foram devolvidos. Tente novamente.",
+      link_url: `/app/leads/${leadId}`,
+    });
   }
 }
 

@@ -4,6 +4,7 @@ import { getLocale, getTheme } from "@/lib/i18n";
 import { getMessages } from "@/lib/i18n/messages";
 import { MetaPixel } from "@/components/meta-pixel";
 import { CursorFX } from "@/components/cursor-fx";
+import { ToastHost } from "@/components/toast-host";
 import "@fontsource-variable/dm-sans";
 import "@fontsource-variable/sora";
 import "@fontsource-variable/outfit";
@@ -120,6 +121,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         <a href="#conteudo" className="skip-link">Pular para o conteúdo</a>
         {children}
         <CursorFX />
+        <ToastHost />
         {/* Google Tag Manager — injetado no <head> o mais alto possível. */}
         <Script
           id="gtm"

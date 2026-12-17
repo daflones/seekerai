@@ -83,7 +83,10 @@ const messages = {
     "notifyTitle": "Notificações",
     "notifyDesc": "Ofertas, avisos e novidades direto no seu dispositivo.",
     "notifyDenied": "Bloqueadas pelo navegador — libere nas configurações do site.",
-    "notifyDisable": "Desativar"
+    "notifyDisable": "Desativar",
+    "notifEmpty": "Nada por aqui ainda — avisos de sites, buscas e novidades aparecem neste sino.",
+    "notifMarkAll": "Marcar todas como lidas",
+    "copied": "Copiado!"
   },
   "en": {
     "leadTotal": "My leads",
@@ -167,7 +170,10 @@ const messages = {
     "notifyTitle": "Notifications",
     "notifyDesc": "Offers, alerts and news straight to your device.",
     "notifyDenied": "Blocked by the browser — allow them in site settings.",
-    "notifyDisable": "Disable"
+    "notifyDisable": "Disable",
+    "notifEmpty": "Nothing here yet — site alerts, search results and news show up in this bell.",
+    "notifMarkAll": "Mark all as read",
+    "copied": "Copied!"
   },
   "es": {
     "leadTotal": "Mis leads",
@@ -251,7 +257,10 @@ const messages = {
     "notifyTitle": "Notificaciones",
     "notifyDesc": "Ofertas, avisos y novedades directo en tu dispositivo.",
     "notifyDenied": "Bloqueadas por el navegador — actívalas en ajustes del sitio.",
-    "notifyDisable": "Desactivar"
+    "notifyDisable": "Desactivar",
+    "notifEmpty": "Nada por aquí todavía — avisos de sitios, búsquedas y novedades llegan a esta campana.",
+    "notifMarkAll": "Marcar todas como leídas",
+    "copied": "¡Copiado!"
   },
   "fr": {
     "leadTotal": "Mes leads",
@@ -335,7 +344,10 @@ const messages = {
     "notifyTitle": "Notifications",
     "notifyDesc": "Offres, alertes et nouveautés directement sur votre appareil.",
     "notifyDenied": "Bloquées par le navigateur — autorisez-les dans les réglages du site.",
-    "notifyDisable": "Désactiver"
+    "notifyDisable": "Désactiver",
+    "notifEmpty": "Rien pour l'instant — alertes de sites, recherches et nouveautés arrivent dans cette cloche.",
+    "notifMarkAll": "Tout marquer comme lu",
+    "copied": "Copié !"
   },
   "de": {
     "leadTotal": "Meine Leads",
@@ -419,7 +431,10 @@ const messages = {
     "notifyTitle": "Benachrichtigungen",
     "notifyDesc": "Angebote, Hinweise und Neuigkeiten direkt auf dein Gerät.",
     "notifyDenied": "Vom Browser blockiert — in den Website-Einstellungen erlauben.",
-    "notifyDisable": "Deaktivieren"
+    "notifyDisable": "Deaktivieren",
+    "notifEmpty": "Noch nichts hier — Website-Hinweise, Suchergebnisse und News landen in dieser Glocke.",
+    "notifMarkAll": "Alle als gelesen markieren",
+    "copied": "Kopiert!"
   },
   "it": {
     "leadTotal": "I miei lead",
@@ -503,7 +518,10 @@ const messages = {
     "notifyTitle": "Notifiche",
     "notifyDesc": "Offerte, avvisi e novità direttamente sul tuo dispositivo.",
     "notifyDenied": "Bloccate dal browser — consentile nelle impostazioni del sito.",
-    "notifyDisable": "Disattiva"
+    "notifyDisable": "Disattiva",
+    "notifEmpty": "Niente qui per ora — avvisi sui siti, ricerche e novità arrivano in questa campana.",
+    "notifMarkAll": "Segna tutte come lette",
+    "copied": "Copiato!"
   }
 };
 

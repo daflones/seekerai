@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { copyText } from "./toast-host";
 import Link from "next/link";
 import {
   ArrowLeft, ArrowUpToLine, Check, Code2, Copy, CopyPlus, ExternalLink, Eye, Layers, LayoutGrid,
@@ -567,7 +568,7 @@ export function SiteEditor({ slug, nome, lang, t, apiPath, backHref, siteHref, i
   };
   const copyCode = async () => {
     if (!code) return;
-    await navigator.clipboard.writeText(`${code.html}\n<style>\n${code.css}\n</style>`).catch(() => {});
+    await copyText(`${code.html}\n<style>\n${code.css}\n</style>`, "Código copiado!");
     setCopied(true);
     window.setTimeout(() => setCopied(false), 1600);
   };

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { copyText } from "./toast-host";
 import {
   Check, ChevronLeft, ChevronRight, Copy, Download, ExternalLink,
   Globe, Image as ImageIcon, Instagram, Loader2, MessageSquareText, Monitor,
@@ -87,7 +88,7 @@ export function UserCreations({ t, lang }: { t: T; lang: string }) {
   async function copy(item: CreationItem) {
     const text = expanded[item.id] ?? item.excerpt ?? await fetchContent(item.id);
     if (!text) return;
-    await navigator.clipboard.writeText(text).catch(() => {});
+    await copyText(text);
     setCopiedId(item.id);
     setTimeout(() => setCopiedId(""), 1600);
   }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { copyText } from "./toast-host";
 import {
   Clapperboard, Copy, Check, Download, FilePlus2, History, Image as ImageIcon,
   Loader2, Monitor, Paintbrush, RotateCcw, Smartphone, Globe, Trophy, X, AtSign,
@@ -287,11 +288,9 @@ export function StudioStudio({ t, lang = "pt", loc, trial = false, dailyActive =
 
   async function copyLink() {
     if (!project?.site_slug) return;
-    try {
-      await navigator.clipboard.writeText(`${window.location.origin}/site/${project.site_slug}`);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1800);
-    } catch { /* clipboard indisponível */ }
+    await copyText(`${window.location.origin}/site/${project.site_slug}`, "Link do site copiado!");
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1800);
   }
 
   // Reenvia o mesmo pedido como projeto novo — pra quem clicou em

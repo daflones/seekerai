@@ -5,6 +5,7 @@
 // a copy e o editor visual (drag/resize/tipografia) deixa a pessoa
 // terminar o design como num Photoshop simples. Exporta PNG.
 import { useCallback, useEffect, useRef, useState } from "react";
+import { copyText } from "./toast-host";
 import {
   AtSign, Check, Copy, Download, ImagePlus, Loader2, Sparkles, Upload,
 } from "lucide-react";
@@ -267,7 +268,7 @@ export function PostStudio({ t, lt, lang, loc, trial = false, dailyActive = true
           {captionFull && (
             <div className="ps-caption">
               <pre>{captionFull}</pre>
-              <button className="ps-copy" onClick={() => { void navigator.clipboard.writeText(captionFull); setCopied(true); setTimeout(() => setCopied(false), 1500); }}>
+              <button className="ps-copy" onClick={() => { void copyText(captionFull); setCopied(true); setTimeout(() => setCopied(false), 1500); }}>
                 {copied ? <Check size={13} /> : <Copy size={13} />} {copied ? lt.copied : lt.copy}
               </button>
             </div>

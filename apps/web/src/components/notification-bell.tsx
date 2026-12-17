@@ -1,24 +1,88 @@
 "use client";
 
-// Sino de notificações na topbar — popover com estado do push e
-// toggle ativar/desativar (Web Push real via push-client).
-import { useCallback, useEffect, useState } from "react";
-import { Bell, BellOff, BellRing, Loader2 } from "lucide-react";
+// Sino da topbar — central de notificações: feed in-app (expiração de
+// site, jobs prontos, promos do admin) + toggle de Web Push no rodapé.
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { Bell, BellOff, BellRing, Check, CheckCheck, Loader2 } from "lucide-react";
 import { getWorkspaceMessages } from "@/lib/i18n/workspace-messages";
 import { pushState, pushSupported, subscribePush, unsubscribePush } from "@/lib/push-client";
 import type { Lang } from "@/lib/i18n/shared";
 
 type State = "on" | "off" | "denied" | "unsupported" | "busy";
+type Notif = {
+  id: string;
+  tipo: string;
+  titulo: string;
+  corpo: string | null;
+  link_url: string | null;
+  lida: boolean;
+  created_at: string;
+};
+
+function timeAgo(iso: string, lang: Lang): string {
+  const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
+  if (s < 60) return { pt: "agora", en: "now", es: "ahora", fr: "à l'instant", de: "jetzt", it: "ora" }[lang];
+  const m = Math.floor(s / 60);
+  if (m < 60) return `${m}min`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h}h`;
+  return `${Math.floor(h / 24)}d`;
+}
 
 export function NotificationBell({ lang }: { lang: Lang }) {
   const w = getWorkspaceMessages(lang);
+  const router = useRouter();
   const [state, setState] = useState<State>("off");
   const [supported, setSupported] = useState(true);
+  const [items, setItems] = useState<Notif[]>([]);
+  const [unread, setUnread] = useState(0);
+  const detailsRef = useRef<HTMLDetailsElement>(null);
 
   useEffect(() => {
     setSupported(pushSupported());
     void pushState().then((s) => setState(s === "unsupported" ? "off" : s));
   }, []);
+
+  const load = useCallback(async () => {
+    try {
+      const res = await fetch("/api/notifications", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = (await res.json()) as { notificacoes?: Notif[] };
+      const list = data.notificacoes ?? [];
+      setItems(list);
+      setUnread(list.filter((n) => !n.lida).length);
+    } catch { /* sino falha em silêncio */ }
+  }, []);
+
+  // Poll leve — novidades aparecem sem recarregar (jobs rodam em background).
+  useEffect(() => {
+    void load();
+    const t = window.setInterval(() => void load(), 45_000);
+    return () => window.clearInterval(t);
+  }, [load]);
+
+  const markAll = useCallback(async () => {
+    setItems((prev) => prev.map((n) => ({ ...n, lida: true })));
+    setUnread(0);
+    await fetch("/api/notifications", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: "{}" }).catch(() => {});
+  }, []);
+
+  const open = useCallback(async (n: Notif) => {
+    if (!n.lida) {
+      setItems((prev) => prev.map((x) => x.id === n.id ? { ...x, lida: true } : x));
+      setUnread((u) => Math.max(0, u - 1));
+      void fetch("/api/notifications", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: n.id }),
+      }).catch(() => {});
+    }
+    if (n.link_url) {
+      detailsRef.current?.removeAttribute("open");
+      router.push(n.link_url);
+    }
+  }, [router]);
 
   const toggle = useCallback(async () => {
     if (state === "on") {
@@ -31,26 +95,46 @@ export function NotificationBell({ lang }: { lang: Lang }) {
     }
   }, [state]);
 
-  if (!supported) return null;
+  const PushIcon = state === "on" ? BellRing : state === "denied" ? BellOff : Bell;
 
-  const Icon = state === "on" ? BellRing : state === "denied" ? BellOff : Bell;
-  const desc = state === "on" ? w.notifyOn
-    : state === "denied" ? w.notifyDenied
-    : w.notifyDesc;
-
-  return <details className="notify-bell"
+  return <details ref={detailsRef} className="notify-bell"
     onKeyDown={(e) => { if (e.key === "Escape") { e.currentTarget.open = false; e.currentTarget.querySelector("summary")?.focus(); } }}>
     <summary className="ws-icon-button" aria-label={w.notifyTitle} title={w.notifyTitle}>
-      <Icon size={17} />
-      {state === "off" && <i className="nb-dot" aria-hidden="true" />}
+      <Bell size={17} />
+      {unread > 0 && <i className="nb-dot" aria-hidden="true" />}
+      {unread === 0 && state === "off" && supported && <i className="nb-dot nb-dot-soft" aria-hidden="true" />}
     </summary>
-    <div className="nb-pop">
-      <strong><Icon size={14} /> {w.notifyTitle}</strong>
-      <p>{desc}</p>
-      {state !== "denied" && <button type="button" className="nb-toggle" disabled={state === "busy"} onClick={() => void toggle()}>
-        {state === "busy" ? <Loader2 size={13} className="spin" /> : state === "on" ? <BellOff size={13} /> : <Bell size={13} />}
-        {state === "on" ? w.notifyDisable : w.notifyBtn}
-      </button>}
+    <div className="nb-pop nb-feed">
+      <div className="nb-feed-head">
+        <strong><Bell size={14} /> {w.notifyTitle}</strong>
+        {unread > 0 && <button type="button" className="nb-markall" onClick={() => void markAll()}>
+          <CheckCheck size={13} /> {w.notifMarkAll}
+        </button>}
+      </div>
+      <div className="nb-list">
+        {items.length === 0 && <p className="nb-empty">{w.notifEmpty}</p>}
+        {items.map((n) => (
+          <button key={n.id} type="button" className={`nb-item${n.lida ? "" : " is-unread"}${n.link_url ? " has-link" : ""}`}
+            onClick={() => void open(n)}>
+            <span className="nb-item-top">
+              <strong>{n.titulo}</strong>
+              <time>{timeAgo(n.created_at, lang)}</time>
+            </span>
+            {n.corpo && <span className="nb-item-body">{n.corpo}</span>}
+          </button>
+        ))}
+      </div>
+      {supported && (
+        <div className="nb-push">
+          <span><PushIcon size={13} /> {state === "on" ? w.notifyOn : state === "denied" ? w.notifyDenied : w.notifyDesc}</span>
+          {state !== "denied" && (
+            <button type="button" className="nb-toggle" disabled={state === "busy"} onClick={() => void toggle()}>
+              {state === "busy" ? <Loader2 size={12} className="spin" /> : state === "on" ? <Check size={12} /> : <Bell size={12} />}
+              {state === "on" ? w.notifyDisable : w.notifyBtn}
+            </button>
+          )}
+        </div>
+      )}
     </div>
   </details>;
 }
