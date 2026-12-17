@@ -267,20 +267,6 @@ html[data-cursor-press] .fx-cursor-ring i { transform: scale(.78); }
 .fx-cursor-beam { width: 2px; height: 19px; margin: -9.5px 0 0 -1px; border-radius: 2px; background: #ab8aff; box-shadow: 0 0 8px color-mix(in srgb,#ab8aff 60%,transparent); opacity: 0; }
 @keyframes fx-beam { 0%,45% { opacity: 1; } 55%,100% { opacity: .25; } }
 
-/* ── Cartão "instale o app" (PWA) ── */
-.pwa-install { position: fixed; right: 18px; bottom: 18px; z-index: 110; display: flex; align-items: center; gap: 12px; max-width: 420px; padding: 14px 16px; border-radius: 18px; border: 1px solid var(--glass-brd); background: color-mix(in srgb, var(--panel) 88%, transparent); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); box-shadow: 0 18px 50px color-mix(in srgb,var(--ink) 55%,transparent); animation: pwa-in .35s cubic-bezier(.3,1.2,.4,1); }
-@keyframes pwa-in { from { transform: translateY(24px); opacity: 0; } }
-.pwa-icon { width: 42px; height: 42px; border-radius: 12px; flex-shrink: 0; }
-.pwa-text { flex: 1; min-width: 0; display: grid; gap: 3px; }
-.pwa-text strong { font: 600 13.5px var(--font-heading); }
-.pwa-text p { font-size: 11.5px; color: var(--muted); line-height: 1.5; }
-.pwa-ios-steps { display: inline-flex; align-items: center; gap: 5px; color: var(--violet) !important; font-weight: 500; }
-.pwa-actions { display: flex; align-items: center; gap: 7px; flex-shrink: 0; }
-.pwa-btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 999px; border: 1px solid var(--glass-brd); background: color-mix(in srgb,var(--ink) 45%,transparent); color: var(--fg2); font: 500 11.5px var(--font-body); cursor: pointer; white-space: nowrap; }
-.pwa-btn.primary { background: var(--selected); color: var(--selected-text); border-color: transparent; }
-.pwa-btn:disabled { opacity: .55; }
-.pwa-close { width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--border); background: transparent; color: var(--muted); display: grid; place-items: center; cursor: pointer; }
-@media (max-width: 560px) { .pwa-install { left: 12px; right: 12px; max-width: none; flex-wrap: wrap; } }
 
 /* ── Admin — Follow-up & Push ── */
 .admin-notify { display: grid; gap: 18px; }
@@ -312,3 +298,32 @@ html[data-cursor-press] .fx-cursor-ring i { transform: scale(.78); }
 .win-toast-img { width: 100%; max-height: 130px; object-fit: cover; border-radius: 8px; }
 .win-toast-foot { display: flex; align-items: center; gap: 5px; font-size: 10.5px; color: #888; margin-top: 2px; }
 @media (max-width: 900px) { .notify-grid { grid-template-columns: 1fr; } }
+
+/* ── Cartão "instale o app" (PWA) — toast bottom-right ── */
+.pwa-install { position: fixed; right: 20px; bottom: 20px; z-index: 110; width: min(360px, calc(100vw - 40px)); display: grid; gap: 10px; padding: 18px 18px 14px; border-radius: 20px; border: 1px solid color-mix(in srgb,var(--violet) 30%,var(--glass-brd)); background: linear-gradient(165deg,color-mix(in srgb,var(--violet) 12%,var(--panel)),var(--panel) 55%); -webkit-backdrop-filter: blur(22px); backdrop-filter: blur(22px); box-shadow: 0 22px 60px color-mix(in srgb,var(--ink) 60%,transparent), inset 0 1px 0 color-mix(in srgb,#fff 8%,transparent); animation: pwa-in .4s cubic-bezier(.3,1.2,.4,1); }
+@keyframes pwa-in { from { transform: translateY(28px) scale(.96); opacity: 0; } }
+.pwa-close { position: absolute; top: 10px; right: 10px; width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--border); background: transparent; color: var(--muted); display: grid; place-items: center; cursor: pointer; }
+.pwa-close:hover { color: var(--white); border-color: color-mix(in srgb,var(--violet) 50%,var(--border)); }
+.pwa-head { display: flex; align-items: center; gap: 12px; }
+.pwa-icon { width: 46px; height: 46px; border-radius: 13px; flex-shrink: 0; box-shadow: 0 8px 22px color-mix(in srgb,var(--violet) 35%,transparent); }
+.pwa-head > div { display: grid; gap: 2px; min-width: 0; }
+.pwa-eyebrow { display: inline-flex; align-items: center; gap: 5px; font-size: 9.5px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; background: linear-gradient(90deg,var(--violet),var(--cyan)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.pwa-head strong { font: 600 15px var(--font-heading); line-height: 1.25; }
+.pwa-desc { margin: 0; font-size: 12px; line-height: 1.55; color: var(--muted); }
+.pwa-ios-steps { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-size: 12px; color: var(--violet); font-weight: 600; }
+.pwa-actions { display: flex; gap: 8px; }
+.pwa-btn { display: inline-flex; align-items: center; gap: 6px; padding: 9px 14px; border-radius: 999px; border: 1px solid var(--glass-brd); background: color-mix(in srgb,var(--ink) 45%,transparent); color: var(--fg2); font: 500 12px var(--font-body); cursor: pointer; transition: transform .15s, box-shadow .15s; }
+.pwa-btn:hover { transform: translateY(-1px); }
+.pwa-btn.primary { background: linear-gradient(120deg,var(--violet),color-mix(in srgb,var(--violet) 60%,var(--cyan))); color: #fff; border-color: transparent; box-shadow: 0 6px 18px color-mix(in srgb,var(--violet) 35%,transparent); }
+
+/* ── Sino de notificações na topbar ── */
+.notify-bell { position: relative; }
+.notify-bell > summary { list-style: none; position: relative; }
+.notify-bell > summary::-webkit-details-marker { display: none; }
+.nb-dot { position: absolute; top: 6px; right: 6px; width: 7px; height: 7px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 6px var(--cyan); }
+.nb-pop { position: absolute; top: calc(100% + 10px); right: 0; z-index: 130; width: 250px; display: grid; gap: 8px; padding: 14px; border-radius: 14px; border: 1px solid var(--glass-brd); background: color-mix(in srgb,var(--panel) 92%,transparent); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); box-shadow: 0 16px 44px color-mix(in srgb,var(--ink) 55%,transparent); }
+.nb-pop strong { display: flex; align-items: center; gap: 7px; font: 600 12.5px var(--font-heading); }
+.nb-pop p { margin: 0; font-size: 11.5px; line-height: 1.5; color: var(--muted); }
+.nb-toggle { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 12px; border-radius: 999px; border: 1px solid color-mix(in srgb,var(--violet) 40%,var(--border)); background: color-mix(in srgb,var(--violet) 14%,transparent); color: var(--white); font: 500 11.5px var(--font-body); cursor: pointer; }
+.nb-toggle:hover:not(:disabled) { background: color-mix(in srgb,var(--violet) 24%,transparent); }
+.nb-toggle:disabled { opacity: .55; }

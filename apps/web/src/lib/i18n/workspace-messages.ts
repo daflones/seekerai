@@ -79,7 +79,11 @@ const messages = {
     "installBtn": "Instalar app",
     "installLater": "Depois",
     "notifyBtn": "Ativar notificações",
-    "notifyOn": "Notificações ativas"
+    "notifyOn": "Notificações ativas",
+    "notifyTitle": "Notificações",
+    "notifyDesc": "Ofertas, avisos e novidades direto no seu dispositivo.",
+    "notifyDenied": "Bloqueadas pelo navegador — libere nas configurações do site.",
+    "notifyDisable": "Desativar"
   },
   "en": {
     "leadTotal": "My leads",
@@ -159,7 +163,11 @@ const messages = {
     "installBtn": "Install app",
     "installLater": "Later",
     "notifyBtn": "Enable notifications",
-    "notifyOn": "Notifications on"
+    "notifyOn": "Notifications on",
+    "notifyTitle": "Notifications",
+    "notifyDesc": "Offers, alerts and news straight to your device.",
+    "notifyDenied": "Blocked by the browser — allow them in site settings.",
+    "notifyDisable": "Disable"
   },
   "es": {
     "leadTotal": "Mis leads",
@@ -239,7 +247,11 @@ const messages = {
     "installBtn": "Instalar app",
     "installLater": "Después",
     "notifyBtn": "Activar notificaciones",
-    "notifyOn": "Notificaciones activas"
+    "notifyOn": "Notificaciones activas",
+    "notifyTitle": "Notificaciones",
+    "notifyDesc": "Ofertas, avisos y novedades directo en tu dispositivo.",
+    "notifyDenied": "Bloqueadas por el navegador — actívalas en ajustes del sitio.",
+    "notifyDisable": "Desactivar"
   },
   "fr": {
     "leadTotal": "Mes leads",
@@ -319,7 +331,11 @@ const messages = {
     "installBtn": "Installer l'app",
     "installLater": "Plus tard",
     "notifyBtn": "Activer les notifications",
-    "notifyOn": "Notifications actives"
+    "notifyOn": "Notifications actives",
+    "notifyTitle": "Notifications",
+    "notifyDesc": "Offres, alertes et nouveautés directement sur votre appareil.",
+    "notifyDenied": "Bloquées par le navigateur — autorisez-les dans les réglages du site.",
+    "notifyDisable": "Désactiver"
   },
   "de": {
     "leadTotal": "Meine Leads",
@@ -399,7 +415,11 @@ const messages = {
     "installBtn": "App installieren",
     "installLater": "Später",
     "notifyBtn": "Benachrichtigungen aktivieren",
-    "notifyOn": "Benachrichtigungen an"
+    "notifyOn": "Benachrichtigungen an",
+    "notifyTitle": "Benachrichtigungen",
+    "notifyDesc": "Angebote, Hinweise und Neuigkeiten direkt auf dein Gerät.",
+    "notifyDenied": "Vom Browser blockiert — in den Website-Einstellungen erlauben.",
+    "notifyDisable": "Deaktivieren"
   },
   "it": {
     "leadTotal": "I miei lead",
@@ -479,7 +499,11 @@ const messages = {
     "installBtn": "Installa app",
     "installLater": "Dopo",
     "notifyBtn": "Attiva notifiche",
-    "notifyOn": "Notifiche attive"
+    "notifyOn": "Notifiche attive",
+    "notifyTitle": "Notifiche",
+    "notifyDesc": "Offerte, avvisi e novità direttamente sul tuo dispositivo.",
+    "notifyDenied": "Bloccate dal browser — consentile nelle impostazioni del sito.",
+    "notifyDisable": "Disattiva"
   }
 };
 

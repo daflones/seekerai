@@ -7,6 +7,7 @@ import { WorkspaceShell } from "./workspace-shell";
 import { Brand } from "./brand";
 import { LocaleSwitcher } from "./locale-switcher";
 import { ThemeToggle } from "./theme-toggle";
+import { NotificationBell } from "./notification-bell";
 import type { Locale, Theme } from "@/lib/i18n/shared";
 import type { Messages } from "@/lib/i18n/messages";
 
@@ -102,6 +103,7 @@ export function PrivateShell({
             <Zap size={14} /><strong>{credits ?? "—"}</strong><span>{t.credits}</span>
           </Link>}
           <ThemeToggle theme={theme} />
+          <NotificationBell lang={locale?.lang ?? "pt"} />
           <details className="workspace-account" key={pathname}
             onKeyDown={(event) => {
               if (event.key === "Escape") {

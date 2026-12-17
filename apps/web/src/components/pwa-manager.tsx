@@ -2,10 +2,9 @@
 
 // PWA: registra o service worker, captura o prompt de instalação e
 // mostra o cartão "instale o app" — caminho certo por dispositivo
-// (beforeinstallprompt no Android/desktop; instruções no iOS). O
-// opt-in de notificações push mora no mesmo cartão.
+// (beforeinstallprompt no Android/desktop; instruções no iOS).
 import { useCallback, useEffect, useState } from "react";
-import { Bell, BellRing, Download, Share, X } from "lucide-react";
+import { Download, Share, Sparkles, X } from "lucide-react";
 import { getWorkspaceMessages } from "@/lib/i18n/workspace-messages";
 import type { Lang } from "@/lib/i18n/shared";
 
@@ -30,24 +29,17 @@ function dismissedRecently() {
     return raw ? Date.now() - Number(raw) < DISMISS_DAYS * 86400_000 : false;
   } catch { return false; }
 }
-function b64ToUint8(b64: string) {
-  const pad = "=".repeat((4 - (b64.length % 4)) % 4);
-  const raw = atob((b64 + pad).replace(/-/g, "+").replace(/_/g, "/"));
-  return Uint8Array.from(raw, (c) => c.charCodeAt(0));
-}
 
 export function PwaManager({ lang }: { lang: Lang }) {
   const w = getWorkspaceMessages(lang);
   const [show, setShow] = useState(false);
   const [ios, setIos] = useState(false);
   const [deferred, setDeferred] = useState<BIPEvent | null>(null);
-  const [pushState, setPushState] = useState<"off" | "on" | "denied" | "busy">("off");
-  const pushSupported = typeof window !== "undefined" && "PushManager" in window;
 
   useEffect(() => {
-    if (!("serviceWorker" in navigator)) return;
-    void navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => null);
-
+    if ("serviceWorker" in navigator) {
+      void navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => null);
+    }
     if (isStandalone() || dismissedRecently()) return;
     const iosDev = isIos();
     setIos(iosDev);
@@ -59,11 +51,6 @@ export function PwaManager({ lang }: { lang: Lang }) {
     };
     window.addEventListener("beforeinstallprompt", onPrompt);
     return () => window.removeEventListener("beforeinstallprompt", onPrompt);
-  }, []);
-
-  useEffect(() => {
-    if (typeof Notification !== "undefined" && Notification.permission === "granted") setPushState("on");
-    else if (typeof Notification !== "undefined" && Notification.permission === "denied") setPushState("denied");
   }, []);
 
   const dismiss = useCallback(() => {
@@ -79,43 +66,24 @@ export function PwaManager({ lang }: { lang: Lang }) {
     setDeferred(null);
   }, [deferred]);
 
-  const enablePush = useCallback(async () => {
-    const key = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
-    if (!key || !("serviceWorker" in navigator) || !pushSupported) return;
-    setPushState("busy");
-    try {
-      const perm = await Notification.requestPermission();
-      if (perm !== "granted") { setPushState(perm === "denied" ? "denied" : "off"); return; }
-      const reg = await navigator.serviceWorker.ready;
-      const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToUint8(key) });
-      const json = sub.toJSON() as { endpoint?: string; keys?: { p256dh?: string; auth?: string } };
-      const res = await fetch("/api/push/subscribe", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ endpoint: json.endpoint, p256dh: json.keys?.p256dh, auth: json.keys?.auth, ua: navigator.userAgent.slice(0, 300) }),
-      });
-      setPushState(res.ok ? "on" : "off");
-    } catch { setPushState("off"); }
-  }, [pushSupported]);
-
   if (!show) return null;
 
   return <div className="pwa-install" role="dialog" aria-label={w.installTitle}>
-    <img src="/icons/icon-192.png" alt="" className="pwa-icon" />
-    <div className="pwa-text">
-      <strong>{w.installTitle}</strong>
-      <p>{ios ? w.installIos : w.installDesc}</p>
-      {ios && <p className="pwa-ios-steps"><Share size={12} /> {w.installIosSteps}</p>}
+    <button type="button" className="pwa-close" onClick={dismiss} aria-label={w.installLater}><X size={14} /></button>
+    <div className="pwa-head">
+      <img src="/icons/icon-192.png" alt="" className="pwa-icon" />
+      <div>
+        <span className="pwa-eyebrow"><Sparkles size={11} /> SeekerAI</span>
+        <strong>{w.installTitle}</strong>
+      </div>
     </div>
+    <p className="pwa-desc">{ios ? w.installIos : w.installDesc}</p>
+    {ios && <p className="pwa-ios-steps"><Share size={12} /> {w.installIosSteps}</p>}
     <div className="pwa-actions">
       {!ios && deferred && <button type="button" className="pwa-btn primary" onClick={() => void install()}>
         <Download size={14} />{w.installBtn}
       </button>}
-      {pushSupported && pushState !== "denied" && <button type="button" className="pwa-btn" onClick={() => void enablePush()} disabled={pushState === "busy" || pushState === "on"}>
-        {pushState === "on" ? <BellRing size={14} /> : <Bell size={14} />}
-        {pushState === "on" ? w.notifyOn : w.notifyBtn}
-      </button>}
-      <button type="button" className="pwa-close" onClick={dismiss} aria-label={w.installLater}><X size={15} /></button>
+      <button type="button" className="pwa-btn" onClick={dismiss}>{w.installLater}</button>
     </div>
   </div>;
 }
