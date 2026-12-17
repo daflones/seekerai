@@ -48,6 +48,15 @@ const config: NextConfig = {
       source: "/media/:path*",
       headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }],
     }, {
+      // Ícones do PWA: imutáveis (mudança de arte = arquivo novo).
+      source: "/icons/:path*",
+      headers: [{ key: "Cache-Control", value: "public, max-age=604800, immutable" }],
+    }, {
+      // SW e manifest precisam revalidar sempre — um sw.js velho
+      // impediria a atualização de tudo que ele cacheia.
+      source: "/(sw.js|manifest.webmanifest)",
+      headers: [{ key: "Cache-Control", value: "no-cache" }],
+    }, {
       source: "/auth/:path*",
       headers: [
         { key: "Cache-Control", value: "no-store" },

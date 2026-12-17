@@ -1,4 +1,5 @@
 import { CheckoutReturn } from "@/components/checkout-success";
+import { SplashScreen } from "@/components/splash-screen";
 import type { Metadata } from "next";
 import { requireSession } from "@/lib/auth/session";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -54,6 +55,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       locale={loc}
       theme={theme}
     >{children}</PrivateShell>
+    <SplashScreen />
     <CheckoutReturn lang={loc.lang} />
   </>;
 }
