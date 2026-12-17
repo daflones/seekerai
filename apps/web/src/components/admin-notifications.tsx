@@ -21,12 +21,15 @@ type Template = {
 
 const SEGMENTOS: Record<string, string> = {
   todos: "Todos os usuários",
+  winback_15min: "Auto: 15min após cadastro sem plano",
   inativos_7d: "Inativos há 7+ dias",
   inativos_15d: "Inativos há 15+ dias",
   inativos_30d: "Inativos há 30+ dias",
   sem_assinatura: "Sem assinatura ativa",
   sem_sites: "Sem site publicado",
 };
+// Segmentos automáticos — o cron dispara sozinho; sem botão manual.
+const AUTO_SEG = new Set(["winback_15min"]);
 const TIPOS: Record<string, string> = { promo: "Promoção", followup: "Follow-up", info: "Informativa" };
 
 const EMPTY: Omit<Template, "id"> = {
@@ -180,10 +183,16 @@ export function AdminNotifications() {
             {selId !== "new" && <button type="button" className="button" disabled={busy} onClick={() => void remove()}>
               <Trash2 size={14} /> Apagar
             </button>}
-            <button type="button" className="button notify-send" disabled={sending} onClick={() => void send()}>
-              {sending ? <Loader2 size={15} className="spin" /> : <Send size={15} />}
-              {sending ? "Disparando…" : `Disparar · ${SEGMENTOS[form.segmento]}`}
-            </button>
+            {AUTO_SEG.has(form.segmento) ? (
+              <span className="dash-hint notify-auto">
+                <BellRing size={13} /> Disparo automático: chega 15min após o cadastro pra quem ainda não tem plano (push + sino).
+              </span>
+            ) : (
+              <button type="button" className="button notify-send" disabled={sending} onClick={() => void send()}>
+                {sending ? <Loader2 size={15} className="spin" /> : <Send size={15} />}
+                {sending ? "Disparando…" : `Disparar · ${SEGMENTOS[form.segmento]}`}
+              </button>
+            )}
           </div>
           {error && <p role="alert" className="auth-error">{error}</p>}
           {notice && <p role="status" className="editor-saved"><CheckCircle2 size={15} />{notice}</p>}

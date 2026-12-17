@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { Bell, BellOff, BellRing, Check, CheckCheck, Loader2 } from "lucide-react";
 import { getWorkspaceMessages } from "@/lib/i18n/workspace-messages";
 import { pushState, pushSupported, subscribePush, unsubscribePush } from "@/lib/push-client";
+import { armBellAudio, bellChime } from "@/lib/notify-sound";
 import type { Lang } from "@/lib/i18n/shared";
 
 type State = "on" | "off" | "denied" | "unsupported" | "busy";
@@ -38,10 +39,22 @@ export function NotificationBell({ lang }: { lang: Lang }) {
   const [items, setItems] = useState<Notif[]>([]);
   const [unread, setUnread] = useState(0);
   const detailsRef = useRef<HTMLDetailsElement>(null);
+  const newestRef = useRef<string | null>(null);
+  const loadedOnce = useRef(false);
 
   useEffect(() => {
     setSupported(pushSupported());
     void pushState().then((s) => setState(s === "unsupported" ? "off" : s));
+    armBellAudio();
+    // Push chegou com o app aberto: o SW manda mensagem → chime + reload.
+    const onMsg = (e: MessageEvent) => {
+      if ((e.data as { type?: string })?.type === "seeker-push") {
+        bellChime();
+        void loadRef.current();
+      }
+    };
+    navigator.serviceWorker?.addEventListener("message", onMsg);
+    return () => navigator.serviceWorker?.removeEventListener("message", onMsg);
   }, []);
 
   const load = useCallback(async () => {
@@ -50,10 +63,20 @@ export function NotificationBell({ lang }: { lang: Lang }) {
       if (!res.ok) return;
       const data = (await res.json()) as { notificacoes?: Notif[] };
       const list = data.notificacoes ?? [];
+      const newest = list[0]?.created_at ?? null;
+      // Chime só em novidade real (nunca no primeiro load).
+      if (loadedOnce.current && newest && newest !== newestRef.current
+        && (!newestRef.current || new Date(newest) > new Date(newestRef.current))) {
+        bellChime();
+      }
+      newestRef.current = newest ?? newestRef.current;
+      loadedOnce.current = true;
       setItems(list);
       setUnread(list.filter((n) => !n.lida).length);
     } catch { /* sino falha em silêncio */ }
   }, []);
+  const loadRef = useRef(load);
+  loadRef.current = load;
 
   // Poll leve — novidades aparecem sem recarregar (jobs rodam em background).
   useEffect(() => {

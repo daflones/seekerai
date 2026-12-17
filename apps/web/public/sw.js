@@ -16,10 +16,17 @@ self.addEventListener("push", (event) => {
     image: data.image || undefined,
     data: { url: data.url || "/app" },
     tag: data.tag || "seeker-" + Date.now(),
-    renotify: false,
+    renotify: true,
+    silent: false,
     vibrate: [80, 40, 80],
   };
-  event.waitUntil(self.registration.showNotification(title, options));
+  event.waitUntil((async () => {
+    await self.registration.showNotification(title, options);
+    // Avisa abas abertas — o sino toca o chime e recarrega o feed
+    // sem esperar o próximo poll de 45s.
+    const list = await clients.matchAll({ type: "window", includeUncontrolled: true });
+    for (const client of list) client.postMessage({ type: "seeker-push", title });
+  })());
 });
 
 self.addEventListener("notificationclick", (event) => {
