@@ -113,7 +113,7 @@ export function TourControls() {
         <label className="editor-block-label">Áudio de boas-vindas (URL)
           <input value={cfg.welcomeAudio} onChange={(e) => setCfg({ ...cfg, welcomeAudio: e.target.value })}
             placeholder="vazio = ElevenLabs fala a frase com o nome" />
-          <small className="dash-hint">Vazio: a voz narra "Seja bem-vindo…, {'{nome}'}!". URL fixa serve de fallback.</small>
+          <small className="dash-hint">Vazio: a voz narra &ldquo;Seja bem-vindo&hellip;, {"{nome}"}!&rdquo;. URL fixa serve de fallback.</small>
         </label>
       </div>
       <div style={{ marginTop: 12 }}>

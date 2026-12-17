@@ -21,7 +21,7 @@ const ORIGEM_HINTS: [RegExp, string][] = [
   [/indic|amig|friend|recomen|referr|someone|algu[eé]m|bekannt|empfehl|conocid|amico|passaparola|amie|connaiss/, "indicacao"],
 ];
 
-export function classificaOrigem(texto: string): string | null {
+function classificaOrigem(texto: string): string | null {
   const t = texto.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
   for (const [re, o] of ORIGEM_HINTS) if (re.test(t)) return o;
   return null;
