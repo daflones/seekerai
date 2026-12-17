@@ -1,0 +1,17 @@
+import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { requireSession } from "@/lib/auth/session";
+import { OnboardingFlow } from "@/components/onboarding-flow";
+
+export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Boas-vindas ao SeekerAI", robots: { index: false, follow: false } };
+
+export default async function OnboardingPage({ searchParams }: {
+  searchParams: Promise<{ plano?: string; replay?: string }>;
+}) {
+  const [{ profile }, params] = await Promise.all([requireSession("/app/onboarding"), searchParams]);
+  const plano = typeof params.plano === "string" && /^[a-z0-9-]{1,40}$/.test(params.plano) ? params.plano : null;
+  // Já viu o onboarding e não pediu replay → vai direto pro app.
+  if (profile.onboarding_visto_em && params.replay !== "1") redirect("/app");
+  return <OnboardingFlow nome={profile.nome ?? ""} plano={plano} />;
+}

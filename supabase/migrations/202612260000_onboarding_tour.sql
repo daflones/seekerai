@@ -60,22 +60,23 @@ on conflict (key) do nothing;
 
 -- Etapas iniciais — apontam pra elementos reais (data-onboarding) das
 -- páginas. O admin edita texto/áudio/rota sem deploy.
-insert into public.onboarding_steps (ordem, chave, titulo, texto, rota, seletor) values
+insert into public.onboarding_steps (ordem, chave, titulo, texto, rota, seletor, ativo) values
   (1, 'busca', 'Seu radar de oportunidades',
    'Defina o que você vende, o nicho ideal e a cidade. O radar varre estabelecimentos reais da região em segundos — e seus créditos de boas-vindas já cobrem a primeira busca.',
-   '/app/buscar', '[data-onboarding="busca"]'),
+   '/app/buscar', '[data-onboarding="busca"]', true),
   (2, 'oportunidades', 'A IA enxerga oportunidade',
    'Cada resultado é analisado pela IA: quem não tem site, quem tem site desatualizado, Instagram parado ou presença fraca no Google. Quanto mais sinais, maior a chance de fechar — salve o lead com um toque.',
-   '/app/buscar', '[data-onboarding="busca-resultados"]'),
+   '/app/buscar', '[data-onboarding="busca-resultados"]', true),
   (3, 'pipeline', 'Seu CRM de leads',
    'Todo lead salvo entra no seu funil: dados do estabelecimento, contatos e a trilha do primeiro contato ao fechado. É daqui que você acompanha cada negociação.',
-   '/app/leads', '[data-onboarding="pipeline"] .crm-ticket, [data-onboarding="pipeline"]'),
+   '/app/leads', '[data-onboarding="pipeline"] .crm-ticket, [data-onboarding="pipeline"]', true),
   (4, 'arsenal', 'A IA monta seu arsenal',
    'Abra um lead e a IA analisa o perfil do negócio pra montar tudo em sequência: Brand Kit com cores e tipografia, site de demonstração e a mensagem de abordagem pronta pro WhatsApp.',
-   '/app/leads', '[data-onboarding="lead-acoes"]'),
+   '/app/leads', '[data-onboarding="lead-acoes"]', true),
+  -- Desativada: o tour dedicado mostra créditos dentro da própria página.
   (5, 'creditos', 'Créditos: seu combustível',
    'Buscar e gerar consomem créditos — o saldo fica sempre visível aqui. Quando acabar, compre pacotes avulsos sem mensalidade ou assine um plano e receba de volta todo mês.',
-   null, '[data-onboarding="creditos"]')
+   null, '[data-onboarding="creditos"]', false)
 on conflict do nothing;
 
 commit;

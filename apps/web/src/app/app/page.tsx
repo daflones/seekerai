@@ -16,7 +16,7 @@ export default async function AppPage({ searchParams }: { searchParams: Promise<
   const planIntent = typeof params.plano === "string" && /^[a-z0-9-]{1,40}$/.test(params.plano)
     ? params.plano : null;
   if (!profile.onboarding_visto_em) {
-    redirect(planIntent ? `/boas-vindas?plano=${planIntent}` : "/boas-vindas");
+    redirect(planIntent ? `/app/onboarding?plano=${planIntent}` : "/app/onboarding");
   }
 
   const t = getMessages(loc.lang).dash;

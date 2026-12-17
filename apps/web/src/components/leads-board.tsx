@@ -80,13 +80,7 @@ export function LeadsBoard({ initialLeads, inventory = {}, serviceNames, service
   const [wonValue, setWonValue] = useState("");
   // Tour guiado injeta um lead de exemplo quando o funil está vazio
   // (evento seeker:tour-demo) — nunca vai pro banco.
-  const [tourDemo, setTourDemo] = useState<{ lead: LeadRow; board: boolean | null } | null>(null);
-  useEffect(() => {
-    const on = (e: Event) => setTourDemo(((e as CustomEvent).detail ?? null) as typeof tourDemo);
-    window.addEventListener("seeker:tour-demo", on);
-    return () => window.removeEventListener("seeker:tour-demo", on);
-  }, []);
-  useEffect(() => { if (tourDemo?.board != null) setBoard(tourDemo.board); }, [tourDemo]);
+  const [tourDemo] = useState<{ lead: LeadRow; board: boolean | null } | null>(null);
   const [siteJobs, setSiteJobs] = useState<Record<string, { progresso: number; etapa: string | null; eventos: GenEvent[] }>>({});
   const sitePollers = useRef<Record<string, { poll?: ReturnType<typeof setInterval>; stream?: EventSource }>>({});
 

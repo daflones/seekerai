@@ -1,6 +1,5 @@
 import { CheckoutReturn } from "@/components/checkout-success";
 import { SplashScreen } from "@/components/splash-screen";
-import { OnboardingTour } from "@/components/onboarding-tour";
 import type { Metadata } from "next";
 import { requireSession } from "@/lib/auth/session";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -57,7 +56,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       theme={theme}
     >{children}</PrivateShell>
     <SplashScreen />
-    <OnboardingTour />
     <CheckoutReturn lang={loc.lang} />
   </>;
 }

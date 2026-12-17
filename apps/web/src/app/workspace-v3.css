@@ -514,3 +514,56 @@ html[data-cursor-press] .fx-cursor-ring i { transform: scale(.78); }
 .onb-spot { border-radius: 16px; }
 .crm-ticket[data-demo] { border-color: color-mix(in srgb,var(--cyan) 40%,var(--glass-brd)); box-shadow: 0 0 0 3px color-mix(in srgb,var(--cyan) 10%,transparent), var(--card-shadow); }
 .lead-card[data-demo] { border-color: color-mix(in srgb,var(--cyan) 40%,var(--glass-brd)); }
+
+/* ── Onboarding dedicado (/app/onboarding) — fluxo completo numa página ── */
+.onbf-shell { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; padding: 24px; background: radial-gradient(60% 50% at 50% 0%, color-mix(in srgb,var(--violet) 14%,transparent), transparent 70%), color-mix(in srgb,var(--ink) 88%,transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); overflow-y: auto; }
+.onbf-boot { display: grid; place-items: center; height: 120px; }
+.onb-card .onb-btn-yes { width: 100%; }
+.onb-card .onb-btn-yes[disabled] { opacity: .55; cursor: not-allowed; filter: saturate(.6); }
+.onbf-origem h2 { font-size: 19px; }
+.onbf-origem-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 8px; margin: 14px 0 6px; }
+.onbf-origem-grid button { display: grid; justify-items: center; gap: 7px; padding: 13px 6px 11px; border: 1px solid var(--glass-brd); border-radius: 12px; background: color-mix(in srgb,var(--white) 3%,transparent); color: var(--muted); font-size: 11.5px; cursor: pointer; transition: border-color .15s, background .15s, color .15s; }
+.onbf-origem-grid button:hover { border-color: color-mix(in srgb,var(--violet) 45%,transparent); color: var(--white); }
+.onbf-origem-grid button.on { border-color: var(--violet); background: color-mix(in srgb,var(--violet) 16%,transparent); color: var(--white); }
+.onbf-origem-grid button.on svg { color: var(--violet-light,#a78bfa); }
+.onbf-outro { width: 100%; margin: 4px 0 2px; padding: 11px 14px; border: 1px solid var(--violet); border-radius: 12px; background: color-mix(in srgb,var(--white) 4%,transparent); color: var(--white); font-size: 14px; outline: none; }
+.onbf-mic { display: inline-flex; align-items: center; gap: 8px; padding: 11px 18px; border: 1px solid var(--glass-brd); border-radius: 12px; background: color-mix(in srgb,var(--white) 5%,transparent); color: var(--white); font-size: 13.5px; font-weight: 600; cursor: pointer; transition: border-color .15s, background .15s; }
+.onbf-mic:hover { border-color: color-mix(in srgb,var(--cyan) 55%,transparent); }
+.onbf-mic.rec { border-color: var(--danger,#f87171); background: color-mix(in srgb,var(--danger,#f87171) 16%,transparent); animation: onbfRec 1.2s ease-in-out infinite; }
+.onbf-mic[disabled] { opacity: .7; cursor: wait; }
+@keyframes onbfRec { 50% { box-shadow: 0 0 0 6px color-mix(in srgb,var(--danger,#f87171) 12%,transparent); } }
+.onbf-tour { grid-template-rows: 1fr auto; place-items: stretch; gap: 14px; padding: 18px; }
+.onbf-stage { display: grid; place-items: center; min-height: 0; }
+.onbf-tip { position: static !important; transform: none !important; width: min(560px,100%) !important; margin: 0 auto; }
+.onb-tip-btns { flex-wrap: wrap; row-gap: 8px; }
+.onb-tip { overflow: hidden; }
+.onb-tip p { overflow-wrap: break-word; }
+
+/* Demos das etapas — réplicas visuais, nunca interativas. */
+.onbd-panel { width: min(440px,92vw); display: grid; gap: 12px; padding: 22px; border: 1px solid var(--glass-brd); border-radius: 18px; background: color-mix(in srgb,var(--panel) 92%,transparent); box-shadow: 0 24px 70px color-mix(in srgb,var(--ink) 60%,transparent); pointer-events: none; user-select: none; animation: onbIn .5s cubic-bezier(.2,.8,.3,1); }
+.onbd-panel h3 { margin: 0; font-size: 15px; font-weight: 700; color: var(--white); }
+.onbd-fields { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; }
+.onbd-fields label { display: grid; gap: 5px; }
+.onbd-fields span { font-size: 10.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.onbd-fields b { padding: 10px 12px; border: 1px solid var(--glass-brd); border-radius: 10px; background: color-mix(in srgb,var(--white) 4%,transparent); color: var(--white); font-size: 12.5px; font-weight: 600; }
+.onbd-btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 11px; border-radius: 12px; background: linear-gradient(135deg, var(--violet), #7c5cff); color: #fff; font-size: 13px; font-weight: 700; }
+.onbd-lead { display: flex; align-items: center; gap: 10px; }
+.onbd-lead strong { display: block; font-size: 14px; color: var(--white); }
+.onbd-lead small { display: flex; align-items: center; gap: 4px; font-size: 11.5px; color: var(--muted); }
+.onbd-score { margin-left: auto; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; border: 2px solid var(--cyan); color: var(--cyan); font-size: 14px; font-weight: 800; }
+.onbd-signals { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; }
+.onbd-signals li { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted); }
+.onbd-signals li svg { color: var(--cyan); flex: none; }
+.onbd-lane { gap: 10px; }
+.onbd-lane-head { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; color: var(--white); }
+.onbd-lane-head i { width: 8px; height: 8px; border-radius: 50%; background: var(--violet-light,#a78bfa); }
+.onbd-lane-head b { margin-left: auto; font-size: 11px; color: var(--muted); }
+.onbd-assets { display: flex; flex-wrap: wrap; gap: 7px; }
+.onbd-assets span { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 999px; border: 1px solid color-mix(in srgb,var(--ok,#4ade80) 40%,transparent); background: color-mix(in srgb,var(--ok,#4ade80) 10%,transparent); color: var(--ok,#4ade80); font-size: 11.5px; font-weight: 600; }
+.onbd-kit { display: flex; align-items: center; gap: 7px; padding: 10px 12px; border: 1px solid var(--glass-brd); border-radius: 12px; }
+.onbd-kit i { width: 18px; height: 18px; border-radius: 6px; }
+.onbd-kit b { margin-left: 4px; font-size: 15px; color: var(--white); }
+.onbd-kit span { font-size: 11px; color: var(--muted); }
+.onbd-msg { padding: 11px 13px; border-radius: 12px; border: 1px solid color-mix(in srgb,var(--cyan) 30%,transparent); background: color-mix(in srgb,var(--cyan) 7%,transparent); font-size: 12.5px; line-height: 1.5; color: var(--white); }
+.onbd-msg small { display: block; margin-bottom: 4px; font-size: 10px; text-transform: uppercase; letter-spacing: .05em; color: var(--cyan); }
+@media(max-width:560px){.onbf-origem-grid{grid-template-columns:repeat(2,1fr)}.onbd-fields{grid-template-columns:1fr}}

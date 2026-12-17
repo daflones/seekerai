@@ -1,0 +1,52 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { verifiedSession } from "@/lib/auth/session";
+import { allowedOrigin } from "@/lib/auth/validation";
+import { authRateLimit } from "@/lib/auth/rate-limit";
+
+// Escuta do onboarding — a pergunta "por onde você conheceu" aceita
+// resposta falada. O áudio (webm/ogg do MediaRecorder) vai pro ElevenLabs
+// Scribe (speech-to-text) e volta como texto; a chave nunca sai do
+// servidor. Falha de STT → cliente cai nas opções clicáveis.
+
+export async function POST(request: NextRequest) {
+  if (!allowedOrigin(request.headers.get("origin"))) {
+    return NextResponse.json({ error: "Origem não permitida." }, { status: 403 });
+  }
+  const session = await verifiedSession();
+  if (!session) return NextResponse.json({ error: "Entre novamente." }, { status: 401 });
+  const limit = await authRateLimit("app-action", session.user.id, request.headers);
+  if (!limit.allowed) return NextResponse.json({ error: "Aguarde um instante." }, { status: 429 });
+
+  const apiKey = process.env.ELEVENLABS_API_KEY;
+  if (!apiKey) return NextResponse.json({ texto: null }, { status: 204 });
+
+  let blob: Blob;
+  try {
+    const form = await request.formData();
+    const file = form.get("audio");
+    if (!(file instanceof Blob) || file.size === 0 || file.size > 8 * 1024 * 1024) {
+      return NextResponse.json({ error: "Áudio inválido." }, { status: 400 });
+    }
+    blob = file;
+  } catch {
+    return NextResponse.json({ error: "Áudio inválido." }, { status: 400 });
+  }
+
+  const body = new FormData();
+  body.append("model_id", "scribe_v1");
+  body.append("language_code", "por");
+  body.append("file", blob, "resposta.webm");
+
+  const res = await fetch("https://api.elevenlabs.io/v1/speech-to-text", {
+    method: "POST",
+    headers: { "xi-api-key": apiKey },
+    body,
+    signal: AbortSignal.timeout(30_000),
+  }).catch(() => null);
+
+  if (!res?.ok) return NextResponse.json({ texto: null }, { status: 502 });
+  const data = await res.json().catch(() => null) as { text?: string } | null;
+  const texto = String(data?.text ?? "").trim().slice(0, 160);
+  if (!texto) return NextResponse.json({ texto: null }, { status: 204 });
+  return NextResponse.json({ texto }, { headers: { "Cache-Control": "no-store" } });
+}

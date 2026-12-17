@@ -53,7 +53,8 @@ export async function GET(request: NextRequest) {
 
   const params = new URL(request.url).searchParams;
   const qualParam = params.get("t");
-  const qual = qualParam === "nome" || qualParam === "step" || qualParam === "finish" ? qualParam : "frase";
+  const qual = ["nome", "step", "finish", "invite", "origem", "obrigado"].includes(qualParam ?? "")
+    ? qualParam! : "frase";
   const primeiro = session.profile?.nome?.trim().split(/\s+/)[0] ?? "";
   const admin = createSupabaseAdminClient();
 
@@ -77,8 +78,20 @@ export async function GET(request: NextRequest) {
     const pct = Math.min(90, Math.max(0, Number(set?.value) || 0));
     texto = `Agora você já conhece o potencial do SeekerAI! Está na hora de transformar oportunidades em clientes. ${pct > 0 ? `Aproveite ${pct} por cento de desconto no primeiro plano — ` : ""}ou, se preferir, compre pacotes de créditos avulsos e use quando quiser, sem compromisso mensal. Assine e tenha a melhor ferramenta de prospecção sempre ao seu lado.`;
     path = `steps/_finish-${pct}.mp3`;
+  } else if (qual === "invite" || qual === "origem" || qual === "obrigado") {
+    // Narrações do fluxo dedicado — levam o nome, cache por usuário.
+    const nome = primeiro ? `, ${primeiro}` : "";
+    texto = qual === "invite"
+      ? `E aí${nome}! Quer conhecer tudo o que o SeekerAI pode fazer por você? Preparamos uma apresentação rapidinha, guiada por mim. Mas se não quiser agora, sem problema — você pode começar a usar direto.`
+      : qual === "origem"
+        ? `Antes de começarmos${nome}, me conta uma coisa: por onde você conheceu a nossa plataforma? Pode falar — é só segurar o microfone — ou tocar numa das opções.`
+        : `Anotado${nome}! Obrigado por compartilhar. Bora começar?`;
+    const model = process.env.ELEVENLABS_MODEL || "eleven_v3";
+    const voiceId = process.env.ELEVENLABS_VOICE_ID ?? "";
+    const hash = createHash("sha1").update(`${qual}|${speakify(texto)}|${voiceId}|${model}`).digest("hex").slice(0, 12);
+    path = `${session.user.id}/voz-${qual}-${hash}.mp3`;
   } else {
-    // Welcome: ÚNICA narração gerada em runtime — leva o primeiro nome
+    // Welcome: narração gerada em runtime — leva o primeiro nome
     // do usuário. Cache por usuário; regen só quando nome/voz muda.
     texto = qual === "nome" && primeiro
       ? `Seja bem-vindo ao SeekerAI, ${primeiro}! Sua máquina de encontrar clientes.`
