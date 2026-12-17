@@ -15,7 +15,8 @@ export type CursorStyle = (typeof CURSOR_STYLES)[number];
 export interface CursorPrefs { style: CursorStyle; color: string; scale: number; }
 export const CURSOR_KEY = "seeker-cursor";
 export const CURSOR_EVENT = "seeker:cursor";
-export const DEFAULT_PREFS: CursorPrefs = { style: "lupa", color: "#70efdc", scale: 1 };
+// Padrão pra todo usuário novo: seta azul no tamanho máximo do slider.
+export const DEFAULT_PREFS: CursorPrefs = { style: "arrow", color: "#7dd3fc", scale: 2.5 };
 const SCALE_MIN = 0.5, SCALE_MAX = 2.5;
 
 export function readCursorPrefs(): CursorPrefs {
@@ -24,7 +25,7 @@ export function readCursorPrefs(): CursorPrefs {
     if (!raw) return DEFAULT_PREFS;
     const d = JSON.parse(raw) as Partial<CursorPrefs>;
     return {
-      style: (CURSOR_STYLES as readonly string[]).includes(d.style ?? "") ? d.style as CursorStyle : "lupa",
+      style: (CURSOR_STYLES as readonly string[]).includes(d.style ?? "") ? d.style as CursorStyle : DEFAULT_PREFS.style,
       color: /^#[0-9a-fA-F]{6}$/.test(d.color ?? "") ? d.color! : DEFAULT_PREFS.color,
       scale: Math.min(SCALE_MAX, Math.max(SCALE_MIN, Number(d.scale) || 1)),
     };

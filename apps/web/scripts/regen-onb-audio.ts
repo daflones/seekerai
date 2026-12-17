@@ -5,7 +5,8 @@
 //   steps/_resp2/{lang}/{origem}.mp3 respostas conhecidas + gen.mp3
 // Narrações com o nome do usuário continuam geradas em runtime (cache
 // por usuário×voz×modelo — trocou a voz, gera de novo sozinho).
-// Rodar:  node scripts/regen-onb-audio.ts
+// Rodar:  node scripts/regen-onb-audio.ts            (todos)
+//         node scripts/regen-onb-audio.ts oportunidades.mp3   (só o que casar)
 // @ts-nocheck — script standalone de manutenção: importa o i18n com
 // extensão .ts (Node >=23 roda direto, strip-types) e o tsc do app não
 // precisa validá-lo.
@@ -96,9 +97,11 @@ for (const lang of ONB_LANGS) {
   jobs.push({ path: `steps/_resp2/${lang}/gen.mp3`, texto: L.resp.gen, lang });
 }
 
-console.log(`${jobs.length} arquivos pra gerar (voz ${VOICE_ID}, modelo ${MODEL})`);
+const filter = process.argv[2];
+const todo = filter ? jobs.filter((j) => j.path.includes(filter)) : jobs;
+console.log(`${todo.length}/${jobs.length} arquivos pra gerar (voz ${VOICE_ID}, modelo ${MODEL})`);
 let ok = 0, fail = 0;
-for (const j of jobs) {
+for (const j of todo) {
   let bytes = await synth(j.texto, MODEL, TTS_LANG[j.lang as keyof typeof TTS_LANG]);
   if (!bytes && MODEL !== FALLBACK_MODEL) bytes = await synth(j.texto, FALLBACK_MODEL, TTS_LANG[j.lang as keyof typeof TTS_LANG]);
   if (!bytes) { console.log(`  FAIL tts  ${j.path}`); fail++; continue; }
