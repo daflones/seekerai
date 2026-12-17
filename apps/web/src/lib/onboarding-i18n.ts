@@ -31,7 +31,8 @@ export type OnbStrings = {
   demoFormTitle: string; demoWhat: string; demoWhatVal: string; demoNiche: string;
   demoNicheVal: string; demoCity: string; demoCityVal: string; demoBtn: string;
   demoScanning: string; demoFound: (n: number) => string; demoDone: string;
-  sigNoSite: string; sigIg: string; sigWa: string; saveLead: string; laneNew: string;
+  sigNoSite: string; sigIg: string; sigWa: string; saveLead: string;
+  laneNew: string; laneContato: string; laneFechado: string;
   kitOk: string; siteDemo: string; msgWa: string; msgLabel: string; kitCaption: string; msgText: string;
   narr: {
     nome: (n: string) => string; origem: (n: string) => string;
@@ -74,7 +75,7 @@ export const ONB: Record<OnbLang, OnbStrings> = {
     demoScanning: "Varrendo estabelecimentos da região…",
     demoFound: (n) => `${n} oportunidades encontradas`, demoDone: "Busca concluída",
     sigNoSite: "Sem site próprio", sigIg: "Instagram parado há 3 meses", sigWa: "WhatsApp verificado",
-    saveLead: "Salvar lead", laneNew: "Novo",
+    saveLead: "Salvar lead", laneNew: "Novo", laneContato: "Contato", laneFechado: "Fechado",
     kitOk: "Brand Kit aprovado", siteDemo: "Site de demonstração", msgWa: "Mensagem WhatsApp",
     msgLabel: "Mensagem gerada pela IA", kitCaption: "Inter Tight · identidade do Estilo Norte",
     msgText: '"Oi, vi a Barbearia Estilo Norte no Instagram — montei uma prévia de site que valoriza o trabalho de vocês. Posso te mostrar?"',
@@ -135,7 +136,7 @@ export const ONB: Record<OnbLang, OnbStrings> = {
     demoScanning: "Scanning businesses in the region…",
     demoFound: (n) => `${n} opportunities found`, demoDone: "Search complete",
     sigNoSite: "No website", sigIg: "Instagram idle for 3 months", sigWa: "Verified WhatsApp",
-    saveLead: "Save lead", laneNew: "New",
+    saveLead: "Save lead", laneNew: "New", laneContato: "Contacted", laneFechado: "Closed",
     kitOk: "Brand Kit approved", siteDemo: "Demo website", msgWa: "WhatsApp message",
     msgLabel: "AI-generated message", kitCaption: "Inter Tight · Estilo Norte identity",
     msgText: '"Hi, I saw Estilo Norte Barbershop on Instagram — I built a website preview that highlights your work. Can I show you?"',
@@ -196,7 +197,7 @@ export const ONB: Record<OnbLang, OnbStrings> = {
     demoScanning: "Buscando establecimientos de la región…",
     demoFound: (n) => `${n} oportunidades encontradas`, demoDone: "Búsqueda completada",
     sigNoSite: "Sin sitio web", sigIg: "Instagram inactivo hace 3 meses", sigWa: "WhatsApp verificado",
-    saveLead: "Guardar lead", laneNew: "Nuevo",
+    saveLead: "Guardar lead", laneNew: "Nuevo", laneContato: "Contacto", laneFechado: "Cerrado",
     kitOk: "Brand Kit aprobado", siteDemo: "Sitio de demostración", msgWa: "Mensaje WhatsApp",
     msgLabel: "Mensaje generado por IA", kitCaption: "Inter Tight · identidad de Estilo Norte",
     msgText: '"Hola, vi la Barbería Estilo Norte en Instagram — armé una vista previa de sitio que valoriza su trabajo. ¿Te la muestro?"',
@@ -257,7 +258,7 @@ export const ONB: Record<OnbLang, OnbStrings> = {
     demoScanning: "Analyse des établissements de la région…",
     demoFound: (n) => `${n} opportunités trouvées`, demoDone: "Recherche terminée",
     sigNoSite: "Pas de site web", sigIg: "Instagram inactif depuis 3 mois", sigWa: "WhatsApp vérifié",
-    saveLead: "Sauver le lead", laneNew: "Nouveau",
+    saveLead: "Sauver le lead", laneNew: "Nouveau", laneContato: "Contact", laneFechado: "Gagné",
     kitOk: "Brand Kit approuvé", siteDemo: "Site de démonstration", msgWa: "Message WhatsApp",
     msgLabel: "Message généré par l'IA", kitCaption: "Inter Tight · identité d'Estilo Norte",
     msgText: '"Bonjour, j\'ai vu la Barbearia Estilo Norte sur Instagram — j\'ai préparé un aperçu de site qui met en valeur votre travail. Je vous le montre ?"',
@@ -318,7 +319,7 @@ export const ONB: Record<OnbLang, OnbStrings> = {
     demoScanning: "Scanne Betriebe der Region…",
     demoFound: (n) => `${n} Chancen gefunden`, demoDone: "Suche abgeschlossen",
     sigNoSite: "Keine eigene Website", sigIg: "Instagram seit 3 Monaten inaktiv", sigWa: "WhatsApp verifiziert",
-    saveLead: "Lead speichern", laneNew: "Neu",
+    saveLead: "Lead speichern", laneNew: "Neu", laneContato: "Kontakt", laneFechado: "Gewonnen",
     kitOk: "Brand Kit freigegeben", siteDemo: "Demo-Website", msgWa: "WhatsApp-Nachricht",
     msgLabel: "KI-generierte Nachricht", kitCaption: "Inter Tight · Estilo Norte Identität",
     msgText: '"Hi, ich habe die Barbearia Estilo Norte auf Instagram gesehen — ich habe eine Website-Vorschau gebaut, die eure Arbeit hervorhebt. Darf ich sie dir zeigen?"',
@@ -379,7 +380,7 @@ export const ONB: Record<OnbLang, OnbStrings> = {
     demoScanning: "Scansione degli esercizi della zona…",
     demoFound: (n) => `${n} opportunità trovate`, demoDone: "Ricerca completata",
     sigNoSite: "Senza sito web", sigIg: "Instagram fermo da 3 mesi", sigWa: "WhatsApp verificato",
-    saveLead: "Salva lead", laneNew: "Nuovo",
+    saveLead: "Salva lead", laneNew: "Nuovo", laneContato: "Contatto", laneFechado: "Chiuso",
     kitOk: "Brand Kit approvato", siteDemo: "Sito dimostrativo", msgWa: "Messaggio WhatsApp",
     msgLabel: "Messaggio generato dall'IA", kitCaption: "Inter Tight · identità di Estilo Norte",
     msgText: '"Ciao, ho visto la Barbearia Estilo Norte su Instagram — ho preparato un\'anteprima di sito che valorizza il vostro lavoro. Te la mostro?"',

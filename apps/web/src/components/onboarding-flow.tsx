@@ -12,6 +12,8 @@ import { useRouter } from "next/navigation";
 import { bellChime, stepTick } from "@/lib/notify-sound";
 import { trackMeta } from "@/lib/meta";
 import { ONB, onbLang, type OnbStrings } from "@/lib/onboarding-i18n";
+import { landingPosts, landingPostSrc } from "@/lib/landing-posts";
+import type { Lang } from "@/lib/i18n/shared";
 import {
   Check, ChevronLeft, ChevronRight, CircleEllipsis, Facebook, Globe,
   Instagram, MapPin, MessageCircle, MessagesSquare, Mic, MicOff, Pause,
@@ -530,7 +532,7 @@ export function OnboardingFlow({ nome: nomeProp, plano, lang: langProp }: { nome
   return (
     <div className="onbf-shell onbf-tour" role="dialog" aria-modal="true" aria-label={step?.titulo}>
       <div className="onbf-stage">
-        <DemoPanel chave={step?.chave ?? ""} search={search} L={L} />
+        <DemoPanel chave={step?.chave ?? ""} search={search} L={L} lang={lang} />
       </div>
       <div className="onb-tip onbf-tip">
         <div className="onb-tip-top">
@@ -569,7 +571,7 @@ export function OnboardingFlow({ nome: nomeProp, plano, lang: langProp }: { nome
 // ── Demos visuais por etapa — exibem lead, Brand Kit e site de exemplo.
 // Tudo não-interativo: pointer-events desligado, sem handlers.
 // Na etapa "busca" o radar roda de verdade — progresso e resultados reais.
-function DemoPanel({ chave, search, L }: { chave: string; search: TourSearch; L: OnbStrings }) {
+function DemoPanel({ chave, search, L, lang }: { chave: string; search: TourSearch; L: OnbStrings; lang: string }) {
   if (chave === "busca") {
     return (
       <div className="onbd-panel onbd-form" aria-hidden="true">
@@ -620,24 +622,9 @@ function DemoPanel({ chave, search, L }: { chave: string; search: TourSearch; L:
       </div>
     );
   }
-  if (chave === "pipeline") {
-    return (
-      <div className="onbd-panel onbd-lane" aria-hidden="true">
-        <header className="onbd-lane-head"><i />{L.laneNew} <b>1</b></header>
-        <article className="crm-ticket" data-demo>
-          <div className="crm-ticket-top">
-            <span className="crm-photo">{DEMO_LEAD.nome.slice(0, 1)}</span>
-            <div><strong className="crm-title">{DEMO_LEAD.nome}</strong>
-              <small>{DEMO_LEAD.categoria} <span><Star size={11} />{DEMO_LEAD.avaliacao.toFixed(1)}</span></small></div>
-          </div>
-          <span className="crm-field"><MapPin /><span>{DEMO_LEAD.endereco}</span></span>
-          <span className="crm-field"><Phone /><span>{DEMO_LEAD.telefone}</span><i>WhatsApp</i></span>
-          <span className="crm-field"><Instagram /><span>{DEMO_LEAD.instagram}</span></span>
-        </article>
-      </div>
-    );
-  }
-  // arsenal / fallback: Brand Kit + site + mensagem prontos no lead.
+  if (chave === "pipeline") return <DemoBoard L={L} />;
+  // arsenal / fallback: Brand Kit + site + mensagem prontos no lead —
+  // com os posts de exemplo girando sozinhos e o site rolando a página.
   return (
     <div className="onbd-panel" aria-hidden="true">
       <div className="onbd-lead">
@@ -650,14 +637,131 @@ function DemoPanel({ chave, search, L }: { chave: string; search: TourSearch; L:
         <span><Globe size={12} /> {L.siteDemo}</span>
         <span><MessageCircle size={12} /> {L.msgWa}</span>
       </div>
-      <div className="onbd-kit">
-        <i style={{ background: "#6d4ff2" }} /><i style={{ background: "#22d3ee" }} /><i style={{ background: "#f4c779" }} />
-        <b>Aa</b><span>{L.kitCaption}</span>
+      <div className="onbd-duo">
+        <DemoSite />
+        <DemoPosts lang={lang} />
       </div>
       <div className="onbd-msg">
         <small>{L.msgLabel}</small>
         {L.msgText}
       </div>
+    </div>
+  );
+}
+
+// Kanban de exemplo — o card do lead pode ser arrastado entre as 3
+// colunas do funil, igual ao board real (só que todo local, nada salva).
+function DemoBoard({ L }: { L: OnbStrings }) {
+  const [lane, setLane] = useState(0);
+  const [pos, setPos] = useState<{ dx: number; dy: number } | null>(null);
+  const [over, setOver] = useState(-1);
+  const boardRef = useRef<HTMLDivElement>(null);
+  const grab = useRef<{ x: number; y: number } | null>(null);
+  const lanes = [L.laneNew, L.laneContato, L.laneFechado];
+
+  const laneAt = (x: number) => {
+    const cols = boardRef.current?.querySelectorAll<HTMLElement>(".onbd-lane-col");
+    if (!cols) return -1;
+    for (let i = 0; i < cols.length; i++) {
+      const r = cols[i].getBoundingClientRect();
+      if (x >= r.left - 6 && x <= r.right + 6) return i;
+    }
+    return -1;
+  };
+
+  const card = (
+    <article className={`crm-ticket onbd-drag${pos ? " dragging" : ""}`}
+      style={pos ? { transform: `translate(${pos.dx}px, ${pos.dy}px)` } : undefined}
+      onPointerDown={(e) => {
+        e.preventDefault();
+        (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+        grab.current = { x: e.clientX, y: e.clientY };
+        setPos({ dx: 0, dy: 0 });
+      }}
+      onPointerMove={(e) => {
+        if (!grab.current) return;
+        setPos({ dx: e.clientX - grab.current.x, dy: e.clientY - grab.current.y });
+        setOver(laneAt(e.clientX));
+      }}
+      onPointerUp={(e) => {
+        const j = laneAt(e.clientX);
+        if (j >= 0) setLane(j);
+        grab.current = null; setPos(null); setOver(-1);
+      }}
+      onPointerCancel={() => { grab.current = null; setPos(null); setOver(-1); }}>
+      <div className="crm-ticket-top">
+        <span className="crm-photo">{DEMO_LEAD.nome.slice(0, 1)}</span>
+        <div><strong className="crm-title">{DEMO_LEAD.nome}</strong>
+          <small>{DEMO_LEAD.categoria} <span><Star size={11} />{DEMO_LEAD.avaliacao.toFixed(1)}</span></small></div>
+      </div>
+      <span className="crm-field"><MapPin /><span>{DEMO_LEAD.endereco}</span></span>
+      <span className="crm-field"><Phone /><span>{DEMO_LEAD.telefone}</span><i>WhatsApp</i></span>
+      <span className="crm-field"><Instagram /><span>{DEMO_LEAD.instagram}</span></span>
+    </article>
+  );
+
+  return (
+    <div className="onbd-panel onbd-live">
+      <div className="onbd-board" ref={boardRef}>
+        {lanes.map((name, i) => (
+          <section key={name} className={`onbd-lane-col${over === i ? " over" : ""}`}>
+            <header className="onbd-lane-head"><i />{name}<b>{i === lane ? 1 : 0}</b></header>
+            {i === lane ? card : <span className="onbd-lane-slot" />}
+          </section>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// Site de demonstração rolando sozinho — a cada ~2.2s desce uma seção
+// inteira com scroll suave; no fim volta pro topo e recomeça.
+function DemoSite() {
+  const viewRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view) return;
+    const secs = Array.from(view.querySelectorAll<HTMLElement>(".onbd-site-sec"));
+    let i = 0;
+    const t = window.setInterval(() => {
+      i = (i + 1) % (secs.length + 1);
+      const top = i === secs.length ? 0 : secs[i].offsetTop - view.offsetTop;
+      view.scrollTo({ top, behavior: "smooth" });
+    }, 2200);
+    return () => window.clearInterval(t);
+  }, []);
+  return (
+    <div className="onbd-site">
+      <div className="onbd-site-bar"><i /><i /><i /><span>estilonorte.com.br</span></div>
+      <div className="onbd-site-view" ref={viewRef}>
+        <div className="onbd-site-sec hero">
+          <b>ESTILO NORTE</b><strong>Barbearia &amp; Corte</strong><span>Agende seu horário</span>
+        </div>
+        <div className="onbd-site-sec grid3"><i /><i /><i /></div>
+        <div className="onbd-site-sec txt"><b>Serviços</b><i /><i /><i /></div>
+        <div className="onbd-site-sec band"><b>Agende pelo WhatsApp</b></div>
+        <div className="onbd-site-sec foot"><i /><i /></div>
+      </div>
+    </div>
+  );
+}
+
+// Posts de exemplo dos Brand Kits — giram sozinhos de 2.4s em 2.4s.
+function DemoPosts({ lang }: { lang: string }) {
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    const t = window.setInterval(() => setI((v) => (v + 1) % landingPosts.length), 2400);
+    return () => window.clearInterval(t);
+  }, []);
+  const l = (["pt", "en", "es", "fr", "de", "it"].includes(lang) ? lang : "pt") as Lang;
+  return (
+    <div className="onbd-posts">
+      {landingPosts.map((p, j) => (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img key={p.file} src={landingPostSrc(l, p.file)} alt={p.name}
+          className={j === i ? "on" : ""} loading="lazy" decoding="async" />
+      ))}
+      <b>{landingPosts[i].name}</b>
     </div>
   );
 }
