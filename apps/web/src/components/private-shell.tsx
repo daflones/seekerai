@@ -99,7 +99,7 @@ export function PrivateShell({
         <span className="workspace-brand"><Brand href={adminArea ? "/admin" : "/app"} /></span>
         <div className="workspace-tools">
           {adminArea && <span className="workspace-area-tag">{t.adminTag}</span>}
-          {credits !== undefined && !adminArea && <Link href="/app/planos#creditos" className="workspace-balance">
+          {credits !== undefined && !adminArea && <Link href="/app/planos#creditos" className="workspace-balance" data-onboarding="creditos">
             <Zap size={14} /><strong>{credits ?? "—"}</strong><span>{t.credits}</span>
           </Link>}
           <ThemeToggle theme={theme} />

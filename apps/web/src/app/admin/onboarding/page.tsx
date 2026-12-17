@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { requireSession } from "@/lib/auth/session";
 import { readFlowSettings } from "@/lib/onboarding-settings";
 import { FlowControls } from "./flow-controls";
+import { TourControls } from "./tour-controls";
 import { ClipboardList, MessageCircle, UserCheck, UserX, Users } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -307,5 +308,7 @@ export default async function AdminOnboardingPage() {
         {!quizList.length && <p className="dash-empty">Nenhuma resposta de perfil ainda.</p>}
       </div>
     </section>
+
+    <TourControls />
   </>;
 }

@@ -1,0 +1,331 @@
+"use client";
+
+// Tour guiado do onboarding: welcome com voz (ElevenLabs server-side),
+// convite, spotlight nas páginas reais (data-onboarding), narração por
+// etapa, recompensa no início e cupom final. Só aparece pra quem ainda
+// não decidiu nesta versão — estado persiste em onboarding_progress.
+import { useCallback, useEffect, useRef, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import {
+  ChevronLeft, ChevronRight, Copy, Pause, Play, Sparkles, Ticket,
+  Volume2, VolumeX, X, Zap,
+} from "lucide-react";
+import { copyText, toast } from "./toast-host";
+
+type Step = {
+  id: number; ordem: number; chave: string; titulo: string; texto: string;
+  rota: string | null; seletor: string | null;
+  audio_url: string | null; narracao_texto: string | null;
+};
+type State = {
+  enabled: boolean; versao: string; narracao: boolean;
+  bonus: number; couponPct: number; welcomeAudio: string | null;
+  nome: string; steps: Step[];
+  progress: { status: string; etapa: number; bonus_creditos: number } | null;
+};
+type Phase = "boot" | "welcome" | "invite" | "tour" | "finish" | "hidden" | "resume-chip";
+type Rect = { top: number; left: number; width: number; height: number };
+
+const post = (body: unknown) => fetch("/api/onboarding/tour", {
+  method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+}).then((r) => r.json()).catch(() => ({}));
+
+export function OnboardingTour() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const [phase, setPhase] = useState<Phase>("boot");
+  const [state, setState] = useState<State | null>(null);
+  const [idx, setIdx] = useState(0);
+  const [rect, setRect] = useState<Rect | null>(null);
+  const [muted, setMuted] = useState(false);
+  const [audioOn, setAudioOn] = useState(false);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const steps = state?.steps ?? [];
+  const step = steps[idx] ?? null;
+
+  const stopAudio = useCallback(() => {
+    audioRef.current?.pause();
+    audioRef.current = null;
+    setAudioOn(false);
+  }, []);
+
+  const playUrl = useCallback((url: string | null) => {
+    stopAudio();
+    if (!url || muted) return;
+    const a = new Audio(url);
+    a.onended = () => setAudioOn(false);
+    a.onerror = () => setAudioOn(false);
+    audioRef.current = a;
+    void a.play().then(() => setAudioOn(true)).catch(() => setAudioOn(false));
+  }, [muted, stopAudio]);
+
+  // Boot: busca config + progresso. Sem decisão nesta versão → welcome.
+  useEffect(() => {
+    let live = true;
+    void fetch("/api/onboarding/tour", { cache: "no-store" })
+      .then((r) => r.ok ? r.json() : null)
+      .then((d: State | { enabled?: false } | null) => {
+        if (!live || !d?.enabled) return;
+        const s = d as State;
+        setState(s);
+        if (!s.progress) setPhase("welcome");
+        else if (s.progress.status === "iniciado") { setIdx(s.progress.etapa); setPhase("resume-chip"); }
+      })
+      .catch(() => {});
+    return () => { live = false; stopAudio(); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Welcome: narração "Seja bem-vindo" (áudio fixo do admin) + nome via voz clonada.
+  useEffect(() => {
+    if (phase !== "welcome" || !state?.narracao || muted) return;
+    let cancelled = false;
+    const seq = async () => {
+      const urls: string[] = [];
+      if (state.welcomeAudio) urls.push(state.welcomeAudio);
+      const r = await fetch("/api/onboarding/voz?t=nome", { cache: "no-store" }).catch(() => null);
+      if (r?.ok) {
+        const d = await r.json().catch(() => ({}));
+        if (d?.audio) urls.push(d.audio);
+      }
+      for (const u of urls) {
+        if (cancelled || muted) return;
+        await new Promise<void>((res) => {
+          const a = new Audio(u);
+          audioRef.current = a;
+          a.onended = () => res();
+          a.onerror = () => res();
+          void a.play().then(() => setAudioOn(true)).catch(() => res());
+        });
+      }
+      if (!cancelled) setAudioOn(false);
+    };
+    void seq();
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase, state, muted]);
+
+  const findRect = useCallback((sel: string | null): Rect | null => {
+    if (!sel) return null;
+    const el = document.querySelector(sel);
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    if (r.width < 8 || r.height < 8) return null;
+    return { top: r.top, left: r.left, width: r.width, height: r.height };
+  }, []);
+
+  // Ao entrar numa etapa: navega se preciso e localiza o elemento.
+  useEffect(() => {
+    if (phase !== "tour" || !step) return;
+    stopAudio();
+    if (state?.narracao && !muted) playUrl(step.audio_url);
+    let tries = 0;
+    const locate = () => {
+      const r = findRect(step.seletor);
+      if (r) {
+        const el = document.querySelector(step.seletor!);
+        el?.scrollIntoView({ block: "center", behavior: "smooth" });
+        window.setTimeout(() => setRect(findRect(step.seletor)), 420);
+      } else if (tries++ < 14) {
+        window.setTimeout(locate, 300);
+      } else {
+        setRect(null); // seletor ausente → tooltip centralizada
+      }
+    };
+    if (step.rota && !pathname.startsWith(step.rota)) {
+      router.push(step.rota);
+      window.setTimeout(locate, 500);
+    } else {
+      locate();
+    }
+    void post({ acao: "etapa", etapa: idx });
+    const onMove = () => setRect(findRect(step.seletor));
+    window.addEventListener("resize", onMove);
+    window.addEventListener("scroll", onMove, true);
+    return () => {
+      window.removeEventListener("resize", onMove);
+      window.removeEventListener("scroll", onMove, true);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase, idx]);
+
+  const close = useCallback(() => { stopAudio(); setPhase("hidden"); }, [stopAudio]);
+
+  const finish = useCallback(async () => {
+    await post({ acao: "concluir", etapa: idx });
+    stopAudio();
+    setPhase("finish");
+  }, [idx, stopAudio]);
+
+  const abandon = useCallback(async () => {
+    await post({ acao: "abandonar", etapa: idx });
+    close();
+  }, [idx, close]);
+
+  // Teclado: →/Enter avança, ← volta, Esc sai.
+  useEffect(() => {
+    if (phase !== "tour") return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") void abandon();
+      else if (e.key === "ArrowRight" || e.key === "Enter") {
+        if (idx >= steps.length - 1) void finish(); else setIdx(idx + 1);
+      } else if (e.key === "ArrowLeft" && idx > 0) setIdx(idx - 1);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [phase, idx, steps.length, abandon, finish]);
+
+  if (phase === "boot" || phase === "hidden" || !state) return null;
+
+  // Chip de retomada — quem começou e saiu volta do ponto salvo.
+  if (phase === "resume-chip") {
+    return (
+      <button type="button" className="onb-resume" onClick={() => setPhase("tour")}>
+        <Sparkles size={14} /> Continuar o tour guiado
+      </button>
+    );
+  }
+
+  // ── Welcome ──
+  if (phase === "welcome") {
+    return (
+      <div className="onb-full" role="dialog" aria-modal="true" aria-label="Boas-vindas ao SeekerAI">
+        <div className="splash-glow" />
+        <div className="onb-welcome">
+          <svg className="splash-mark" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+            <circle className="splash-ring" cx="27" cy="27" r="17" />
+            <path className="splash-handle" d="M39.5 39.5 54 54" />
+            <circle className="splash-dot" cx="27" cy="27" r="4.5" />
+          </svg>
+          <h1 className="onb-welcome-title">
+            Seja bem-vindo ao <span className="gradient-text">Seeker</span>
+            {state.nome ? <>, <em className="onb-name">{state.nome}</em></> : null}!
+          </h1>
+          <p className="onb-welcome-sub">Sua máquina de encontrar e conquistar clientes.</p>
+          <div className="onb-audio-row">
+            <button type="button" className="onb-icon-btn" onClick={() => { setMuted(!muted); if (!muted) stopAudio(); }}
+              title={muted ? "Ativar narração" : "Silenciar narração"} aria-pressed={muted}>
+              {muted || !state.narracao ? <VolumeX size={15} /> : <Volume2 size={15} />}
+            </button>
+            {audioOn && <span className="onb-eq" aria-hidden="true"><i /><i /><i /></span>}
+          </div>
+          <button type="button" className="button button-primary" onClick={() => { stopAudio(); setPhase("invite"); }}>
+            Continuar <ChevronRight size={15} />
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // ── Convite ──
+  if (phase === "invite") {
+    return (
+      <div className="onb-dim-full" role="dialog" aria-modal="true">
+        <div className="onb-card onb-invite">
+          <span className="eyebrow"><Sparkles size={12} /> TOUR GUIADO</span>
+          <h2>Quer conhecer tudo o que o Seeker pode fazer por você?</h2>
+          <p>Preparamos uma apresentação rápida pra mostrar como encontrar oportunidades, conquistar clientes e transformar negócios com nossas ferramentas.</p>
+          {state.bonus > 0 && <p className="onb-bonus"><Zap size={13} /> Começando agora você já ganha <strong>{state.bonus} créditos</strong> — dá pra fazer a primeira busca, o Brand Kit e o primeiro site.</p>}
+          <div className="onb-invite-btns">
+            <button type="button" className="button button-primary" onClick={async () => {
+              const r = await post({ acao: "iniciar" });
+              if (r.creditos > 0) toast(`+${r.creditos} créditos de boas-vindas!`);
+              setIdx(0);
+              setPhase("tour");
+            }}>
+              <Sparkles size={15} /> Sim, quero conhecer
+            </button>
+            <button type="button" className="button button-glass" onClick={async () => { await post({ acao: "recusar" }); close(); }}>
+              Não, obrigado
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ── Tela final ──
+  if (phase === "finish") {
+    return (
+      <div className="onb-dim-full" role="dialog" aria-modal="true">
+        <div className="onb-card onb-finish">
+          <div className="onb-finish-glow" />
+          <Sparkles size={26} className="onb-finish-ic" />
+          <h2>Agora você já conhece o potencial do <span className="gradient-text">Seeker</span>.</h2>
+          <p>Está na hora de transformar oportunidades em clientes!</p>
+          {state.couponPct > 0 && (
+            <div className="onb-coupon">
+              <Ticket size={16} />
+              <div>
+                <strong>{state.couponPct}% OFF no primeiro plano</strong>
+                <small>Desconto aplicado automaticamente no checkout — ou compre pacotes de créditos avulsos, sem mensalidade.</small>
+              </div>
+            </div>
+          )}
+          <div className="onb-invite-btns">
+            <button type="button" className="button button-primary" onClick={() => { close(); router.push("/app/planos"); router.refresh(); }}>
+              Conhecer os planos <ChevronRight size={15} />
+            </button>
+            <button type="button" className="button button-glass" onClick={() => { close(); router.refresh(); }}>
+              Começar a usar
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ── Tour (spotlight) ──
+  const pad = 10;
+  const vw = typeof window === "undefined" ? 1200 : window.innerWidth;
+  const vh = typeof window === "undefined" ? 800 : window.innerHeight;
+  const spot = rect ? {
+    top: rect.top - pad, left: rect.left - pad,
+    width: rect.width + pad * 2, height: rect.height + pad * 2,
+  } : null;
+  const clip = spot
+    ? `polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, ${spot.left}px ${spot.top}px, ${spot.left}px ${spot.top + spot.height}px, ${spot.left + spot.width}px ${spot.top + spot.height}px, ${spot.left + spot.width}px ${spot.top}px, ${spot.left}px ${spot.top}px)`
+    : undefined;
+  const tipW = Math.min(360, vw - 24);
+  const below = spot ? spot.top + spot.height + 14 + 240 < vh : true;
+  const tipStyle: React.CSSProperties = spot ? {
+    width: tipW,
+    top: below ? spot.top + spot.height + 14 : Math.max(12, spot.top - 14 - 240),
+    left: Math.max(12, Math.min(vw - tipW - 12, spot.left + spot.width / 2 - tipW / 2)),
+  } : { width: tipW, top: "50%", left: "50%", transform: "translate(-50%,-50%)" };
+
+  return (
+    <div className="onb-tour" role="dialog" aria-modal="true" aria-label={step?.titulo}>
+      <div className="onb-dim" style={clip ? { clipPath: clip } : undefined} />
+      {spot && <div className="onb-spot" style={spot} />}
+      <div className="onb-tip" style={tipStyle}>
+        <div className="onb-tip-top">
+          <strong>{step?.titulo}</strong>
+          <span className="onb-tip-count">{idx + 1} / {steps.length}</span>
+        </div>
+        <p>{step?.narracao_texto || step?.texto}</p>
+        <div className="onb-tip-dots">
+          {steps.map((s, i) => <i key={s.id} className={i === idx ? "on" : i < idx ? "done" : ""} />)}
+        </div>
+        <div className="onb-tip-btns">
+          <button type="button" className="onb-link" onClick={() => void abandon()}>Pular tour</button>
+          <span className="onb-tip-spacer" />
+          {state.narracao && step?.audio_url && (
+            <button type="button" className="onb-icon-btn" title={audioOn ? "Pausar narração" : "Ouvir narração"}
+              onClick={() => audioOn ? stopAudio() : playUrl(step.audio_url)}>
+              {audioOn ? <Pause size={13} /> : <Play size={13} />}
+            </button>
+          )}
+          {idx > 0 && <button type="button" className="button button-glass button-small" onClick={() => setIdx(idx - 1)}>
+            <ChevronLeft size={14} /> Voltar
+          </button>}
+          <button type="button" className="button button-primary button-small"
+            onClick={() => idx >= steps.length - 1 ? void finish() : setIdx(idx + 1)}>
+            {idx >= steps.length - 1 ? "Concluir" : "Próximo"} <ChevronRight size={14} />
+          </button>
+        </div>
+      </div>
+      <button type="button" className="onb-close" onClick={() => void abandon()} aria-label="Encerrar tour"><X size={15} /></button>
+    </div>
+  );
+}

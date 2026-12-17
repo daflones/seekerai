@@ -545,7 +545,7 @@ export function SearchConsole({
         <p>{t.firstP}</p>
       </div>
     </div>}
-    <form className="seek-form" onSubmit={(e) => { e.preventDefault(); void search(); }}>
+    <form className="seek-form" data-onboarding="busca" onSubmit={(e) => { e.preventDefault(); void search(); }}>
       <SearchFormHeading lang={lang} />
       <label className="seek-field">
         <span>{t.fService}</span>
@@ -607,7 +607,7 @@ export function SearchConsole({
       {!(firstSearchMode && !firstDone) && <GenActivity events={liveEvents} running={busy} lang={lang} title={t.liveLog} />}
       {livePlaces.length > 0 && <>
         <p className="seek-live-title"><Radar size={13} /> {t.liveTitle} · {livePlaces.length}</p>
-        <div className="seek-live-grid">
+        <div className="seek-live-grid" data-onboarding="busca-resultados">
           {[...livePlaces].reverse().slice(0, 12).map((p) => (
             <div key={p.id ?? `${p.nome}|${p.imagem}`} className="seek-live-card">
               <div className="seek-live-side">

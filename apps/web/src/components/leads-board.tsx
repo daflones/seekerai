@@ -383,7 +383,7 @@ export function LeadsBoard({ initialLeads, inventory = {}, serviceNames, service
             <LeadDetails lead={lead} inventory={inventory[lead.id]} lang={lang} generated={!!done[lead.id]?.has("generate_site")} />
             <p className="lead-tip"><Sparkles size={12} />{suggestion(lead)}</p>
 
-            <div className="lead-actions">
+            <div className="lead-actions" data-onboarding="lead-acoes">
               {QUICK.filter((q) => actions.includes(q.kind)).map(({ kind, icon: Icon }) => {
                 const key = `${lead.id}:${kind}`;
                 const label = t[KIND_LABEL[kind]] as string;
@@ -439,9 +439,9 @@ export function LeadsBoard({ initialLeads, inventory = {}, serviceNames, service
       {siteJobs[l.id] && <GenActivity events={siteJobs[l.id].eventos} running lang={lang} />}
     </div> : null)}
     {!visible.length ? <p className="seek-empty">{m.empty}</p> : board ?
-      <Pipeline leads={matched} inventory={inventory} lang={lang} currency={currency}
+      <div data-onboarding="pipeline"><Pipeline leads={matched} inventory={inventory} lang={lang} currency={currency}
         generated={id => !!done[id]?.has("generate_site")} busy={!!busy}
-        choose={pickStatus} inspect={lead => setInspect(lead.id)} />
+        choose={pickStatus} inspect={lead => setInspect(lead.id)} /></div>
       : <div className="lead-grid">{pageItems.map(card)}</div>}
     {inspected && <Dialog.Root open onOpenChange={open => { if (!open) setInspect(null); }}>
       <Dialog.Portal><Dialog.Overlay className="crm-scrim" />

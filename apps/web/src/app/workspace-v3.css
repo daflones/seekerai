@@ -401,3 +401,60 @@ html[data-cursor-press] .fx-cursor-ring i { transform: scale(.78); }
   .skel::after { animation: none; }
   .splash-ring, .splash-handle { animation-duration: .01s; }
 }
+
+/* ── Onboarding tour ── */
+.onb-full { position: fixed; inset: 0; z-index: 880; display: grid; place-items: center; background: var(--bg, #07080d); }
+.onb-welcome { position: relative; display: grid; justify-items: center; gap: 14px; text-align: center; padding: 24px; animation: onbIn .6s cubic-bezier(.2,.8,.3,1); }
+.onb-welcome-title { margin: 0; font: 600 clamp(24px,4.6vw,38px)/1.2 var(--font-heading); color: var(--white); }
+.onb-name { font-style: normal; color: var(--cyan); }
+.onb-welcome-sub { margin: 0; color: var(--muted); font-size: 14px; }
+.onb-audio-row { display: flex; align-items: center; gap: 10px; min-height: 30px; }
+.onb-eq { display: inline-flex; gap: 3px; align-items: flex-end; height: 14px; }
+.onb-eq i { width: 3px; border-radius: 2px; background: var(--cyan); animation: onbEq .9s ease-in-out infinite; }
+.onb-eq i:nth-child(2) { animation-delay: .15s; } .onb-eq i:nth-child(3) { animation-delay: .3s; }
+@keyframes onbEq { 0%,100% { height: 4px; } 50% { height: 14px; } }
+@keyframes onbIn { from { opacity: 0; transform: translateY(14px) scale(.97); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
+
+.onb-dim-full { position: fixed; inset: 0; z-index: 880; display: grid; place-items: center; padding: 16px; background: color-mix(in srgb,var(--ink) 72%,transparent); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); animation: onbFade .3s ease; }
+@keyframes onbFade { from { opacity: 0; } }
+.onb-card { position: relative; width: min(520px, 94vw); padding: 28px; border-radius: 20px; border: 1px solid var(--glass-brd); background: color-mix(in srgb,var(--panel) 96%,transparent); box-shadow: 0 24px 70px color-mix(in srgb,var(--ink) 60%,transparent); animation: onbIn .5s cubic-bezier(.2,.8,.3,1); }
+.onb-card h2 { margin: 10px 0 8px; font: 600 20px/1.3 var(--font-heading); color: var(--white); }
+.onb-card p { margin: 0 0 14px; font-size: 13.5px; line-height: 1.6; color: var(--muted); }
+.onb-bonus { display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; border-radius: 12px; border: 1px solid color-mix(in srgb,var(--cyan) 30%,var(--border)); background: color-mix(in srgb,var(--cyan) 8%,transparent); color: var(--white) !important; }
+.onb-bonus svg { color: var(--cyan); flex: none; margin-top: 2px; }
+.onb-invite-btns { display: flex; gap: 10px; flex-wrap: wrap; }
+
+.onb-resume { position: fixed; left: 18px; bottom: 18px; z-index: 300; display: inline-flex; align-items: center; gap: 7px; padding: 10px 16px; border-radius: 999px; border: 1px solid color-mix(in srgb,var(--violet) 45%,var(--border)); background: color-mix(in srgb,var(--panel) 92%,transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); color: var(--white); font: 500 12.5px var(--font-body); cursor: pointer; box-shadow: 0 10px 30px color-mix(in srgb,var(--ink) 45%,transparent); }
+.onb-resume svg { color: var(--violet); }
+.onb-resume:hover { border-color: var(--violet); }
+
+.onb-tour { position: fixed; inset: 0; z-index: 870; }
+.onb-dim { position: absolute; inset: 0; background: color-mix(in srgb,var(--ink) 70%,transparent); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); transition: clip-path .35s ease; }
+.onb-spot { position: fixed; border-radius: 14px; border: 1.5px solid var(--cyan); box-shadow: 0 0 0 5px color-mix(in srgb,var(--cyan) 15%,transparent), 0 0 30px color-mix(in srgb,var(--cyan) 35%,transparent); pointer-events: none; transition: all .35s cubic-bezier(.3,.8,.3,1); animation: onbSpot 2s ease-in-out infinite; }
+@keyframes onbSpot { 0%,100% { box-shadow: 0 0 0 5px color-mix(in srgb,var(--cyan) 12%,transparent), 0 0 24px color-mix(in srgb,var(--cyan) 28%,transparent); } 50% { box-shadow: 0 0 0 8px color-mix(in srgb,var(--cyan) 18%,transparent), 0 0 36px color-mix(in srgb,var(--cyan) 42%,transparent); } }
+.onb-tip { position: fixed; display: grid; gap: 10px; padding: 18px; border-radius: 16px; border: 1px solid var(--glass-brd); background: color-mix(in srgb,var(--panel) 97%,transparent); box-shadow: 0 18px 50px color-mix(in srgb,var(--ink) 55%,transparent); animation: onbIn .4s cubic-bezier(.2,.8,.3,1); }
+.onb-tip-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.onb-tip-top strong { font: 600 15px var(--font-heading); color: var(--white); }
+.onb-tip-count { font: 500 11px var(--font-body); color: var(--muted); }
+.onb-tip p { margin: 0; font-size: 12.5px; line-height: 1.6; color: var(--muted); }
+.onb-tip-dots { display: flex; gap: 5px; }
+.onb-tip-dots i { width: 6px; height: 6px; border-radius: 50%; background: color-mix(in srgb,var(--white) 16%,transparent); }
+.onb-tip-dots i.on { background: var(--cyan); box-shadow: 0 0 8px var(--cyan); }
+.onb-tip-dots i.done { background: var(--violet); }
+.onb-tip-btns { display: flex; align-items: center; gap: 8px; }
+.onb-tip-spacer { flex: 1; }
+.onb-link { border: none; background: none; color: var(--muted); font: 500 11.5px var(--font-body); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.onb-link:hover { color: var(--white); }
+.onb-icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 10px; border: 1px solid var(--glass-brd); background: transparent; color: var(--muted); cursor: pointer; }
+.onb-icon-btn:hover { color: var(--cyan); border-color: color-mix(in srgb,var(--cyan) 40%,var(--border)); }
+.onb-close { position: fixed; top: 16px; right: 16px; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 10px; border: 1px solid var(--glass-brd); background: color-mix(in srgb,var(--panel) 85%,transparent); color: var(--muted); cursor: pointer; }
+.onb-close:hover { color: var(--white); }
+
+.onb-finish { text-align: center; overflow: hidden; }
+.onb-finish-glow { position: absolute; inset: -40%; background: radial-gradient(circle at 50% 0%, color-mix(in srgb,var(--violet) 24%,transparent), transparent 60%); pointer-events: none; }
+.onb-finish-ic { color: var(--cyan); filter: drop-shadow(0 0 12px var(--cyan)); }
+.onb-coupon { display: flex; gap: 10px; align-items: flex-start; text-align: left; padding: 12px 14px; margin-bottom: 14px; border-radius: 14px; border: 1px dashed color-mix(in srgb,var(--cyan) 45%,var(--border)); background: color-mix(in srgb,var(--cyan) 7%,transparent); }
+.onb-coupon svg { color: var(--cyan); flex: none; margin-top: 2px; }
+.onb-coupon strong { display: block; font-size: 13.5px; color: var(--white); }
+.onb-coupon small { font-size: 11.5px; color: var(--muted); }
+.onb-finish .onb-invite-btns { justify-content: center; }
