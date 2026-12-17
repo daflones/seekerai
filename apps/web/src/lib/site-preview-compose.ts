@@ -204,8 +204,29 @@ function seededShuffle<T>(list: T[], seed: number): T[] {
 }
 
 export type PreviewLayout = {
-  services?: string; reviews?: string; gallery?: string; contact?: string; extras: string[];
+  services?: string; reviews?: string; gallery?: string; contact?: string; extras: string[]; order?: string[];
 };
+
+const ORDER_GROUPS: Record<string, string[][]> = {
+  trattoria: [["marquee", "sobre"], ["servicos", "ofertas"], ["moment", "galeria"], ["avaliacoes"], ["diferenciais", "equipe", "ig"]],
+  cafe: [["marquee", "sobre"], ["servicos", "ofertas"], ["moment", "galeria"], ["avaliacoes"], ["diferenciais", "equipe", "ig"]],
+  padaria: [["marquee", "sobre"], ["servicos", "ofertas"], ["moment", "galeria"], ["avaliacoes"], ["diferenciais", "equipe", "ig"]],
+  restaurante: [["marquee", "sobre"], ["servicos", "ofertas"], ["moment", "galeria"], ["avaliacoes"], ["diferenciais", "equipe", "ig"]],
+  mercado: [["marquee", "sobre"], ["servicos", "ofertas"], ["moment", "galeria"], ["avaliacoes"], ["diferenciais", "equipe", "ig"]],
+  clinica: [["marquee", "diferenciais"], ["sobre", "servicos"], ["equipe"], ["moment", "galeria"], ["avaliacoes", "ig"]],
+  beleza: [["marquee", "sobre"], ["servicos", "diferenciais"], ["moment", "galeria"], ["equipe", "avaliacoes"], ["ig"]],
+  imobiliaria: [["marquee", "servicos"], ["moment", "galeria"], ["sobre", "diferenciais"], ["avaliacoes", "equipe"], ["ig"]],
+  arquitetura: [["marquee", "servicos"], ["moment", "galeria"], ["sobre", "diferenciais"], ["avaliacoes", "equipe"], ["ig"]],
+  studio: [["marquee", "servicos"], ["moment", "galeria"], ["diferenciais", "equipe"], ["avaliacoes"], ["sobre", "ig"]],
+  tattoo: [["marquee", "moment", "galeria"], ["sobre", "equipe"], ["servicos"], ["avaliacoes"], ["ig"]],
+  varejo: [["marquee", "servicos", "ofertas"], ["moment", "galeria"], ["diferenciais"], ["avaliacoes", "equipe"], ["sobre", "ig"]],
+  otica: [["marquee", "servicos", "ofertas"], ["moment", "galeria"], ["diferenciais"], ["avaliacoes", "equipe"], ["sobre", "ig"]],
+  auto: [["marquee", "servicos"], ["moment", "galeria"], ["diferenciais"], ["avaliacoes"], ["sobre", "equipe", "ig"]],
+  lavacar: [["marquee", "servicos"], ["moment", "galeria"], ["diferenciais"], ["avaliacoes"], ["sobre", "equipe", "ig"]],
+  lavarapido: [["marquee", "servicos"], ["moment", "galeria"], ["diferenciais"], ["avaliacoes"], ["sobre", "equipe", "ig"]],
+  lavaruto: [["marquee", "servicos"], ["moment", "galeria"], ["diferenciais"], ["avaliacoes"], ["sobre", "equipe", "ig"]],
+};
+const ORDER_DEFAULT = [["marquee", "sobre"], ["servicos", "ofertas"], ["moment", "galeria"], ["diferenciais", "equipe"], ["avaliacoes", "ig"]];
 
 export function composeSiteLayoutPreview(config: Record<string, unknown>, paleta: string, seed: number): PreviewLayout {
   const pool = SITE_LAYOUT_BY_NICHE[paleta] ?? SITE_LAYOUT_BY_NICHE[SITE_LAYOUT_ALIAS[paleta] ?? ""] ?? SITE_LAYOUT_DEFAULT;
@@ -240,5 +261,16 @@ export function composeSiteLayoutPreview(config: Record<string, unknown>, paleta
     if (PHOTO_BANDS.has(id)) { if (photoBand) continue; photoBand = true; }
     extras.push(id);
   }
-  return { services, reviews, gallery, contact, extras };
+  const groups = ORDER_GROUPS[paleta] ?? ORDER_GROUPS[SITE_LAYOUT_ALIAS[paleta] ?? ""] ?? ORDER_DEFAULT;
+  const middle = groups.flatMap((g, gi) => seededShuffle(g, seed ^ (0x5bd1 + gi * 7919)));
+  const order = ["quickbook", "stats", ...middle];
+  let slot = 2 + (seed % Math.max(2, middle.length - 2));
+  for (const id of extras) {
+    slot = Math.min(order.length, Math.max(2, slot + (seed % 3) + 1));
+    order.splice(slot, 0, `x:${id}`);
+    slot += 1 + (seed % 2);
+    seed = (seed * 1103515245 + 12345) >>> 0;
+  }
+  order.push("contato", "faq", "banner");
+  return { services, reviews, gallery, contact, extras, order };
 }

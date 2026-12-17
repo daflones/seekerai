@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import {
   AnimatePresence, motion, useScroll,
@@ -344,20 +344,23 @@ export function BeautySite({ slug, config, landingPortrait = false, translatedPr
         </motion.div>
       </header>
 
-      {/* ---------- AGENDE EM DOIS TOQUES (widget estilo Porem) ---------- */}
-      {ctaKind === "agendar" && bookingEnabled && quickPicks.length > 0 && (
+      {/* ---------- CORPO: sequência de seções por config.layout.order
+          (receita do nicho + seed) — sem order, cai na ordem clássica.
+          Seções com `x:<id>` são elementos da library na faixa extras. */}
+      {(() => {
+        const SEC: Record<string, ReactNode> = {
+      quickbook: ctaKind === "agendar" && bookingEnabled && quickPicks.length > 0 && (
         <div className="bbeauty-wrap">
           <FadeUp>
             <QuickBook ns="bbeauty" title={S.quickTitle} picks={quickPicks} money={money}
               onPick={(s) => openBook(s)} />
           </FadeUp>
         </div>
-      )}
+      ),
 
-      {/* ---------- PROVA SOCIAL (nota Google + números do Instagram) ---------- */}
-      <StatsBand cfg={cfg} ns="bbeauty" S={S} locale={siteLocale(cfg.lang)} />
+      stats: <StatsBand cfg={cfg} ns="bbeauty" S={S} locale={siteLocale(cfg.lang)} />,
 
-      {/* ---------- MARQUEE ---------- */}
+      marquee: (
       <div className="bbeauty-marquee" aria-hidden>
         <div className="bbeauty-marquee-track">
           {[0, 1].map((k) => (
@@ -371,9 +374,9 @@ export function BeautySite({ slug, config, landingPortrait = false, translatedPr
           ))}
         </div>
       </div>
+      ),
 
-      {/* ---------- O ESPAÇO + VÍDEO DESTAQUE ---------- */}
-      {(cfg.historia || destaqueVideo) && (
+      sobre: (cfg.historia || destaqueVideo) && (
         <section className="bbeauty-section" id="espaco">
           <div className="bbeauty-wrap">
             <div className="bbeauty-space">
@@ -410,10 +413,9 @@ export function BeautySite({ slug, config, landingPortrait = false, translatedPr
             )}
           </div>
         </section>
-      )}
+      ),
 
-      {/* ---------- SERVIÇOS (variante composta ou menu editorial por categoria) ---------- */}
-      {cfg.layout?.services
+      servicos: cfg.layout?.services
         ? <LibrarySections ids={[cfg.layout.services]} ctx={elCtx} />
         : (
       <section className="bbeauty-section" id="servicos" style={{ paddingTop: 0 }}>
@@ -478,11 +480,9 @@ export function BeautySite({ slug, config, landingPortrait = false, translatedPr
           <FadeUp><p className="bbeauty-service-note">{S.serviceNote}</p></FadeUp>
         </div>
       </section>
-        )
-      }
+        ),
 
-      {/* ---------- OFERTAS (quando o material do IG mostra promoções) ---------- */}
-      {temOfertas && (
+      ofertas: temOfertas && (
         <section className="bbeauty-section bbeauty-ofertas" id="ofertas" style={{ paddingTop: 0 }}>
           <div className="bbeauty-wrap">
             <div className="bbeauty-section-head">
@@ -509,10 +509,12 @@ export function BeautySite({ slug, config, landingPortrait = false, translatedPr
             </div>
           </div>
         </section>
-      )}
+      ),
 
-      {/* ---------- CORREDOR 3D ---------- */}
-      {galeria.length > 0 && (
+      // Corredor 3D nas paletas escuras; nas claras a mesma geometria
+      // virava faixa fina de miniaturas no vazio — faixa editorial
+      // (marquee de fotos, sempre cheia) no lugar.
+      moment: galeria.length > 0 && (["studio", "tattoo", "carbono"].includes(paleta ?? "") ? (
         <section className="bbeauty-corridor" aria-label={`${S.trabalhosA} ${deLugar}`}>
           <ImageStreamHero
             images={galeria.map((src, i) => ({ src, alt: `${cfg.nome} — ${S.trabalhosA.toLowerCase()} ${i + 1}` }))}
@@ -520,17 +522,31 @@ export function BeautySite({ slug, config, landingPortrait = false, translatedPr
             speed={30}
             className="bbeauty-corridor-stream">
             <div className="bbeauty-corridor-overlay">
-              <FadeUp><span className="bbeauty-eyebrow">{S.portfolioEyebrow}</span></FadeUp>
               <h2 className="bbeauty-corridor-title">
                 <RevealText text={S.corridorA} /> <em><RevealText text={S.corridorB} delay={0.3} /></em>
               </h2>
             </div>
           </ImageStreamHero>
         </section>
-      )}
+      ) : (
+        <section className="bbeauty-strip" aria-label={`${S.trabalhosA} ${deLugar}`}>
+          <div className="bbeauty-strip-head">
+            <h2 className="bbeauty-corridor-title">
+              <RevealText text={S.corridorA} /> <em><RevealText text={S.corridorB} delay={0.3} /></em>
+            </h2>
+          </div>
+          <div className="bbeauty-strip-marquee" aria-hidden={galeria.length < 4 || undefined}>
+            <div className="bbeauty-strip-track">
+              {[...galeria, ...galeria].map((src, i) => (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img key={i} src={src} alt={i < galeria.length ? `${cfg.nome} — ${S.trabalhosA.toLowerCase()} ${i + 1}` : ""} loading="lazy" decoding="async" />
+              ))}
+            </div>
+          </div>
+        </section>
+      )),
 
-      {/* ---------- PORTFÓLIO (masonry + lightbox) — ou variante composta ---------- */}
-      {cfg.layout?.gallery
+      galeria: cfg.layout?.gallery
         ? <LibrarySections ids={[cfg.layout.gallery]} ctx={elCtx} />
         : galeria.length > 0 && (
         <section className="bbeauty-section" id="portfolio" style={{ paddingTop: 0 }}>
@@ -558,10 +574,9 @@ export function BeautySite({ slug, config, landingPortrait = false, translatedPr
             </div>
           </div>
         </section>
-      )}
+      ),
 
-      {/* ---------- DIFERENCIAIS ---------- */}
-      {(cfg.diferenciais?.length ?? 0) > 0 && (
+      diferenciais: (cfg.diferenciais?.length ?? 0) > 0 && (
         <section className="bbeauty-section" style={{ paddingTop: 0 }}>
           <div className="bbeauty-wrap">
             <div className="bbeauty-section-head">
@@ -581,10 +596,9 @@ export function BeautySite({ slug, config, landingPortrait = false, translatedPr
             </div>
           </div>
         </section>
-      )}
+      ),
 
-      {/* ---------- EQUIPE ---------- */}
-      {hasPros && (
+      equipe: hasPros && (
         <section className="bbeauty-section" style={{ paddingTop: 0 }}>
           <div className="bbeauty-wrap">
             <div className="bbeauty-section-head">
@@ -610,10 +624,9 @@ export function BeautySite({ slug, config, landingPortrait = false, translatedPr
             </div>
           </div>
         </section>
-      )}
+      ),
 
-      {/* ---------- AVALIAÇÕES (marquee Google — ou variante composta) ---------- */}
-      {cfg.layout?.reviews
+      avaliacoes: cfg.layout?.reviews
         ? <LibrarySections ids={[cfg.layout.reviews]} ctx={elCtx} />
         : cfg.avaliacoes && (
         <section className="bbeauty-section">
@@ -643,17 +656,11 @@ export function BeautySite({ slug, config, landingPortrait = false, translatedPr
             )}
           </div>
         </section>
-      )}
+      ),
 
-      {/* ---------- CONTATO ---------- */}
-      {/* ---------- INSTAGRAM (feed real do perfil) ---------- */}
-      <IgFeedStrip cfg={cfg} ns="bbeauty" S={S} />
+      ig: <IgFeedStrip cfg={cfg} ns="bbeauty" S={S} />,
 
-      {/* ---------- EXTRAS (composição única por site — config.layout) ---------- */}
-      <LibrarySections ids={cfg.layout?.extras} ctx={elCtx} />
-
-      {/* ---------- CONTATO (cards padrão — ou variante composta) ---------- */}
-      {cfg.layout?.contact
+      contato: cfg.layout?.contact
         ? <LibrarySections ids={[cfg.layout.contact]} ctx={elCtx} />
         : (
       <section className="bbeauty-section" id="contato" style={{ paddingTop: 0 }}>
@@ -698,11 +705,9 @@ export function BeautySite({ slug, config, landingPortrait = false, translatedPr
           </div>
         </div>
       </section>
-        )
-      }
+        ),
 
-      {/* ---------- DÚVIDAS (cards em imagem ou acordeão) ---------- */}
-      {(faqImagens.length > 0 || (cfg.faq?.length ?? 0) > 0) && (
+      faq: (faqImagens.length > 0 || (cfg.faq?.length ?? 0) > 0) && (
         <section className="bbeauty-section" id="duvidas" style={{ paddingTop: 0 }}>
           <div className="bbeauty-wrap">
             <div className="bbeauty-section-head">
@@ -741,11 +746,11 @@ export function BeautySite({ slug, config, landingPortrait = false, translatedPr
             )}
           </div>
         </section>
-      )}
+      ),
 
-      {/* ---------- BANNER CTA (foto de fundo) — suprimido quando a
-          composição já traz faixa de CTA (cta.split/booking.bar) ---------- */}
-      {!cfg.layout?.extras?.some((e) => e === "cta.split" || e === "booking.bar") && (galeria[0] || cfg.fotos.hero) && (
+      // Banner CTA — suprimido quando a composição já traz faixa de
+      // CTA (cta.split/booking.bar).
+      banner: !cfg.layout?.extras?.some((e) => e === "cta.split" || e === "booking.bar") && (galeria[0] || cfg.fotos.hero) && (
         <section className="bbeauty-banner" aria-label={ctaLabel}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img className="bbeauty-banner-bg" src={galeria[1] ?? galeria[0] ?? cfg.fotos.hero} alt="" aria-hidden loading="lazy" decoding="async" />
@@ -758,7 +763,20 @@ export function BeautySite({ slug, config, landingPortrait = false, translatedPr
             </FadeUp>
           </div>
         </section>
-      )}
+      ),
+        };
+        // Ordem das seções: config.layout.order (receita do nicho +
+        // seed da regeneração). "extras" = a faixa inteira da library;
+        // "x:<id>" = um elemento extra numa posição específica. Sites
+        // antigos sem order caem na sequência clássica abaixo.
+        const DEFAULT_ORDER = ["quickbook", "stats", "marquee", "sobre", "servicos", "ofertas", "moment", "galeria", "diferenciais", "equipe", "avaliacoes", "ig", "extras", "contato", "faq", "banner"];
+        const order = (cfg.layout?.order?.length ? cfg.layout.order : DEFAULT_ORDER).filter((k) => k !== "extras" || (cfg.layout?.extras?.length ?? 0) > 0);
+        return order.map((k) => k.startsWith("x:")
+          ? <Fragment key={k}><LibrarySections ids={[k.slice(2)]} ctx={elCtx} /></Fragment>
+          : k === "extras"
+            ? <Fragment key={k}><LibrarySections ids={cfg.layout?.extras} ctx={elCtx} /></Fragment>
+            : <Fragment key={k}>{SEC[k]}</Fragment>);
+      })()}
 
       </div>{/* /.bbeauty-main */}
 

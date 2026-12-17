@@ -2133,10 +2133,43 @@ function seededShuffle<T>(list: T[], seed: number): T[] {
   return a;
 }
 
+/* Receitas de ORDEM de seções por nicho (REFERENCES.md): os grupos do
+   miolo trocam de lugar conforme a assinatura do nicho e a seed embaralha
+   a ordem interna — duas gerações do mesmo nicho não saem iguais.
+   quickbook/stats ficam sempre no topo; contato/faq/banner no fim. */
+const ORDER_GROUPS: Record<string, string[][]> = {
+  // comida: cardápio e ofertas logo cedo; portfólio depois; prova fecha
+  trattoria: [["marquee", "sobre"], ["servicos", "ofertas"], ["moment", "galeria"], ["avaliacoes"], ["diferenciais", "equipe", "ig"]],
+  cafe: [["marquee", "sobre"], ["servicos", "ofertas"], ["moment", "galeria"], ["avaliacoes"], ["diferenciais", "equipe", "ig"]],
+  padaria: [["marquee", "sobre"], ["servicos", "ofertas"], ["moment", "galeria"], ["avaliacoes"], ["diferenciais", "equipe", "ig"]],
+  restaurante: [["marquee", "sobre"], ["servicos", "ofertas"], ["moment", "galeria"], ["avaliacoes"], ["diferenciais", "equipe", "ig"]],
+  mercado: [["marquee", "sobre"], ["servicos", "ofertas"], ["moment", "galeria"], ["avaliacoes"], ["diferenciais", "equipe", "ig"]],
+  // saúde/estética: confiança primeiro (diferenciais+equipe perto do topo)
+  clinica: [["marquee", "diferenciais"], ["sobre", "servicos"], ["equipe"], ["moment", "galeria"], ["avaliacoes", "ig"]],
+  beleza: [["marquee", "sobre"], ["servicos", "diferenciais"], ["moment", "galeria"], ["equipe", "avaliacoes"], ["ig"]],
+  // imóveis/arquitetura: vitrine de listings primeiro, manifesto ancora
+  imobiliaria: [["marquee", "servicos"], ["moment", "galeria"], ["sobre", "diferenciais"], ["avaliacoes", "equipe"], ["ig"]],
+  arquitetura: [["marquee", "servicos"], ["moment", "galeria"], ["sobre", "diferenciais"], ["avaliacoes", "equipe"], ["ig"]],
+  // studio/gym/tattoo: energia — mídia e modalidades na frente
+  studio: [["marquee", "servicos"], ["moment", "galeria"], ["diferenciais", "equipe"], ["avaliacoes"], ["sobre", "ig"]],
+  tattoo: [["marquee", "moment", "galeria"], ["sobre", "equipe"], ["servicos"], ["avaliacoes"], ["ig"]],
+  // varejo/ótica: categorias+vitrine cedo
+  varejo: [["marquee", "servicos", "ofertas"], ["moment", "galeria"], ["diferenciais"], ["avaliacoes", "equipe"], ["sobre", "ig"]],
+  otica: [["marquee", "servicos", "ofertas"], ["moment", "galeria"], ["diferenciais"], ["avaliacoes", "equipe"], ["sobre", "ig"]],
+  // auto/lavacar: processo+prova visual
+  auto: [["marquee", "servicos"], ["moment", "galeria"], ["diferenciais"], ["avaliacoes"], ["sobre", "equipe", "ig"]],
+  lavacar: [["marquee", "servicos"], ["moment", "galeria"], ["diferenciais"], ["avaliacoes"], ["sobre", "equipe", "ig"]],
+  lavarapido: [["marquee", "servicos"], ["moment", "galeria"], ["diferenciais"], ["avaliacoes"], ["sobre", "equipe", "ig"]],
+  lavaruto: [["marquee", "servicos"], ["moment", "galeria"], ["diferenciais"], ["avaliacoes"], ["sobre", "equipe", "ig"]],
+};
+const ORDER_DEFAULT = [["marquee", "sobre"], ["servicos", "ofertas"], ["moment", "galeria"], ["diferenciais", "equipe"], ["avaliacoes", "ig"]];
+
 /** Compõe o layout: variantes por slot (serviços/avaliações/galeria/
    contato) + extras por nicho, filtrados por dado, com no máximo 1 banda
-   fotográfica em extras (0 quando a galeria já virou banda). */
-export function composeSiteLayout(config: Record<string, unknown>, paleta: string, seed: number): { services?: string; reviews?: string; gallery?: string; contact?: string; extras: string[] } {
+   fotográfica em extras (0 quando a galeria já virou banda). Emite
+   `order` — a sequência de seções da receita do nicho com extras
+   intercalados como `x:<id>` em posições de seed. */
+export function composeSiteLayout(config: Record<string, unknown>, paleta: string, seed: number): { services?: string; reviews?: string; gallery?: string; contact?: string; extras: string[]; order?: string[] } {
   const pool = SITE_LAYOUT_BY_NICHE[paleta] ?? SITE_LAYOUT_BY_NICHE[SITE_LAYOUT_ALIAS[paleta] ?? ""] ?? SITE_LAYOUT_DEFAULT;
   const PHOTO_BANDS = new Set(["media.lookbook", "media.filmstrip", "hero.orbit"]);
   const pickVariant = (cands: string[], s: number): string | undefined => {
@@ -2173,7 +2206,24 @@ export function composeSiteLayout(config: Record<string, unknown>, paleta: strin
     if (PHOTO_BANDS.has(id)) { if (photoBand) continue; photoBand = true; }
     extras.push(id);
   }
-  return { services, reviews, gallery, contact, extras };
+
+  // Sequência de seções: receita do nicho (grupos trocam de lugar)
+  // com a ordem interna de cada grupo embaralhada pela seed. Extras
+  // entram como "x:<id>" espalhados no miolo — regenerações variam
+  // de verdade a anatomia da página.
+  const groups = ORDER_GROUPS[paleta] ?? ORDER_GROUPS[SITE_LAYOUT_ALIAS[paleta] ?? ""] ?? ORDER_DEFAULT;
+  const middle = groups.flatMap((g, gi) => seededShuffle(g, seed ^ (0x5bd1 + gi * 7919)));
+  const order = ["quickbook", "stats", ...middle];
+  // cada extra vira uma âncora "x:id" inserida em posição de seed no miolo
+  let slot = 2 + (seed % Math.max(2, middle.length - 2));
+  for (const id of extras) {
+    slot = Math.min(order.length, Math.max(2, slot + (seed % 3) + 1));
+    order.splice(slot, 0, `x:${id}`);
+    slot += 1 + (seed % 2);
+    seed = (seed * 1103515245 + 12345) >>> 0;
+  }
+  order.push("contato", "faq", "banner");
+  return { services, reviews, gallery, contact, extras, order };
 }
 
 /** Resolve referências de imagem do lead/contexto em URLs baixáveis. */
@@ -2516,7 +2566,7 @@ async function fetchInstagramMedia(handleOrUrl: string | null | undefined): Prom
 
 // Converte imagem raster pra WebP no upload — páginas geradas servidas
 // bem mais leves. Falha na conversão nunca quebra: sobe o original.
-async function toWebP(bytes: Uint8Array): Promise<{ webp: Uint8Array; luma: number } | null> {
+async function toWebP(bytes: Uint8Array): Promise<{ webp: Uint8Array; luma: number; ahash: bigint } | null> {
   try {
     const sharp = (await import("sharp")).default;
     const img = sharp(Buffer.from(bytes)).rotate()
@@ -2525,13 +2575,26 @@ async function toWebP(bytes: Uint8Array): Promise<{ webp: Uint8Array; luma: numb
     // média dos canais como proxy de luminância — frames de reel quase
     // pretos e scans muito escuros ficam < ~18 e não servem pra hero.
     const luma = stats.channels.slice(0, 3).reduce((a, c) => a + c.mean, 0) / Math.min(3, stats.channels.length);
+    // aHash 8×8: média de cinza → bit por pixel acima da média. Slides
+    // de carrossel do IG são quase idênticos (mesma foto, outro texto)
+    // e a distância de hamming fica baixa — dá pra deduplicar barato.
+    const tiny = await img.clone().greyscale().resize(8, 8, { fit: "fill" }).raw().toBuffer();
+    const avg = tiny.reduce((a, v) => a + v, 0) / tiny.length;
+    let ahash = 0n;
+    for (let i = 0; i < 64; i++) if (tiny[i] > avg) ahash |= 1n << BigInt(i);
     const webp = new Uint8Array(await img.webp({ quality: 82 }).toBuffer());
-    return { webp, luma };
+    return { webp, luma, ahash };
   } catch (e) {
     console.warn("[site] webp falhou, subindo original:", (e as Error).message);
     return null;
   }
 }
+
+export const hamming = (a: bigint, b: bigint): number => {
+  let x = a ^ b, n = 0;
+  while (x) { n += Number(x & 1n); x >>= 1n; }
+  return n;
+};
 
 /** Upload pro bucket público site-assets, com retry — Storage falha intermitente. */
 async function uploadSiteAsset(
@@ -2540,13 +2603,14 @@ async function uploadSiteAsset(
   name: string,
   body: Uint8Array,
   contentType: string,
-): Promise<{ url: string; dark: boolean } | null> {
-  let dark = false;
+): Promise<{ url: string; dark: boolean; ahash?: bigint } | null> {
+  let dark = false, ahash: bigint | undefined;
   if (contentType === "image/jpeg" || contentType === "image/png") {
     const conv = await toWebP(body);
     if (conv) {
       body = conv.webp;
       dark = conv.luma < 18;
+      ahash = conv.ahash;
       contentType = "image/webp";
       name = name.replace(/\.(jpe?g|png)$/i, ".webp");
     }
@@ -2556,7 +2620,7 @@ async function uploadSiteAsset(
   for (let attempt = 1; attempt <= 4; attempt++) {
     const { error } = await db.storage.from("site-assets")
       .upload(`${slug}/${name}`, body, { contentType, upsert: true });
-    if (!error) return { url: `${base}/${slug}/${name}`, dark };
+    if (!error) return { url: `${base}/${slug}/${name}`, dark, ahash };
     lastErr = error.message;
     await new Promise((r) => setTimeout(r, 700 * attempt));
   }
@@ -3169,7 +3233,7 @@ async function publishPremiumSite(
   );
   // src = índice em sources — o "foto" do patch aponta pro índice de
   // source e precisa sobreviver a downloads que falham (sem shift).
-  const publicUrls: { url: string; real: boolean; src: number; dark?: boolean }[] = [];
+  const publicUrls: { url: string; real: boolean; src: number; dark?: boolean; ahash?: bigint }[] = [];
   {
     const downloads = await Promise.all(imgSources.map(fetchImageBytes));
     let i = 0, src = -1;
@@ -3178,7 +3242,7 @@ async function publishPremiumSite(
       if (!dl) continue;
       const ext = dl.contentType.includes("png") ? "png" : dl.contentType.includes("webp") ? "webp" : "jpg";
       const up = await uploadSiteAsset(db, slug, `real-${++i}.${ext}`, dl.bytes, dl.contentType);
-      if (up) publicUrls.push({ url: up.url, real: true, src, dark: up.dark });
+      if (up) publicUrls.push({ url: up.url, real: true, src, dark: up.dark, ahash: up.ahash });
     }
   }
 
@@ -3291,14 +3355,25 @@ async function publishPremiumSite(
   // quando existem fotos de verdade — a ordem segue a nota de apelo.
   const realRanked = publicUrls.filter((x) => x.real && x.src !== igFotoSrc).map((x) => {
     const v = verdictBySrc.get(x.src);
-    return { url: x.url, hero: v?.hero ?? 5, kind: v?.kind ?? ("photo" as const), dark: x.dark ?? false };
+    return { url: x.url, hero: v?.hero ?? 5, kind: v?.kind ?? ("photo" as const), dark: x.dark ?? false, ahash: x.ahash };
   });
   // Imagem quase preta (frame de reel escuro, scan sem luz) não vende —
   // sai da vitrine quando existe alternativa clara.
   const bright = realRanked.filter((x) => !x.dark);
-  const sellable = (bright.length ? bright : realRanked)
-    .filter((x) => x.kind === "photo").sort((a, b) => b.hero - a.hero);
-  const realPhotos = (sellable.length ? sellable : (bright.length ? bright : realRanked)).map((x) => x.url);
+  // Dedup perceptual: slides de carrossel do IG chegam quase iguais —
+  // mantém a primeira ocorrência (melhor nota vence na ordenação abaixo).
+  const dedup = (list: typeof bright) => {
+    const kept: bigint[] = [];
+    return list.filter((x) => {
+      if (x.ahash === undefined) return true;
+      if (kept.some((h) => hamming(h, x.ahash!) <= 8)) return false;
+      kept.push(x.ahash);
+      return true;
+    });
+  };
+  const ranked = bright.length ? bright : realRanked;
+  const sellable = dedup(ranked.filter((x) => x.kind === "photo").sort((a, b) => b.hero - a.hero));
+  const realPhotos = (sellable.length ? sellable : dedup(ranked)).map((x) => x.url);
   const genPhotos = publicUrls.filter((x) => !x.real).map((x) => x.url);
   config.fotos = {
     hero: realPhotos[0] ?? genPhotos[0],
