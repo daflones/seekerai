@@ -49,7 +49,8 @@ export async function GET(request: NextRequest) {
   }
 
   const params = new URL(request.url).searchParams;
-  const qual = params.get("t") === "nome" ? "nome" : params.get("t") === "step" ? "step" : "frase";
+  const qualParam = params.get("t");
+  const qual = qualParam === "nome" || qualParam === "step" || qualParam === "finish" ? qualParam : "frase";
   const primeiro = session.profile?.nome?.trim().split(/\s+/)[0] ?? "";
   const admin = createSupabaseAdminClient();
 
@@ -65,6 +66,16 @@ export async function GET(request: NextRequest) {
     if (!st) return NextResponse.json({ audio: null }, { status: 404 });
     texto = String(st.narracao_texto ?? "").trim() || String(st.texto);
     folder = "steps";
+  } else if (qual === "finish") {
+    // Tela de conclusão: fala o desconto real configurado pelo admin e
+    // vende as duas portas — plano ou créditos avulsos — com tom caloroso.
+    const { data: set } = await admin.from("app_settings")
+      .select("value").eq("key", "first_purchase_discount_pct").maybeSingle();
+    const pct = Math.min(90, Math.max(0, Number(set?.value) || 0));
+    texto = primeiro
+      ? `Agora você já conhece o potencial do Seekerai, ${primeiro}! Está na hora de transformar oportunidades em clientes. ${pct > 0 ? `Aproveite ${pct} por cento de desconto no seu primeiro plano — ` : ""}ou, se preferir, compre pacotes de créditos avulsos e use quando quiser, sem compromisso mensal. Assine e tenha a melhor ferramenta de prospecção sempre ao seu lado.`
+      : `Agora você já conhece o potencial do Seekerai! Está na hora de transformar oportunidades em clientes. ${pct > 0 ? `Aproveite ${pct} por cento de desconto no primeiro plano — ` : ""}ou compre pacotes de créditos avulsos e use quando quiser, sem compromisso mensal.`;
+    folder = session.user.id; // pode levar o nome — cache por usuário
   } else {
     // "Seekerai" numa palavra só força a leitura correta da marca ("síquerai")
     // — "Seeker AI" separado saía soletrado. Texto descritivo e caloroso.

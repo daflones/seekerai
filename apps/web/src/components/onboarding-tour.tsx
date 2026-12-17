@@ -223,7 +223,13 @@ export function OnboardingTour() {
     stopAudio();
     tourDemo(null);
     setPhase("finish");
-  }, [idx, stopAudio]);
+    // Narração do encerramento: cupom + planos/créditos, tom caloroso.
+    if (state?.narracao && !muted) {
+      const r = await fetch("/api/onboarding/voz?t=finish", { cache: "no-store" }).catch(() => null);
+      const url = r?.ok ? ((await r.json().catch(() => ({})))?.audio ?? null) : null;
+      if (url) playUrl(url);
+    }
+  }, [idx, stopAudio, state?.narracao, muted, playUrl]);
 
   const abandon = useCallback(async () => {
     await post({ acao: "abandonar", etapa: idx });
@@ -334,6 +340,15 @@ export function OnboardingTour() {
           <div className="onb-finish-glow" />
           <Sparkles size={26} className="onb-finish-ic" />
           <h2>Agora você já conhece o potencial do <span className="gradient-text">Seeker</span>.</h2>
+          {state.narracao && (
+            <div className="onb-audio-row">
+              <button type="button" className="onb-icon-btn" onClick={() => { setMuted(!muted); if (!muted) stopAudio(); }}
+                title={muted ? "Ativar narração" : "Silenciar narração"} aria-pressed={muted}>
+                {muted ? <VolumeX size={15} /> : <Volume2 size={15} />}
+              </button>
+              {audioOn && <span className="onb-eq" aria-hidden="true"><i /><i /><i /></span>}
+            </div>
+          )}
           <p>Está na hora de transformar oportunidades em clientes!</p>
           {state.couponPct > 0 && (
             <div className="onb-coupon">
