@@ -10,11 +10,11 @@ export const onbLang = (l?: string): OnbLang => (ONB_LANGS as string[]).includes
 export const TTS_LANG: Record<OnbLang, string> = { pt: "pt", en: "en", es: "es", fr: "fr", de: "de", it: "it" };
 export const SCRIBE_LANG: Record<OnbLang, string> = { pt: "por", en: "eng", es: "spa", fr: "fra", de: "deu", it: "ita" };
 
-// A marca: em pt-BR o TTS precisa da grafia fonética "Síquêr Êi Ái";
-// nos outros idiomas "SeekerAI" soa natural.
+// A marca: em pt-BR o TTS precisa da grafia fonética "Síquer Êi Ái";
+// nos outros idiomas "Seeker A.I." força a leitura letra-a-letra.
 export function speakify(texto: string, lang: OnbLang) {
-  if (lang === "pt") return texto.replace(/\bseeker\s?ai\b|\bseekerai\b|\bseeker\b/gi, "Síquêr Êi Ái");
-  return texto.replace(/\bseekerai\b/gi, "Seeker AI");
+  if (lang === "pt") return texto.replace(/\bseeker\s?ai\b|\bseekerai\b|\bseeker\b/gi, "Síquer Êi Ái");
+  return texto.replace(/\bseekerai\b/gi, "Seeker A.I.");
 }
 
 type StepText = { titulo: string; texto: string; narracao: string };

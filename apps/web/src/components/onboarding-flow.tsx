@@ -134,6 +134,15 @@ export function OnboardingFlow({ nome: nomeProp, plano, lang: langProp }: { nome
     return url;
   }, [lang]);
 
+  // TTS pode falhar por timeout transitório — tenta uma segunda vez
+  // antes de desistir da narração daquela fase.
+  const fetchVoiceTwice = useCallback(async (q: string) => {
+    const url = await fetchVoice(q);
+    if (url) return url;
+    await new Promise((r) => setTimeout(r, 900));
+    return fetchVoice(q);
+  }, [fetchVoice]);
+
   // Boot: config + etapas + progresso.
   useEffect(() => {
     let live = true;
@@ -182,7 +191,7 @@ export function OnboardingFlow({ nome: nomeProp, plano, lang: langProp }: { nome
     setNarrDone(false);
     void (async () => {
       bellChime();
-      const url = await fetchVoice("t=nome");
+      const url = await fetchVoiceTwice("t=nome");
       if (cancelled || muted) { setNarrDone(true); return; }
       if (!url && state.welcomeAudio) playUrl(state.welcomeAudio, (ended) => { if (ended) setNarrDone(true); else setNarrDone(true); });
       else if (!url) setNarrDone(true);
@@ -197,7 +206,7 @@ export function OnboardingFlow({ nome: nomeProp, plano, lang: langProp }: { nome
     if (phase !== "origem" || !state?.narracao || muted) return;
     let cancelled = false;
     void (async () => {
-      const url = await fetchVoice("t=origem");
+      const url = await fetchVoiceTwice("t=origem");
       if (!cancelled) playUrl(url);
     })();
     return () => { cancelled = true; };
@@ -209,7 +218,7 @@ export function OnboardingFlow({ nome: nomeProp, plano, lang: langProp }: { nome
     if (phase !== "invite" || !state?.narracao || muted) return;
     let cancelled = false;
     void (async () => {
-      const url = await fetchVoice("t=invite");
+      const url = await fetchVoiceTwice("t=invite");
       if (!cancelled) playUrl(url);
     })();
     return () => { cancelled = true; };
@@ -302,7 +311,7 @@ export function OnboardingFlow({ nome: nomeProp, plano, lang: langProp }: { nome
     setPhase("finish");
     if (state?.narracao && !muted) {
       bellChime();
-      const url = await fetchVoice("t=finish");
+      const url = await fetchVoiceTwice("t=finish");
       if (url) playUrl(url);
     }
   }, [idx, stopAudio, state?.narracao, muted, playUrl, fetchVoice]);
@@ -324,7 +333,7 @@ export function OnboardingFlow({ nome: nomeProp, plano, lang: langProp }: { nome
     }).catch(() => null);
     stopAudio();
     if (state?.narracao && !muted) {
-      const url = await fetchVoice(`t=resposta&o=${encodeURIComponent(value || "nao_informado")}`);
+      const url = await fetchVoiceTwice(`t=resposta&o=${encodeURIComponent(value || "nao_informado")}`);
       playUrl(url, () => setPhase("invite"));
     } else setPhase("invite");
   }

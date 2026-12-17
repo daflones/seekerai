@@ -70,10 +70,10 @@ export async function GET(request: NextRequest) {
     texto = lang !== "pt" && L.steps[chaveKey]
       ? L.steps[chaveKey].narracao
       : String(st.narracao_texto ?? "").trim() || String(st.texto);
-    path = lang === "pt" ? `steps/${chave}.mp3` : `steps/${chave}-${lang}.mp3`;
+    path = lang === "pt" ? `steps/v2/${chave}.mp3` : `steps/v2/${chave}-${lang}.mp3`;
   } else if (qual === "finish") {
     texto = L.narr.finish;
-    path = lang === "pt" ? "steps/_finish-v2.mp3" : `steps/_finish-v2-${lang}.mp3`;
+    path = lang === "pt" ? "steps/v2/_finish.mp3" : `steps/v2/_finish-${lang}.mp3`;
   } else if (qual === "resposta") {
     // Resposta contextual ao que a pessoa disse na origem: "que legal
     // que você veio pelo Instagram!". Cache COMPARTILHADO por texto
