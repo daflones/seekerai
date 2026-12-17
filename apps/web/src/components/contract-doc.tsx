@@ -1,6 +1,6 @@
 import type { Messages } from "@/lib/i18n/messages";
 
-export interface ContractItem { nome: string; descricao?: string; valor: number; qtd: number; }
+export interface ContractItem { nome: string; descricao?: string; valor: number; qtd: number; recorrente?: boolean; }
 export interface ContractParty { nome: string; documento?: string | null; endereco?: string | null; cidade?: string | null; uf?: string | null; razao_social?: string | null; }
 export interface ContractData {
   id?: string;
@@ -64,9 +64,16 @@ const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 
 /** Documento do contrato — mesmo render p/ dono e link público. */
 export function ContractDoc({ c, t, lang = "pt" }: { c: ContractData; t: Messages["contract"]; lang?: string }) {
-  const total = fmtMoney(c.valor_total, c.moeda);
-  const totalGeral = c.modelo === "recorrente" && c.recorrencia_meses
-    ? fmtMoney(c.valor_total * c.recorrencia_meses, c.moeda) : total;
+  const recorrente = c.modelo === "recorrente";
+  // Em recorrente, valor_total = mensalidade. O avulso (itens marcados
+  // como pagamento único) sai da lista de itens — contratos antigos sem
+  // o flag recorrente contam todos como mensais.
+  const mensal = recorrente ? c.valor_total : 0;
+  const unico = recorrente
+    ? c.itens.filter((i) => i.recorrente === false).reduce((a, i) => a + i.valor * i.qtd, 0) : 0;
+  const total = recorrente ? fmtMoney(mensal, c.moeda) : fmtMoney(c.valor_total, c.moeda);
+  const totalGeral = recorrente && c.recorrencia_meses
+    ? fmtMoney(mensal * c.recorrencia_meses + unico, c.moeda) : total;
   const inicio = fmtDate(c.inicio);
   const fim = fmtDate(c.fim);
   const quando = c.assinatura_em ? new Date(c.assinatura_em).toLocaleString("pt-BR") : "";
@@ -95,13 +102,20 @@ export function ContractDoc({ c, t, lang = "pt" }: { c: ContractData; t: Message
               <tr key={k}>
                 <td>{i.nome}{i.descricao ? <small> — {i.descricao}</small> : null}</td>
                 <td>{i.qtd}</td>
-                <td>{fmtMoney(i.valor * i.qtd, c.moeda)}{c.modelo === "recorrente" ? t.perMonth : ""}</td>
+                <td>{fmtMoney(i.valor * i.qtd, c.moeda)}{recorrente && i.recorrente !== false ? t.perMonth : ""}</td>
               </tr>
             ))}
           </tbody>
           <tfoot>
-            <tr><td colSpan={2}><b>{t.totalL}</b></td>
-              <td><b>{total}{c.modelo === "recorrente" ? t.perMonth : ""}</b></td></tr>
+            {recorrente && unico > 0 ? <>
+              <tr><td colSpan={2}><b>{t.totMonth}</b></td>
+                <td><b>{fmtMoney(mensal, c.moeda)}{t.perMonth}</b></td></tr>
+              <tr><td colSpan={2}><b>{t.totOnce}</b></td>
+                <td><b>{fmtMoney(unico, c.moeda)}</b></td></tr>
+            </> : (
+              <tr><td colSpan={2}><b>{t.totalL}</b></td>
+                <td><b>{total}{recorrente ? t.perMonth : ""}</b></td></tr>
+            )}
           </tfoot>
         </table>
       </section>
@@ -109,7 +123,13 @@ export function ContractDoc({ c, t, lang = "pt" }: { c: ContractData; t: Message
       <section>
         <h2>{t.cPrice}</h2>
         <p>{c.modelo === "recorrente"
-          ? tpl(t.priceRec, { total, meses: c.recorrencia_meses ?? "", totalGeral, dia: c.dia_vencimento ?? 10 })
+          ? unico > 0
+            ? tpl(t.priceRecMixed, {
+              mensal: total, meses: c.recorrencia_meses ?? "",
+              totalRec: fmtMoney(mensal * (c.recorrencia_meses ?? 1), c.moeda),
+              unico: fmtMoney(unico, c.moeda), totalGeral, dia: c.dia_vencimento ?? 10,
+            })
+            : tpl(t.priceRec, { total, meses: c.recorrencia_meses ?? "", totalGeral, dia: c.dia_vencimento ?? 10 })
           : tpl(t.priceAvulso, { total })}</p>
       </section>
 

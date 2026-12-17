@@ -10,7 +10,7 @@ type T = Messages["contract"];
 
 interface Perfil { nome: string; documento: string | null; razao_social: string | null; servicos: { id: string; nome: string; valor: number }[]; }
 
-interface Item { key: string; nome: string; valor: number | string; qtd: number; sel: boolean; custom?: boolean; }
+interface Item { key: string; nome: string; valor: number | string; qtd: number; sel: boolean; custom?: boolean; recorrente: boolean; }
 
 // Presets quando o perfil ainda não tem serviços cadastrados.
 const PRESETS: Record<string, { nome: string; valor: number }[]> = {
@@ -78,7 +78,7 @@ export function ContractBuilder({ lead, t, lang, onClose, existingId }: {
       setPerfil(p);
       setSignName(p?.nome ?? "");
       const src = (p?.servicos?.length ? p.servicos : (PRESETS[lang] ?? PRESETS.pt));
-      setItems(src.map((s) => ({ key: (s as { id?: string }).id ?? uid(), nome: s.nome, valor: s.valor, qtd: 1, sel: true })));
+      setItems(src.map((s) => ({ key: (s as { id?: string }).id ?? uid(), nome: s.nome, valor: s.valor, qtd: 1, sel: true, recorrente: true })));
     }).catch(() => setPerfil({ nome: "", documento: null, razao_social: null, servicos: [] }));
     // Contrato já existente (ex.: contratante assinou pelo link e falta a
     // parte do dono) — pula o formulário e vai direto pro documento.
@@ -91,6 +91,9 @@ export function ContractBuilder({ lead, t, lang, onClose, existingId }: {
 
   const selItems = items.filter((i) => i.sel && i.nome.trim() && Number(i.valor) > 0);
   const total = selItems.reduce((a, i) => a + Number(i.valor) * i.qtd, 0);
+  // Recorrente misto: parte entra na mensalidade, parte é pagamento único.
+  const mensal = selItems.filter((i) => i.recorrente).reduce((a, i) => a + Number(i.valor) * i.qtd, 0);
+  const unico = total - mensal;
 
   async function lookupCnpj() {
     setLookupBusy(true); setLookupRes(null); setError("");
@@ -124,7 +127,7 @@ export function ContractBuilder({ lead, t, lang, onClose, existingId }: {
       body: JSON.stringify({
         lead_id: lead.id,
         contratante: { nome: party.nome, documento: party.documento.replace(/\D/g, ""), endereco: party.endereco, cidade: party.cidade, uf: party.uf },
-        modelo, itens: selItems.map((i) => ({ nome: i.nome, valor: Number(i.valor), qtd: i.qtd })),
+        modelo, itens: selItems.map((i) => ({ nome: i.nome, valor: Number(i.valor), qtd: i.qtd, recorrente: i.recorrente })),
         recorrencia_meses: modelo === "recorrente" ? meses : undefined,
         dia_vencimento: modelo === "recorrente" ? diaVenc : undefined,
         inicio, foro: foro || undefined, observacoes: obs || undefined,
@@ -223,12 +226,19 @@ export function ContractBuilder({ lead, t, lang, onClose, existingId }: {
                     onChange={(e) => setItems(items.map((x) => x.key === i.key ? { ...x, qtd: Math.max(1, Number(e.target.value) || 1) } : x))} />
                   <input className="ctr-item-val" type="number" min={0} step="0.01" value={i.valor}
                     onChange={(e) => setItems(items.map((x) => x.key === i.key ? { ...x, valor: e.target.value as unknown as number } : x))} />
+                  {modelo === "recorrente" ? (
+                    <button type="button" className={`ctr-item-rec${i.recorrente ? " on" : ""}`}
+                      title={i.recorrente ? t.itemMonthly : t.itemOnce}
+                      onClick={() => setItems(items.map((x) => x.key === i.key ? { ...x, recorrente: !x.recorrente } : x))}>
+                      {i.recorrente ? t.itemMonthly : t.itemOnce}
+                    </button>
+                  ) : null}
                   {i.custom ? <button type="button" className="ctr-item-del" onClick={() => setItems(items.filter((x) => x.key !== i.key))}><Trash2 size={13} /></button> : null}
                 </div>
               ))}
             </div>
             <button type="button" className="button button-glass button-small"
-              onClick={() => setItems([...items, { key: uid(), nome: "", valor: 0, qtd: 1, sel: true, custom: true }])}>
+              onClick={() => setItems([...items, { key: uid(), nome: "", valor: 0, qtd: 1, sel: true, custom: true, recorrente: true }])}>
               <Plus size={13} /> {t.addItem}
             </button>
           </div>
@@ -267,8 +277,13 @@ export function ContractBuilder({ lead, t, lang, onClose, existingId }: {
           <div className="ctr-foot">
             <div className="ctr-total">
               <span>{t.totalL}</span>
-              <b>{fmtMoney(total)}{modelo === "recorrente" ? `${t.perMonth} × ${meses} = ${fmtMoney(total * meses)}` : ""}</b>
+              <b>{modelo === "recorrente"
+                ? `${fmtMoney(mensal)}${t.perMonth} × ${meses}${unico > 0 ? ` + ${fmtMoney(unico)} ${t.totOnce}` : ""} = ${fmtMoney(mensal * meses + unico)}`
+                : fmtMoney(total)}</b>
             </div>
+            {modelo === "recorrente" && selItems.length > 0 && mensal <= 0 ? (
+              <small className="ctr-warn">{t.needMonthly}</small>
+            ) : null}
             {perfil && !perfil.documento ? <small className="ctr-warn">{t.needDoc} <a href="/app/conta">→</a></small> : null}
             {error ? <p role="alert" className="auth-error">{error}</p> : null}
             <button type="button" className="button button-primary" disabled={busy || !selItems.length}

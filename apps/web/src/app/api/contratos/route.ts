@@ -11,6 +11,8 @@ const itemSchema = z.object({
   descricao: z.string().trim().max(400).optional(),
   valor: z.number().min(0).max(9999999),
   qtd: z.number().int().min(1).max(999).default(1),
+  // Em contrato recorrente: true = cobrado todo mês, false = cobrado uma vez.
+  recorrente: z.boolean().default(true),
 });
 
 const createSchema = z.object({
@@ -74,8 +76,17 @@ export async function POST(request: NextRequest) {
   const { data: prof } = await s.supabase.from("profiles")
     .select("nome,documento,razao_social").eq("id", s.user.id).single();
 
-  const total = d.itens.reduce((acc, i) => acc + i.valor * i.qtd, 0);
+  // Recorrente misto: itens com recorrente=true entram na mensalidade,
+  // recorrente=false são cobrados uma única vez. valor_total guarda o
+  // valor MENSAL quando recorrente (o avulso sai dos itens na hora de
+  // renderizar); em contrato avulso é o total geral como antes.
+  const mensal = d.itens.filter((i) => i.recorrente).reduce((acc, i) => acc + i.valor * i.qtd, 0);
+  const unico = d.itens.filter((i) => !i.recorrente).reduce((acc, i) => acc + i.valor * i.qtd, 0);
+  const total = d.modelo === "recorrente" ? mensal : mensal + unico;
   if (!(total > 0)) return NextResponse.json({ error: "Informe o valor dos serviços." }, { status: 400 });
+  if (d.modelo === "recorrente" && mensal <= 0) {
+    return NextResponse.json({ error: "Marque ao menos um item como mensal." }, { status: 400 });
+  }
 
   // Fim: explícito ou inicio + meses (recorrente). Avulso pode ficar sem fim.
   let fim = d.fim ?? null;
