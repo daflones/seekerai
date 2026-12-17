@@ -7,7 +7,6 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { ChevronDown, ChevronRight, CircleDollarSign, Compass, Globe, Headset, Images, LayoutDashboard, LogOut, Menu, PanelLeftClose, PanelLeftOpen, ShieldCheck, Sparkles, TimerOff, UserRound, Users, X, Zap } from "lucide-react";
 import { Brand } from "./brand";
 import { CopilotDock } from "./copilot-dock";
-import { CursorFX } from "./cursor-fx";
 import { PwaManager } from "./pwa-manager";
 import { LocaleSwitcher } from "./locale-switcher";
 import { ThemeToggle } from "./theme-toggle";
@@ -111,7 +110,6 @@ export function WorkspaceShell({ name, email, avatar = null, admin, credits, unr
       <main id="conteudo" className="shell-content ws-page" key={pathname}>{children}</main>
     </div>
     <CopilotDock open={copilotOpen} onClose={() => setCopilotOpen(false)} lang={locale?.lang ?? "pt"} />
-    <CursorFX />
     <PwaManager lang={locale?.lang ?? "pt"} />
   </div>;
 }

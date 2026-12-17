@@ -7,7 +7,6 @@ import { WorkspaceShell } from "./workspace-shell";
 import { Brand } from "./brand";
 import { LocaleSwitcher } from "./locale-switcher";
 import { ThemeToggle } from "./theme-toggle";
-import { CursorFX } from "./cursor-fx";
 import type { Locale, Theme } from "@/lib/i18n/shared";
 import type { Messages } from "@/lib/i18n/messages";
 
@@ -139,6 +138,5 @@ export function PrivateShell({
     <div className="shell-main">
       <main id="conteudo" className="shell-content" key={pathname}>{children}</main>
     </div>
-    <CursorFX />
   </div>;
 }
