@@ -48,7 +48,7 @@ export async function GET(request: NextRequest) {
 
   const params = new URL(request.url).searchParams;
   const qualParam = params.get("t");
-  const qual = ["nome", "step", "finish", "invite", "origem", "obrigado"].includes(qualParam ?? "")
+  const qual = ["nome", "step", "finish", "invite", "origem", "obrigado", "resposta"].includes(qualParam ?? "")
     ? qualParam! : "frase";
   const lang = onbLang(params.get("lang") ?? undefined);
   const L = ONB[lang];
@@ -74,6 +74,18 @@ export async function GET(request: NextRequest) {
   } else if (qual === "finish") {
     texto = L.narr.finish;
     path = lang === "pt" ? "steps/_finish-v2.mp3" : `steps/_finish-v2-${lang}.mp3`;
+  } else if (qual === "resposta") {
+    // Resposta contextual ao que a pessoa disse na origem: "que legal
+    // que você veio pelo Instagram!". Cache COMPARTILHADO por texto
+    // normalizado — quem falar a mesma coisa reaproveita o áudio.
+    const o = (params.get("o") ?? "").toLowerCase().trim().slice(0, 80)
+      .normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, " ");
+    const known = o && o in L.resp.origens;
+    texto = known ? L.resp.origens[o] : o ? L.resp.outro(o) : L.resp.gen;
+    const file = known ? `${o}.mp3`
+      : o ? `${createHash("sha1").update(`${lang}|${o}`).digest("hex").slice(0, 16)}.mp3`
+      : "gen.mp3";
+    path = `steps/_resp/${lang}/${file}`;
   } else if (qual === "invite" || qual === "origem" || qual === "obrigado") {
     // Narrações do fluxo — levam o nome, cache por usuário×idioma.
     texto = qual === "invite" ? L.narr.invite(primeiro)

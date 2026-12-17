@@ -106,8 +106,8 @@ export function OnboardingFlow({ nome: nomeProp, plano, lang: langProp }: { nome
     void a.play().then(() => setAudioOn(true)).catch(() => { setAudioOn(false); onDone?.(false); });
   }, [muted, stopAudio]);
 
-  const fetchVoice = useCallback(async (t: string) => {
-    const r = await fetch(`/api/onboarding/voz?t=${t}&lang=${lang}`, { cache: "no-store" }).catch(() => null);
+  const fetchVoice = useCallback(async (q: string) => {
+    const r = await fetch(`/api/onboarding/voz?${q}&lang=${lang}`, { cache: "no-store" }).catch(() => null);
     return r?.ok ? ((await r.json().catch(() => ({})))?.audio ?? null) : null;
   }, [lang]);
 
@@ -140,7 +140,7 @@ export function OnboardingFlow({ nome: nomeProp, plano, lang: langProp }: { nome
     setNarrDone(false);
     void (async () => {
       bellChime();
-      const url = await fetchVoice("nome");
+      const url = await fetchVoice("t=nome");
       if (cancelled || muted) { setNarrDone(true); return; }
       if (!url && state.welcomeAudio) playUrl(state.welcomeAudio, (ended) => { if (ended) setNarrDone(true); else setNarrDone(true); });
       else if (!url) setNarrDone(true);
@@ -155,7 +155,7 @@ export function OnboardingFlow({ nome: nomeProp, plano, lang: langProp }: { nome
     if (phase !== "origem" || !state?.narracao || muted) return;
     let cancelled = false;
     void (async () => {
-      const url = await fetchVoice("origem");
+      const url = await fetchVoice("t=origem");
       if (!cancelled) playUrl(url);
     })();
     return () => { cancelled = true; };
@@ -167,7 +167,7 @@ export function OnboardingFlow({ nome: nomeProp, plano, lang: langProp }: { nome
     if (phase !== "invite" || !state?.narracao || muted) return;
     let cancelled = false;
     void (async () => {
-      const url = await fetchVoice("invite");
+      const url = await fetchVoice("t=invite");
       if (!cancelled) playUrl(url);
     })();
     return () => { cancelled = true; };
@@ -260,7 +260,7 @@ export function OnboardingFlow({ nome: nomeProp, plano, lang: langProp }: { nome
     setPhase("finish");
     if (state?.narracao && !muted) {
       bellChime();
-      const url = await fetchVoice("finish");
+      const url = await fetchVoice("t=finish");
       if (url) playUrl(url);
     }
   }, [idx, stopAudio, state?.narracao, muted, playUrl, fetchVoice]);
@@ -271,23 +271,32 @@ export function OnboardingFlow({ nome: nomeProp, plano, lang: langProp }: { nome
     router.replace("/app");
   }, [idx, stopAudio, router]);
 
+  // Responde em voz ao que a pessoa disse, salva a origem e vai pro
+  // convite. A resposta ("que legal que você veio pelo X!") é gerada
+  // na hora se não existir — e fica cacheada pra próxima pessoa que
+  // falar igual.
+  async function respondOrigem(value: string) {
+    void fetch("/api/onboarding", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ origem: value || "nao_informado" }),
+    }).catch(() => null);
+    stopAudio();
+    if (state?.narracao && !muted && value) {
+      const url = await fetchVoice(`t=resposta&o=${encodeURIComponent(value)}`);
+      playUrl(url, () => setPhase("invite"));
+    } else setPhase("invite");
+  }
+
   // Salva a origem (marca onboarding_visto_em) e vai pro convite.
   async function saveOrigem() {
     if (busy) return;
     setBusy(true);
     const value = origem === "outro" ? (origemOutro.trim().slice(0, 80) || "outro") : origem;
-    await fetch("/api/onboarding", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(value ? { origem: value } : {}),
-    }).catch(() => null);
     setBusy(false);
-    stopAudio();
-    if (state?.narracao && !muted) {
-      const url = await fetchVoice("obrigado");
-      playUrl(url, () => setPhase("invite"));
-      if (!url) setPhase("invite");
-    } else setPhase("invite");
+    void respondOrigem(value);
   }
+
+  const ORIGEM_VALUES = new Set(ORIGENS.map((o) => o.value));
 
   async function toggleMic() {
     if (recording) { recRef.current?.stop(); return; }
@@ -296,11 +305,39 @@ export function OnboardingFlow({ nome: nomeProp, plano, lang: langProp }: { nome
       const rec = new MediaRecorder(stream, { mimeType: MediaRecorder.isTypeSupported("audio/webm") ? "audio/webm" : "audio/mp4" });
       chunksRef.current = [];
       rec.ondataavailable = (e) => { if (e.data.size) chunksRef.current.push(e.data); };
+      // Detecção de voz: analisa o volume em tempo real — quando a
+      // pessoa começa a falar e depois fica ~1.4s em silêncio, a
+      // gravação corta sozinha e vai direto pra transcrição. Sem fala
+      // por 12s ou passou de 25s → encerra também.
+      const ctx = new AudioContext();
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 512;
+      ctx.createMediaStreamSource(stream).connect(analyser);
+      const buf = new Uint8Array(analyser.fftSize);
+      let heard = false, lastSpeech = 0;
+      const t0 = Date.now();
+      let raf = 0;
+      const watch = () => {
+        analyser.getByteTimeDomainData(buf);
+        let sum = 0;
+        for (let i = 0; i < buf.length; i++) { const d = buf[i] - 128; sum += d * d; }
+        const rms = Math.sqrt(sum / buf.length);
+        const now = Date.now();
+        if (rms > 9) { heard = true; lastSpeech = now; }
+        if ((heard && now - lastSpeech > 1400) || now - t0 > 25000 || (!heard && now - t0 > 12000)) {
+          if (rec.state !== "inactive") rec.stop();
+          return;
+        }
+        raf = requestAnimationFrame(watch);
+      };
+      raf = requestAnimationFrame(watch);
       rec.onstop = async () => {
+        cancelAnimationFrame(raf);
+        void ctx.close().catch(() => {});
         stream.getTracks().forEach((t) => t.stop());
         setRecording(false);
         const blob = new Blob(chunksRef.current, { type: rec.mimeType });
-        if (blob.size < 800) return;
+        if (blob.size < 800 || !heard) return;
         setTranscribing(true);
         const fd = new FormData();
         fd.append("audio", blob, "resposta.webm");
@@ -308,9 +345,13 @@ export function OnboardingFlow({ nome: nomeProp, plano, lang: langProp }: { nome
         const d = r?.ok ? await r.json().catch(() => ({})) : null;
         setTranscribing(false);
         if (d?.texto) {
-          setOrigem("outro");
-          setOrigemOutro(String(d.texto).slice(0, 80));
-          toast(L.heardToast(String(d.texto).slice(0, 60)));
+          const txt = String(d.texto).slice(0, 80);
+          const o = ORIGEM_VALUES.has(d.origem) ? d.origem : "outro";
+          setOrigem(o);
+          if (o === "outro") setOrigemOutro(txt);
+          toast(L.heardToast(txt.slice(0, 60)));
+          // Entendeu → responde em voz, salva e segue pro convite.
+          void respondOrigem(o === "outro" ? txt : o);
         }
       };
       recRef.current = rec;

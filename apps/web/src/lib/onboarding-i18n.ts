@@ -37,6 +37,9 @@ export type OnbStrings = {
     nome: (n: string) => string; origem: (n: string) => string;
     invite: (n: string) => string; obrigado: (n: string) => string; finish: string;
   };
+  // Resposta falada ao que a pessoa disse no microfone — por origem
+  // conhecida, texto livre ("outro") ou genérica.
+  resp: { origens: Record<string, string>; outro: (t: string) => string; gen: string };
   steps: Record<"busca" | "oportunidades" | "pipeline" | "arsenal", StepText>;
 };
 
@@ -81,6 +84,19 @@ export const ONB: Record<OnbLang, OnbStrings> = {
       invite: (n) => `E aí${n ? `, ${n}` : ""}! Quer conhecer tudo o que o SeekerAI pode fazer por você? Preparamos uma apresentação rapidinha, guiada por mim. Mas se não quiser agora, sem problema — você pode começar a usar direto.`,
       obrigado: (n) => `Anotado${n ? `, ${n}` : ""}! Obrigado por compartilhar. Bora começar?`,
       finish: "E aí! Agora você já conhece o potencial do SeekerAI — e já tem a melhor ferramenta de prospecção na sua mão. Então bora começar a fazer dinheiro?",
+    },
+    resp: {
+      origens: {
+        instagram: "Que legal que você veio pelo Instagram! Bora começar?",
+        tiktok: "Que legal que você veio pelo TikTok! Bora começar?",
+        youtube: "Que legal que você veio pelo YouTube! Bora começar?",
+        google: "Achou a gente no Google — boa! Bora começar?",
+        indicacao: "Indicação é sempre especial! Bora começar?",
+        whatsapp: "Que legal que você veio pelo WhatsApp! Bora começar?",
+        facebook: "Que legal que você veio pelo Facebook! Bora começar?",
+      },
+      outro: (t) => `Que legal que você veio por ${t}! Bora começar?`,
+      gen: "Anotado! Bora começar?",
     },
     steps: {
       busca: { titulo: "Seu radar de oportunidades", texto: "Defina o que você vende, o nicho ideal e a cidade. O radar varre estabelecimentos reais da região em segundos — e seus créditos de boas-vindas já cobrem a primeira busca.", narracao: "Este é o seu radar de oportunidades. Escolha o que você vende, o nicho dos clientes e a cidade — e agora aguarda, que a mágica acontece em poucos segundos: o SeekerAI tá varrendo estabelecimentos reais da região pra você." },
@@ -130,6 +146,19 @@ export const ONB: Record<OnbLang, OnbStrings> = {
       obrigado: (n) => `Got it${n ? `, ${n}` : ""}! Thanks for sharing. Shall we begin?`,
       finish: "Hey! Now you know the potential of SeekerAI — and you already have the best prospecting tool in your hands. So, ready to make money?",
     },
+    resp: {
+      origens: {
+        instagram: "So cool that you came from Instagram! Shall we start?",
+        tiktok: "So cool that you came from TikTok! Shall we start?",
+        youtube: "So cool that you came from YouTube! Shall we start?",
+        google: "You found us on Google — nice! Shall we start?",
+        indicacao: "A recommendation is always special! Shall we start?",
+        whatsapp: "So cool that you came through WhatsApp! Shall we start?",
+        facebook: "So cool that you came from Facebook! Shall we start?",
+      },
+      outro: (t) => `So cool that you found us through ${t}! Shall we start?`,
+      gen: "Got it! Shall we start?",
+    },
     steps: {
       busca: { titulo: "Your opportunity radar", texto: "Choose what you sell, the ideal niche and the city. The radar scans real businesses in seconds — and your welcome credits already cover the first search.", narracao: "This is your opportunity radar. Choose what you sell, the client niche and the city — and now wait, because the magic happens in a few seconds: SeekerAI is scanning real businesses in the region for you." },
       oportunidades: { titulo: "The AI sees opportunity", texto: "Every result is analyzed by the AI: who has no website, an outdated page, a stalled Instagram or weak presence on Google. The more signals, the bigger the chance — save the lead with a tap.", narracao: "Here's where the magic happens. SeekerAI's artificial intelligence analyzes each business: who has no website, who has an outdated page, a stalled Instagram or weak presence on Google. The more signals, the bigger the chance to close. Just save the lead with a tap." },
@@ -177,6 +206,19 @@ export const ONB: Record<OnbLang, OnbStrings> = {
       invite: (n) => `¡Hola${n ? `, ${n}` : ""}! ¿Quieres conocer todo lo que SeekerAI puede hacer por ti? Preparamos una presentación rapidita, guiada por mí. Pero si no quieres ahora, no pasa nada — puedes empezar a usar directo.`,
       obrigado: (n) => `¡Anotado${n ? `, ${n}` : ""}! Gracias por compartir. ¿Empezamos?`,
       finish: "¡Y bien! Ahora ya conoces el potencial de SeekerAI — y ya tienes la mejor herramienta de prospección en tus manos. ¿Empezamos a ganar dinero?",
+    },
+    resp: {
+      origens: {
+        instagram: "¡Qué bueno que viniste por Instagram! ¿Empezamos?",
+        tiktok: "¡Qué bueno que viniste por TikTok! ¿Empezamos?",
+        youtube: "¡Qué bueno que viniste por YouTube! ¿Empezamos?",
+        google: "Nos encontraste en Google — ¡genial! ¿Empezamos?",
+        indicacao: "¡Una recomendación siempre es especial! ¿Empezamos?",
+        whatsapp: "¡Qué bueno que viniste por WhatsApp! ¿Empezamos?",
+        facebook: "¡Qué bueno que viniste por Facebook! ¿Empezamos?",
+      },
+      outro: (t) => `¡Qué bueno que nos encontraste por ${t}! ¿Empezamos?`,
+      gen: "¡Anotado! ¿Empezamos?",
     },
     steps: {
       busca: { titulo: "Tu radar de oportunidades", texto: "Define qué vendes, el nicho ideal y la ciudad. El radar barre establecimientos reales en segundos — y tus créditos de bienvenida ya cubren la primera búsqueda.", narracao: "Este es tu radar de oportunidades. Elige qué vendes, el nicho de clientes y la ciudad — y ahora espera, que la magia ocurre en pocos segundos: SeekerAI está barriendo establecimientos reales de la región para ti." },
@@ -226,6 +268,19 @@ export const ONB: Record<OnbLang, OnbStrings> = {
       obrigado: (n) => `C'est noté${n ? `, ${n}` : ""} ! Merci d'avoir partagé. On commence ?`,
       finish: "Et voilà ! Vous connaissez maintenant le potentiel de SeekerAI — et vous avez déjà le meilleur outil de prospection en main. Alors, on commence à gagner de l'argent ?",
     },
+    resp: {
+      origens: {
+        instagram: "Super, vous venez d'Instagram ! On commence ?",
+        tiktok: "Super, vous venez de TikTok ! On commence ?",
+        youtube: "Super, vous venez de YouTube ! On commence ?",
+        google: "Vous nous avez trouvés sur Google — génial ! On commence ?",
+        indicacao: "Une recommandation, c'est toujours spécial ! On commence ?",
+        whatsapp: "Super, vous venez par WhatsApp ! On commence ?",
+        facebook: "Super, vous venez de Facebook ! On commence ?",
+      },
+      outro: (t) => `Super, vous nous avez trouvés par ${t} ! On commence ?`,
+      gen: "C'est noté ! On commence ?",
+    },
     steps: {
       busca: { titulo: "Votre radar d'opportunités", texto: "Définissez ce que vous vendez, la niche idéale et la ville. Le radar scanne de vrais établissements en quelques secondes — vos crédits de bienvenue couvrent la première recherche.", narracao: "Voici votre radar d'opportunités. Choisissez ce que vous vendez, la niche des clients et la ville — et maintenant, regardez la magie opérer en quelques secondes : SeekerAI scanne de vrais établissements de la région pour vous." },
       oportunidades: { titulo: "L'IA voit l'opportunité", texto: "Chaque résultat est analysé par l'IA : qui n'a pas de site, site obsolète, Instagram inactif ou présence faible sur Google. Plus de signaux, plus de chances — sauvez le lead d'un geste.", narracao: "C'est ici que la magie opère. L'intelligence artificielle de SeekerAI analyse chaque établissement : qui n'a pas de site, qui a une page dépassée, un Instagram inactif ou une présence faible sur Google. Plus il y a de signaux, plus la chance de conclure est grande. Il suffit de sauver le lead d'un geste." },
@@ -274,6 +329,19 @@ export const ONB: Record<OnbLang, OnbStrings> = {
       obrigado: (n) => `Notiert${n ? `, ${n}` : ""}! Danke fürs Teilen. Legen wir los?`,
       finish: "So! Jetzt kennst du das Potenzial von SeekerAI — und du hast schon das beste Akquise-Werkzeug in der Hand. Also, fangen wir an, Geld zu verdienen?",
     },
+    resp: {
+      origens: {
+        instagram: "Cool, dass du über Instagram gekommen bist! Legen wir los?",
+        tiktok: "Cool, dass du über TikTok gekommen bist! Legen wir los?",
+        youtube: "Cool, dass du über YouTube gekommen bist! Legen wir los?",
+        google: "Du hast uns auf Google gefunden — klasse! Legen wir los?",
+        indicacao: "Eine Empfehlung ist immer etwas Besonderes! Legen wir los?",
+        whatsapp: "Cool, dass du über WhatsApp gekommen bist! Legen wir los?",
+        facebook: "Cool, dass du über Facebook gekommen bist! Legen wir los?",
+      },
+      outro: (t) => `Cool, dass du uns über ${t} gefunden hast! Legen wir los?`,
+      gen: "Notiert! Legen wir los?",
+    },
     steps: {
       busca: { titulo: "Dein Chancen-Radar", texto: "Definiere, was du verkaufst, die ideale Nische und die Stadt. Das Radar scannt echte Betriebe in Sekunden — deine Willkommens-Credits decken die erste Suche.", narracao: "Das ist dein Chancen-Radar. Wähle, was du verkaufst, die Kunden-Nische und die Stadt — und jetzt warte, denn die Magie passiert in wenigen Sekunden: SeekerAI scannt echte Betriebe der Region für dich." },
       oportunidades: { titulo: "Die KI sieht die Chance", texto: "Jedes Ergebnis wird von der KI analysiert: wer keine Website hat, veraltete Seite, inaktives Instagram oder schwache Google-Präsenz. Mehr Signale, mehr Chance — speichere den Lead mit einem Tap.", narracao: "Hier passiert die Magie. Die künstliche Intelligenz von SeekerAI analysiert jeden Betrieb: wer keine Website hat, wer eine veraltete Seite hat, inaktives Instagram oder schwache Google-Präsenz. Je mehr Signale, desto größer die Abschlusschance. Speichere den Lead einfach mit einem Tap." },
@@ -321,6 +389,19 @@ export const ONB: Record<OnbLang, OnbStrings> = {
       invite: (n) => `Ehi${n ? `, ${n}` : ""}! Vuoi scoprire tutto ciò che SeekerAI può fare per te? Abbiamo preparato una presentazione rapidina, guidata da me. Ma se non vuoi ora, nessun problema — puoi iniziare a usare subito.`,
       obrigado: (n) => `Annotato${n ? `, ${n}` : ""}! Grazie per aver condiviso. Iniziamo?`,
       finish: "Ebbene! Ora conosci il potenziale di SeekerAI — e hai già il miglior strumento di prospezione in mano. Allora, iniziamo a fare soldi?",
+    },
+    resp: {
+      origens: {
+        instagram: "Che bello che sei arrivato da Instagram! Iniziamo?",
+        tiktok: "Che bello che sei arrivato da TikTok! Iniziamo?",
+        youtube: "Che bello che sei arrivato da YouTube! Iniziamo?",
+        google: "Ci hai trovato su Google — fantastico! Iniziamo?",
+        indicacao: "Un passaparola è sempre speciale! Iniziamo?",
+        whatsapp: "Che bello che sei arrivato via WhatsApp! Iniziamo?",
+        facebook: "Che bello che sei arrivato da Facebook! Iniziamo?",
+      },
+      outro: (t) => `Che bello che ci hai trovato tramite ${t}! Iniziamo?`,
+      gen: "Annotato! Iniziamo?",
     },
     steps: {
       busca: { titulo: "Il tuo radar di opportunità", texto: "Definisci cosa vendi, la nicchia ideale e la città. Il radar scansiona esercizi reali in pochi secondi — e i tuoi crediti di benvenuto coprono già la prima ricerca.", narracao: "Questo è il tuo radar di opportunità. Scegli cosa vendi, la nicchia dei clienti e la città — e ora aspetta, perché la magia avviene in pochi secondi: SeekerAI sta scansionando esercizi reali della zona per te." },

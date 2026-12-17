@@ -9,6 +9,24 @@ import { SCRIBE_LANG, onbLang } from "@/lib/onboarding-i18n";
 // Scribe (speech-to-text) e volta como texto; a chave nunca sai do
 // servidor. Falha de STT → cliente cai nas opções clicáveis.
 
+// Palavras-chave → origem (funciona em qualquer idioma: nomes de
+// plataforma são universais; "indicação" cobre amigo/friend/etc).
+const ORIGEM_HINTS: [RegExp, string][] = [
+  [/insta|instag/, "instagram"],
+  [/tiktok|tik tok|tik-tok/, "tiktok"],
+  [/youtube|you tube|yt\b/, "youtube"],
+  [/google|pesquis|search|recherche|suche|buscad|ricerca|busquei|busca/, "google"],
+  [/whats|zap/, "whatsapp"],
+  [/facebook|face\b|meta\b/, "facebook"],
+  [/indic|amig|friend|recomen|referr|someone|algu[eé]m|bekannt|empfehl|conocid|amico|passaparola|amie|connaiss/, "indicacao"],
+];
+
+export function classificaOrigem(texto: string): string | null {
+  const t = texto.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+  for (const [re, o] of ORIGEM_HINTS) if (re.test(t)) return o;
+  return null;
+}
+
 export async function POST(request: NextRequest) {
   if (!allowedOrigin(request.headers.get("origin"))) {
     return NextResponse.json({ error: "Origem não permitida." }, { status: 403 });
@@ -50,5 +68,8 @@ export async function POST(request: NextRequest) {
   const data = await res.json().catch(() => null) as { text?: string } | null;
   const texto = String(data?.text ?? "").trim().slice(0, 160);
   if (!texto) return NextResponse.json({ texto: null }, { status: 204 });
-  return NextResponse.json({ texto }, { headers: { "Cache-Control": "no-store" } });
+  return NextResponse.json(
+    { texto, origem: classificaOrigem(texto) },
+    { headers: { "Cache-Control": "no-store" } },
+  );
 }
