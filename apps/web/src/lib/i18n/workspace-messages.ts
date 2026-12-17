@@ -64,7 +64,14 @@ const messages = {
     "copilotSend": "Enviar",
     "copilotQ1": "Como busco novos clientes?",
     "copilotQ2": "Como funcionam os créditos?",
-    "copilotQ3": "Como crio um site com IA?"
+    "copilotQ3": "Como crio um site com IA?",
+    "copilotAttach": "Anexar imagem",
+    "copilotMic": "Gravar áudio",
+    "copilotRecStop": "Parar e enviar",
+    "copilotRecording": "Gravando… toque para enviar",
+    "copilotActionError": "Não consegui executar essa ação.",
+    "copilotMsgSaved": "Mensagem criada e salva no lead.",
+    "copilotGo": "Abrir"
   },
   "en": {
     "leadTotal": "My leads",
@@ -129,7 +136,14 @@ const messages = {
     "copilotSend": "Send",
     "copilotQ1": "How do I find new clients?",
     "copilotQ2": "How do credits work?",
-    "copilotQ3": "How do I build a site with AI?"
+    "copilotQ3": "How do I build a site with AI?",
+    "copilotAttach": "Attach image",
+    "copilotMic": "Record audio",
+    "copilotRecStop": "Stop and send",
+    "copilotRecording": "Recording… tap to send",
+    "copilotActionError": "I couldn't run that action.",
+    "copilotMsgSaved": "Message created and saved to the lead.",
+    "copilotGo": "Open"
   },
   "es": {
     "leadTotal": "Mis leads",
@@ -194,7 +208,14 @@ const messages = {
     "copilotSend": "Enviar",
     "copilotQ1": "¿Cómo busco nuevos clientes?",
     "copilotQ2": "¿Cómo funcionan los créditos?",
-    "copilotQ3": "¿Cómo creo un sitio con IA?"
+    "copilotQ3": "¿Cómo creo un sitio con IA?",
+    "copilotAttach": "Adjuntar imagen",
+    "copilotMic": "Grabar audio",
+    "copilotRecStop": "Parar y enviar",
+    "copilotRecording": "Grabando… toca para enviar",
+    "copilotActionError": "No pude ejecutar esa acción.",
+    "copilotMsgSaved": "Mensaje creado y guardado en el lead.",
+    "copilotGo": "Abrir"
   },
   "fr": {
     "leadTotal": "Mes leads",
@@ -259,7 +280,14 @@ const messages = {
     "copilotSend": "Envoyer",
     "copilotQ1": "Comment trouver de nouveaux clients ?",
     "copilotQ2": "Comment fonctionnent les crédits ?",
-    "copilotQ3": "Comment créer un site avec l'IA ?"
+    "copilotQ3": "Comment créer un site avec l'IA ?",
+    "copilotAttach": "Joindre une image",
+    "copilotMic": "Enregistrer un audio",
+    "copilotRecStop": "Arrêter et envoyer",
+    "copilotRecording": "Enregistrement… touchez pour envoyer",
+    "copilotActionError": "Je n'ai pas pu exécuter cette action.",
+    "copilotMsgSaved": "Message créé et enregistré sur le lead.",
+    "copilotGo": "Ouvrir"
   },
   "de": {
     "leadTotal": "Meine Leads",
@@ -324,7 +352,14 @@ const messages = {
     "copilotSend": "Senden",
     "copilotQ1": "Wie finde ich neue Kunden?",
     "copilotQ2": "Wie funktionieren Credits?",
-    "copilotQ3": "Wie erstelle ich eine Website mit KI?"
+    "copilotQ3": "Wie erstelle ich eine Website mit KI?",
+    "copilotAttach": "Bild anhängen",
+    "copilotMic": "Audio aufnehmen",
+    "copilotRecStop": "Stoppen und senden",
+    "copilotRecording": "Aufnahme… tippen zum Senden",
+    "copilotActionError": "Diese Aktion konnte nicht ausgeführt werden.",
+    "copilotMsgSaved": "Nachricht erstellt und im Lead gespeichert.",
+    "copilotGo": "Öffnen"
   },
   "it": {
     "leadTotal": "I miei lead",
@@ -389,7 +424,14 @@ const messages = {
     "copilotSend": "Invia",
     "copilotQ1": "Come trovo nuovi clienti?",
     "copilotQ2": "Come funzionano i crediti?",
-    "copilotQ3": "Come creo un sito con l'IA?"
+    "copilotQ3": "Come creo un sito con l'IA?",
+    "copilotAttach": "Allega immagine",
+    "copilotMic": "Registra audio",
+    "copilotRecStop": "Ferma e invia",
+    "copilotRecording": "Registrazione… tocca per inviare",
+    "copilotActionError": "Non sono riuscito a eseguire l'azione.",
+    "copilotMsgSaved": "Messaggio creato e salvato nel lead.",
+    "copilotGo": "Apri"
   }
 };
 

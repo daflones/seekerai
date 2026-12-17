@@ -219,6 +219,20 @@
 .cp-composer button { width: 42px; height: 42px; border-radius: 50%; border: 0; display: grid; place-items: center; flex-shrink: 0; background: var(--selected); color: var(--selected-text); cursor: pointer; transition: transform .15s,box-shadow .2s; }
 .cp-composer button:hover:not(:disabled) { transform: scale(1.06); box-shadow: 0 6px 18px color-mix(in srgb,var(--violet) 30%,transparent); }
 .cp-composer button:disabled { opacity: .5; cursor: default; }
+.cp-msg-body { display: grid; gap: 7px; }
+.cp-msg-body p { width: fit-content; }
+.cp-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.cp-action { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 999px; border: 1px solid color-mix(in srgb,var(--violet) 45%,var(--border)); background: color-mix(in srgb,var(--violet) 14%,var(--panel)); color: var(--white); font: 500 11.5px var(--font-body); cursor: pointer; transition: background .15s,transform .15s; }
+.cp-action:hover:not(:disabled) { background: color-mix(in srgb,var(--violet) 24%,var(--panel)); transform: translateY(-1px); }
+.cp-action:disabled { opacity: .55; cursor: default; }
+.cp-tool { width: 36px !important; height: 36px !important; background: transparent !important; color: var(--muted) !important; border: 1px solid var(--glass-brd) !important; }
+.cp-tool:hover:not(:disabled) { color: var(--white) !important; transform: none !important; box-shadow: none !important; border-color: color-mix(in srgb,var(--violet) 45%,var(--border)) !important; }
+.cp-tool.rec { color: var(--danger) !important; border-color: var(--danger) !important; animation: cp-rec-pulse 1.2s infinite; }
+@keyframes cp-rec-pulse { 0%,100% { box-shadow: 0 0 0 0 color-mix(in srgb,var(--danger) 40%,transparent); } 50% { box-shadow: 0 0 0 5px transparent; } }
+.cp-rec { margin: 0 16px 6px; font-size: 11.5px; color: var(--danger); }
+.cp-attach { display: flex; align-items: center; gap: 8px; margin: 0 16px 8px; }
+.cp-attach img { width: 44px; height: 44px; object-fit: cover; border-radius: 10px; border: 1px solid var(--border); }
+.cp-attach button { width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--border); background: transparent; color: var(--muted); display: grid; place-items: center; cursor: pointer; }
 @media(max-width:520px){ .copilot-dock { width: 100vw; border-left: 0; } .ws-copilot-btn span { display: none; } .ws-copilot-btn { padding: 8px 12px; } }
 
 /* ── Sidebar — icon tiles + glow ativo (estilo rail das refs) ── */
