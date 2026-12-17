@@ -858,3 +858,33 @@ html[data-cursor-style=cross][data-cursor-mode=link] .fx-cursor-dot { opacity: .
   .no-print, .ctr-toolbar, .ctr-overlay .ctr-panel-head { display: none !important; }
   .ctr-page { background: #fff; padding: 0; }
 }
+
+/* Contratos do lead (lista no workspace) */
+.lead-ctrs { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; width: 100%; }
+.lead-ctr { border: 1px solid var(--border); background: var(--ink); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; }
+.lead-ctr-top { display: flex; align-items: center; gap: 8px; }
+.lead-ctr-top b { font-size: 13px; }
+.lead-ctr-status { font-size: 10.5px; padding: 2px 8px; border-radius: 99px; background: rgba(255,255,255,.08); border: 1px solid var(--border); color: var(--muted, #9aa); }
+.lead-ctr.st-vigente .lead-ctr-status { background: rgba(45,212,160,.15); border-color: rgba(45,212,160,.45); color: #4ade80; }
+.lead-ctr.st-assinado .lead-ctr-status { background: rgba(244,199,119,.12); border-color: rgba(244,199,119,.4); color: #f4c779; }
+.lead-ctr.st-cancelado .lead-ctr-status { background: rgba(244,63,94,.12); border-color: rgba(244,63,94,.35); color: #fb7185; }
+.lead-ctr-val { margin-left: auto; font-size: 13px; font-weight: 700; color: var(--cyan, #5eead4); }
+.lead-ctr-party { color: var(--muted, #9aa); font-size: 12px; }
+.lead-ctr-signed { color: #4ade80; font-size: 11.5px; display: inline-flex; align-items: center; gap: 4px; }
+.lead-ctr-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+.lead-ctr-btn { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; padding: 5px 10px; border-radius: 8px;
+  background: rgba(255,255,255,.05); border: 1px solid var(--border); color: var(--white, #fff); cursor: pointer; text-decoration: none; }
+.lead-ctr-btn:hover { background: rgba(255,255,255,.1); }
+.lead-ctr-btn.primary { background: rgba(123,92,214,.22); border-color: rgba(123,92,214,.55); }
+.lead-ctr-btn:disabled { opacity: .6; cursor: default; }
+
+/* Assinatura da contratante na página pública do contrato */
+.ctr-party-sign { max-width: 800px; margin: 18px auto 44px; background: #fff; color: #1a1630; border-radius: 12px;
+  padding: 22px 26px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 4px 28px rgba(30,20,60,.18);
+  font-family: Inter, Arial, sans-serif; }
+.ctr-party-sign b { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; }
+.ctr-party-sign > small { color: #666; }
+.ctr-party-sign .ctr-signpad { border: 1px solid #cfc9bd; }
+.ctr-party-sign input { border: 1px solid #cfc9bd; border-radius: 8px; padding: 10px 12px; font-size: 14px; font: inherit; }
+.ctr-party-sign .button { align-self: flex-start; }
+.ctr-party-sign .notice-ok { color: #1a7f37; display: inline-flex; align-items: center; gap: 6px; font-size: 14px; margin: 0; }

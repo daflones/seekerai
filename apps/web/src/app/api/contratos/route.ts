@@ -51,7 +51,7 @@ export async function GET(request: NextRequest) {
   const s = ctx.session!;
   const [{ data: rows }, { data: prof }] = await Promise.all([
     s.supabase.from("contratos")
-      .select("id,numero,lead_id,modelo,contratante,valor_total,moeda,status,share_token,created_at,assinatura_em")
+      .select("id,numero,lead_id,modelo,contratante,valor_total,moeda,status,share_token,created_at,assinatura_em,contratante_assinatura_em")
       .eq("user_id", s.user.id).order("created_at", { ascending: false }).limit(100),
     s.supabase.from("profiles").select("nome,documento,razao_social,servicos").eq("id", s.user.id).single(),
   ]);

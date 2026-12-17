@@ -40,8 +40,8 @@ function maskDoc(v: string) {
   return d.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{0,2})/, "$1.$2.$3/$4-$5").replace(/[\-./]$/, "");
 }
 
-export function ContractBuilder({ lead, t, lang, onClose }: {
-  lead: LeadRow; t: T; lang: string; onClose: () => void;
+export function ContractBuilder({ lead, t, lang, onClose, existingId }: {
+  lead: LeadRow; t: T; lang: string; onClose: () => void; existingId?: string;
 }) {
   const [perfil, setPerfil] = useState<Perfil | null>(null);
   const [phase, setPhase] = useState<"form" | "doc">("form");
@@ -80,7 +80,14 @@ export function ContractBuilder({ lead, t, lang, onClose }: {
       const src = (p?.servicos?.length ? p.servicos : (PRESETS[lang] ?? PRESETS.pt));
       setItems(src.map((s) => ({ key: (s as { id?: string }).id ?? uid(), nome: s.nome, valor: s.valor, qtd: 1, sel: true })));
     }).catch(() => setPerfil({ nome: "", documento: null, razao_social: null, servicos: [] }));
-  }, [lang]);
+    // Contrato já existente (ex.: contratante assinou pelo link e falta a
+    // parte do dono) — pula o formulário e vai direto pro documento.
+    if (existingId) {
+      fetch(`/api/contratos/${existingId}`).then((r) => r.json()).then((d) => {
+        if (d?.contrato) { setCreated(d.contrato as ContractData); setPhase("doc"); }
+      }).catch(() => null);
+    }
+  }, [lang, existingId]);
 
   const selItems = items.filter((i) => i.sel && i.nome.trim() && Number(i.valor) > 0);
   const total = selItems.reduce((a, i) => a + Number(i.valor) * i.qtd, 0);
@@ -152,7 +159,9 @@ export function ContractBuilder({ lead, t, lang, onClose }: {
     }).then((x) => x.json()).catch(() => null);
     setSignBusy(false);
     if (r?.ok) {
-      setCreated((c) => c ? { ...c, status: "assinado", assinatura_nome: signName.trim(), assinatura_img: img !== "data:image/png;base64," ? img : c.assinatura_img, assinatura_em: new Date().toISOString() } : c);
+      // Quando a contratante já tinha assinado pelo link, o PATCH devolve
+      // status "vigente" — reflete no documento na hora.
+      setCreated((c) => c ? { ...c, status: r.contrato?.status ?? "assinado", assinatura_nome: signName.trim(), assinatura_img: img !== "data:image/png;base64," ? img : c.assinatura_img, assinatura_em: new Date().toISOString() } : c);
     } else setError(r?.error ?? t.errGeneric);
   }
 
@@ -272,7 +281,7 @@ export function ContractBuilder({ lead, t, lang, onClose }: {
             <ContractDoc c={created} t={t} lang={lang} />
           </div>
 
-          {created.status !== "assinado" ? <div className="ctr-block">
+          {!created.assinatura_em ? <div className="ctr-block">
             <div className="ctr-block-head"><b>{t.signNow}</b><small>{t.signHint}</small></div>
             <canvas ref={canvasRef} className="ctr-signpad" width={520} height={120}
               onPointerDown={(e) => { drawing.current = true; const cv = canvasRef.current!; const ctx = cv.getContext("2d")!; const r = cv.getBoundingClientRect(); ctx.beginPath(); ctx.moveTo(e.clientX - r.left, e.clientY - r.top); (e.target as HTMLElement).setPointerCapture(e.pointerId); }}

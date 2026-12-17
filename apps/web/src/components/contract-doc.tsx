@@ -22,6 +22,9 @@ export interface ContractData {
   assinatura_nome: string | null;
   assinatura_img: string | null;
   assinatura_em: string | null;
+  contratante_assinatura_nome?: string | null;
+  contratante_assinatura_img?: string | null;
+  contratante_assinatura_em?: string | null;
   created_at: string;
 }
 
@@ -139,9 +142,18 @@ export function ContractDoc({ c, t, lang = "pt" }: { c: ContractData; t: Message
             {c.assinatura_em ? <small className="ctr-signed">{tpl(t.signedAt, { quando, nome: c.assinatura_nome ?? "" })}</small> : null}
           </div>
           <div className="ctr-sign-box">
+            {c.contratante_assinatura_img ? <img src={c.contratante_assinatura_img} alt="assinatura" className="ctr-sign-img" /> : null}
             <div className="ctr-sign-line" />
             <b>{t.signHirer}</b>
-            <small>{c.contratante.nome}</small>
+            <small>{c.contratante_assinatura_nome || c.contratante.nome}</small>
+            {c.contratante_assinatura_em ? (
+              <small className="ctr-signed">
+                {tpl(t.signedAt, {
+                  quando: new Date(c.contratante_assinatura_em).toLocaleString("pt-BR"),
+                  nome: c.contratante_assinatura_nome ?? "",
+                })}
+              </small>
+            ) : null}
           </div>
         </div>
       </section>

@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import {
   AlertTriangle, Check, Copy, Download, ExternalLink, Eye, Heart, ImagePlus, Instagram, Loader2,
   Lock, MapPin, MessageSquareText, NotebookPen, Pencil, Phone, Plus, RotateCcw, Sparkles, Star, Trash2, Globe, Users,
-  MessageCircle, FileText, MonitorSmartphone, Palette, Power,
+  MessageCircle, FileText, MonitorSmartphone, Palette, Power, CheckCircle2, PenLine,
 } from "lucide-react";
 import { callAction, fmtCompact, igHandle, igUrl, LEAD_STATUS, placeImageSrc, type LeadRow } from "@/lib/app-client";
 import { promptFor } from "@/lib/ai-prompts";
@@ -16,6 +16,7 @@ import { getMessages, type Messages } from "@/lib/i18n/messages";
 import { callingCodeFor, toE164 } from "@/lib/phone";
 import { LeadAssistant } from "./lead-assistant";
 import { ContractBuilder } from "./contract-builder";
+import { fmtMoney } from "./contract-doc";
 import { GenActivity, type GenEvent } from "./gen-activity";
 import { isCreditsError, OutOfCredits } from "./out-of-credits";
 import { UpgradeModal } from "./upgrade-modal";
@@ -26,6 +27,22 @@ interface OutputRow {
   tipo: "sales_reply" | "deep_strategy" | "generate_brandkit" | "generate_site" | "generate_image" | "image_prompt" | "generate_post";
   conteudo: string;
   modelo: string | null;
+  created_at: string;
+}
+
+// Linha enxuta do GET /api/contratos para a listagem no workspace do lead.
+interface LeadContrato {
+  id: string;
+  numero: string;
+  lead_id: string | null;
+  modelo: "avulso" | "recorrente";
+  contratante: { nome?: string };
+  valor_total: number;
+  moeda: string;
+  status: string;
+  share_token: string;
+  assinatura_em: string | null;
+  contratante_assinatura_em: string | null;
   created_at: string;
 }
 
@@ -60,7 +77,7 @@ export function LeadWorkspace({ lead: initialLead, outputs: initialOutputs, serv
   const [postFormat, setPostFormat] = useState<PostFormat>("feed");
   const [postPreset, setPostPreset] = useState<PostPreset>("promo_semana");
   const [postPrompt, setPostPrompt] = useState("");
-  const [open, setOpen] = useState<Record<string, boolean>>({});
+  const [, setOpen] = useState<Record<string, boolean>>({});
   // Espaço social do lead — botão cria o espaço e abre no Social Studio.
   const [socialWs, setSocialWs] = useState<{ id: string; status?: string } | null>(null);
   const [socialBusy, setSocialBusy] = useState<string | null>(null);
@@ -113,8 +130,30 @@ export function LeadWorkspace({ lead: initialLead, outputs: initialOutputs, serv
   const [offMotivo, setOffMotivo] = useState(siteOffMotivo);
   const [siteToggleBusy, setSiteToggleBusy] = useState(false);
   const [wonOpen, setWonOpen] = useState(false);
-  const [contractOpen, setContractOpen] = useState(false);
+  const [ctrOpen, setCtrOpen] = useState<string | "new" | null>(null);
+  const [contratos, setContratos] = useState<LeadContrato[]>([]);
+  const [ctrBusy, setCtrBusy] = useState<string | null>(null);
   const tc = getMessages(lang).contract;
+  const leadContratos = contratos.filter((c) => c.lead_id === lead.id);
+  const ctrVigente = leadContratos.some((c) => c.status === "vigente");
+
+  const loadContratos = useCallback(async () => {
+    const j = await fetch("/api/contratos").then((r) => r.json()).catch(() => null);
+    if (Array.isArray(j?.contratos)) setContratos(j.contratos as LeadContrato[]);
+  }, []);
+  useEffect(() => { void loadContratos(); }, [loadContratos]);
+
+  async function markPartySigned(id: string) {
+    if (ctrBusy) return;
+    setCtrBusy(id);
+    const r = await fetch(`/api/contratos/${id}`, {
+      method: "PATCH", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ acao: "contratante_ok" }),
+    }).then((x) => x.json()).catch(() => null);
+    setCtrBusy(null);
+    if (r?.ok) void loadContratos();
+    else setError(r?.error ?? t.saveErr);
+  }
   const [wonValue, setWonValue] = useState("");
   const wonPending = useRef<LeadRow["status"] | null>(null);
 
@@ -154,7 +193,6 @@ export function LeadWorkspace({ lead: initialLead, outputs: initialOutputs, serv
   const waLink = waDigits ? `https://wa.me/${waDigits}` : null;
   const waMsgLink = (text: string) =>
     waDigits ? `https://wa.me/${waDigits}?text=${encodeURIComponent(text)}` : null;
-  const hasStrategy = outputs.some((o) => o.tipo === "deep_strategy");
   const latestReply = outputs.find((o) => o.tipo === "sales_reply");
   const latestImage = outputs.find((o) => o.tipo === "generate_image");
   const hasSite = Boolean(siteSlug);
@@ -933,115 +971,63 @@ export function LeadWorkspace({ lead: initialLead, outputs: initialOutputs, serv
           </div>
         </li>}
 
-        <li className="lead-step is-active">
+        <li className={`lead-step ${ctrVigente ? "is-done" : "is-active"}`}>
           <div className="lead-step-head">
-            <span className="lead-step-num"><FileText size={13} /></span>
+            <span className="lead-step-num">{ctrVigente ? <Check size={13} /> : <FileText size={13} />}</span>
             <div><strong>{tc.builderT}</strong><small>{tc.builderSub}</small></div>
           </div>
           <div className="lead-step-body">
             <button type="button" className="button button-primary button-small"
-              onClick={() => setContractOpen(true)}>
+              onClick={() => setCtrOpen("new")}>
               <FileText size={14} /> {tc.builderT}
             </button>
+            {leadContratos.length > 0 && (
+              <div className="lead-ctrs">
+                {leadContratos.map((ct) => {
+                  const status = ct.status === "vigente" ? tc.statusVigente
+                    : ct.status === "cancelado" ? tc.statusCancel
+                    : ct.assinatura_em ? tc.statusAwait
+                    : ct.contratante_assinatura_em ? tc.statusAwait
+                    : tc.statusDraft;
+                  const canMark = ct.status !== "cancelado" && !ct.contratante_assinatura_em;
+                  const canSign = ct.status !== "cancelado" && !ct.assinatura_em;
+                  return (
+                    <div key={ct.id} className={`lead-ctr st-${ct.status}`}>
+                      <div className="lead-ctr-top">
+                        <b>{ct.numero}</b>
+                        <span className="lead-ctr-status">{status}</span>
+                        <span className="lead-ctr-val">{fmtMoney(ct.valor_total, ct.moeda)}{ct.modelo === "recorrente" ? tc.perMonth : ""}</span>
+                      </div>
+                      <small className="lead-ctr-party">{ct.contratante?.nome}</small>
+                      {ct.contratante_assinatura_em ? (
+                        <small className="lead-ctr-signed">
+                          <CheckCircle2 size={12} /> {tc.partySignedAt.replace("{quando}", new Date(ct.contratante_assinatura_em).toLocaleString("pt-BR"))}
+                        </small>
+                      ) : null}
+                      <div className="lead-ctr-actions">
+                        <a className="lead-ctr-btn" href={`/contrato/${ct.share_token}`} target="_blank" rel="noopener noreferrer">
+                          <ExternalLink size={12} /> {tc.openBtn}
+                        </a>
+                        {canSign && (
+                          <button type="button" className="lead-ctr-btn primary" onClick={() => setCtrOpen(ct.id)}>
+                            <PenLine size={12} /> {tc.signNow}
+                          </button>
+                        )}
+                        {canMark && (
+                          <button type="button" className="lead-ctr-btn" disabled={ctrBusy === ct.id}
+                            onClick={() => void markPartySigned(ct.id)}>
+                            {ctrBusy === ct.id ? <Loader2 size={12} className="spin" /> : <CheckCircle2 size={12} />} {tc.markParty}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </li>
       </ol>
-    </section>
-
-    <section className="lead-outputs">
-      <div className="lead-outputs-head">
-        <h2>{t.outTitle}</h2>
-        {!hasStrategy && <button type="button" className="button button-glass button-small" disabled={isBusy("deep_strategy")}
-          onClick={() => void generate("deep_strategy")}>
-          {isBusy("deep_strategy") ? <Loader2 size={14} className="spin" /> : <FileText size={14} />}
-          {isBusy("deep_strategy") ? t.actStrategyBusy : t.actStrategy}
-        </button>}
-      </div>
-      {outputs.length === 0 && <p className="seek-empty">{t.outEmpty}</p>}
-      {outputs.map((o) => <article key={o.id} className="lead-output">
-        <button type="button" className="lead-output-head" onClick={() => setOpen((s) => ({ ...s, [o.id]: !s[o.id] }))}>
-          <span>{OUTPUT_LABEL[o.tipo]}</span>
-          <small>{new Date(o.created_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}{o.modelo ? ` · ${o.modelo}` : ""}</small>
-        </button>
-        {open[o.id] && <div className="lead-output-body">
-          {o.tipo === "generate_brandkit" && (() => {
-            let k: { cores?: Record<string, string>; fontes?: { titulo?: string; corpo?: string }; mood?: string; estilo?: string } | null = null;
-            try { const j = JSON.parse(o.conteudo); if (j?.cores) k = j; } catch { /* JSON inesperado */ }
-            return k ? <>
-              <div className="lead-brandkit-swatches">
-                {[k.cores!.fundo, k.cores!.painel, k.cores!.acento, k.cores!.secundaria, k.cores!.acentoInk, k.cores!.texto]
-                  .filter((c): c is string => typeof c === "string" && c.length > 0)
-                  .map((c, i) => <span key={`${c}-${i}`} className="lead-brandkit-dot" style={{ background: c }} title={c} />)}
-              </div>
-              {k.estilo && <p className="lead-brandkit-estilo">{k.estilo}</p>}
-              <p className="lead-brandkit-fonts">
-                {k.fontes?.titulo && <span>{k.fontes.titulo}</span>}
-                {k.fontes?.corpo && <span>{k.fontes.corpo}</span>}
-                {k.mood && <span>{k.mood === "dark" ? t.brandDark : t.brandLight}</span>}
-              </p>
-            </> : <pre className="lead-output-text">{o.conteudo}</pre>;
-          })()}
-          {o.tipo === "generate_site" && <>
-            <iframe className="lead-site-preview" srcDoc={o.conteudo} sandbox="allow-scripts"
-              title={`${OUTPUT_LABEL.generate_site} — ${lead.nome}`} loading="lazy" />
-            <div className="lead-output-actions">
-              {siteSlug
-                ? <>
-                  <a className="button button-glass button-small" href={`/site/${siteSlug}`} target="_blank" rel="noopener noreferrer"><ExternalLink size={14} />{`/site/${siteSlug}`}</a>
-                  <a className="button button-glass button-small" href={`/app/dominios?site=${siteSlug}`}><Globe size={14} />{t.domBtn}</a>
-                </>
-                : null}
-              <button type="button" className="button button-glass button-small" onClick={() => openSite(o.conteudo)}><Eye size={14} />{t.openSite}</button>
-            </div>
-          </>}
-          {o.tipo === "generate_image" && <div className="lead-output-image">
-            <Image src={o.conteudo} alt={OUTPUT_LABEL.generate_image} width={640} height={640} unoptimized
-              style={{ width: "100%", height: "auto", borderRadius: 10 }} />
-            <a className="button button-glass button-small" href={o.conteudo} download={`imagem-${o.id.slice(0, 8)}.png`} target="_blank" rel="noopener noreferrer">
-              <Download size={14} />{t.downloadImg}
-            </a>
-          </div>}
-          {o.tipo === "generate_post" && (() => {
-            let post: { images?: string[]; caption?: string; hashtags?: string } | null = null;
-            try { post = JSON.parse(o.conteudo); } catch { /* formato antigo/inesperado */ }
-            const imgs = Array.isArray(post?.images) ? post!.images! : [];
-            const cap = [post?.caption, post?.hashtags].filter(Boolean).join("\n\n");
-            return <>
-              {imgs.length > 0 && <div className="lead-post-grid">
-                {imgs.map((u, i) => (
-                  <a key={u} href={u} download={`post-${o.id.slice(0, 8)}-${i + 1}.png`}
-                    target="_blank" rel="noopener noreferrer" className="lead-post-thumb">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img loading="lazy" decoding="async" src={u} alt={`${OUTPUT_LABEL.generate_post} ${i + 1}`} />
-                    <span><Download size={12} /></span>
-                  </a>
-                ))}
-              </div>}
-              {cap && <pre className="lead-output-text">{cap}</pre>}
-              <div className="lead-output-actions">
-                {cap && <button type="button" className="button button-glass button-small" onClick={() => void copy(cap)}>
-                  <Copy size={14} />{t.copy}
-                </button>}
-                <a className="button button-glass button-small" href={`/app/criar?tab=posts&post=${o.id}`}>
-                  <Instagram size={14} />{t.postEdit}
-                </a>
-              </div>
-            </>;
-          })()}
-          {(o.tipo === "sales_reply" || o.tipo === "deep_strategy" || o.tipo === "image_prompt") && <>
-            <pre className="lead-output-text">{o.conteudo}</pre>
-            <div className="lead-output-actions">
-              <button type="button" className="button button-glass button-small" onClick={() => void copy(o.conteudo)}><Copy size={14} />{t.copy}</button>
-              {o.tipo === "sales_reply" && waMsgLink(o.conteudo) && (
-                <a className="button button-primary button-small lead-wa-send"
-                  href={waMsgLink(o.conteudo)!} target="_blank" rel="noopener noreferrer">
-                  <MessageCircle size={14} />{t.sendWa}
-                </a>
-              )}
-            </div>
-          </>}
-        </div>}
-      </article>)}
     </section>
 
     <section className="dash-panel lead-notes">
@@ -1066,7 +1052,11 @@ export function LeadWorkspace({ lead: initialLead, outputs: initialOutputs, serv
 
     <LeadAssistant lead={lead} serviceName={serviceName} lang={lang} statusLabel={statusLabels[lead.status] ?? lead.status} t={t.copilot} />
 
-    {contractOpen && <ContractBuilder lead={lead} t={tc} lang={lang} onClose={() => setContractOpen(false)} />}
+    {ctrOpen && (
+      <ContractBuilder lead={lead} t={tc} lang={lang}
+        existingId={ctrOpen === "new" ? undefined : ctrOpen}
+        onClose={() => { setCtrOpen(null); void loadContratos(); }} />
+    )}
 
     {wonOpen && <div className="pix-overlay" role="dialog" aria-modal="true" aria-label={t.wonTitle}
       onClick={() => { setWonOpen(false); wonPending.current = null; }}>
