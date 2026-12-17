@@ -108,8 +108,8 @@ export function CursorFX() {
   }, []);
 
   return <>
-    <div ref={ringRef} className="fx-cursor-ring" aria-hidden="true"><i /><b /></div>
-    <div ref={dotRef} className="fx-cursor-dot" aria-hidden="true" />
-    <div ref={beamRef} className="fx-cursor-beam" aria-hidden="true" />
+    <div ref={ringRef} className="fx-cursor-ring" aria-hidden="true"><i /></div>
+    <div ref={dotRef} className="fx-cursor-dot" aria-hidden="true"><i /></div>
+    <div ref={beamRef} className="fx-cursor-beam" aria-hidden="true"><i /></div>
   </>;
 }
