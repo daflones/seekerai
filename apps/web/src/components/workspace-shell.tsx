@@ -41,8 +41,10 @@ export function WorkspaceShell({ name, email, avatar = null, admin, credits, unr
   const [copilotOpen, setCopilotOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   // A faixa de renovação na topbar encolhe ao rolar — fica sempre visível.
+  // Histerese (entra >56, sai <14): sem ela o encolher da faixa encurta a
+  // página, o scrollY cai sob o limiar e ela expande — loop que treme a barra.
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 48);
+    const onScroll = () => setScrolled(prev => window.scrollY > (prev ? 14 : 56));
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);

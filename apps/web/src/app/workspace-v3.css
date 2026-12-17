@@ -458,3 +458,13 @@ html[data-cursor-press] .fx-cursor-ring i { transform: scale(.78); }
 .onb-coupon strong { display: block; font-size: 13.5px; color: var(--white); }
 .onb-coupon small { font-size: 11.5px; color: var(--muted); }
 .onb-finish .onb-invite-btns { justify-content: center; }
+
+/* Tour: avanço travado até a narração acabar + eq mini no botão */
+.onb-tip .button[disabled] { opacity: .55; cursor: not-allowed; filter: saturate(.6); }
+.onb-eq.mini { height: 10px; margin-right: 2px; }
+.onb-eq.mini i { background: #fff; }
+
+/* CRM: cartão inteiro arrastável (não só a alça) */
+.crm-ticket { cursor: grab; -webkit-user-select: none; user-select: none; touch-action: pan-y; }
+.crm-ticket:active { cursor: grabbing; }
+.crm-ticket button, .crm-ticket a, .crm-ticket select, .crm-ticket label { cursor: auto; }

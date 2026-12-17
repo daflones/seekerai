@@ -9,7 +9,26 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 // Cache: ${uid}/${hash(nome+voz+modelo)}.mp3 no bucket privado
 // onboarding-audio — regen só quando nome ou voz muda.
 
-const ELEVEN_MODEL = "eleven_multilingual_v2";
+// Modelo expressivo por padrão (mesma família do AudioKit); se a voz não
+// suportar, cai no multilingual_v2 com settings ajustados pra entonação.
+const FALLBACK_MODEL = "eleven_multilingual_v2";
+
+async function synth(apiKey: string, voiceId: string, texto: string, model: string) {
+  const expressive = model.startsWith("eleven_v");
+  return fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voiceId}?output_format=mp3_44100_128`, {
+    method: "POST",
+    headers: { "xi-api-key": apiKey, "Content-Type": "application/json", Accept: "audio/mpeg" },
+    body: JSON.stringify({
+      text: texto, model_id: model, language_code: "pt",
+      // v3/v4: entonação dirigida pelo próprio modelo + stability médio.
+      // v2: style levemente alto + speaker boost = fala natural, não robótica.
+      voice_settings: expressive
+        ? { stability: 0.5, similarity_boost: 0.78, use_speaker_boost: true }
+        : { stability: 0.46, similarity_boost: 0.78, style: 0.32, use_speaker_boost: true, speed: 1.0 },
+    }),
+    signal: AbortSignal.timeout(25_000),
+  }).catch(() => null);
+}
 
 function slugify(s: string) {
   return s.normalize("NFD").replace(/[̀-ͯ]/g, "")
@@ -36,22 +55,16 @@ export async function GET(request: NextRequest) {
     ? `Seja bem-vindo ao Seeker AI, ${primeiro}!`
     : "Seja bem-vindo ao Seeker AI!";
 
-  const hash = createHash("sha1").update(`${texto}|${voiceId}|${ELEVEN_MODEL}`).digest("hex").slice(0, 12);
+  const model = process.env.ELEVENLABS_MODEL || "eleven_v3";
+  const hash = createHash("sha1").update(`${texto}|${voiceId}|${model}`).digest("hex").slice(0, 12);
   const path = `${session.user.id}/${slugify(texto) || "voz"}-${hash}.mp3`;
   const admin = createSupabaseAdminClient();
 
   // Cache hit → URL assinada (1h). Miss → gera, sobe, assina.
   const { data: exists } = await admin.storage.from("onboarding-audio").list(session.user.id, { search: path.split("/")[1] });
   if (!exists?.length) {
-    const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voiceId}`, {
-      method: "POST",
-      headers: { "xi-api-key": apiKey, "Content-Type": "application/json", Accept: "audio/mpeg" },
-      body: JSON.stringify({
-        text: texto, model_id: ELEVEN_MODEL,
-        voice_settings: { stability: 0.5, similarity_boost: 0.8, style: 0.4, use_speaker_boost: true },
-      }),
-      signal: AbortSignal.timeout(20_000),
-    }).catch(() => null);
+    let res = await synth(apiKey, voiceId, texto, model);
+    if (!res?.ok && model !== FALLBACK_MODEL) res = await synth(apiKey, voiceId, texto, FALLBACK_MODEL);
     if (!res?.ok) return NextResponse.json({ audio: null }, { status: 502 });
     const bytes = Buffer.from(await res.arrayBuffer());
     await admin.storage.from("onboarding-audio").upload(path, bytes, {

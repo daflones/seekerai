@@ -39,6 +39,8 @@ export function usePipelineDrag(onMove: (lead: LeadRow, stage: Stage) => void) {
 
   function start(e: PointerEvent<HTMLElement>, lead: LeadRow) {
     if (!e.isPrimary || e.button !== 0 || grab.current) return;
+    // Cartão inteiro arrasta, exceto começando em controle interativo.
+    if ((e.target as HTMLElement).closest("button,a,select,input,textarea,label,[data-nodrag]")) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     grab.current = {
       pointer: e.pointerId, handle: e.currentTarget, lead, frame: 0, active: false,

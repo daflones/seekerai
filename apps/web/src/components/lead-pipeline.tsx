@@ -129,13 +129,14 @@ export function Pipeline({ lang, currency, leads, inventory, generated, busy, ch
               const address = [lead.endereco, lead.cidade, lead.uf].filter(Boolean).join(" · ");
               return <motion.article layout={reduced ? false : "position"} key={lead.id}
                 transition={{ type: "spring", stiffness: 430, damping: 36 }}
-                className="crm-ticket" data-lifted={drag.moving?.id === lead.id}>
+                className="crm-ticket" data-lifted={drag.moving?.id === lead.id}
+                {...(!busy && drag.handle(lead))}>
                 <div className="crm-ticket-top">
                   <span className="crm-photo" style={image ? { backgroundImage: `url(${JSON.stringify(image)})` } : undefined}>{!image && lead.nome.slice(0, 1)}</span>
                   <div><button type="button" className="crm-title" onClick={() => inspect(lead)}>{lead.nome}</button>
                     <small>{lead.categoria}{lead.avaliacao != null && <span><Star size={11} />{lead.avaliacao.toFixed(1)}</span>}</small>
                   </div>
-                  <span aria-hidden="true" className="crm-grip" title={m.hint} {...(!busy && drag.handle(lead))}><GripVertical size={18} /></span>
+                  <span aria-hidden="true" className="crm-grip" title={m.hint}><GripVertical size={18} /></span>
                 </div>
                 {address && <span className="crm-field" title={address}><MapPin /><span>{address}</span></span>}
                 {lead.telefone && <a className="crm-field" href={`tel:${lead.telefone.replace(/[^\d+]/g, "")}`}><Phone /><span>{lead.telefone}</span>

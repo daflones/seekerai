@@ -40,6 +40,7 @@ export function OnboardingTour() {
   const [rect, setRect] = useState<Rect | null>(null);
   const [muted, setMuted] = useState(false);
   const [audioOn, setAudioOn] = useState(false);
+  const [narrDone, setNarrDone] = useState(true);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const steps = state?.steps ?? [];
   const step = steps[idx] ?? null;
@@ -50,14 +51,14 @@ export function OnboardingTour() {
     setAudioOn(false);
   }, []);
 
-  const playUrl = useCallback((url: string | null) => {
+  const playUrl = useCallback((url: string | null, onDone?: () => void) => {
     stopAudio();
-    if (!url || muted) return;
+    if (!url || muted) { onDone?.(); return; }
     const a = new Audio(url);
-    a.onended = () => setAudioOn(false);
-    a.onerror = () => setAudioOn(false);
+    a.onended = () => { setAudioOn(false); onDone?.(); };
+    a.onerror = () => { setAudioOn(false); onDone?.(); };
     audioRef.current = a;
-    void a.play().then(() => setAudioOn(true)).catch(() => setAudioOn(false));
+    void a.play().then(() => setAudioOn(true)).catch(() => { setAudioOn(false); onDone?.(); });
   }, [muted, stopAudio]);
 
   // Boot: busca config + progresso. Sem decisão nesta versão → welcome.
@@ -118,10 +119,13 @@ export function OnboardingTour() {
   }, []);
 
   // Ao entrar numa etapa: navega se preciso e localiza o elemento.
+  // Com narração, o avanço só libera quando o áudio da etapa termina.
   useEffect(() => {
     if (phase !== "tour" || !step) return;
     stopAudio();
-    if (state?.narracao && !muted) playUrl(step.audio_url);
+    const needsAudio = !!(state?.narracao && step.audio_url && !muted);
+    setNarrDone(!needsAudio);
+    if (needsAudio) playUrl(step.audio_url, () => setNarrDone(true));
     let tries = 0;
     const locate = () => {
       const r = findRect(step.seletor);
@@ -152,6 +156,9 @@ export function OnboardingTour() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, idx]);
 
+  // Mutar no meio da etapa libera o avanço (áudio não roda mesmo).
+  useEffect(() => { if (muted) setNarrDone(true); }, [muted]);
+
   const close = useCallback(() => { stopAudio(); setPhase("hidden"); }, [stopAudio]);
 
   const finish = useCallback(async () => {
@@ -165,18 +172,22 @@ export function OnboardingTour() {
     close();
   }, [idx, close]);
 
-  // Teclado: →/Enter avança, ← volta, Esc sai.
+  // Avanço travado enquanto a narração da etapa não termina.
+  const advanceBlocked = !!(state?.narracao && step?.audio_url && !muted && !narrDone);
+
+  // Teclado: →/Enter avança (quando liberado), ← volta, Esc sai.
   useEffect(() => {
     if (phase !== "tour") return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") void abandon();
       else if (e.key === "ArrowRight" || e.key === "Enter") {
+        if (advanceBlocked) return;
         if (idx >= steps.length - 1) void finish(); else setIdx(idx + 1);
       } else if (e.key === "ArrowLeft" && idx > 0) setIdx(idx - 1);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [phase, idx, steps.length, abandon, finish]);
+  }, [phase, idx, steps.length, abandon, finish, advanceBlocked]);
 
   if (phase === "boot" || phase === "hidden" || !state) return null;
 
@@ -315,15 +326,17 @@ export function OnboardingTour() {
           <span className="onb-tip-spacer" />
           {state.narracao && step?.audio_url && (
             <button type="button" className="onb-icon-btn" title={audioOn ? "Pausar narração" : "Ouvir narração"}
-              onClick={() => audioOn ? stopAudio() : playUrl(step.audio_url)}>
+              onClick={() => audioOn ? stopAudio() : playUrl(step.audio_url, () => setNarrDone(true))}>
               {audioOn ? <Pause size={13} /> : <Play size={13} />}
             </button>
           )}
           {idx > 0 && <button type="button" className="button button-glass button-small" onClick={() => setIdx(idx - 1)}>
             <ChevronLeft size={14} /> Voltar
           </button>}
-          <button type="button" className="button button-primary button-small"
+          <button type="button" className="button button-primary button-small" disabled={advanceBlocked}
+            title={advanceBlocked ? "Ouça a explicação até o fim pra continuar" : undefined}
             onClick={() => idx >= steps.length - 1 ? void finish() : setIdx(idx + 1)}>
+            {advanceBlocked && <span className="onb-eq mini" aria-hidden="true"><i /><i /><i /></span>}
             {idx >= steps.length - 1 ? "Concluir" : "Próximo"} <ChevronRight size={14} />
           </button>
         </div>
