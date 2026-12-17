@@ -157,7 +157,7 @@
 .final-cta .cta-plan { background: #ffffff70; border-color: #ffffff90; color: #251338; }
 .final-cta .cta-plan strong, .final-cta .cta-plan em { color: #251338; }
 .final-cta .cta-plan-price { color: #4a22b0; }
-.final-cta .cta-plan-desc { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; font-size: 10px; line-height: 1.5; color: #251338; margin-top: 2px; min-height: 30px; }
+.final-cta .cta-plan-desc { display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; font-size: 10px; line-height: 1.5; color: #251338; margin-top: 2px; min-height: 30px; }
 .final-cta .cta-plan-price small, .final-cta .cta-plan-price s, .final-cta .cta-plan-was { color: #7a6390 !important; }
 .final-cta .cta-plan:hover { border-color: #a88bdf; background: #ffffffa6; }
 .footer { background: var(--ink); border-top: 1px solid var(--border); }

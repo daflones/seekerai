@@ -1080,7 +1080,7 @@ a.lead-action { text-decoration: none; }
 .pf-import-item img, .pf-import-site { width: 100%; aspect-ratio: 4/3; object-fit: cover; border-radius: 8px; }
 .pf-import-site { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; color: var(--violet-light); background: linear-gradient(150deg, color-mix(in srgb, var(--violet) 14%, transparent), transparent), var(--panel-raised); }
 .pf-import-site small { font-size: 9px; color: var(--muted); }
-.pf-import-item strong { font-size: 11.5px; color: var(--white); font-weight: 600; line-height: 1.35; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.pf-import-item strong { font-size: 11.5px; color: var(--white); font-weight: 600; line-height: 1.35; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; }
 .pf-import-item button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 10px; border-radius: 8px; border: 1px solid color-mix(in srgb, var(--violet) 32%, transparent); background: color-mix(in srgb, var(--violet) 9%, transparent); color: var(--violet-light); font-size: 11.5px; font-weight: 650; cursor: pointer; transition: all .15s; }
 .pf-import-item button:hover:not(:disabled) { background: color-mix(in srgb, var(--violet) 16%, transparent); }
 .pf-import-item button:disabled { opacity: .45; cursor: default; }
