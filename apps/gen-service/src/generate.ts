@@ -2516,14 +2516,17 @@ async function fetchInstagramMedia(handleOrUrl: string | null | undefined): Prom
 
 // Converte imagem raster pra WebP no upload — páginas geradas servidas
 // bem mais leves. Falha na conversão nunca quebra: sobe o original.
-async function toWebP(bytes: Uint8Array): Promise<Uint8Array | null> {
+async function toWebP(bytes: Uint8Array): Promise<{ webp: Uint8Array; luma: number } | null> {
   try {
     const sharp = (await import("sharp")).default;
-    return new Uint8Array(await sharp(Buffer.from(bytes))
-      .rotate()
-      .resize({ width: 2048, withoutEnlargement: true })
-      .webp({ quality: 82 })
-      .toBuffer());
+    const img = sharp(Buffer.from(bytes)).rotate()
+      .resize({ width: 2048, withoutEnlargement: true });
+    const stats = await img.clone().stats();
+    // média dos canais como proxy de luminância — frames de reel quase
+    // pretos e scans muito escuros ficam < ~18 e não servem pra hero.
+    const luma = stats.channels.slice(0, 3).reduce((a, c) => a + c.mean, 0) / Math.min(3, stats.channels.length);
+    const webp = new Uint8Array(await img.webp({ quality: 82 }).toBuffer());
+    return { webp, luma };
   } catch (e) {
     console.warn("[site] webp falhou, subindo original:", (e as Error).message);
     return null;
@@ -2537,11 +2540,13 @@ async function uploadSiteAsset(
   name: string,
   body: Uint8Array,
   contentType: string,
-): Promise<string | null> {
+): Promise<{ url: string; dark: boolean } | null> {
+  let dark = false;
   if (contentType === "image/jpeg" || contentType === "image/png") {
-    const webp = await toWebP(body);
-    if (webp) {
-      body = webp;
+    const conv = await toWebP(body);
+    if (conv) {
+      body = conv.webp;
+      dark = conv.luma < 18;
       contentType = "image/webp";
       name = name.replace(/\.(jpe?g|png)$/i, ".webp");
     }
@@ -2551,7 +2556,7 @@ async function uploadSiteAsset(
   for (let attempt = 1; attempt <= 4; attempt++) {
     const { error } = await db.storage.from("site-assets")
       .upload(`${slug}/${name}`, body, { contentType, upsert: true });
-    if (!error) return `${base}/${slug}/${name}`;
+    if (!error) return { url: `${base}/${slug}/${name}`, dark };
     lastErr = error.message;
     await new Promise((r) => setTimeout(r, 700 * attempt));
   }
@@ -3137,8 +3142,8 @@ async function publishPremiumSite(
         const dl = await fetchVideoBytes(v.src);
         if (!dl) continue;
         const ext = dl.contentType.includes("webm") ? "webm" : "mp4";
-        const url = await uploadSiteAsset(db, slug, `video-${++idx}.${ext}`, dl.bytes, dl.contentType);
-        if (url) out.push({ src: url, titulo: v.titulo });
+        const up = await uploadSiteAsset(db, slug, `video-${++idx}.${ext}`, dl.bytes, dl.contentType);
+        if (up) out.push({ src: up.url, titulo: v.titulo });
       }
       return out;
     };
@@ -3164,7 +3169,7 @@ async function publishPremiumSite(
   );
   // src = índice em sources — o "foto" do patch aponta pro índice de
   // source e precisa sobreviver a downloads que falham (sem shift).
-  const publicUrls: { url: string; real: boolean; src: number }[] = [];
+  const publicUrls: { url: string; real: boolean; src: number; dark?: boolean }[] = [];
   {
     const downloads = await Promise.all(imgSources.map(fetchImageBytes));
     let i = 0, src = -1;
@@ -3172,8 +3177,8 @@ async function publishPremiumSite(
       src++;
       if (!dl) continue;
       const ext = dl.contentType.includes("png") ? "png" : dl.contentType.includes("webp") ? "webp" : "jpg";
-      const url = await uploadSiteAsset(db, slug, `real-${++i}.${ext}`, dl.bytes, dl.contentType);
-      if (url) publicUrls.push({ url, real: true, src });
+      const up = await uploadSiteAsset(db, slug, `real-${++i}.${ext}`, dl.bytes, dl.contentType);
+      if (up) publicUrls.push({ url: up.url, real: true, src, dark: up.dark });
     }
   }
 
@@ -3248,8 +3253,8 @@ async function publishPremiumSite(
       }
       if (!dl) continue;
       const ext = dl.contentType.includes("png") ? "png" : dl.contentType.includes("webp") ? "webp" : "jpg";
-      const url = await uploadSiteAsset(db, slug, `ai-${++i}.${ext}`, dl.bytes, dl.contentType);
-      if (url) publicUrls.push({ url, real: false, src: -1 });
+      const up = await uploadSiteAsset(db, slug, `ai-${++i}.${ext}`, dl.bytes, dl.contentType);
+      if (up) publicUrls.push({ url: up.url, real: false, src: -1 });
     }
   }
 
@@ -3266,7 +3271,7 @@ async function publishPremiumSite(
     if (!dl) return null;
     const ext = dl.contentType.includes("png") ? "png" : dl.contentType.includes("webp") ? "webp" : "jpg";
     return uploadSiteAsset(db, slug, `maps-${i + 1}.${ext}`, dl.bytes, dl.contentType);
-  }))).filter((u): u is string => Boolean(u));
+  }))).filter((u): u is { url: string; dark: boolean } => Boolean(u)).map((u) => u.url);
 
   const config = baseSiteConfig(lead, tipo);
   config.lang = siteLang;
@@ -3286,10 +3291,14 @@ async function publishPremiumSite(
   // quando existem fotos de verdade — a ordem segue a nota de apelo.
   const realRanked = publicUrls.filter((x) => x.real && x.src !== igFotoSrc).map((x) => {
     const v = verdictBySrc.get(x.src);
-    return { url: x.url, hero: v?.hero ?? 5, kind: v?.kind ?? ("photo" as const) };
+    return { url: x.url, hero: v?.hero ?? 5, kind: v?.kind ?? ("photo" as const), dark: x.dark ?? false };
   });
-  const sellable = realRanked.filter((x) => x.kind === "photo").sort((a, b) => b.hero - a.hero);
-  const realPhotos = (sellable.length ? sellable : realRanked).map((x) => x.url);
+  // Imagem quase preta (frame de reel escuro, scan sem luz) não vende —
+  // sai da vitrine quando existe alternativa clara.
+  const bright = realRanked.filter((x) => !x.dark);
+  const sellable = (bright.length ? bright : realRanked)
+    .filter((x) => x.kind === "photo").sort((a, b) => b.hero - a.hero);
+  const realPhotos = (sellable.length ? sellable : (bright.length ? bright : realRanked)).map((x) => x.url);
   const genPhotos = publicUrls.filter((x) => !x.real).map((x) => x.url);
   config.fotos = {
     hero: realPhotos[0] ?? genPhotos[0],
