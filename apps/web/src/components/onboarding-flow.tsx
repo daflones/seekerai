@@ -7,7 +7,7 @@
 // visuais, não interativos) e encerramento com cupom → /app/planos.
 // Substitui o quiz antigo e o tour overlay: tudo numa página só,
 // carregando por fases — sem travar a navegação.
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { useRouter } from "next/navigation";
 import { bellChime, stepTick } from "@/lib/notify-sound";
 import { trackMeta } from "@/lib/meta";
@@ -59,15 +59,22 @@ const ORIGENS = [
   { value: "facebook", icon: Facebook },
 ];
 
-// Lead de exemplo mostrado nas etapas do CRM/arsenal — o mesmo
-// estabelecimento do hero da landing (Art Naty TATTOO STUDIO), pra
-// experiência ficar consistente e populada. Só visual.
+// Lead de exemplo mostrado nas etapas do CRM/arsenal — a barbearia da
+// landing, com a foto do Instagram (logo) dela. Só visual.
 const DEMO_LEAD = {
-  nome: "Art Naty TATTOO STUDIO", categoria: "Estúdio de tatuagem",
-  endereco: "Tijuca · Rio de Janeiro · RJ",
-  telefone: "+55 21 99876-5432", avaliacao: 4.9, instagram: "@artnatytattoo",
-  site: "artnaty.com.br",
+  nome: "Horizonte Barbearia",
+  endereco: "Pinheiros · São Paulo · SP",
+  telefone: "+55 11 99876-5432", avaliacao: 4.8, instagram: "@horizontebarbearia",
+  site: "horizontebarbearia.com.br",
 };
+const DEMO_PHOTO = "/images/landing/post-horizonte-barbearia.webp";
+// A foto do Instagram como avatar — enquadra o rosto do post do Brand Kit.
+const demoPhotoStyle: CSSProperties = {
+  backgroundImage: `url(${DEMO_PHOTO})`, backgroundSize: "330%", backgroundPosition: "26% 12%",
+};
+const DemoPhoto = ({ big = false }: { big?: boolean }) => (
+  <span className={`crm-photo onbd-photo${big ? " big" : ""}`} style={demoPhotoStyle} />
+);
 
 export function OnboardingFlow({ nome: nomeProp, plano, lang: langProp }: { nome: string; plano: string | null; lang?: string }) {
   const router = useRouter();
@@ -632,9 +639,9 @@ function DemoPanel({ chave, search, L, lang }: { chave: string; search: TourSear
     return (
       <div className="onbd-panel" aria-hidden="true">
         <div className="onbd-lead">
-          <span className="crm-photo">{DEMO_LEAD.nome.slice(0, 1)}</span>
+          <DemoPhoto big />
           <div><strong>{real ? search.results[0].nome : DEMO_LEAD.nome}</strong>
-            <small>{real ? (search.results[0].categoria ?? DEMO_LEAD.categoria) : DEMO_LEAD.categoria} <Star size={11} />{(real ? search.results[0].avaliacao : DEMO_LEAD.avaliacao)?.toFixed(1)}</small></div>
+            <small>{real ? (search.results[0].categoria ?? L.leadCat) : L.leadCat} <Star size={11} />{(real ? search.results[0].avaliacao : DEMO_LEAD.avaliacao)?.toFixed(1)}</small></div>
           <span className="onbd-score">82</span>
         </div>
         {real && search.results.length > 1 && (
@@ -661,9 +668,9 @@ function DemoPanel({ chave, search, L, lang }: { chave: string; search: TourSear
   return (
     <div className="onbd-panel" aria-hidden="true">
       <div className="onbd-lead">
-        <span className="crm-photo">{DEMO_LEAD.nome.slice(0, 1)}</span>
+        <DemoPhoto big />
         <div><strong>{DEMO_LEAD.nome}</strong>
-          <small>{DEMO_LEAD.categoria} <Star size={11} />{DEMO_LEAD.avaliacao.toFixed(1)}</small></div>
+          <small>{L.leadCat} <Star size={11} />{DEMO_LEAD.avaliacao.toFixed(1)}</small></div>
       </div>
       <div className="onbd-assets">
         <span><Check size={12} /> {L.kitOk}</span>
@@ -671,7 +678,7 @@ function DemoPanel({ chave, search, L, lang }: { chave: string; search: TourSear
         <span><MessageCircle size={12} /> {L.msgWa}</span>
       </div>
       <div className="onbd-duo">
-        <DemoSite />
+        <DemoSite L={L} />
         <DemoPosts lang={lang} />
       </div>
       <div className="onbd-msg">
@@ -723,9 +730,9 @@ function DemoBoard({ L }: { L: OnbStrings }) {
       }}
       onPointerCancel={() => { grab.current = null; setPos(null); setOver(-1); }}>
       <div className="crm-ticket-top">
-        <span className="crm-photo">{DEMO_LEAD.nome.slice(0, 1)}</span>
+        <DemoPhoto />
         <div><strong className="crm-title">{DEMO_LEAD.nome}</strong>
-          <small>{DEMO_LEAD.categoria} <span><Star size={11} />{DEMO_LEAD.avaliacao.toFixed(1)}</span></small></div>
+          <small>{L.leadCat} <span><Star size={11} />{DEMO_LEAD.avaliacao.toFixed(1)}</span></small></div>
       </div>
       <span className="crm-field"><MapPin /><span>{DEMO_LEAD.endereco}</span></span>
       <span className="crm-field"><Phone /><span>{DEMO_LEAD.telefone}</span><i>WhatsApp</i></span>
@@ -749,7 +756,7 @@ function DemoBoard({ L }: { L: OnbStrings }) {
 
 // Site de demonstração rolando sozinho — a cada ~2.2s desce uma seção
 // inteira com scroll suave; no fim volta pro topo e recomeça.
-function DemoSite() {
+function DemoSite({ L }: { L: OnbStrings }) {
   const viewRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const view = viewRef.current;
@@ -768,11 +775,11 @@ function DemoSite() {
       <div className="onbd-site-bar"><i /><i /><i /><span>{DEMO_LEAD.site}</span></div>
       <div className="onbd-site-view" ref={viewRef}>
         <div className="onbd-site-sec hero">
-          <b>ART NATY</b><strong>Tattoo Studio</strong><span>Agende seu horário</span>
+          <b>HORIZONTE</b><strong>{L.leadCat}</strong><span>{L.siteCta}</span>
         </div>
         <div className="onbd-site-sec grid3"><i /><i /><i /></div>
-        <div className="onbd-site-sec txt"><b>Serviços</b><i /><i /><i /></div>
-        <div className="onbd-site-sec band"><b>Agende pelo WhatsApp</b></div>
+        <div className="onbd-site-sec txt"><b>{L.siteServ}</b><i /><i /><i /></div>
+        <div className="onbd-site-sec band"><b>{L.siteBand}</b></div>
         <div className="onbd-site-sec foot"><i /><i /></div>
       </div>
     </div>

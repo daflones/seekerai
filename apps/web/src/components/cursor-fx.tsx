@@ -85,7 +85,11 @@ export function CursorFX() {
     const onUp = () => { delete root.dataset.cursorPress; };
     const onPrefs = (e: Event) => applyPrefs((e as CustomEvent<CursorPrefs>).detail ?? readCursorPrefs());
 
+    // pointermove também: durante um drag com pointer capture + preventDefault
+    // o navegador suprime os mousemove de compatibilidade — sem isso o cursor
+    // congela no ponto onde o arrasto começou (kanban do onboarding).
     addEventListener("mousemove", onMove, { passive: true });
+    addEventListener("pointermove", onMove as unknown as (e: PointerEvent) => void, { passive: true });
     addEventListener("mousedown", onDown);
     addEventListener("mouseup", onUp);
     document.addEventListener("mouseleave", onLeave);
@@ -96,6 +100,7 @@ export function CursorFX() {
     return () => {
       cancelAnimationFrame(raf);
       removeEventListener("mousemove", onMove);
+      removeEventListener("pointermove", onMove as unknown as (e: PointerEvent) => void);
       removeEventListener("mousedown", onDown);
       removeEventListener("mouseup", onUp);
       document.removeEventListener("mouseleave", onLeave);
