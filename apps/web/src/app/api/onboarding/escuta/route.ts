@@ -21,6 +21,11 @@ const ORIGEM_HINTS: [RegExp, string][] = [
   [/indic|amig|friend|recomen|referr|someone|algu[eé]m|bekannt|empfehl|conocid|amico|passaparola|amie|connaiss/, "indicacao"],
 ];
 
+// Recusa explícita ("não quero falar", "prefiro não", "skip", "nein"…):
+// só conta quando nenhuma origem foi reconhecida — "não foi pelo
+// Instagram" continua valendo como Instagram.
+const SKIP_RE = /n[aã]o\s+(quero|vou|sei|consigo)|prefiro\s+n[aã]o|don'?t\s+(want|wanna)|rather\s+not|no\s+quiero|prefiero\s+no|veux\s+pas|pr[ée]f[èe]re\s+ne\s+pas|nicht\s+(sagen|antworten)|will\s+nicht|non\s+voglio|preferisco\s+no|^(n[aã]o|no|nope|nah|skip|pula|deixa|nein|non|nada)[\s!.]*$/i;
+
 function classificaOrigem(texto: string): string | null {
   const t = texto.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
   for (const [re, o] of ORIGEM_HINTS) if (re.test(t)) return o;
@@ -68,8 +73,9 @@ export async function POST(request: NextRequest) {
   const data = await res.json().catch(() => null) as { text?: string } | null;
   const texto = String(data?.text ?? "").trim().slice(0, 160);
   if (!texto) return NextResponse.json({ texto: null }, { status: 204 });
+  const origem = classificaOrigem(texto);
   return NextResponse.json(
-    { texto, origem: classificaOrigem(texto) },
+    { texto, origem: origem ?? (SKIP_RE.test(texto) ? "skip" : null) },
     { headers: { "Cache-Control": "no-store" } },
   );
 }

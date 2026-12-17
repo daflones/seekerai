@@ -19,7 +19,7 @@ import {
   ChevronDown, ChevronLeft, ChevronRight, CircleEllipsis, ExternalLink,
   Facebook, Globe, GripVertical, Images, Instagram, MapPin, MessageCircle,
   MessagesSquare, Mic, MicOff, Palette, Pause, Phone, Search, Share2,
-  ShieldCheck, Sparkles, Square, Star, Users, Volume2, VolumeX, Youtube, Zap,
+  ShieldCheck, Sparkles, Star, Users, Volume2, VolumeX, Youtube, Zap,
 } from "lucide-react";
 import { toast } from "./toast-host";
 
@@ -117,6 +117,15 @@ export function OnboardingFlow({ nome: nomeProp, plano, lang: langProp }: { nome
   const finishingRef = useRef(false);
   const recRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
+  // Mic da etapa "origem": abre sozinho quando a narração termina (uma
+  // vez só). recDiscard marca paradas que devem jogar o áudio fora (a
+  // pessoa já respondeu clicando). micLvlRef recebe o nível de voz ao
+  // vivo pra animar as barras "estou ouvindo".
+  const micAutoRef = useRef(false);
+  const recDiscardRef = useRef(false);
+  const micLvlRef = useRef<HTMLSpanElement>(null);
+  const mutedRef = useRef(muted);
+  mutedRef.current = muted;
   const idxRef = useRef(0);
   idxRef.current = idx;
   const steps = state?.steps ?? [];
@@ -250,14 +259,26 @@ export function OnboardingFlow({ nome: nomeProp, plano, lang: langProp }: { nome
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, state, muted]);
 
-  // Origem: narração da pergunta com o nome.
+  // Origem: narração da pergunta com o nome — e quando ela acaba o
+  // microfone já abre sozinho (a pessoa pode só falar, sem apertar
+  // nada). Com a narração muda/desligada o mic abre direto, ~1s depois.
   useEffect(() => {
-    if (phase !== "origem" || !state?.narracao || muted) return;
+    if (phase !== "origem" || !state) return;
     let cancelled = false;
+    micAutoRef.current = false;
+    const autoMic = () => {
+      if (cancelled || micAutoRef.current || recRef.current || micDenied) return;
+      micAutoRef.current = true;
+      void startMic();
+    };
+    if (!state.narracao || muted) {
+      const t = window.setTimeout(autoMic, 1200);
+      return () => { cancelled = true; window.clearTimeout(t); };
+    }
     void (async () => {
       const url = await fetchVoiceTwice("t=origem");
       if (cancelled) return;
-      if (url) playUrl(url); else speakFallback(L.narr.origem(primeiro));
+      if (url) playUrl(url, autoMic); else speakFallback(L.narr.origem(primeiro), autoMic);
     })();
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -342,7 +363,7 @@ export function OnboardingFlow({ nome: nomeProp, plano, lang: langProp }: { nome
         let url = step.audio_url;
         if (!url) {
           url = await fetchVoiceTwice(`t=step&step=${encodeURIComponent(step.chave)}`);
-          if (cancelAudio || idxRef.current !== idxAtStep || finishingRef.current) return;
+          if (cancelAudio || idxRef.current !== idxAtStep || finishingRef.current || mutedRef.current) return;
         }
         if (!url) {
           // Sem áudio no servidor (quota/timeout) → voz nativa do navegador.
@@ -389,6 +410,13 @@ export function OnboardingFlow({ nome: nomeProp, plano, lang: langProp }: { nome
   // na hora se não existir — e fica cacheada pra próxima pessoa que
   // falar igual.
   async function respondOrigem(value: string) {
+    // Se o mic ainda estiver aberto (resposta por clique/"não quero
+    // falar" durante a gravação), para e descarta sem transcrever.
+    if (recRef.current) {
+      recDiscardRef.current = true;
+      try { if (recRef.current.state !== "inactive") recRef.current.stop(); } catch { /* já parado */ }
+      recRef.current = null;
+    }
     void fetch("/api/onboarding", {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ origem: value || "nao_informado" }),
@@ -414,8 +442,9 @@ export function OnboardingFlow({ nome: nomeProp, plano, lang: langProp }: { nome
 
   const ORIGEM_VALUES = new Set(ORIGENS.map((o) => o.value));
 
-  async function toggleMic() {
-    if (recording) { recRef.current?.stop(); return; }
+  // Abre o microfone e grava até a pessoa parar de falar (VAD) — usado
+  // tanto pelo botão quanto pelo auto-start ao fim da narração.
+  async function startMic() {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const rec = new MediaRecorder(stream, { mimeType: MediaRecorder.isTypeSupported("audio/webm") ? "audio/webm" : "audio/mp4" });
@@ -424,7 +453,8 @@ export function OnboardingFlow({ nome: nomeProp, plano, lang: langProp }: { nome
       // Detecção de voz: analisa o volume em tempo real — quando a
       // pessoa começa a falar e depois fica ~1.4s em silêncio, a
       // gravação corta sozinha e vai direto pra transcrição. Sem fala
-      // por 12s ou passou de 25s → encerra também.
+      // por 12s ou passou de 25s → encerra também (nunca fica gravando
+      // pra sempre). O nível alimenta as barras "estou ouvindo".
       const ctx = new AudioContext();
       const analyser = ctx.createAnalyser();
       analyser.fftSize = 512;
@@ -438,6 +468,7 @@ export function OnboardingFlow({ nome: nomeProp, plano, lang: langProp }: { nome
         let sum = 0;
         for (let i = 0; i < buf.length; i++) { const d = buf[i] - 128; sum += d * d; }
         const rms = Math.sqrt(sum / buf.length);
+        micLvlRef.current?.style.setProperty("--lvl", String(Math.min(1, rms / 20).toFixed(2)));
         const now = Date.now();
         if (rms > 9) { heard = true; lastSpeech = now; }
         if ((heard && now - lastSpeech > 1400) || now - t0 > 25000 || (!heard && now - t0 > 12000)) {
@@ -452,14 +483,19 @@ export function OnboardingFlow({ nome: nomeProp, plano, lang: langProp }: { nome
         void ctx.close().catch(() => {});
         stream.getTracks().forEach((t) => t.stop());
         setRecording(false);
+        recRef.current = null;
         const blob = new Blob(chunksRef.current, { type: rec.mimeType });
-        if (blob.size < 800 || !heard) return;
+        // Parada por clique/navegação — joga fora sem transcrever.
+        if (recDiscardRef.current) { recDiscardRef.current = false; return; }
+        if (blob.size < 800 || !heard) { toast(L.micEmpty); return; }
         setTranscribing(true);
         const fd = new FormData();
         fd.append("audio", blob, "resposta.webm");
         const r = await fetch(`/api/onboarding/escuta?lang=${lang}`, { method: "POST", body: fd }).catch(() => null);
         const d = r?.ok ? await r.json().catch(() => ({})) : null;
         setTranscribing(false);
+        // "Não quero falar" / recusa → segue sem salvar origem.
+        if (d?.origem === "skip") { void respondOrigem(""); return; }
         if (d?.texto) {
           const txt = String(d.texto).slice(0, 80);
           const o = ORIGEM_VALUES.has(d.origem) ? d.origem : "outro";
@@ -477,6 +513,14 @@ export function OnboardingFlow({ nome: nomeProp, plano, lang: langProp }: { nome
       setMicDenied(true);
       setOrigem("outro");
     }
+  }
+
+  async function toggleMic() {
+    // Qualquer uso manual conta como "mic já acionado" — o auto-start da
+    // narração não reabre depois que a pessoa interagiu.
+    micAutoRef.current = true;
+    if (recording) { recRef.current?.stop(); return; }
+    await startMic();
   }
 
   const advanceBlocked = !!(state?.narracao && !muted && !narrDone)
@@ -575,7 +619,8 @@ export function OnboardingFlow({ nome: nomeProp, plano, lang: langProp }: { nome
               onClick={() => void toggleMic()}
               title={micDenied ? L.micDenied : recording ? L.micStop : L.micTalk}>
               {transcribing ? <span className="onb-eq mini"><i /><i /><i /></span>
-                : recording ? <Square size={14} /> : micDenied ? <MicOff size={15} /> : <Mic size={15} />}
+                : recording ? <span ref={micLvlRef} className="onbf-listen" aria-hidden="true"><i /><i /><i /><i /><i /></span>
+                : micDenied ? <MicOff size={15} /> : <Mic size={15} />}
               {transcribing ? L.micTranscribing : recording ? L.micStop : L.micTalk}
             </button>
             <button type="button" className="onb-btn-yes" disabled={busy || !origem || (origem === "outro" && !origemOutro.trim())}

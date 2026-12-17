@@ -22,7 +22,7 @@ export type OnbStrings = {
   welcomePre: string; welcomeSub: string; continueBtn: string;
   origemEyebrow: string; origemTitle: (n: string) => string; origemSub: string;
   origemLabels: Record<string, string>; outroLabel: string; outroPh: string;
-  micTalk: string; micStop: string; micTranscribing: string; micDenied: string;
+  micTalk: string; micStop: string; micTranscribing: string; micDenied: string; micEmpty: string;
   noSay: string; heardToast: (t: string) => string;
   inviteEyebrow: string; inviteTitle: (n: string) => string; inviteSub: string;
   bonusTitle: (n: number) => string; bonusSub: string; yesBtn: string; noBtn: string;
@@ -61,6 +61,7 @@ export const ONB: Record<OnbLang, OnbStrings> = {
     outroLabel: "Outro", outroPh: "Escreve aqui ou fala no microfone…",
     micTalk: "Falar", micStop: "Parar", micTranscribing: "Transcrevendo…",
     micDenied: "Microfone bloqueado — escreve ou toca numa opção",
+    micEmpty: "Não ouvi nada — fala de novo ou toca numa opção",
     noSay: "Prefiro não dizer",
     heardToast: (t) => `Entendi: ${t}`,
     inviteEyebrow: "TOUR GUIADO",
@@ -130,6 +131,7 @@ facebook: "Que legal que você veio pelo Facebook! Agora fica com uma mensagem b
     outroLabel: "Other", outroPh: "Type here or speak into the microphone…",
     micTalk: "Speak", micStop: "Stop", micTranscribing: "Transcribing…",
     micDenied: "Microphone blocked — type or tap an option",
+    micEmpty: "Didn't catch anything — speak again or tap an option",
     noSay: "Prefer not to say",
     heardToast: (t) => `Got it: ${t}`,
     inviteEyebrow: "GUIDED TOUR",
@@ -199,6 +201,7 @@ facebook: "So cool that you came from Facebook! Now, here's an important message
     outroLabel: "Otro", outroPh: "Escribe aquí o habla al micrófono…",
     micTalk: "Hablar", micStop: "Parar", micTranscribing: "Transcribiendo…",
     micDenied: "Micrófono bloqueado — escribe o toca una opción",
+    micEmpty: "No escuché nada — habla de nuevo o toca una opción",
     noSay: "Prefiero no decirlo",
     heardToast: (t) => `Entendido: ${t}`,
     inviteEyebrow: "TOUR GUIADO",
@@ -268,6 +271,7 @@ facebook: "¡Qué bueno que viniste por Facebook! Ahora, un mensaje muy importan
     outroLabel: "Autre", outroPh: "Écrivez ici ou parlez au micro…",
     micTalk: "Parler", micStop: "Stop", micTranscribing: "Transcription…",
     micDenied: "Micro bloqué — écrivez ou touchez une option",
+    micEmpty: "Je n'ai rien entendu — parlez de nouveau ou touchez une option",
     noSay: "Je préfère ne pas dire",
     heardToast: (t) => `Compris : ${t}`,
     inviteEyebrow: "VISITE GUIDÉE",
@@ -337,6 +341,7 @@ facebook: "Super, vous venez de Facebook ! Maintenant, un message très importan
     outroLabel: "Andere", outroPh: "Schreib hier oder sprich ins Mikrofon…",
     micTalk: "Sprechen", micStop: "Stopp", micTranscribing: "Transkribiere…",
     micDenied: "Mikrofon blockiert — schreib oder tippe eine Option",
+    micEmpty: "Nichts gehört — sprich nochmal oder tippe eine Option",
     noSay: "Möchte ich nicht sagen",
     heardToast: (t) => `Verstanden: ${t}`,
     inviteEyebrow: "GEFÜHRTE TOUR",
@@ -406,6 +411,7 @@ facebook: "Cool, dass du über Facebook gekommen bist! Jetzt eine wichtige Nachr
     outroLabel: "Altro", outroPh: "Scrivi qui o parla al microfono…",
     micTalk: "Parla", micStop: "Stop", micTranscribing: "Trascrivendo…",
     micDenied: "Microfono bloccato — scrivi o tocca un'opzione",
+    micEmpty: "Non ho sentito nulla — parla di nuovo o tocca un'opzione",
     noSay: "Preferisco non dirlo",
     heardToast: (t) => `Capito: ${t}`,
     inviteEyebrow: "TOUR GUIDATO",

@@ -611,9 +611,22 @@ html[data-cursor-style=cross][data-cursor-mode=link] .fx-cursor-dot { opacity: .
 .onbf-mic.rec { border-color: var(--danger,#f87171); background: color-mix(in srgb,var(--danger,#f87171) 16%,transparent); animation: onbfRec 1.2s ease-in-out infinite; }
 .onbf-mic[disabled] { opacity: .7; cursor: wait; }
 @keyframes onbfRec { 50% { box-shadow: 0 0 0 6px color-mix(in srgb,var(--danger,#f87171) 12%,transparent); } }
+/* Barras "estou ouvindo" no botão do mic — o --lvl vem do analyser (voz
+   real da pessoa), cada barra multiplica um fator diferente. */
+.onbf-listen { display: inline-flex; align-items: flex-end; gap: 2.5px; height: 15px; }
+.onbf-listen i { display: block; width: 3px; height: 100%; border-radius: 2px; background: var(--danger,#f87171);
+  transform: scaleY(calc(.18 + var(--lvl,0) * var(--n,1) * .82)); transform-origin: bottom; transition: transform .05s linear; }
+.onbf-listen i:nth-child(1) { --n: .55; }
+.onbf-listen i:nth-child(2) { --n: .8; }
+.onbf-listen i:nth-child(3) { --n: 1; }
+.onbf-listen i:nth-child(4) { --n: .7; }
+.onbf-listen i:nth-child(5) { --n: .45; }
 .onbf-tour { grid-template-rows: 1fr auto; place-items: stretch; gap: 14px; padding: 18px; }
-.onbf-stage { display: grid; place-items: center; min-height: 0; }
-.onbf-tip { position: static !important; transform: none !important; width: min(560px,100%) !important; margin: 0 auto; }
+.onbf-stage { display: grid; place-items: center; min-height: 0; overflow: hidden; }
+/* Demo mais alta que o palco: clipa dentro do palco em vez de vazar por
+   cima do tooltip (o tooltip fica sempre acima, com z-index próprio). */
+.onbf-stage > * { max-height: 100%; overflow: hidden; }
+.onbf-tip { position: relative !important; transform: none !important; width: min(560px,100%) !important; margin: 0 auto; z-index: 5; }
 .onb-tip-btns { flex-wrap: wrap; row-gap: 8px; }
 .onb-tip { overflow: hidden; }
 .onb-tip p { overflow-wrap: break-word; }
