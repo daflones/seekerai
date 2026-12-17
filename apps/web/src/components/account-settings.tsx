@@ -3,15 +3,28 @@
 import { useState } from "react";
 import Link from "next/link";
 import {
-  Bell, CheckCircle2, Headset, LifeBuoy, Loader2, Mail, Phone,
-  Save, ShieldAlert, Trash2, UserRound,
+  Bell, CheckCircle2, FileSignature, Headset, LifeBuoy, Loader2, Mail, Phone,
+  Plus, Save, ShieldAlert, Trash2, UserRound,
 } from "lucide-react";
 import type { Messages } from "@/lib/i18n/messages";
 
 type T = Messages["account"];
+type TC = Messages["contract"];
 
-export function AccountSettings({ nome, email, telefone, t }: {
-  nome: string; email: string; telefone: string | null; t: T;
+interface Servico { id: string; nome: string; valor: number; }
+
+const newId = () => Math.random().toString(36).slice(2, 10);
+
+function maskDoc(v: string) {
+  const d = v.replace(/\D/g, "").slice(0, 14);
+  if (d.length <= 11) return d.replace(/(\d{3})(\d{3})(\d{3})(\d{0,2})/, "$1.$2.$3-$4").replace(/[\-.]$/, "");
+  return d.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{0,2})/, "$1.$2.$3/$4-$5").replace(/[\-./]$/, "");
+}
+
+export function AccountSettings({ nome, email, telefone, documento, razaoSocial, servicos, tc, t }: {
+  nome: string; email: string; telefone: string | null;
+  documento: string | null; razaoSocial: string | null; servicos: Servico[];
+  tc: TC; t: T;
 }) {
   const [name, setName] = useState(nome);
   const [saving, setSaving] = useState(false);
@@ -20,6 +33,34 @@ export function AccountSettings({ nome, email, telefone, t }: {
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [delError, setDelError] = useState("");
+
+  // Dados de contrato: CPF/CNPJ + razão social + catálogo de serviços.
+  const [doc, setDoc] = useState(maskDoc(documento ?? ""));
+  const [razao, setRazao] = useState(razaoSocial ?? "");
+  const [svcs, setSvcs] = useState<Servico[]>(servicos);
+  const [docBusy, setDocBusy] = useState(false);
+  const [docMsg, setDocMsg] = useState("");
+  const [docErr, setDocErr] = useState("");
+
+  async function saveContractData() {
+    if (docBusy) return;
+    setDocErr(""); setDocMsg("");
+    const digits = doc.replace(/\D/g, "");
+    if (digits && digits.length !== 11 && digits.length !== 14) {
+      setDocErr(tc.docInvalid); return;
+    }
+    const clean = svcs.filter((s) => s.nome.trim().length >= 2)
+      .map((s) => ({ id: s.id, nome: s.nome.trim().slice(0, 120), valor: Math.max(0, Number(s.valor) || 0) }));
+    setDocBusy(true);
+    const res = await fetch("/api/account", {
+      method: "PATCH", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ documento: digits || null, razao_social: razao.trim() || null, servicos: clean }),
+    }).catch(() => null);
+    setDocBusy(false);
+    if (!res?.ok) { setDocErr(t.errSave); return; }
+    setSvcs(clean);
+    setDocMsg(tc.docSaved);
+  }
 
   const dirty = name.trim() !== nome.trim() && name.trim().length >= 2;
 
@@ -106,6 +147,48 @@ export function AccountSettings({ nome, email, telefone, t }: {
           <span><strong>{t.feedbackCard}</strong><small>{t.feedbackCardP}</small></span>
         </Link>
       </div>
+    </section>
+
+    <section className="dash-panel acct-panel">
+      <h2 className="acct-title"><FileSignature size={17} /> {tc.docT}</h2>
+      <p className="acct-sub">{tc.docSub}</p>
+
+      <label className="acct-label">{tc.docLabel}</label>
+      <input value={doc} maxLength={20} placeholder={tc.docPh}
+        onChange={(e) => { setDoc(maskDoc(e.target.value)); setDocMsg(""); }} />
+      <label className="acct-label">{tc.razaoLabel}</label>
+      <input value={razao} maxLength={160} placeholder={tc.razaoPh}
+        onChange={(e) => { setRazao(e.target.value); setDocMsg(""); }} />
+
+      <label className="acct-label" style={{ marginTop: 14 }}>{tc.servT}</label>
+      <p className="acct-sub">{tc.servSub}</p>
+      <div className="svc-list">
+        {svcs.length === 0 && <small className="acct-hint">{tc.servEmpty}</small>}
+        {svcs.map((s) => (
+          <div key={s.id} className="svc-row">
+            <input className="svc-name" value={s.nome} placeholder={tc.servNamePh} maxLength={120}
+              onChange={(e) => setSvcs(svcs.map((x) => x.id === s.id ? { ...x, nome: e.target.value } : x))} />
+            <input className="svc-val" type="number" min={0} step="0.01" value={s.valor} placeholder={tc.servPricePh}
+              onChange={(e) => setSvcs(svcs.map((x) => x.id === s.id ? { ...x, valor: Number(e.target.value) || 0 } : x))} />
+            <button type="button" className="svc-del" onClick={() => setSvcs(svcs.filter((x) => x.id !== s.id))}>
+              <Trash2 size={13} />
+            </button>
+          </div>
+        ))}
+      </div>
+      <div className="svc-actions">
+        <button type="button" className="button button-glass button-small"
+          onClick={() => setSvcs([...svcs, { id: newId(), nome: "", valor: 0 }])}>
+          <Plus size={13} /> {tc.servAdd}
+        </button>
+        <button type="button" className="button button-primary button-small" disabled={docBusy}
+          onClick={() => void saveContractData()}>
+          {docBusy ? <Loader2 size={14} className="spin" /> : <Save size={14} />}
+          {docBusy ? tc.docSaving : tc.saveDoc}
+        </button>
+      </div>
+      {docMsg && <p role="status" className="notice-ok"><CheckCircle2 size={14} />{docMsg}</p>}
+      {docErr && <p role="alert" className="auth-error">{docErr}</p>}
     </section>
 
     <section className="dash-panel acct-panel acct-danger">

@@ -11,10 +11,11 @@ export default async function ContaPage() {
   const [{ supabase, user, profile }, loc] = await Promise.all([
     requireSession("/app/conta"), getLocale(),
   ]);
-  const t = getMessages(loc.lang).account;
-  // telefone não vem no perfil da sessão — busca direto.
+  const msgs = getMessages(loc.lang);
+  const t = msgs.account;
+  // telefone/documento/serviços não vêm no perfil da sessão — busca direto.
   const { data: row } = await supabase.from("profiles")
-    .select("telefone").eq("id", user.id).single();
+    .select("telefone,documento,razao_social,servicos").eq("id", user.id).single();
 
   return <>
     <span className="eyebrow">{t.eyebrow}</span>
@@ -24,6 +25,10 @@ export default async function ContaPage() {
       nome={profile?.nome ?? ""}
       email={user.email ?? ""}
       telefone={(row?.telefone as string | null) ?? null}
+      documento={(row?.documento as string | null) ?? null}
+      razaoSocial={(row?.razao_social as string | null) ?? null}
+      servicos={Array.isArray(row?.servicos) ? row!.servicos as { id: string; nome: string; valor: number }[] : []}
+      tc={msgs.contract}
       t={t} />
   </>;
 }

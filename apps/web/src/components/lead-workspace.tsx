@@ -15,6 +15,7 @@ import { formatMoney, type Currency, type Lang } from "@/lib/i18n/shared";
 import { getMessages, type Messages } from "@/lib/i18n/messages";
 import { callingCodeFor, toE164 } from "@/lib/phone";
 import { LeadAssistant } from "./lead-assistant";
+import { ContractBuilder } from "./contract-builder";
 import { GenActivity, type GenEvent } from "./gen-activity";
 import { isCreditsError, OutOfCredits } from "./out-of-credits";
 import { UpgradeModal } from "./upgrade-modal";
@@ -112,6 +113,8 @@ export function LeadWorkspace({ lead: initialLead, outputs: initialOutputs, serv
   const [offMotivo, setOffMotivo] = useState(siteOffMotivo);
   const [siteToggleBusy, setSiteToggleBusy] = useState(false);
   const [wonOpen, setWonOpen] = useState(false);
+  const [contractOpen, setContractOpen] = useState(false);
+  const tc = getMessages(lang).contract;
   const [wonValue, setWonValue] = useState("");
   const wonPending = useRef<LeadRow["status"] | null>(null);
 
@@ -929,6 +932,19 @@ export function LeadWorkspace({ lead: initialLead, outputs: initialOutputs, serv
             )}
           </div>
         </li>}
+
+        <li className="lead-step is-active">
+          <div className="lead-step-head">
+            <span className="lead-step-num"><FileText size={13} /></span>
+            <div><strong>{tc.builderT}</strong><small>{tc.builderSub}</small></div>
+          </div>
+          <div className="lead-step-body">
+            <button type="button" className="button button-primary button-small"
+              onClick={() => setContractOpen(true)}>
+              <FileText size={14} /> {tc.builderT}
+            </button>
+          </div>
+        </li>
       </ol>
     </section>
 
@@ -1049,6 +1065,8 @@ export function LeadWorkspace({ lead: initialLead, outputs: initialOutputs, serv
     </section>
 
     <LeadAssistant lead={lead} serviceName={serviceName} lang={lang} statusLabel={statusLabels[lead.status] ?? lead.status} t={t.copilot} />
+
+    {contractOpen && <ContractBuilder lead={lead} t={tc} lang={lang} onClose={() => setContractOpen(false)} />}
 
     {wonOpen && <div className="pix-overlay" role="dialog" aria-modal="true" aria-label={t.wonTitle}
       onClick={() => { setWonOpen(false); wonPending.current = null; }}>
