@@ -168,6 +168,12 @@ export default async function SitePage({ params, searchParams }: Props) {
     return <BarbershopSite slug={slug} config={displayConfig} />;
   }
 
+  // Row existe mas despublicado (plano/trial vencido ou desligado manual):
+  // mostra o gate — o card-stub de lead_outputs é só pro iframe do
+  // workspace, nunca pra servir a URL pública.
+  const rawSite = await loadSite(slug, { raw: true });
+  if (rawSite) return <SiteGate nome={rawSite.nome} lang={rawSite.config.lang} />;
+
   // Fallback: sites antigos gerados como HTML cru em lead_outputs (siteSlug do lead).
   const admin = createSupabaseAdminClient();
   const { data: lead } = await admin.from("leads")
