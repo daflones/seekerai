@@ -28,10 +28,13 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ audio: null, motivo: "voz não configurada" }, { status: 204 });
   }
 
-  // Qual texto falar: "nome" (dinâmico do perfil) ou frase fixa.
+  // Qual texto falar: "nome" → frase completa personalizada (melhor
+  // entonação que nome isolado); "frase" → fallback fixo.
   const qual = new URL(request.url).searchParams.get("t") === "nome" ? "nome" : "frase";
   const primeiro = session.profile?.nome?.trim().split(/\s+/)[0] ?? "";
-  const texto = qual === "nome" && primeiro ? primeiro : "Seja bem-vindo ao Seeker AI!";
+  const texto = qual === "nome" && primeiro
+    ? `Seja bem-vindo ao Seeker AI, ${primeiro}!`
+    : "Seja bem-vindo ao Seeker AI!";
 
   const hash = createHash("sha1").update(`${texto}|${voiceId}|${ELEVEN_MODEL}`).digest("hex").slice(0, 12);
   const path = `${session.user.id}/${slugify(texto) || "voz"}-${hash}.mp3`;
@@ -45,7 +48,7 @@ export async function GET(request: NextRequest) {
       headers: { "xi-api-key": apiKey, "Content-Type": "application/json", Accept: "audio/mpeg" },
       body: JSON.stringify({
         text: texto, model_id: ELEVEN_MODEL,
-        voice_settings: { stability: 0.55, similarity_boost: 0.8, style: 0.15 },
+        voice_settings: { stability: 0.5, similarity_boost: 0.8, style: 0.4, use_speaker_boost: true },
       }),
       signal: AbortSignal.timeout(20_000),
     }).catch(() => null);

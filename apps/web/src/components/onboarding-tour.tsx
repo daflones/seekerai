@@ -6,6 +6,7 @@
 // não decidiu nesta versão — estado persiste em onboarding_progress.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { bellChime } from "@/lib/notify-sound";
 import {
   ChevronLeft, ChevronRight, Copy, Pause, Play, Sparkles, Ticket,
   Volume2, VolumeX, X, Zap,
@@ -76,18 +77,20 @@ export function OnboardingTour() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Welcome: narração "Seja bem-vindo" (áudio fixo do admin) + nome via voz clonada.
+  // Welcome: efeito sonoro (sino) + frase personalizada com o nome via
+  // voz clonada; fallback pro áudio fixo do admin se a voz falhar.
   useEffect(() => {
     if (phase !== "welcome" || !state?.narracao || muted) return;
     let cancelled = false;
     const seq = async () => {
+      bellChime();
       const urls: string[] = [];
-      if (state.welcomeAudio) urls.push(state.welcomeAudio);
       const r = await fetch("/api/onboarding/voz?t=nome", { cache: "no-store" }).catch(() => null);
       if (r?.ok) {
         const d = await r.json().catch(() => ({}));
         if (d?.audio) urls.push(d.audio);
       }
+      if (!urls.length && state.welcomeAudio) urls.push(state.welcomeAudio);
       for (const u of urls) {
         if (cancelled || muted) return;
         await new Promise<void>((res) => {
@@ -225,7 +228,7 @@ export function OnboardingTour() {
           <span className="eyebrow"><Sparkles size={12} /> TOUR GUIADO</span>
           <h2>Quer conhecer tudo o que o Seeker pode fazer por você?</h2>
           <p>Preparamos uma apresentação rápida pra mostrar como encontrar oportunidades, conquistar clientes e transformar negócios com nossas ferramentas.</p>
-          {state.bonus > 0 && <p className="onb-bonus"><Zap size={13} /> Começando agora você já ganha <strong>{state.bonus} créditos</strong> — dá pra fazer a primeira busca, o Brand Kit e o primeiro site.</p>}
+          {state.bonus > 0 && <p className="onb-bonus"><Zap size={13} /> Começando agora você já ganha <strong>{state.bonus} créditos</strong> — a primeira busca sai por nossa conta.</p>}
           <div className="onb-invite-btns">
             <button type="button" className="button button-primary" onClick={async () => {
               const r = await post({ acao: "iniciar" });

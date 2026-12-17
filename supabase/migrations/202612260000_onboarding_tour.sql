@@ -55,26 +55,26 @@ insert into public.app_settings (key, value) values
   ('onb_enabled', 'true'::jsonb),
   ('onb_narration', 'true'::jsonb),
   ('onb_version', '"v1"'::jsonb),
-  ('onb_bonus_credits', '15'::jsonb)
+  ('onb_bonus_credits', '5'::jsonb)
 on conflict (key) do nothing;
 
 -- Etapas iniciais — apontam pra elementos reais (data-onboarding) das
 -- páginas. O admin edita texto/áudio/rota sem deploy.
 insert into public.onboarding_steps (ordem, chave, titulo, texto, rota, seletor) values
-  (1, 'busca', 'Encontre oportunidades',
-   'Aqui você escolhe o nicho, o serviço que oferece e a cidade — o radar varre a região e lista estabelecimentos reais. Uma busca vale poucos créditos e seus créditos de boas-vindas já cobrem a primeira.',
+  (1, 'busca', 'Seu radar de oportunidades',
+   'Defina o que você vende, o nicho ideal e a cidade. O radar varre estabelecimentos reais da região em segundos — e seus créditos de boas-vindas já cobrem a primeira busca.',
    '/app/buscar', '[data-onboarding="busca"]'),
-  (2, 'oportunidades', 'Sinais de oportunidade',
-   'Cada resultado mostra o sinal do negócio: quem não tem site, quem tem site antigo, Instagram fraco. Salve os melhores como leads — eles viram seu funil.',
+  (2, 'oportunidades', 'A IA enxerga oportunidade',
+   'Cada resultado é analisado pela IA: quem não tem site, quem tem site desatualizado, Instagram parado ou presença fraca no Google. Quanto mais sinais, maior a chance de fechar — salve o lead com um toque.',
    '/app/buscar', '[data-onboarding="busca-resultados"]'),
   (3, 'pipeline', 'Seu CRM de leads',
-   'Todo lead salvo cai aqui: dados do estabelecimento, contatos e o pipeline do contato ao fechado. É daqui que você acompanha cada negociação.',
+   'Todo lead salvo entra no seu funil: dados do estabelecimento, contatos e a trilha do primeiro contato ao fechado. É daqui que você acompanha cada negociação.',
    '/app/leads', '[data-onboarding="pipeline"]'),
-  (4, 'arsenal', 'Site, identidade e mensagem',
-   'Dentro do lead o Seeker monta o arsenal: Brand Kit com cores e tipografia, um site de demonstração gerado por IA e a mensagem de abordagem pronta pra WhatsApp — nessa ordem.',
+  (4, 'arsenal', 'A IA monta seu arsenal',
+   'Abra um lead e a IA analisa o perfil do negócio pra montar tudo em sequência: Brand Kit com cores e tipografia, site de demonstração e a mensagem de abordagem pronta pro WhatsApp.',
    '/app/leads', '[data-onboarding="lead-acoes"]'),
   (5, 'creditos', 'Créditos: seu combustível',
-   'Ações consomem créditos — o saldo fica sempre visível aqui. Quando acabar, você compra pacotes avulsos sem mensalidade, ou assina um plano e recebe todo mês.',
+   'Buscar e gerar consomem créditos — o saldo fica sempre visível aqui. Quando acabar, compre pacotes avulsos sem mensalidade ou assine um plano e receba de volta todo mês.',
    null, '[data-onboarding="creditos"]')
 on conflict do nothing;
 
