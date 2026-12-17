@@ -148,7 +148,7 @@ const pt = {
     credits: "Créditos", myAccount: "Minha conta", adminPanel: "Painel admin",
     backToApp: "Voltar ao app", logout: "Sair da conta", planExpiredBanner: "Seu plano expirou", planExpiredHint: "Renove agora com {pct}% OFF e volte a criar.", planExpiredHintFree: "Renove agora e volte a criar.", planRenewCta: "Resgatar", firstPlanBanner: "{pct}% OFF no seu primeiro plano", firstPlanHint: "Assine agora e comece a criar com desconto.", firstPlanCta: "Assinar agora", adminTag: "Administração",
     navAria: "Plataforma", mobileAria: "Navegação móvel",
-    cursors: "Cursores", curStyle: "Estilo", curColor: "Cor", curSize: "Tamanho", curReset: "Restaurar padrão", curHint: "O cursor nunca some nem fica enorme — os limites são fixos.",
+    redoOnboarding: "Refazer onboarding", cursors: "Cursores", curStyle: "Estilo", curColor: "Cor", curSize: "Tamanho", curReset: "Restaurar padrão", curHint: "O cursor nunca some nem fica enorme — os limites são fixos.",
     curLupa: "Lupa Seeker", curArrow: "Seta", curDot: "Ponto", curRing: "Anel", curCross: "Mira", curNative: "Padrão do sistema",
   },
   common: {
@@ -1298,7 +1298,7 @@ export const messages: Record<Lang, Messages> = {
       credits: "Credits", myAccount: "My account", adminPanel: "Admin panel",
       backToApp: "Back to app", logout: "Sign out", planExpiredBanner: "Your plan expired", planExpiredHint: "Renew now with {pct}% OFF and get back to creating.", planExpiredHintFree: "Renew now and get back to creating.", planRenewCta: "Claim", firstPlanBanner: "{pct}% OFF your first plan", firstPlanHint: "Subscribe now and start creating with a discount.", firstPlanCta: "Subscribe now", adminTag: "Administration",
       navAria: "Platform", mobileAria: "Mobile navigation",
-      cursors: "Cursor", curStyle: "Style", curColor: "Color", curSize: "Size", curReset: "Restore default", curHint: "The cursor never disappears or gets huge — limits are fixed.",
+      redoOnboarding: "Redo onboarding", cursors: "Cursor", curStyle: "Style", curColor: "Color", curSize: "Size", curReset: "Restore default", curHint: "The cursor never disappears or gets huge — limits are fixed.",
       curLupa: "Seeker lens", curArrow: "Arrow", curDot: "Dot", curRing: "Ring", curCross: "Crosshair", curNative: "System default",
     },
     common: {
@@ -2498,7 +2498,7 @@ export const messages: Record<Lang, Messages> = {
       credits: "Créditos", myAccount: "Mi cuenta", adminPanel: "Panel admin",
       backToApp: "Volver a la app", logout: "Cerrar sesión", planExpiredBanner: "Tu plan venció", planExpiredHint: "Renueva ahora con {pct}% OFF y vuelve a crear.", planExpiredHintFree: "Renueva ahora y vuelve a crear.", planRenewCta: "Canjear", firstPlanBanner: "{pct}% OFF en tu primer plan", firstPlanHint: "Suscríbete ahora y empieza a crear con descuento.", firstPlanCta: "Suscribirse", adminTag: "Administración",
       navAria: "Plataforma", mobileAria: "Navegación móvil",
-      cursors: "Cursor", curStyle: "Estilo", curColor: "Color", curSize: "Tamaño", curReset: "Restaurar", curHint: "El cursor nunca desaparece ni se agranda demasiado — los límites son fijos.",
+      redoOnboarding: "Repetir onboarding", cursors: "Cursor", curStyle: "Estilo", curColor: "Color", curSize: "Tamaño", curReset: "Restaurar", curHint: "El cursor nunca desaparece ni se agranda demasiado — los límites son fijos.",
       curLupa: "Lupa Seeker", curArrow: "Flecha", curDot: "Punto", curRing: "Anillo", curCross: "Mira", curNative: "Predeterminado",
     },
     common: {
@@ -3639,7 +3639,7 @@ export const messages: Record<Lang, Messages> = {
       credits: "Crédits", myAccount: "Mon compte", adminPanel: "Panneau admin",
       backToApp: "Retour à l'app", logout: "Se déconnecter", planExpiredBanner: "Votre formule a expiré", planExpiredHint: "Renouvelez maintenant avec -{pct}% et reprenez vos créations.", planExpiredHintFree: "Renouvelez maintenant et reprenez vos créations.", planRenewCta: "Récupérer", firstPlanBanner: "-{pct}% sur votre première formule", firstPlanHint: "Abonnez-vous maintenant et créez avec une remise.", firstPlanCta: "S’abonner", adminTag: "Administration",
       navAria: "Plateforme", mobileAria: "Navigation mobile",
-      cursors: "Curseur", curStyle: "Style", curColor: "Couleur", curSize: "Taille", curReset: "Rétablir", curHint: "Le curseur ne disparaît jamais ni ne devient énorme — limites fixes.",
+      redoOnboarding: "Refaire l’onboarding", cursors: "Curseur", curStyle: "Style", curColor: "Couleur", curSize: "Taille", curReset: "Rétablir", curHint: "Le curseur ne disparaît jamais ni ne devient énorme — limites fixes.",
       curLupa: "Loupe Seeker", curArrow: "Flèche", curDot: "Point", curRing: "Anneau", curCross: "Viseur", curNative: "Système",
     },
     common: {
@@ -4779,7 +4779,7 @@ export const messages: Record<Lang, Messages> = {
       credits: "Credits", myAccount: "Mein Konto", adminPanel: "Admin-Bereich",
       backToApp: "Zurück zur App", logout: "Abmelden", planExpiredBanner: "Dein Tarif ist abgelaufen", planExpiredHint: "Jetzt mit {pct}% Rabatt verlängern und weiter erstellen.", planExpiredHintFree: "Jetzt verlängern und weiter erstellen.", planRenewCta: "Einlösen", firstPlanBanner: "{pct}% Rabatt auf deinen ersten Tarif", firstPlanHint: "Jetzt abonnieren und mit Rabatt erstellen.", firstPlanCta: "Jetzt abonnieren", adminTag: "Verwaltung",
       navAria: "Plattform", mobileAria: "Mobile Navigation",
-      cursors: "Mauszeiger", curStyle: "Stil", curColor: "Farbe", curSize: "Größe", curReset: "Zurücksetzen", curHint: "Der Zeiger verschwindet nie und wird nie riesig — Grenzen sind fixiert.",
+      redoOnboarding: "Onboarding wiederholen", cursors: "Mauszeiger", curStyle: "Stil", curColor: "Farbe", curSize: "Größe", curReset: "Zurücksetzen", curHint: "Der Zeiger verschwindet nie und wird nie riesig — Grenzen sind fixiert.",
       curLupa: "Seeker-Lupe", curArrow: "Pfeil", curDot: "Punkt", curRing: "Ring", curCross: "Fadenkreuz", curNative: "Systemstandard",
     },
     common: {
@@ -5919,7 +5919,7 @@ export const messages: Record<Lang, Messages> = {
       credits: "Crediti", myAccount: "Il mio account", adminPanel: "Pannello admin",
       backToApp: "Torna all'app", logout: "Esci", planExpiredBanner: "Il tuo piano è scaduto", planExpiredHint: "Rinnova ora con il {pct}% di sconto e torna a creare.", planExpiredHintFree: "Rinnova ora e torna a creare.", planRenewCta: "Riscatta", firstPlanBanner: "{pct}% di sconto sul tuo primo piano", firstPlanHint: "Abbonati ora e inizia a creare con lo sconto.", firstPlanCta: "Abbonati ora", adminTag: "Amministrazione",
       navAria: "Piattaforma", mobileAria: "Navigazione mobile",
-      cursors: "Cursore", curStyle: "Stile", curColor: "Colore", curSize: "Dimensione", curReset: "Ripristina", curHint: "Il cursore non sparisce mai né diventa enorme — i limiti sono fissi.",
+      redoOnboarding: "Rifare l’onboarding", cursors: "Cursore", curStyle: "Stile", curColor: "Colore", curSize: "Dimensione", curReset: "Ripristina", curHint: "Il cursore non sparisce mai né diventa enorme — i limiti sono fissi.",
       curLupa: "Lente Seeker", curArrow: "Freccia", curDot: "Punto", curRing: "Anello", curCross: "Mirino", curNative: "Predefinito",
     },
     common: {

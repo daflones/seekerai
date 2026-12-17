@@ -27,6 +27,7 @@ const DEFAULT_T: Messages["shell"] = {
   planExpiredBanner: "Seu plano expirou", planExpiredHint: "Renove agora com {pct}% OFF e volte a criar.", planExpiredHintFree: "Renove agora e volte a criar.", planRenewCta: "Resgatar",
   firstPlanBanner: "{pct}% OFF no seu primeiro plano", firstPlanHint: "Assine agora e comece a criar com desconto.", firstPlanCta: "Assinar agora",
   navAria: "Plataforma", mobileAria: "Navegação móvel",
+  redoOnboarding: "Refazer onboarding",
   cursors: "Cursores", curStyle: "Estilo", curColor: "Cor", curSize: "Tamanho",
   curReset: "Restaurar padrão", curHint: "O cursor nunca some nem fica enorme — os limites são fixos.",
   curLupa: "Lupa Seeker", curArrow: "Seta", curDot: "Ponto", curRing: "Anel", curCross: "Mira", curNative: "Padrão do sistema",
