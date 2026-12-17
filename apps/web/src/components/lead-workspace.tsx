@@ -72,6 +72,15 @@ export function LeadWorkspace({ lead: initialLead, outputs: initialOutputs, serv
   const router = useRouter();
   const [lead, setLead] = useState(initialLead);
   const [outputs, setOutputs] = useState(initialOutputs);
+  // router.refresh() traz props novas (brandkit/site prontos no banco) mas
+  // useState ignora o novo valor inicial — sincroniza quando mudam de
+  // verdade (comparação barata evita clobber de estado local idêntico).
+  useEffect(() => {
+    setLead((cur) => JSON.stringify(cur) === JSON.stringify(initialLead) ? cur : initialLead);
+  }, [initialLead]);
+  useEffect(() => {
+    setOutputs((cur) => JSON.stringify(cur) === JSON.stringify(initialOutputs) ? cur : initialOutputs);
+  }, [initialOutputs]);
   const [notas, setNotas] = useState(initialLead.notas ?? "");
   const [imagePrompt, setImagePrompt] = useState("");
   const [postFormat, setPostFormat] = useState<PostFormat>("feed");

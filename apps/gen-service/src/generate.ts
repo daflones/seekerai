@@ -3072,18 +3072,26 @@ a{display:inline-block;padding:12px 26px;border-radius:99px;background:#c9a869;c
 async function attachSiteSubdomain(slug: string): Promise<void> {
   const epUrl = process.env.EASYPANEL_URL?.trim().replace(/\/+$/, "");
   const epTok = process.env.EASYPANEL_API_TOKEN?.trim();
-  if (!epUrl || !epTok) return;
+  // Sem as envs não dá pra anexar — o web cobre no poll de ai-jobs e no
+  // toggle de publicação, mas loga pra não falhar calado de novo.
+  if (!epUrl || !epTok) {
+    console.warn(`[site] EASYPANEL_URL/EASYPANEL_API_TOKEN ausentes — subdomain de ${slug} não anexado (web cobre via ai-jobs)`);
+    return;
+  }
   const project = process.env.EASYPANEL_SITES_PROJECT?.trim() || "sites";
   const service = process.env.EASYPANEL_SITES_SERVICE?.trim() || "site-renderer";
   const list = await fetch(
     `${epUrl}/api/trpc/domains.listDomains?input=${encodeURIComponent(JSON.stringify({ json: { projectName: project, serviceName: service } }))}`,
     { headers: { Authorization: `Bearer ${epTok}` }, signal: AbortSignal.timeout(10_000) },
-  ).then((r) => r.json()).catch(() => null) as { json?: { host: string }[] } | null;
+  ).then((r) => r.json()).catch((err) => {
+    console.warn(`[site] listDomains falhou para ${slug}:`, err instanceof Error ? err.message : err);
+    return null;
+  }) as { json?: { host: string }[] } | null;
   const existing = new Set((list?.json ?? []).map((d) => d.host));
   for (const host of [`${slug}.seekerai.com.br`, `${slug}.seekerai.digital`]) {
     if (existing.has(host)) continue;
     const id = `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 16)}`;
-    await fetch(`${epUrl}/api/trpc/domains.createDomain`, {
+    const res = await fetch(`${epUrl}/api/trpc/domains.createDomain`, {
       method: "POST",
       headers: { Authorization: `Bearer ${epTok}`, "Content-Type": "application/json" },
       signal: AbortSignal.timeout(10_000),
@@ -3092,7 +3100,13 @@ async function attachSiteSubdomain(slug: string): Promise<void> {
         middlewares: [], path: "/", wildcard: false,
         serviceDestination: { projectName: project, serviceName: service, port: 3000, protocol: "http", path: "/" },
       } }),
-    }).catch(() => null);
+    }).catch((err: unknown) => {
+      console.warn(`[site] createDomain ${host} falhou:`, err instanceof Error ? err.message : err);
+      return null;
+    });
+    if (res && !res.ok) {
+      console.warn(`[site] createDomain ${host} respondeu ${res.status}: ${(await res.text().catch(() => "")).slice(0, 200)}`);
+    }
   }
 }
 

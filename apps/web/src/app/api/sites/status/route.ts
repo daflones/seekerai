@@ -4,6 +4,11 @@ import { verifiedSession } from "@/lib/auth/session";
 import { allowedOrigin } from "@/lib/auth/validation";
 import { authRateLimit } from "@/lib/auth/rate-limit";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { attachSiteSubdomains } from "@/lib/domains/easypanel";
+
+// Slugs já anexados neste processo — evita bater na API do EasyPanel a cada
+// toggle/publicação. Falhas não são cacheadas (retry na próxima chamada).
+const attachedSlugs = new Set<string>();
 
 const schema = z.object({
   slug: z.string().regex(/^[a-z0-9-]{2,80}$/),
@@ -63,6 +68,16 @@ export async function POST(request: NextRequest) {
   const { error } = await admin.from("sites").update(update).eq("slug", slug);
   if (error) {
     return NextResponse.json({ error: "Não foi possível alterar o site." }, { status: 500 });
+  }
+  // Site no ar precisa da rota <slug>.seekerai.com.br no site-renderer —
+  // o gen-service pode estar sem EASYPANEL_*; aqui a env existe.
+  if (active && !attachedSlugs.has(slug)) {
+    try {
+      await attachSiteSubdomains(slug);
+      attachedSlugs.add(slug);
+    } catch (err) {
+      console.error("[sites/status] attach subdomain falhou:", err);
+    }
   }
   return NextResponse.json({ ok: true, publicado: active });
 }

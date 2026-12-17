@@ -90,6 +90,59 @@ export async function attachServiceDomain(host: string): Promise<void> {
   }
 }
 
+// Alvo dos subdomínios de site publicado: o serviço site-renderer (separado
+// do app principal). EASYPANEL_SITES_* permite apontar pra outro serviço.
+function sitesService(): { project: string; service: string } {
+  return {
+    project: process.env.EASYPANEL_SITES_PROJECT?.trim() || "sites",
+    service: process.env.EASYPANEL_SITES_SERVICE?.trim() || "site-renderer",
+  };
+}
+
+// <slug>.seekerai.com.br (+ .digital) → site-renderer, host único (sem www).
+// Idempotente; re-lista os domínios do serviço de destino, não do app.
+export async function attachSiteSubdomains(slug: string): Promise<void> {
+  const url = process.env.EASYPANEL_URL?.trim().replace(/\/+$/, "");
+  const token = process.env.EASYPANEL_API_TOKEN?.trim();
+  if (!url || !token) throw new Error("EasyPanel não configurado.");
+  const { project, service } = sitesService();
+  const cfg: EpConfig = { url, token, project, service };
+  const domains = await listDomains(cfg);
+  const ref = domains.find((d) => !d.host.endsWith(".easypanel.host")) ?? domains[0];
+  const destination = ref?.serviceDestination
+    ?? { projectName: project, serviceName: service, port: 3000, protocol: "http", path: "/" };
+  const missing = [`${slug}.seekerai.com.br`, `${slug}.seekerai.digital`]
+    .filter((h) => !domains.some((d) => d.host === h));
+  for (const host of missing) {
+    await epMutation(cfg, "domains.createDomain", {
+      id: newId(),
+      destinationType: "service",
+      host,
+      https: true,
+      certificateResolver: ref?.certificateResolver ?? "",
+      middlewares: ref?.middlewares ?? [],
+      path: ref?.path ?? "/",
+      wildcard: false,
+      serviceDestination: destination,
+    });
+  }
+}
+
+// Remove os hosts de subdomínio do site (despublicação/limpeza).
+export async function detachSiteSubdomains(slug: string): Promise<void> {
+  const url = process.env.EASYPANEL_URL?.trim().replace(/\/+$/, "");
+  const token = process.env.EASYPANEL_API_TOKEN?.trim();
+  if (!url || !token) return;
+  const { project, service } = sitesService();
+  const cfg: EpConfig = { url, token, project, service };
+  const drop = new Set([`${slug}.seekerai.com.br`, `${slug}.seekerai.digital`]);
+  for (const d of await listDomains(cfg)) {
+    if (drop.has(d.host)) {
+      await epMutation(cfg, "domains.deleteDomain", { id: d.id }).catch(() => null);
+    }
+  }
+}
+
 export async function detachServiceDomain(host: string): Promise<void> {
   const cfg = easypanelConfig();
   if (!cfg) return;
