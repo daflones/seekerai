@@ -27,7 +27,7 @@ import { getSecret, serperApiKeys } from "./secrets.ts";
 import { igCachePut, igMediaCached, igProfileCached, scMedia } from "./instagram.ts";
 import { notifyError, NotifyErrorInput } from "./notify.ts";
 import { callingCodeFor, toE164 } from "./phone.ts";
-import { emitJobEvent } from "./bus.ts";
+import { emitJobEvent, shouldPersistProgress } from "./bus.ts";
 
 const ACTIONS = new Set([
   "deep_strategy",
@@ -3931,6 +3931,7 @@ export async function handle(req: Request): Promise<Response> {
       // SSE em tempo real + RPC atômico: progresso/etapa no banco e append
       // do evento no feed `eventos` (fallback se o serviço reiniciar).
       emitJobEvent(jobId, p, etapa);
+      if (!shouldPersistProgress(jobId, p)) return;
       await db.rpc("report_job_event", {
         p_table: jobTable, p_id: jobId, p_pct: p, p_etapa: etapa,
       }).then(() => {}, () => {});

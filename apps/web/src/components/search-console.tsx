@@ -31,6 +31,8 @@ const SLOW_MS = 70_000;
 // novo zera o relógio. Busca ativa encontrando leads nunca mostra o aviso.
 const STALL_MS = 75_000;
 const DEAD_MS = 480_000;
+// Com SSE aberto, o poll ao banco vira rede de segurança espaçada.
+const SSE_POLL_MS = 15_000;
 
 interface SearchResponse {
   resultados: PlaceResult[];
@@ -148,6 +150,8 @@ export function SearchConsole({
   const poller = useRef<ReturnType<typeof setInterval> | null>(null);
   const deadTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const sseRef = useRef<EventSource | null>(null);
+  const lastPoll = useRef(0);
+  const pollNow = useRef<() => void>(() => {});
   // Última atividade real do job (evento ou estabelecimento ao vivo).
   const lastAct = useRef<number>(0);
 
@@ -187,7 +191,9 @@ export function SearchConsole({
       sseRef.current = es;
       es.onmessage = (m) => {
         try {
-          const e = JSON.parse(m.data) as GenEvent & { achados?: PlaceResult[] };
+          const e = JSON.parse(m.data) as GenEvent & { achados?: PlaceResult[]; done?: boolean };
+          // Evento terminal: o próximo tick do poll busca o resultado na hora.
+          if (typeof e.done === "boolean") pollNow.current();
           if ((Array.isArray(e.achados) && e.achados.length) || e.etapa) {
             lastAct.current = Date.now();
           }
@@ -255,7 +261,14 @@ export function SearchConsole({
     openStream(jobId);
     // Backstop: se nenhum tick responder, corta mesmo assim.
     deadTimer.current = setTimeout(() => cancelSearch(true), DEAD_MS);
+    lastPoll.current = 0;
+    pollNow.current = () => { lastPoll.current = 0; };
     poller.current = setInterval(() => {
+      // Com o SSE do gen-service vivo, o banco só é consultado a cada 15s
+      // (rede de segurança) ou quando o SSE avisa que terminou.
+      const sseOpen = sseRef.current?.readyState === EventSource.OPEN;
+      if (sseOpen && Date.now() - lastPoll.current < SSE_POLL_MS) return;
+      lastPoll.current = Date.now();
       void (async () => {
         try {
           const res = await fetch(`/api/search-jobs/${jobId}`, { cache: "no-store" });

@@ -91,10 +91,24 @@ export function NotificationBell({ lang }: { lang: Lang }) {
   loadRef.current = load;
 
   // Poll leve — novidades aparecem sem recarregar (jobs rodam em background).
+  // Aba escondida não consulta o banco; ao voltar pra aba, atualiza na hora.
   useEffect(() => {
     void load();
-    const t = window.setInterval(() => void load(), 45_000);
-    return () => window.clearInterval(t);
+    let last = Date.now();
+    const tick = () => {
+      if (document.visibilityState !== "visible") return;
+      last = Date.now();
+      void load();
+    };
+    const t = window.setInterval(tick, 120_000);
+    const onVisible = () => {
+      if (document.visibilityState === "visible" && Date.now() - last > 30_000) tick();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.clearInterval(t);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   }, [load]);
 
   const markAll = useCallback(async () => {

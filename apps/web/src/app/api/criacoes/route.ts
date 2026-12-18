@@ -20,7 +20,7 @@ export interface CreationItem {
 }
 
 interface OutputRow { id: string; lead_id: string; tipo: string; modelo: string | null; created_at: string }
-interface LeadRow { id: string; nome: string | null; dados: unknown; status: string | null }
+interface LeadRow { id: string; nome: string | null; site_slug: string | null; status: string | null }
 interface ProjectRow {
   id: string; nome: string | null; target: string; status: string;
   erro: string | null; site_slug: string | null; created_at: string;
@@ -47,7 +47,7 @@ export async function GET(request: NextRequest) {
       .eq("user_id", session.user.id)
       .order("created_at", { ascending: false }).limit(1000),
     session.supabase.from("leads")
-      .select("id,nome,dados,status")
+      .select("id,nome,site_slug:dados->>siteSlug,status")
       .eq("user_id", session.user.id).limit(2000),
     session.supabase.from("studio_projects")
       .select("id,nome,target,status,erro,site_slug,created_at,lead_id,ganho_em")
@@ -61,7 +61,7 @@ export async function GET(request: NextRequest) {
   const items: CreationItem[] = [];
   for (const o of (outputsRes.data ?? []) as OutputRow[]) {
     const lead = leadById.get(o.lead_id);
-    const slug = (lead?.dados as { siteSlug?: string } | null)?.siteSlug ?? null;
+    const slug = lead?.site_slug ?? null;
     const base = {
       id: o.id, title: lead?.nome ?? "", leadId: o.lead_id, leadName: lead?.nome ?? null,
       siteSlug: slug, status: "done" as const, erro: null, model: o.modelo, excerpt: null,

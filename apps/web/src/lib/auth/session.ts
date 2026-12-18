@@ -16,12 +16,19 @@ export const verifiedSession = cache(async () => {
   const { cookies: readCookies } = await import("next/headers");
   const store = await readCookies();
   const token = readAccessToken(store.getAll());
-  let user: { id: string; email?: string; email_confirmed_at?: string } | null = null;
+  let user: { id: string; email?: string; email_confirmed_at?: string; user_metadata?: Record<string, unknown> } | null = null;
   let accessToken: string | null = null;
   if (token) {
     const claims = await verifyAccessToken(token);
     if (claims?.sub) {
-      user = { id: claims.sub, email: typeof claims.email === "string" ? claims.email : undefined };
+      // user_metadata vem no próprio JWT do Supabase (avatar do Google etc.) —
+      // evita um auth.getUser() (ida à Auth API) só pra ler a foto.
+      const meta = claims.user_metadata;
+      user = {
+        id: claims.sub,
+        email: typeof claims.email === "string" ? claims.email : undefined,
+        user_metadata: meta && typeof meta === "object" ? meta as Record<string, unknown> : undefined,
+      };
       accessToken = token;
     }
   }

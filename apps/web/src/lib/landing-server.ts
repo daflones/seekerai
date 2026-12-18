@@ -1,4 +1,5 @@
 import "server-only";
+import { unstable_cache } from "next/cache";
 import { ART_NATY_SLUG, DONA_FULO_SLUG } from "@/lib/landing-feature-preview";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { parseLandingContent, parseNicheSlugs } from "@/lib/landing-content";
@@ -19,10 +20,31 @@ export type NicheSite = { slug: string; name: string } | null;
 
 // Rótulo de nicho de um site sem lead vinculado (demos): usa o schema do
 // vocab ("BarberShop", "Restaurant") + nome — mesma regex dos nichos.
-const siteNicheText = (row: { nome?: string | null; config?: { vocab?: { schema?: string; rotulo?: string } } | null }) =>
-  `${row.config?.vocab?.schema ?? ""} ${row.config?.vocab?.rotulo ?? ""} ${row.nome ?? ""}`;
+const siteNicheText = (row: { nome?: string | null; vocab?: { schema?: string; rotulo?: string } | null }) =>
+  `${row.vocab?.schema ?? ""} ${row.vocab?.rotulo ?? ""} ${row.nome ?? ""}`;
 
-export async function publicLandingContent(lang: "pt" | "en" | "es" | "fr" | "de" | "it" = "pt") {
+type LandingLang = "pt" | "en" | "es" | "fr" | "de" | "it";
+
+/** Tag do cache da landing — rotas do admin que mudam a landing chamam revalidateTag(LANDING_CACHE_TAG). */
+export const LANDING_CACHE_TAG = "landing";
+
+// A landing é a página mais visitada (anúncio, robôs) e era montada do zero
+// a cada visita. Cache de 5min por idioma: o admin invalida na hora ao salvar.
+const cachedLandingContent = unstable_cache(
+  (lang: LandingLang) => loadLandingContent(lang),
+  ["landing-content-v2"],
+  { revalidate: 300, tags: [LANDING_CACHE_TAG] },
+);
+
+export async function publicLandingContent(lang: LandingLang = "pt", { fresh = false } = {}) {
+  return fresh ? loadLandingContent(lang) : cachedLandingContent(lang);
+}
+
+// Só os campos que a escolha de nicho/idioma usa — o `config` inteiro de
+// 120 sites (textos, galerias, vídeos) pesava MBs por visita.
+const SITE_LITE = "slug,nome,lang:config->>lang,vocab:config->vocab";
+
+async function loadLandingContent(lang: LandingLang) {
   const admin = createSupabaseAdminClient();
   // Visitante fora do BR vê só sites no idioma internacional (en); a base
   // BR mantém o comportamento atual (todos os publicados, maioria pt).
@@ -31,7 +53,7 @@ export async function publicLandingContent(lang: "pt" | "en" | "es" | "fr" | "de
     admin.from("app_settings").select("value").eq("key", "landing_content").maybeSingle(),
     admin.from("app_settings").select("value").eq("key", "landing_overrides").maybeSingle(),
     admin.from("app_settings").select("value").eq("key", "landing_niches").maybeSingle(),
-    admin.from("sites").select("slug,nome,config,leads(categoria)")
+    admin.from("sites").select(`${SITE_LITE},leads(categoria)`)
       .eq("publicado", true).order("created_at", { ascending: false }).limit(120),
     admin.from("sites").select("slug,nome").eq("publicado", true).in("slug", [DONA_FULO_SLUG, ART_NATY_SLUG]),
   ]);
@@ -40,7 +62,7 @@ export async function publicLandingContent(lang: "pt" | "en" | "es" | "fr" | "de
   const content = parseLandingContent(data?.value);
   const overrides = parseLandingOverrides(ovRow?.value);
   const langRows = (nicheRows ?? []).filter((row) => {
-    const l = ((row.config as { lang?: string } | null)?.lang) ?? "pt";
+    const l = (row.lang as string | null) ?? "pt";
     return siteLang ? l === siteLang : l === "pt";
   });
 
@@ -49,7 +71,8 @@ export async function publicLandingContent(lang: "pt" | "en" | "es" | "fr" | "de
   const nicheSites: NicheSite[] = NICHE_MATCH.map(() => null);
   for (const row of langRows) {
     const categoria = (row.leads as { categoria?: unknown } | null)?.categoria;
-    const hay = typeof categoria === "string" && categoria ? categoria : siteNicheText(row);
+    const hay = typeof categoria === "string" && categoria ? categoria
+      : siteNicheText({ nome: row.nome, vocab: row.vocab as { schema?: string; rotulo?: string } | null });
     const hit = NICHE_MATCH.find(([index, re]) => !nicheSites[index] && re.test(hay));
     if (hit) nicheSites[hit[0]] = { slug: row.slug, name: row.nome };
   }
@@ -58,13 +81,13 @@ export async function publicLandingContent(lang: "pt" | "en" | "es" | "fr" | "de
   // auto-pick daquele nicho — respeitando o filtro de idioma do visitante.
   const picks = parseNicheSlugs(niRow?.value)[siteLang ? "en" : "pt"];
   if (picks?.some(Boolean)) {
-    const { data: pickRows } = await admin.from("sites").select("slug,nome,config")
+    const { data: pickRows } = await admin.from("sites").select("slug,nome,lang:config->>lang")
       .eq("publicado", true).in("slug", picks.filter(Boolean));
     const bySlug = new Map((pickRows ?? []).map((row) => [row.slug, row]));
     picks.forEach((slug, i) => {
       if (!slug || i >= NICHE_MATCH.length) return;
       const row = bySlug.get(slug);
-      const l = ((row?.config as { lang?: string } | null)?.lang) ?? "pt";
+      const l = (row?.lang as string | null | undefined) ?? "pt";
       if (row && (siteLang ? l === siteLang : l === "pt")) {
         nicheSites[i] = { slug: row.slug, name: row.nome };
       }
@@ -82,9 +105,9 @@ export async function publicLandingContent(lang: "pt" | "en" | "es" | "fr" | "de
   if (art && useStudio) {
     heroSite = { slug: art.slug, name: art.nome };
   } else if (content.hero_slug) {
-    const { data: hero } = await admin.from("sites").select("slug,nome,config")
+    const { data: hero } = await admin.from("sites").select("slug,nome,lang:config->>lang")
       .eq("slug", content.hero_slug).eq("publicado", true).maybeSingle();
-    if (hero && (!siteLang || hero.slug === ART_NATY_SLUG || (hero.config as { lang?: string } | null)?.lang === siteLang)) {
+    if (hero && (!siteLang || hero.slug === ART_NATY_SLUG || hero.lang === siteLang)) {
       heroSite = { slug: hero.slug, name: hero.nome };
     }
   }

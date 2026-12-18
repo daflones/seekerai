@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { verifiedSession } from "@/lib/auth/session";
 import { allowedOrigin } from "@/lib/auth/validation";
 import { authRateLimit } from "@/lib/auth/rate-limit";
@@ -39,6 +39,7 @@ export async function POST(request: NextRequest) {
     });
     if (error?.code === "40001") return NextResponse.json({ error: "Este card foi alterado em outra sessão. Recarregue antes de salvar." }, { status: 409 });
     if (error) return NextResponse.json({ error: "Não foi possível salvar. Verifique os dados e tente novamente." }, { status: 400 });
+    revalidateTag("landing");
     revalidatePath("/");
     revalidatePath("/cadastro");
     revalidatePath("/admin/planos");

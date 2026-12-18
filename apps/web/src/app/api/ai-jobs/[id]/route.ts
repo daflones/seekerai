@@ -11,14 +11,18 @@ const attachedSlugs = new Set<string>();
 
 // Job concluído → garante a rota <slug>.seekerai.com.br no site-renderer.
 // O gen-service às vezes roda sem EASYPANEL_*; o web sempre tem.
+const checkedLeads = new Set<string>();
+
 async function ensureSiteHost(leadId: string): Promise<void> {
+  if (checkedLeads.has(leadId)) return;
   const admin = createSupabaseAdminClient();
   const { data: lead } = await admin.from("leads")
-    .select("dados").eq("id", leadId).maybeSingle();
-  const slug = (lead?.dados as { siteSlug?: string } | null)?.siteSlug;
+    .select("site_slug:dados->>siteSlug").eq("id", leadId).maybeSingle();
+  const slug = (lead as { site_slug?: string | null } | null)?.site_slug;
   if (!slug || !/^[a-z0-9-]{2,80}$/.test(slug) || attachedSlugs.has(slug)) return;
   await attachSiteSubdomains(slug);
   attachedSlugs.add(slug);
+  checkedLeads.add(leadId);
 }
 
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {

@@ -5,7 +5,7 @@ const mocks = vi.hoisted(() => ({ session: vi.fn(), origin: vi.fn(), rate: vi.fn
 vi.mock("@/lib/auth/session", () => ({ verifiedSession: mocks.session }));
 vi.mock("@/lib/auth/validation", () => ({ allowedOrigin: mocks.origin }));
 vi.mock("@/lib/auth/rate-limit", () => ({ authRateLimit: mocks.rate }));
-vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidate }));
+vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidate, revalidateTag: vi.fn() }));
 import { POST } from "@/app/api/admin/landing-content/route";
 
 const content = { video_enabled: false, video_urls: {}, showcase_slugs: [] };

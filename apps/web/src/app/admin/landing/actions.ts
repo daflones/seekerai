@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { requireSession } from "@/lib/auth/session";
 
 export async function saveLandingCounter(_: string, data: FormData) {
@@ -12,6 +12,7 @@ export async function saveLandingCounter(_: string, data: FormData) {
   }
   const { error } = await supabase.rpc("set_landing_counter", { p_metric: metric, p_displayed: Number(value) });
   if (error) return "Não foi possível salvar o contador.";
+  revalidateTag("landing");
   revalidatePath("/");
   revalidatePath("/admin/landing");
   return "Contador atualizado.";

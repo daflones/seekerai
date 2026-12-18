@@ -269,7 +269,13 @@ export function LeadWorkspace({ lead: initialLead, outputs: initialOutputs, serv
         if (typeof e.done === "boolean") void checkSiteJob(jobId, kind);
       } catch { /* ping */ }
     };
-    sitePoller.current = setInterval(() => { void checkSiteJob(jobId, kind); }, 5000);
+    // SSE aberto → banco só a cada 15s (rede de segurança).
+    let lastCheck = Date.now();
+    sitePoller.current = setInterval(() => {
+      if (es.readyState === EventSource.OPEN && Date.now() - lastCheck < 15_000) return;
+      lastCheck = Date.now();
+      void checkSiteJob(jobId, kind);
+    }, 5000);
   }
 
   // Ao voltar na página com uma geração em andamento, retoma o polling.

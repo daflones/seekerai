@@ -72,8 +72,32 @@ interface RawPlace {
 // (o proxy /api/demo/foto resolve — degrada pro avatar se a API cair).
 const PHOTO_BUCKET = "lead-photos";
 
+// Lote de leads recentes da demo — o mesmo para todo visitante; reconsultar
+// 200 linhas a cada busca de demonstração era desperdício. Cache em memória.
+let leadPoolCache: { at: number; rows: LeadRow[] } | null = null;
+async function recentLeadPool(admin: ReturnType<typeof createSupabaseAdminClient>): Promise<LeadRow[]> {
+  if (leadPoolCache && Date.now() - leadPoolCache.at < 10 * 60_000) return leadPoolCache.rows;
+  const { data } = await admin.from("leads").select(LEAD_COLS)
+    .order("created_at", { ascending: false }).limit(200);
+  const rows = (data ?? []) as unknown as LeadRow[];
+  if (rows.length) leadPoolCache = { at: Date.now(), rows };
+  return rows;
+}
+
+// Resultado do HEAD no Storage por place_id (até 3 requisições por foto).
+const photoCache = new Map<string, { at: number; url: string | null }>();
+
 async function storedPhotoUrl(placeId: string | null): Promise<string | null> {
   if (!placeId) return null;
+  const hit = photoCache.get(placeId);
+  if (hit && Date.now() - hit.at < 60 * 60_000) return hit.url;
+  const url = await probeStoredPhoto(placeId);
+  if (photoCache.size > 5000) photoCache.clear();
+  photoCache.set(placeId, { at: Date.now(), url });
+  return url;
+}
+
+async function probeStoredPhoto(placeId: string): Promise<string | null> {
   const config = supabasePublicConfig();
   if (!config) return null;
   for (const ext of ["jpg", "webp", "png"]) {
@@ -131,11 +155,11 @@ interface LeadRow {
   avaliacao: number | null; total_avaliacoes: number | null;
   site: string | null; telefone: string | null; whatsapp: string | null;
   instagram: string | null; imagem: string | null;
-  dados: Record<string, unknown> | null;
+  siteCheck: { estado?: string } | null;
 }
 
 const LEAD_COLS =
-  "id,place_id,nome,cidade,bairro,uf,categoria,avaliacao,total_avaliacoes,site,telefone,whatsapp,instagram,imagem,dados";
+  "id,place_id,nome,cidade,bairro,uf,categoria,avaliacao,total_avaliacoes,site,telefone,whatsapp,instagram,imagem,siteCheck:dados->siteCheck";
 
 const leadToPlace = (l: LeadRow): RawPlace => ({
   id: l.place_id,
@@ -147,7 +171,7 @@ const leadToPlace = (l: LeadRow): RawPlace => ({
   whatsapp: l.whatsapp === "sim" || Boolean(l.telefone),
   instagram: l.instagram,
   imagem: typeof l.imagem === "string" && l.imagem.length <= 800 ? l.imagem : null,
-  siteCheck: (l.dados?.siteCheck ?? null) as RawPlace["siteCheck"],
+  siteCheck: l.siteCheck ?? null,
 });
 
 // Busca da demo = leads REAIS já salvos no banco, filtrados pelo nicho
@@ -161,8 +185,7 @@ async function leadsForQuery(
   const cityWords = queryWords(cityParts.join(" ").replace(/,\s*[A-Za-z]{2}$/, ""));
   const nicheWords = queryWords(nicheRaw);
 
-  const { data } = await admin.from("leads").select(LEAD_COLS)
-    .order("created_at", { ascending: false }).limit(200);
+  const data = await recentLeadPool(admin);
   // Estabelecimento salvo por usuários diferentes vira linhas distintas —
   // a demo mostra cada negócio uma vez só.
   const seenBiz = new Set<string>();

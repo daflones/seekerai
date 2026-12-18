@@ -22,29 +22,8 @@ export default async function AppPage({ searchParams }: { searchParams: Promise<
   const t = getMessages(loc.lang).dash;
   // Créditos diários gratuitos descontinuados — sem renovação diária,
   // o dashboard mostra o estado "sem assinatura" direto.
-  const [{ data: wallet, error: walletError }, { count: leadsTotal }, { count: leadsNovos }, { data: subs }, { data: ops }, { data: wonLeads }, { data: allWon, count: wonCount }, { data: notifs }, sitesResult, { count: totalSites }, latestLeadsResult, { count: contactsCount }, { count: proposalsCount }] = await Promise.all([
-    supabase.from("credit_wallets").select("saldo").eq("user_id", user.id).maybeSingle(),
-    supabase.from("leads").select("id", { count: "exact", head: true }).eq("user_id", user.id),
-    supabase.from("leads").select("id", { count: "exact", head: true }).eq("user_id", user.id).eq("status", "novo"),
-    supabase.from("subscriptions").select("status").eq("user_id", user.id)
-      .in("status", ["active", "past_due"]).limit(1),
-    supabase.from("credit_operations").select("action,cost,status,created_at")
-      .eq("user_id", user.id).eq("status", "completed").order("created_at", { ascending: false }).limit(30),
-    supabase.from("leads").select("id,nome,valor_fechado,updated_at")
-      .eq("user_id", user.id).eq("status", "ganho").order("updated_at", { ascending: false }).limit(10),
-    // Soma total de TODOS os ganhos — a lista acima mostra só os 20 últimos.
-    supabase.from("leads").select("valor_fechado", { count: "exact" }).eq("user_id", user.id).eq("status", "ganho"),
-    supabase.from("notifications").select("id,tipo,titulo,corpo,lida")
-      .eq("user_id", user.id).order("created_at", { ascending: false }).limit(6),
-    // Presentation-only reads: session/RLS and explicit ownership are preserved.
-    supabase.from("sites").select("slug,nome,created_at,hero:config->fotos->>hero")
-      .eq("owner_id", user.id).eq("publicado", true).order("created_at", { ascending: false }).limit(2),
-    supabase.from("sites").select("slug", { count: "exact", head: true }).eq("owner_id", user.id).eq("publicado", true),
-    supabase.from("leads").select("id,nome,categoria,cidade,status,created_at")
-      .eq("user_id", user.id).order("created_at", { ascending: false }).limit(5),
-    supabase.from("leads").select("id", { count: "exact", head: true }).eq("user_id", user.id).in("status", ["contatado", "respondeu"]),
-    supabase.from("leads").select("id", { count: "exact", head: true }).eq("user_id", user.id).eq("status", "proposta"),
-  ]);
+  const { wallet, walletError, leadsTotal, leadsNovos, subs, ops, wonLeads, totalFechadoSum, wonCount, notifs, sitesResult, totalSites, latestLeadsResult, contactsCount, proposalsCount } =
+    await loadDashboard(supabase, user.id);
 
   type Op = { action: string; cost: number; status: string; created_at: string };
   const OP_ACCENT: Record<string, string> = {
@@ -66,9 +45,8 @@ export default async function AppPage({ searchParams }: { searchParams: Promise<
   const dateLocale = { pt: "pt-BR", en: "en-US", es: "es-ES", fr: "fr-FR", de: "de-DE", it: "it-IT" }[loc.lang];
   type WonLead = { id: string; nome: string; valor_fechado: number | null; updated_at: string };
   const ganhos = (wonLeads ?? []) as WonLead[];
-  const totalFechado = ((allWon ?? []) as { valor_fechado: number | null }[])
-    .reduce((acc, l) => acc + (l.valor_fechado ?? 0), 0);
-  const ganhosCount = allWon?.length ?? ganhos.length;
+  const totalFechado = totalFechadoSum;
+  const ganhosCount = wonCount ?? ganhos.length;
 
   return <>
     <DashNotifications items={notifs ?? []} title={t.notifT} markAll={t.notifMarkAll} del={t.notifDel} />
@@ -158,4 +136,63 @@ export default async function AppPage({ searchParams }: { searchParams: Promise<
       <ShieldCheck size={13} /> {t.disc}
     </p>
   </>;
+}
+
+type Supa = Awaited<ReturnType<typeof requireSession>>["supabase"];
+
+// Painel numa ida só ao banco (RPC dashboard_summary). Se a função ainda não
+// existir no banco (deploy antes da migration), cai nas consultas antigas.
+async function loadDashboard(supabase: Supa, userId: string) {
+  const { data, error } = await supabase.rpc("dashboard_summary");
+  if (!error && data && typeof data === "object") {
+    const d = data as Record<string, unknown>;
+    const num = (v: unknown) => (v == null ? null : Number(v));
+    const arr = <T,>(v: unknown) => (Array.isArray(v) ? v as T[] : []);
+    return {
+      wallet: d.saldo == null ? null : { saldo: Number(d.saldo) },
+      walletError: false,
+      leadsTotal: num(d.leads_total),
+      leadsNovos: num(d.leads_novos),
+      subs: d.assinatura ? [{ status: "active" }] : [],
+      ops: arr<{ action: string; cost: number; status: string; created_at: string }>(d.ops),
+      wonLeads: arr<{ id: string; nome: string; valor_fechado: number | null; updated_at: string }>(d.ganhos),
+      totalFechadoSum: Number(d.ganhos_total ?? 0),
+      wonCount: num(d.ganhos_count),
+      notifs: arr<{ id: string; tipo: string; titulo: string; corpo: string | null; lida: boolean }>(d.notifs),
+      sitesResult: { data: arr<Record<string, unknown>>(d.sites), error: null },
+      totalSites: num(d.sites_total),
+      latestLeadsResult: { data: arr<Record<string, unknown>>(d.ultimos_leads), error: null },
+      contactsCount: num(d.leads_contato),
+      proposalsCount: num(d.leads_proposta),
+    };
+  }
+  const user = { id: userId };
+  const [{ data: wallet, error: walletError }, { count: leadsTotal }, { count: leadsNovos }, { data: subs }, { data: ops }, { data: wonLeads }, { data: allWon, count: wonCount }, { data: notifs }, sitesResult, { count: totalSites }, latestLeadsResult, { count: contactsCount }, { count: proposalsCount }] = await Promise.all([
+    supabase.from("credit_wallets").select("saldo").eq("user_id", user.id).maybeSingle(),
+    supabase.from("leads").select("id", { count: "exact", head: true }).eq("user_id", user.id),
+    supabase.from("leads").select("id", { count: "exact", head: true }).eq("user_id", user.id).eq("status", "novo"),
+    supabase.from("subscriptions").select("status").eq("user_id", user.id)
+      .in("status", ["active", "past_due"]).limit(1),
+    supabase.from("credit_operations").select("action,cost,status,created_at")
+      .eq("user_id", user.id).eq("status", "completed").order("created_at", { ascending: false }).limit(30),
+    supabase.from("leads").select("id,nome,valor_fechado,updated_at")
+      .eq("user_id", user.id).eq("status", "ganho").order("updated_at", { ascending: false }).limit(10),
+    // Soma total de TODOS os ganhos — a lista acima mostra só os 20 últimos.
+    supabase.from("leads").select("valor_fechado", { count: "exact" }).eq("user_id", user.id).eq("status", "ganho"),
+    supabase.from("notifications").select("id,tipo,titulo,corpo,lida")
+      .eq("user_id", user.id).order("created_at", { ascending: false }).limit(6),
+    // Presentation-only reads: session/RLS and explicit ownership are preserved.
+    supabase.from("sites").select("slug,nome,created_at,hero:config->fotos->>hero")
+      .eq("owner_id", user.id).eq("publicado", true).order("created_at", { ascending: false }).limit(2),
+    supabase.from("sites").select("slug", { count: "exact", head: true }).eq("owner_id", user.id).eq("publicado", true),
+    supabase.from("leads").select("id,nome,categoria,cidade,status,created_at")
+      .eq("user_id", user.id).order("created_at", { ascending: false }).limit(5),
+    supabase.from("leads").select("id", { count: "exact", head: true }).eq("user_id", user.id).in("status", ["contatado", "respondeu"]),
+    supabase.from("leads").select("id", { count: "exact", head: true }).eq("user_id", user.id).eq("status", "proposta"),
+  ]);
+  return {
+    wallet, walletError: Boolean(walletError), leadsTotal, leadsNovos, subs, ops, wonLeads,
+    totalFechadoSum: ((allWon ?? []) as { valor_fechado: number | null }[]).reduce((acc, l) => acc + (l.valor_fechado ?? 0), 0),
+    wonCount: wonCount ?? allWon?.length ?? null, notifs, sitesResult, totalSites, latestLeadsResult, contactsCount, proposalsCount,
+  };
 }
