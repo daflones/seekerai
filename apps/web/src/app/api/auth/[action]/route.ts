@@ -108,12 +108,15 @@ export async function POST(request: NextRequest, context: { params: Promise<{ ac
         },
       });
       if (error && !["user_already_exists", "email_exists"].includes(error.code || "")) return authError(error.code);
-      if (DEV_NO_CAPTCHA && !data.session) {
-        // Dev sem captcha: admin signUp não devolve sessão e o GoTrue
-        // exige captcha no signIn — magiclink admin + verifyOtp adota
-        // a sessão (verifyOtp grava os cookies no client SSR). Cobre
-        // conta nova sem sessão E e-mail que já tinha conta (o signUp
-        // ofuscado devolve user=null, mas o e-mail basta pro magiclink).
+      // Signup sem sessão: (a) dev sem captcha — admin signUp não
+      // devolve sessão e o GoTrue exige captcha no signIn; (b) produção
+      // com "Confirm email" ligado — conta nova volta sem sessão.
+      // Magiclink admin + verifyOtp confirma o e-mail e adota a sessão
+      // (grava os cookies no client SSR). Em produção só para usuário
+      // recém-criado — e-mail já cadastrado volta ofuscado com
+      // identities=[] e segue pro signin_required (sem login forçado).
+      const isNewUser = Boolean(data.user?.id) && (data.user?.identities?.length ?? 0) > 0;
+      if (!data.session && (DEV_NO_CAPTCHA || isNewUser)) {
         const { data: link } = await createSupabaseAdminClient().auth.admin.generateLink({ type: "magiclink", email: input.email });
         const tokenHash = (link?.properties as { hashed_token?: string } | undefined)?.hashed_token;
         if (tokenHash) {
@@ -143,10 +146,11 @@ export async function POST(request: NextRequest, context: { params: Promise<{ ac
           .eq("id", userId)
           .then(() => {}, () => {});
       }
-      // Com confirmação de e-mail desligada, o signUp já devolve sessão
-      // (cookies gravados pelo client SSR) — entra direto no app. Os
-      // tokens também voltam no corpo: o client do browser adota a
-      // sessão via setSession, sem depender do Set-Cookie do fetch.
+      // Sessão presente — do signUp direto (confirmação de e-mail
+      // desligada) ou do verifyOtp acima (cookies gravados pelo client
+      // SSR) — entra direto no app; /app direciona pro onboarding.
+      // Em dev os tokens também voltam no corpo pro browser adotar via
+      // setSession, sem depender do Set-Cookie do fetch.
       if (data.session) return reply({ redirect: next, signupStatus: "ready", session: sessionPayload(data.session) });
       return reply({ signupStatus: "signin_required" });
     }
