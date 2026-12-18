@@ -48,3 +48,21 @@ export function clearJobEvents(jobId: string): void {
   recent.delete(jobId);
   listeners.delete(jobId);
 }
+
+// Gravação de progresso no banco (report_job_event) é só reserva do SSE —
+// cada chamada reescreve a linha do job com o JSON de eventos. Limita a
+// uma gravação a cada 4s por job (início e fim sempre gravam).
+const lastDbWrite = new Map<string, number>();
+const DB_WRITE_EVERY_MS = 4_000;
+
+export function shouldPersistProgress(jobId: string, p: number): boolean {
+  const now = Date.now();
+  const last = lastDbWrite.get(jobId);
+  if (p >= 100 || last === undefined || now - last >= DB_WRITE_EVERY_MS) {
+    lastDbWrite.set(jobId, now);
+    if (p >= 100) lastDbWrite.delete(jobId);
+    if (lastDbWrite.size > 2000) lastDbWrite.clear();
+    return true;
+  }
+  return false;
+}

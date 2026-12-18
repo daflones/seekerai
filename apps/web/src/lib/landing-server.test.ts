@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ admin: vi.fn(), from: vi.fn(), eq: vi.fn(), in: vi.fn(), select: vi.fn(), order: vi.fn(), limit: vi.fn() }));
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/supabase/admin", () => ({ createSupabaseAdminClient: mocks.admin }));
+vi.mock("next/cache", () => ({ unstable_cache: <T,>(fn: T) => fn }));
 import { publicLandingContent } from "./landing-server";
 
 let setting: unknown;
@@ -58,7 +59,7 @@ describe("vitrine pública com curadoria", () => {
 describe("curated feature preview", () => {
   it("selects the published Dona Fulô independently of the visitor language", async () => {
     mocks.in.mockResolvedValue({ data: [{ slug: "dona-fulo-bh-belo-horizonte", nome: "Dona Fulô | BH" }] });
-    mocks.limit.mockResolvedValue({ data: [{ slug: "international-site", nome: "International", config: { lang: "en" } }] });
+    mocks.limit.mockResolvedValue({ data: [{ slug: "international-site", nome: "International", lang: "en" }] });
     const result = await publicLandingContent("fr");
     expect(result.featureSite).toEqual({ slug: "dona-fulo-bh-belo-horizonte", name: "Dona Fulô | BH" });
     expect(result.sites).toEqual([{ slug: "international-site", name: "International" }]);
@@ -72,7 +73,7 @@ it("uses the published, localized Art Naty hero with the existing admin picker",
   mocks.from.mockImplementation((table) => {
     if (table === "app_settings") return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { value: setting } }) }) }) };
     return { select: () => ({ eq: (column: string, value: string) => column === "slug"
-      ? { eq: () => ({ maybeSingle: async () => ({ data: { slug: value, nome: "Art Naty", config: { lang: "pt" } } }) }) }
+      ? { eq: () => ({ maybeSingle: async () => ({ data: { slug: value, nome: "Art Naty", lang: "pt" } }) }) }
       : { in: mocks.in, order: mocks.order } }) };
   });
   const result = await publicLandingContent("it");

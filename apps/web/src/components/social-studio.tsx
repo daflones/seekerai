@@ -301,7 +301,7 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
           setHist(null);
         }
       } catch { /* retry no próximo tick */ }
-    }, 2500);
+    }, 4000);
   }, [stopPoll, wsId, loadDetail, editPost, refreshEditPost, t.fail]);
 
   const prefModo = String(d?.workspace?.preferencias?.modo_qualidade ?? "premium");
@@ -387,16 +387,19 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
     if (!ids.length) { setBusy(false); return; }
     setBatch({ total: ids.length, done: 0 });
     stopBatch();
+    // Jobs já encerrados saem da lista — o banco só é consultado pelos pendentes.
+    const finished = new Map<string, "done" | "error">();
     batchRef.current = setInterval(async () => {
-      let done = 0, failed = 0;
       for (const id of ids) {
+        if (finished.has(id)) continue;
         try {
           const r = await fetch(`/api/social/jobs?id=${id}`);
           const j = await r.json();
-          if (j.job?.status === "done") done++;
-          else if (j.job?.status === "error") { done++; failed++; }
+          if (j.job?.status === "done" || j.job?.status === "error") finished.set(id, j.job.status);
         } catch { /* ignora */ }
       }
+      const done = finished.size;
+      const failed = [...finished.values()].filter((v) => v === "error").length;
       setBatch({ total: ids.length, done });
       if (done >= ids.length) {
         stopBatch(); setBatch(null); setBusy(false);
@@ -404,7 +407,7 @@ export function SocialStudio({ t, lang, loc, trial = false, dailyActive = true }
         void loadDetail(wsId);
         setHist(null);
       }
-    }, 3000);
+    }, 4000);
   }, [wsId, prefModo, stopBatch, loadDetail, t.fail]);
 
   // ── workspaces ─────────────────────────────────────────────

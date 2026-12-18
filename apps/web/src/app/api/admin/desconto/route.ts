@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { revalidateTag } from "next/cache";
 import { z } from "zod";
 import { verifiedSession } from "@/lib/auth/session";
 import { allowedOrigin } from "@/lib/auth/validation";
@@ -41,6 +42,7 @@ export async function POST(request: NextRequest) {
   if (error) {
     return NextResponse.json({ error: "Não foi possível salvar o desconto." }, { status: 400 });
   }
+  revalidateTag("landing");
   return NextResponse.json({ message: "Desconto atualizado." },
     { headers: { "Cache-Control": "no-store" } });
 }

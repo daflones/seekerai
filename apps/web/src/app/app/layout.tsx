@@ -3,11 +3,23 @@ import { SplashScreen } from "@/components/splash-screen";
 import type { Metadata } from "next";
 import { requireSession } from "@/lib/auth/session";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { unstable_cache } from "next/cache";
 import { PrivateShell } from "@/components/private-shell";
 import { getLocale, getTheme } from "@/lib/i18n";
 import { getMessages } from "@/lib/i18n/messages";
 
 export const dynamic = "force-dynamic";
+
+// Configurações globais (iguais pra todo usuário) — cache de 2min em vez de
+// uma consulta por navegação.
+const cachedSetting = unstable_cache(
+  async (key: string) => {
+    const { data } = await createSupabaseAdminClient().from("app_settings").select("value").eq("key", key).maybeSingle();
+    return { data };
+  },
+  ["app-setting-v1"],
+  { revalidate: 120 },
+);
 export const metadata: Metadata = { title: "Minha plataforma", robots: { index: false, follow: false } };
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -18,7 +30,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // Todas as leituras do shell saem em paralelo — uma única "rodada" de
   // espera por navegação em vez de três seriais.
   const admin = createSupabaseAdminClient();
-  const [{ data: daily }, { count: unread }, { data: lastSub }, { data: paidRow }, { data: winRow }, { data: firstRow }, { data: authUser }] = await Promise.all([
+  const [{ data: daily }, { count: unread }, { data: lastSub }, { data: paidRow }, { data: winRow }, { data: firstRow }] = await Promise.all([
     session.supabase.rpc("daily_credit_state"),
     session.supabase.from("notifications").select("id", { count: "exact", head: true })
       .eq("user_id", session.user.id).eq("lida", false),
@@ -26,9 +38,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       .eq("user_id", session.user.id)
       .order("updated_at", { ascending: false }).limit(1).maybeSingle(),
     admin.from("payments").select("id").eq("user_id", session.user.id).eq("status", "paid").limit(1),
-    admin.from("app_settings").select("value").eq("key", "winback_discount_pct").maybeSingle(),
-    admin.from("app_settings").select("value").eq("key", "first_purchase_discount_pct").maybeSingle(),
-    session.supabase.auth.getUser(),
+    cachedSetting("winback_discount_pct"),
+    cachedSetting("first_purchase_discount_pct"),
   ]);
   const saldo = (daily as { saldo?: number } | null)?.saldo ?? null;
   const lapsed = !!lastSub && !["active", "pending"].includes(lastSub.status ?? "");
@@ -40,7 +51,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     : null;
   // Foto do provedor OAuth (Google guarda avatar_url/picture no
   // user_metadata) — cai pras iniciais quando não existe.
-  const meta = authUser.user?.user_metadata as { avatar_url?: string; picture?: string } | undefined;
+  const meta = session.user.user_metadata as { avatar_url?: string; picture?: string } | undefined;
   const avatarUrl = meta?.avatar_url ?? meta?.picture ?? null;
   return <>
     <PrivateShell

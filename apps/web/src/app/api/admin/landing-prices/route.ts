@@ -3,7 +3,7 @@ import { z } from "zod";
 import { verifiedSession } from "@/lib/auth/session";
 import { allowedOrigin } from "@/lib/auth/validation";
 import { authRateLimit } from "@/lib/auth/rate-limit";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 
 const schema = z.object({
   show: z.boolean(),
@@ -45,6 +45,7 @@ export async function POST(request: NextRequest) {
   if (error) {
     return NextResponse.json({ error: "Não foi possível salvar a configuração." }, { status: 400 });
   }
+  revalidateTag("landing");
   revalidatePath("/");
   return NextResponse.json({ show: parsed.data.show, message: "Salvo." },
     { headers: { "Cache-Control": "no-store" } });
