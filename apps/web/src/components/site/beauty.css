@@ -325,7 +325,9 @@
     radial-gradient(40% 40% at 8% 86%, color-mix(in srgb, var(--bb-accent) 15%, transparent), transparent 70%);
 }
 .bbeauty-hero-content {
-  position: relative; z-index: 2; width: 100%;
+  /* largura vem do .bbeauty-wrap — "width: 100%" aqui colava o texto
+     do hero na borda esquerda da tela em todo site. */
+  position: relative; z-index: 2;
   display: grid; grid-template-columns: 1.02fr .98fr;
   gap: clamp(28px, 5vw, 64px); align-items: center;
 }
