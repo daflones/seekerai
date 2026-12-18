@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { requireSession } from "@/lib/auth/session";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { publicPlanCards } from "@/lib/plans/server";
+import { getAppSettings } from "@/lib/catalog-cache";
 import { cardContentSchema, parseCardI18n, parseIntlPrices, planSlug, type PlanCard } from "@/lib/plans/model";
 import { CREDIT_PACKS, parseCreditPacks } from "@/lib/i18n/shared";
 import { BillingPageHeading } from "@/components/billing-page-heading";
@@ -16,21 +17,23 @@ export default async function PlanosPage() {
   const [{ supabase, user }, loc] = await Promise.all([requireSession("/app/planos"), getLocale()]);
   const t = getMessages(loc.lang).plansPage;
   const admin = createSupabaseAdminClient();
-  const [{ plans: configuredPlans, source }, { data: subscriptions }, { data: discRow }, { data: prevPaid }, { data: planRows }, { data: packsRow }, { data: hiddenRow }, { data: upgRow }, { data: wallet }, { data: winRow }, { data: lapsedRow }] = await Promise.all([
+  const [{ plans: configuredPlans, source }, { data: subscriptions }, settings, { data: prevPaid }, { data: planRows }, { data: wallet }, { data: lapsedRow }] = await Promise.all([
     publicPlanCards(),
     supabase.from("subscriptions").select("id,status,plan_id,billing_months,current_period_end,plans:plan_id(slug)")
       .eq("user_id", user.id).in("status", ["pending", "active", "past_due"]).limit(1),
-    admin.from("app_settings").select("value").eq("key", "first_purchase_discount_pct").maybeSingle(),
+    // Configurações globais numa leitura só, com cache de 60s.
+    getAppSettings(["first_purchase_discount_pct", "credit_packs", "checkout_hidden", "upgrade_discounts", "winback_discount_pct"]),
     admin.from("payments").select("id").eq("user_id", user.id).eq("status", "paid").limit(1),
     supabase.from("plans").select("slug,creditos_mensais").eq("ativo", true),
-    admin.from("app_settings").select("value").eq("key", "credit_packs").maybeSingle(),
-    admin.from("app_settings").select("value").eq("key", "checkout_hidden").maybeSingle(),
-    admin.from("app_settings").select("value").eq("key", "upgrade_discounts").maybeSingle(),
     supabase.from("credit_wallets").select("saldo").eq("user_id", user.id).maybeSingle(),
-    admin.from("app_settings").select("value").eq("key", "winback_discount_pct").maybeSingle(),
     supabase.from("subscriptions").select("id").eq("user_id", user.id)
       .in("status", ["past_due", "canceled", "expired"]).limit(1),
   ]);
+  const discRow = { value: settings.first_purchase_discount_pct };
+  const packsRow = { value: settings.credit_packs };
+  const hiddenRow = { value: settings.checkout_hidden };
+  const upgRow = { value: settings.upgrade_discounts };
+  const winRow = { value: settings.winback_discount_pct };
   const plans = source === "database" ? configuredPlans : [];
   const allPacks = parseCreditPacks(packsRow?.value).length
     ? parseCreditPacks(packsRow?.value)

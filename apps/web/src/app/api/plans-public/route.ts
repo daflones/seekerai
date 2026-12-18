@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { publicPlanCards } from "@/lib/plans/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { getAppSettings } from "@/lib/catalog-cache";
 import { getLocale, planIntlCents } from "@/lib/i18n";
 import { CREDIT_PACKS, parseCreditPacks } from "@/lib/i18n/shared";
 import { contentFor } from "@/lib/plans/model";
@@ -15,13 +16,14 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   const loc = await getLocale();
   const admin = createSupabaseAdminClient();
-  const [{ plans, source }, { data: discRow }, { data: hiddenRow }, { data: packsRow }, { data: planRows }] = await Promise.all([
+  const [{ plans, source }, settings, { data: planRows }] = await Promise.all([
     publicPlanCards(),
-    admin.from("app_settings").select("value").eq("key", "first_purchase_discount_pct").maybeSingle(),
-    admin.from("app_settings").select("value").eq("key", "checkout_hidden").maybeSingle(),
-    admin.from("app_settings").select("value").eq("key", "credit_packs").maybeSingle(),
+    getAppSettings(["first_purchase_discount_pct", "checkout_hidden", "credit_packs"]),
     admin.from("plans").select("slug,creditos_mensais").eq("ativo", true),
   ]);
+  const discRow = { value: settings.first_purchase_discount_pct };
+  const hiddenRow = { value: settings.checkout_hidden };
+  const packsRow = { value: settings.credit_packs };
   // Authenticated purchase surfaces must never sell preview/seed cards.
   if (source !== "database") return NextResponse.json({ error: "Plan catalog unavailable" }, { status: 503 });
   const planCredits = new Map((planRows ?? []).map(p => [p.slug, p.creditos_mensais]));
