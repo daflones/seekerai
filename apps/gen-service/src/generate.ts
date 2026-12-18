@@ -2316,19 +2316,13 @@ async function fetchImageBytes(
   return { bytes: new Uint8Array(await res.arrayBuffer()), contentType };
 }
 
-/** Baixa um vídeo remoto → bytes (cap 70MB — reels chegam perto de 50MB), ou null. */
-async function fetchVideoBytes(
-  url: string,
-): Promise<{ bytes: Uint8Array; contentType: string } | null> {
-  const res = await fetch(url, { signal: AbortSignal.timeout(45_000) }).catch(() => null);
-  if (!res?.ok) return null;
-  const len = Number(res.headers.get("content-length") ?? 0);
-  if (len > 70_000_000) return null;
-  // CDN do Instagram às vezes devolve octet-stream — o src já é URL
-  // de vídeo, então aceita e trata como mp4 na extensão.
-  const contentType = res.headers.get("content-type")?.split(";")[0] ?? "video/mp4";
-  if (!contentType.startsWith("video/") && contentType !== "application/octet-stream") return null;
-  return { bytes: new Uint8Array(await res.arrayBuffer()), contentType };
+/** Liveness barato pra URL remota: pede 1 byte e cancela o corpo —
+   filtra link morto antes de entrar no config (não baixa o arquivo). */
+async function remoteUrlAlive(url: string): Promise<boolean> {
+  const res = await fetch(url, { headers: { Range: "bytes=0-0" }, signal: AbortSignal.timeout(12_000) }).catch(() => null);
+  if (!res) return false;
+  void res.body?.cancel().catch(() => {});
+  return res.ok || res.status === 206;
 }
 
 interface PlaceReview { autor: string; nota: number; texto: string; quando?: string; foto?: string }
@@ -3258,32 +3252,22 @@ async function publishPremiumSite(
   const igFotoSrc = igFoto && merged.length < MAX_SITE_IMAGES && !merged.includes(igFoto)
     ? (merged.push(igFoto), merged.length - 1) : -1;
   const imgSources = merged;
-  // Reels do Instagram: download/re-hospedagem começa JUNTO com as
-  // imagens — o resultado real (videos.length) decide o gap-fill de IA,
-  // então um reel que falha não pode "cobrir" o site no papel.
+  // Reels do Instagram SERVEM pela URL remota do CDN — sem download e
+  // sem re-hospedagem no Storage (cada mp4 era ~9MB de egress por
+  // pageview). Se o link morrer depois, o <LazyVideo> esconde a peça.
   const igVideoPromise = (async () => {
-    // Reels chegam a ~50MB — sequencial pra não estourar a memória do edge.
-    const downloadAll = async (vids: { src: string; titulo: string }[]) => {
-      const out: { src: string; titulo: string }[] = [];
-      let idx = 0;
-      for (const v of vids) {
-        const dl = await fetchVideoBytes(v.src);
-        if (!dl) continue;
-        const ext = dl.contentType.includes("webm") ? "webm" : "mp4";
-        const up = await uploadSiteAsset(db, slug, `video-${++idx}.${ext}`, dl.bytes, dl.contentType);
-        if (up) out.push({ src: up.url, titulo: v.titulo });
-      }
-      return out;
-    };
-    let out = await downloadAll(ig?.videos ?? []);
-    // URLs assinadas do CDN do Instagram expiram — o cache de mídia (7d)
-    // pode estar com links mortos. Se nada subiu, raspa o perfil de novo
-    // (sem cache) e tenta uma segunda vez com as URLs frescas.
-    if (!out.length && (ig?.videos?.length ?? 0) > 0 && igHandle) {
+    const vids = (ig?.videos ?? []).slice(0, 5);
+    if (!vids.length) return vids;
+    // Link morto (cache velho, assinatura expirada) não conta como
+    // cobertura visual — confere 1 byte por URL, não baixa o arquivo.
+    const alive = await Promise.all(vids.map((v) => remoteUrlAlive(v.src)));
+    const out = vids.filter((_, i) => alive[i]);
+    // Tudo morto → raspa o perfil de novo por URLs frescas.
+    if (!out.length && igHandle) {
       const fresh = await scMedia(igHandle).catch(() => null);
       if (fresh?.videos?.length) {
         await igCachePut(igHandle, "media", fresh).catch(() => {});
-        out = await downloadAll(fresh.videos.slice(0, 5));
+        return fresh.videos.slice(0, 5);
       }
     }
     return out;
@@ -3296,17 +3280,14 @@ async function publishPremiumSite(
     ),
   );
   // src = índice em sources — o "foto" do patch aponta pro índice de
-  // source e precisa sobreviver a downloads que falham (sem shift).
+  // source. Imagens scrapeadas SERVEM pela URL remota (sem download/
+  // re-hospedagem — era ~1MB+ por pageview no Storage); liveness de 1
+  // byte filtra links mortos pra não entrarem no config.
   const publicUrls: { url: string; real: boolean; src: number; dark?: boolean; ahash?: bigint }[] = [];
   {
-    const downloads = await Promise.all(imgSources.map(fetchImageBytes));
-    let i = 0, src = -1;
-    for (const dl of downloads) {
-      src++;
-      if (!dl) continue;
-      const ext = dl.contentType.includes("png") ? "png" : dl.contentType.includes("webp") ? "webp" : "jpg";
-      const up = await uploadSiteAsset(db, slug, `real-${++i}.${ext}`, dl.bytes, dl.contentType);
-      if (up) publicUrls.push({ url: up.url, real: true, src, dark: up.dark, ahash: up.ahash });
+    const alive = await Promise.all(imgSources.map(remoteUrlAlive));
+    for (let src = 0; src < imgSources.length; src++) {
+      if (alive[src]) publicUrls.push({ url: imgSources[src], real: true, src });
     }
   }
 
@@ -3392,14 +3373,11 @@ async function publishPremiumSite(
   onStep?.(75, "Organizando avaliações, vídeos e mapas");
   const place = await Promise.race([placePromise, sleep(45_000).then(() => ({ reviews: [], imageUrls: [] } as PlaceDetails))]);
 
-  // Fotos do Maps re-hospedadas — URLs do Google expiram, então
-  // copiamos pro Storage como o resto das imagens reais.
-  const placeImgs = (await Promise.all(place.imageUrls.slice(0, 4).map(async (u, i) => {
-    const dl = await fetchImageBytes(u);
-    if (!dl) return null;
-    const ext = dl.contentType.includes("png") ? "png" : dl.contentType.includes("webp") ? "webp" : "jpg";
-    return uploadSiteAsset(db, slug, `maps-${i + 1}.${ext}`, dl.bytes, dl.contentType);
-  }))).filter((u): u is { url: string; dark: boolean } => Boolean(u)).map((u) => u.url);
+  // Fotos do Maps também servem direto da URL do Google — sem cópia pro
+  // Storage (liveness de 1 byte corta os que já expiraram).
+  const placeImgs = (await Promise.all(
+    place.imageUrls.slice(0, 4).map(async (u) => (await remoteUrlAlive(u)) ? u : null),
+  )).filter((u): u is string => Boolean(u));
 
   const config = baseSiteConfig(lead, tipo);
   config.lang = siteLang;

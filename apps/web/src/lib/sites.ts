@@ -142,6 +142,23 @@ export interface SiteRow {
   owner_id?: string | null;
 }
 
+// Cache em memória por processo (60s) pras leituras públicas — cada
+// pageview puxava o config inteiro do Postgres; com crawlers/bots nos
+// ~200 sites isso virava GB de egress de API por dia. Misses são o
+// caso comum (slug distinto), mas crawlers repetem o mesmo slug.
+const siteCache = new Map<string, { at: number; row: SiteRow | null }>();
+const SITE_CACHE_TTL = 60_000;
+
+export function loadSiteCached(slug: string): Promise<SiteRow | null> {
+  const hit = siteCache.get(slug);
+  if (hit && Date.now() - hit.at < SITE_CACHE_TTL) return Promise.resolve(hit.row);
+  return loadSite(slug).then((row) => {
+    siteCache.set(slug, { at: Date.now(), row });
+    if (siteCache.size > 2000) siteCache.delete(siteCache.keys().next().value!);
+    return row;
+  });
+}
+
 export async function loadSite(slug: string, opts: { raw?: boolean } = {}): Promise<SiteRow | null> {
   const admin = createSupabaseAdminClient();
   let query = admin.from("sites")

@@ -6,7 +6,7 @@
    kit (barbearia → --bs-*, beleza → --bb-*). Interações: TiltCard,
    PointerParallax, InView, CursorTrail — motion.tsx. */
 
-import { Fragment, useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowRight, BadgeCheck, CalendarDays, ChevronLeft, ChevronRight,
   Clock3, Gift, Instagram, MapPin, Phone, ShieldCheck, Sparkles, Star,
@@ -36,6 +36,34 @@ const eyebrow = (label: React.ReactNode) => <span className="el-eyebrow">{label}
 const h2 = (a: string, b?: string) => (
   <h2 className="el-h2">{a} {b ? <em>{b}</em> : null}</h2>
 );
+
+/* Reels/vídeos servidos por URL remota (CDN do Instagram) — o src só
+   é atribuído quando a seção entra na viewport (nada de baixar ~9MB de
+   vídeo num pageview que não scrolla) e um link morto esconde a peça
+   em vez de mostrar player quebrado. */
+export function LazyVideo({ src, className, onDead }: {
+  src: string; className?: string; onDead?: () => void;
+}) {
+  const ref = useRef<HTMLVideoElement>(null);
+  const [dead, setDead] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const io = new IntersectionObserver(([e]) => {
+      if (!e.isIntersecting) return;
+      io.disconnect();
+      el.src = src;
+      void el.play().catch(() => {});
+    }, { rootMargin: "240px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [src]);
+  if (dead) return null;
+  return (
+    <video ref={ref} className={className} muted loop playsInline preload="none"
+      onError={() => { setDead(true); onDead?.(); }} />
+  );
+}
 
 /* ------------------------------------------------------------------
    showcase.spotlight — VITRINE INTERATIVA (o pedido da loja de roupa):
@@ -480,12 +508,13 @@ export function MaskHeadline({ ctx }: { ctx: ElCtx }) {
   const { cfg } = ctx;
   const vid = cfg.videos?.find((v) => v.destaque) ?? cfg.videos?.[0];
   const img = cfg.fotos.hero ?? cfg.fotos.galeria[0];
+  const [vidDead, setVidDead] = useState(false);
   const text = (cfg.vocab?.marquee ?? cfg.tagline ?? cfg.nome).split(/[.!]/)[0];
   if (!text) return null;
   return (
     <section className="el-sec el-mask">
-      {vid ? (
-        <video className="el-mask-media" src={`${vid.src}#t=0.08`} autoPlay muted loop playsInline preload="metadata" />
+      {vid && !vidDead ? (
+        <LazyVideo className="el-mask-media" src={`${vid.src}#t=0.08`} onDead={() => setVidDead(true)} />
       ) : img ? (
         /* eslint-disable-next-line @next/next/no-img-element */
         <img className="el-mask-media" src={img} alt="" loading="lazy" />
@@ -835,7 +864,7 @@ export function VideoBillboard({ ctx }: { ctx: ElCtx }) {
   if (!v?.src) return null;
   return wrap("el-billboard", (
     <div className="el-bill-frame">
-      <video src={v.src} muted loop playsInline autoPlay preload="metadata" />
+      <LazyVideo src={v.src} />
       <div className="el-bill-shade" aria-hidden />
       <div className="el-bill-copy">
         {eyebrow(<><Zap size={11} /> {S.reelsEyebrow}</>)}

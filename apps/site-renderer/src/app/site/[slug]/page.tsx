@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { headers } from "next/headers";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import { loadSite, type SiteConfig } from "@/lib/sites";
+import { loadSite, loadSiteCached, type SiteConfig } from "@/lib/sites";
 import { injectSiteRuntime } from "@/components/site/runtime-payload";
 import { EDITOR_HEADER, editorToken } from "@/lib/site-editor";
 import { siteStrings } from "@/components/site/site-i18n";
@@ -106,7 +106,7 @@ function SiteGate({ nome, lang }: { nome: string; lang?: string }) {
 
 export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const { slug } = await params;
-  const site = await loadSite(slug);
+  const site = await loadSiteCached(slug);
   if (!site) return { title: "Site", robots: { index: false } };
   if (await siteBlocked(slug, site.lead_id)) {
     return { title: siteStrings(site.config.lang).gateTitle, robots: { index: false } };
@@ -126,7 +126,7 @@ export default async function SitePage({ params, searchParams }: Props) {
   if (!/^[a-z0-9-]{2,80}$/.test(slug)) notFound();
   // Fetch interno do editor visual: pula o gate pra capturar o HTML.
   const internal = (await headers()).get(EDITOR_HEADER) === editorToken();
-  const site = await loadSite(slug, { raw: internal });
+  const site = internal ? await loadSite(slug, { raw: true }) : await loadSiteCached(slug);
   if (site) {
     const selected = slug === DONA_FULO_SLUG || slug === ART_NATY_SLUG ? previewLang((await searchParams).preview_lang) : null;
     if (selected && site.tipo !== "beleza") notFound();
