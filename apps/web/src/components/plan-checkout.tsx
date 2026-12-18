@@ -86,9 +86,9 @@ export function PlanCheckout({ plans, allPlans, hasSubscription, currentPlanSlug
   const [paid, setPaid] = useState<BillingStatus | null>(null);
   const [copied, setCopied] = useState(false);
   const [period, setPeriod] = useState<BillingPeriod>("mensal");
-  // PIX de plano: recorrência ON = Pix Automático (mandato renova
-  // sozinho a cada ciclo); OFF = cobrança PIX única pelo período.
-  const [pixRecurring, setPixRecurring] = useState(true);
+  // PIX de plano: cobranças são SEMPRE com recorrência (Pix Automático)
+  // — não há mais toggle na UI.
+  const pixRecurring = true;
   // Sheet de checkout: escolha do método antes de pagar (cartão/PIX).
   const [sheet, setSheet] = useState<{ slug: string; pack?: CreditPack; method: "card" | "pix" } | null>(null);
 
@@ -100,7 +100,6 @@ export function PlanCheckout({ plans, allPlans, hasSubscription, currentPlanSlug
       const pack = choice.pack ? packs.find(p => p.id === choice.slug) : undefined;
       if (choice.pack ? !pack : !plans.some(p => p.slug === choice.slug) && choice.slug !== currentPlanSlug) return;
       setPeriod(choice.period);
-      setPixRecurring(choice.recurring === true);
       setError("");
       setSheet({ slug: choice.slug, pack, method: locale.isBrazil && choice.method === "pix" ? "pix" : "card" });
     }
@@ -188,17 +187,6 @@ export function PlanCheckout({ plans, allPlans, hasSubscription, currentPlanSlug
   const periodLabel: Record<BillingPeriod, string> = {
     mensal: t.pMonthly, trimestral: t.pQuarterly, anual: t.pYearly,
   };
-
-  // Toggle de recorrência PIX — aparece junto dos períodos (Brasil).
-  const recToggle = !isIntl && <div className="pix-rec">
-    <button type="button" role="switch" aria-checked={pixRecurring} aria-label={t.pixRec}
-      className={`cred-switch${pixRecurring ? " on" : ""}`}
-      onClick={() => setPixRecurring(!pixRecurring)}><span /></button>
-    <div className="pix-rec-text">
-      <strong>{t.pixRec}</strong>
-      <small>{t.pixRecHint}</small>
-    </div>
-  </div>;
 
   async function checkout(planSlug: string, method: "card" | "pix", pack?: CreditPack): Promise<"redirect" | "pix" | "error" | null> {
     if (busy) return null;
@@ -360,7 +348,6 @@ export function PlanCheckout({ plans, allPlans, hasSubscription, currentPlanSlug
             {p.id === "anual" && <em className="toggle-best">{tp.bestPick}</em>}
           </button>)}
         </div>
-        {recToggle}
       </div>
       <div className="plan-grid plan-grid-upgrades">
         {changes.map((plan) => {
@@ -386,7 +373,6 @@ export function PlanCheckout({ plans, allPlans, hasSubscription, currentPlanSlug
             {p.id === "anual" && <em className="toggle-best">{tp.bestPick}</em>}
           </button>)}
         </div>
-        {recToggle}
       </div>
       <div className="plan-grid">
         {plans.map((plan) => planCard(plan, plan.featured ? t.featured : null))}
