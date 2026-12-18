@@ -250,55 +250,8 @@
 .ws-quick-grid>a { position: relative; overflow: hidden; }
 .workspace-v3 .ws-action-icon { color: var(--acc,var(--violet-light)); background: color-mix(in srgb,var(--acc,var(--violet)) 12%,var(--panel)); border: 1px solid color-mix(in srgb,var(--acc,var(--violet)) 22%,transparent); }
 
-/* ── Cursor de marca personalizável — desktop, pointer fine ──
-   Âncora 0×0 no ponto exato do mouse (translate via JS); o visual é um
-   filho <i> que escala em torno de si mesmo — o ponto de clique nunca
-   se desloca quando o tamanho muda. */
-html.cursor-fx, html.cursor-fx * { cursor: none !important; }
-.fx-cursor-dot,.fx-cursor-ring,.fx-cursor-beam { position: fixed; top: 0; left: 0; width: 0; height: 0; z-index: 9999; pointer-events: none; opacity: 0; transition: opacity .18s; }
-.fx-cursor-dot i,.fx-cursor-ring i,.fx-cursor-beam i { position: absolute; left: 0; top: 0; display: block; transform: translate(-50%,-50%) scale(var(--cur-scale,1)); }
-html.cursor-fx:not([data-cursor-gone]) .fx-cursor-dot { opacity: 1; }
-html.cursor-fx:not([data-cursor-gone]) .fx-cursor-ring { opacity: 0; }
-html.cursor-fx[data-cursor-mode=link]:not([data-cursor-gone]) .fx-cursor-ring { opacity: 1; }
-html.cursor-fx[data-cursor-mode=link] .fx-cursor-dot { opacity: .35; }
-html.cursor-fx[data-cursor-mode=text]:not([data-cursor-gone]) .fx-cursor-beam { animation: fx-beam 1.05s infinite; }
-html.cursor-fx[data-cursor-mode=text] .fx-cursor-dot,
-html.cursor-fx[data-cursor-mode=text] .fx-cursor-ring { opacity: 0 !important; }
-.fx-cursor-dot i { width: 7px; height: 7px; border-radius: 50%; background: var(--cur-c1,#70efdc); box-shadow: 0 0 10px color-mix(in srgb,var(--cur-c1,#70efdc) 75%,transparent),0 0 3px var(--cur-c1,#70efdc); }
-.fx-cursor-ring i { width: 40px; height: 40px; border-radius: 50%; border: 2px solid color-mix(in srgb,var(--cur-c1,#ab8aff) 70%,#fff); box-shadow: 0 0 14px color-mix(in srgb,var(--cur-c1,#ab8aff) 45%,transparent), inset 0 0 8px color-mix(in srgb,var(--cur-c1,#ab8aff) 22%,transparent); transition: opacity .15s; }
-.fx-cursor-ring i::after { content: ""; position: absolute; right: -1px; bottom: -1px; width: 11px; height: 2.6px; border-radius: 2px; background: color-mix(in srgb,var(--cur-c1,#ab8aff) 70%,#fff); transform: rotate(-45deg) translate(4px,-2px); transform-origin: center; box-shadow: 0 0 8px color-mix(in srgb,var(--cur-c1,#ab8aff) 40%,transparent); }
-html[data-cursor-press] .fx-cursor-ring i { transform: translate(-50%,-50%) scale(calc(var(--cur-scale,1) * .78)); }
-html[data-cursor-press] .fx-cursor-dot i { transform: translate(-50%,-50%) scale(calc(var(--cur-scale,1) * .8)); }
-.fx-cursor-beam i { width: 2px; height: 19px; border-radius: 2px; background: var(--cur-c1,#ab8aff); box-shadow: 0 0 8px color-mix(in srgb,var(--cur-c1,#ab8aff) 60%,transparent); opacity: 0; }
-@keyframes fx-beam { 0%,45% { opacity: 1; } 55%,100% { opacity: .25; } }
-html.cursor-fx[data-cursor-mode=text] .fx-cursor-beam i { opacity: 1; }
-
-/* Estilo: seta — a ponta é a âncora (cresce a partir dela, nunca desloca) */
-html[data-cursor-style=arrow] .fx-cursor-dot i { left: 0; top: 0; width: 19px; height: 19px; border-radius: 0; background: var(--cur-c1,#70efdc);
-  transform: scale(var(--cur-scale,1)); transform-origin: 0 0;
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 2l8.4 18.5 2.1-7.8 7.8-2.1z'/%3E%3C/svg%3E") no-repeat center/contain;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 2l8.4 18.5 2.1-7.8 7.8-2.1z'/%3E%3C/svg%3E") no-repeat center/contain;
-  box-shadow: none; }
-html[data-cursor-style=arrow][data-cursor-mode=link] .fx-cursor-dot { opacity: 1; }
-html[data-cursor-style=arrow] .fx-cursor-ring { opacity: 0 !important; }
-html[data-cursor-style=arrow][data-cursor-press] .fx-cursor-dot i { transform: scale(calc(var(--cur-scale,1) * .85)); }
-
-/* Estilo: ponto grande */
-html[data-cursor-style=dot] .fx-cursor-dot i { width: 13px; height: 13px; }
-
-/* Estilo: anel sempre visível (sem cabo de lupa, sem ponto) */
-html[data-cursor-style=ring] .fx-cursor-dot { opacity: 0 !important; }
-html[data-cursor-style=ring]:not([data-cursor-gone]) .fx-cursor-ring { opacity: 1; }
-html[data-cursor-style=ring] .fx-cursor-ring i::after { display: none; }
-
-/* Estilo: mira / crosshair */
-html[data-cursor-style=cross] .fx-cursor-dot i { width: 26px; height: 26px; border-radius: 0; background: none; box-shadow: none;
-  background-image: linear-gradient(var(--cur-c1,#70efdc),var(--cur-c1,#70efdc)),linear-gradient(var(--cur-c1,#70efdc),var(--cur-c1,#70efdc));
-  background-size: 2px 100%,100% 2px; background-position: center, center; background-repeat: no-repeat; }
-html[data-cursor-style=cross]:not([data-cursor-gone]) .fx-cursor-ring { opacity: 1; }
-html[data-cursor-style=cross] .fx-cursor-ring i { width: 26px; height: 26px; border-width: 1.5px; border-style: dotted; }
-html[data-cursor-style=cross] .fx-cursor-ring i::after { display: none; }
-html[data-cursor-style=cross][data-cursor-mode=link] .fx-cursor-dot { opacity: .9; }
+/* Cursor de marca: CSS gerado em runtime por components/cursor-fx.tsx
+   (cursor: url(svg) nativo — sem div seguindo o mouse). */
 
 /* ── Painel de cursores (menu da conta) ── */
 .cur-block { display: flex; flex-direction: column; }
