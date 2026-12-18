@@ -53,7 +53,7 @@ export function CursorFX() {
   useEffect(() => {
     // Site de cliente (/site/<slug>, domínio próprio ou subdomínio): o
     // cursor é da marca do estabelecimento, nunca o do app SeekerAI.
-    if (location.pathname.startsWith("/site/") || document.querySelector(".bbeauty, .bshop")) return;
+    if (location.pathname.startsWith("/site/") || document.querySelector(".bbeauty, .bshop, .tw")) return;
     const fine = window.matchMedia("(pointer:fine)").matches;
     const reduced = window.matchMedia("(prefers-reduced-motion:reduce)").matches;
     if (!fine || reduced) return;

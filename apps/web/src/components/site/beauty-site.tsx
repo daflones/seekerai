@@ -26,6 +26,7 @@ import { LibrarySections } from "./library/render";
 import { brandFontFamily, brandFontsHref, brandRadius } from "./brand";
 import { siteRuntimeJson } from "./runtime-payload";
 import { directionPalette, getDirection } from "./art-direction";
+import { TemplateSite } from "./templates/template-site";
 import "./beauty.css";
 import "./library/elements.css";
 import "./directions.css";
@@ -40,7 +41,16 @@ function contrastIsDark(hex: string): boolean {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.2;
 }
 
-export function BeautySite({ slug, config, landingPortrait = false, translatedPreview = false }: { slug: string; config: SiteConfig; landingPortrait?: boolean; translatedPreview?: boolean }) {
+/* Com direção de arte (sites novos/regerados) a página inteira segue a
+   estrutura de template (templates/template-site.tsx); sem ela, o
+   visual editorial clássico continua igual para os sites publicados. */
+export function BeautySite(props: { slug: string; config: SiteConfig; landingPortrait?: boolean; translatedPreview?: boolean }) {
+  const dir = getDirection(props.config.tema?.direcao);
+  if (dir && !props.landingPortrait && !props.translatedPreview) return <TemplateSite slug={props.slug} config={props.config} dir={dir} />;
+  return <BeautyClassic {...props} />;
+}
+
+function BeautyClassic({ slug, config, landingPortrait = false, translatedPreview = false }: { slug: string; config: SiteConfig; landingPortrait?: boolean; translatedPreview?: boolean }) {
   const cfg = config;
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);

@@ -3624,8 +3624,14 @@ async function publishPremiumSite(
   });
   if (direcao.id !== BARBER_CINEMA) {
     (config.tema as Record<string, unknown>).direcao = direcao.id;
+    // Versão da página: o renderizador gira estrutura de template e
+    // variantes das seções com ela (apps/web/.../templates/blueprints.ts).
+    (config.tema as Record<string, unknown>).seed = seed;
     // Barbearia com direção do tema editorial troca de template.
-    if (siteTipo === "barbearia") { siteTipo = "beleza"; config.tipo = "beleza"; }
+    if (siteTipo === "barbearia") {
+      siteTipo = "beleza"; config.tipo = "beleza";
+      (config.tema as Record<string, unknown>).paleta = "barbearia";
+    }
   }
   const vocabBase = resolvedVocab ?? nicheVocab(paleta, asString(lead.categoria, 150));
   // Idioma do site ≠ pt: a IA devolve os campos adaptados (patch.vocab);

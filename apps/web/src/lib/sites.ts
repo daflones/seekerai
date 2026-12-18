@@ -61,6 +61,9 @@ export interface SiteConfig {
         hero, botões e mood escolhidos pro estabelecimento. Ausente =
         visual editorial clássico (sites antigos). */
     direcao?: string;
+    /** Versão da página (regeneração) — gira estrutura e variantes das
+        seções (templates/blueprints.ts). Ausente = 0. */
+    seed?: number;
   };
   /** Hero escrito pro negócio: kicker curto acima, título (2-6 palavras)
       e destaque opcional. Ausente com direção = nome da marca. */
