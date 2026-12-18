@@ -266,14 +266,20 @@ async function createMercosulPackPix(
 
 // Cupom de desconto único — "once" desconta só a primeira fatura; a
 // renovação sai pelo preço cheio. Serve pra primeira compra e upgrade.
+// Cupons já conferidos nesta instância — evita uma ida ao Stripe por checkout.
+const verifiedCoupons = new Map<string, number>();
+const COUPON_CACHE_MS = 10 * 60_000;
+
 async function ensureStripeCoupon(pct: number, prefix = "first-purchase"): Promise<string> {
-  const key = await requireSecret("STRIPE_SECRET_KEY");
   const id = `${prefix}-${pct}`;
+  const seen = verifiedCoupons.get(id);
+  if (seen && Date.now() - seen < COUPON_CACHE_MS) return id;
+  const key = await requireSecret("STRIPE_SECRET_KEY");
   const headers = { Authorization: `Bearer ${key}` };
   const res = await fetch(`https://api.stripe.com/v1/coupons/${encodeURIComponent(id)}`, { headers });
   if (res.ok) {
     const c = (await res.json()) as Record<string, unknown>;
-    if (c.percent_off === pct && c.duration === "once") return id;
+    if (c.percent_off === pct && c.duration === "once") { verifiedCoupons.set(id, Date.now()); return id; }
     // Config divergente — recria com os parâmetros certos.
     await fetch(`https://api.stripe.com/v1/coupons/${encodeURIComponent(id)}`, {
       method: "DELETE", headers,
@@ -293,6 +299,7 @@ async function ensureStripeCoupon(pct: number, prefix = "first-purchase"): Promi
     console.error("[stripe] coupon falhou:", create.status);
     throw httpError(502, "Stripe recusou a criação do cupom");
   }
+  verifiedCoupons.set(id, Date.now());
   return id;
 }
 
@@ -558,9 +565,14 @@ Deno.serve(async (req) => {
     // (card_provider = mercadopago | stripe) para o checkout em BRL.
     // Padrão: Stripe. Se o Stripe falhar num checkout BRL, cai pro
     // Mercado Pago como fallback. Internacional é sempre Stripe.
+    // As duas configurações saem juntas (cache de instância em getSetting).
+    const [cardSetting, pixSetting] = await Promise.all([
+      getSetting("card_provider", "stripe"),
+      getSetting("pix_provider", "stripe"),
+    ]);
     const cardProvider = currency !== "brl"
       ? "stripe"
-      : (await getSetting("card_provider", "stripe")) === "mercadopago"
+      : cardSetting === "mercadopago"
         ? "mercadopago" : "stripe";
     if (method === "card" && currency !== "brl" && cardProvider === "mercadopago") {
       throw httpError(400, "Card checkout is temporarily unavailable for international orders");
@@ -569,7 +581,7 @@ Deno.serve(async (req) => {
     // Provedor do botão PIX — padrão Stripe (Pix Automático: plano renova
     // sozinho via mandato no app do banco; extrato sai em nome da empresa).
     // app_settings.pix_provider = stripe | mercosulpay (fallback/legado).
-    const pixProvider = (await getSetting("pix_provider", "stripe")) === "mercosulpay"
+    const pixProvider = pixSetting === "mercosulpay"
       ? "mercosulpay" : "stripe";
 
     // Cookies do Pixel enviados pelo cliente + IP/UA repassados pelo
@@ -802,11 +814,38 @@ Deno.serve(async (req) => {
 
     const planSlug = typeof body.planSlug === "string" ? body.planSlug.trim() : "";
     if (!planSlug) throw httpError(400, "Informe planSlug");
-    const { data: plan, error: planError } = await db
-      .from("plans")
-      .select("id, slug, nome, preco_centavos, intl_prices, ativo, ordem")
-      .eq("slug", planSlug)
-      .maybeSingle();
+    // Todas as leituras do checkout de plano numa rodada só — antes eram até
+    // 7 idas sequenciais ao banco antes de falar com o Stripe.
+    const [
+      { data: plan, error: planError },
+      { data: active },
+      { data: discRow },
+      { data: prevPaid },
+      { data: lapsedRows },
+      { data: winRow },
+      { data: upgRow },
+    ] = await Promise.all([
+      db.from("plans")
+        .select("id, slug, nome, preco_centavos, intl_prices, ativo, ordem")
+        .eq("slug", planSlug)
+        .maybeSingle(),
+      db.from("subscriptions")
+        .select("id, status, plan_id, billing_months, plans:plan_id(slug, ordem)")
+        .eq("user_id", user.id)
+        .in("status", ["pending", "active", "past_due"])
+        .limit(1),
+      db.from("app_settings")
+        .select("value").eq("key", "first_purchase_discount_pct").maybeSingle(),
+      db.from("payments")
+        .select("id").eq("user_id", user.id).eq("status", "paid").limit(1),
+      db.from("subscriptions").select("id")
+        .eq("user_id", user.id)
+        .in("status", ["past_due", "canceled", "expired"]).limit(1),
+      db.from("app_settings")
+        .select("value").eq("key", "winback_discount_pct").maybeSingle(),
+      db.from("app_settings")
+        .select("value").eq("key", "upgrade_discounts").maybeSingle(),
+    ]);
     if (planError || !plan) throw httpError(404, "Plano não encontrado");
     if (!plan.ativo || plan.preco_centavos <= 0) {
       throw httpError(409, "Este plano ainda não está disponível para contratação");
@@ -817,12 +856,6 @@ Deno.serve(async (req) => {
     // novo ciclo e nova cota passam a valer na hora. Só bloqueia a
     // recompra do mesmo plano+período (perderia o ciclo pago sem ganho);
     // mesmo plano em período maior (mensal→anual) segue como upgrade.
-    const { data: active } = await db
-      .from("subscriptions")
-      .select("id, status, plan_id, billing_months, plans:plan_id(slug, ordem)")
-      .eq("user_id", user.id)
-      .in("status", ["pending", "active", "past_due"])
-      .limit(1);
     const cur = active?.[0];
     // past_due = assinatura morta: recomprar o mesmo plano é reativação,
     // não duplicidade — libera (o 409 só protege quem está ativo/pendente).
@@ -863,11 +896,7 @@ Deno.serve(async (req) => {
     // nunca teve pagamento confirmado — no Stripe entra como cupom "once"
     // (a renovação cobra o valor cheio); no PIX a cobrança já nasce com
     // o preço final descontado.
-    const { data: discRow } = await db.from("app_settings")
-      .select("value").eq("key", "first_purchase_discount_pct").maybeSingle();
     const settingPct = Math.min(90, Math.max(0, Math.trunc(Number(discRow?.value ?? 0)) || 0));
-    const { data: prevPaid } = await db.from("payments")
-      .select("id").eq("user_id", user.id).eq("status", "paid").limit(1);
     const paidBefore = Boolean(prevPaid?.length);
     let discountPct = 0;
     if (settingPct > 0 && !paidBefore) discountPct = settingPct;
@@ -878,12 +907,8 @@ Deno.serve(async (req) => {
     if (paidBefore) {
       const lapsed = cur
         ? cur.status === "past_due"
-        : Boolean((await db.from("subscriptions").select("id")
-            .eq("user_id", user.id)
-            .in("status", ["past_due", "canceled", "expired"]).limit(1)).data?.length);
+        : Boolean(lapsedRows?.length);
       if (lapsed) {
-        const { data: winRow } = await db.from("app_settings")
-          .select("value").eq("key", "winback_discount_pct").maybeSingle();
         winbackPct = Math.min(90, Math.max(0, Math.trunc(Number(winRow?.value ?? 0)) || 0));
       }
     }
@@ -893,8 +918,6 @@ Deno.serve(async (req) => {
     // o preço cheio do plano novo.
     let upgradePct = 0;
     if (planChange === "upgrade") {
-      const { data: upgRow } = await db.from("app_settings")
-        .select("value").eq("key", "upgrade_discounts").maybeSingle();
       const raw = isRecord(upgRow?.value) ? upgRow.value[`${curPlan?.slug ?? ""}:${plan.slug}`] : null;
       upgradePct = Math.min(90, Math.max(0, Math.trunc(Number(raw)) || 0));
     }
@@ -910,11 +933,14 @@ Deno.serve(async (req) => {
 
     // Checkouts de plano abandonados: se o usuário gerar um novo, os antigos
     // são cancelados para que um PIX/cartão pago depois não ative dois ciclos.
-    await db.from("payments")
+    // Roda junto com as chamadas ao Stripe; é aguardado antes de gravar o
+    // pagamento novo (o insert precisa vir depois da expiração).
+    const expirePending = db.from("payments")
       .update({ status: "expired" })
       .eq("user_id", user.id)
       .eq("status", "pending")
-      .not("plan_id", "is", null);
+      .not("plan_id", "is", null)
+      .then(() => {}, () => {});
 
     if (method === "card") {
       // Stripe primeiro (padrão); se a API falhar num checkout BRL, cai
@@ -922,8 +948,11 @@ Deno.serve(async (req) => {
       let stripeSession: { id: string; url: string } | null = null;
       if (cardProvider === "stripe") {
         try {
-          const couponId = effPct > 0 ? await ensureStripeCoupon(effPct, discKind) : undefined;
-          const customerId = await ensureStripeCustomer(db, user.id, user.email);
+          // Cupom e cliente Stripe em paralelo.
+          const [couponId, customerId] = await Promise.all([
+            effPct > 0 ? ensureStripeCoupon(effPct, discKind) : Promise.resolve(undefined),
+            ensureStripeCustomer(db, user.id, user.email),
+          ]);
           stripeSession = await createStripeSession(
             plan, user.id, customerId, currency, amountCents, periodDef.months, periodDef.label, couponId,
           );
@@ -932,6 +961,7 @@ Deno.serve(async (req) => {
           console.error("[checkout] stripe falhou — fallback mercadopago:", err);
         }
       }
+      await expirePending;
       if (stripeSession) {
         const { error } = await db.from("payments").insert({
           user_id: user.id,
@@ -982,7 +1012,11 @@ Deno.serve(async (req) => {
     // Plans also stay on Stripe: a recurring mandate must never silently
     // become a one-off payment with a different provider.
     try {
-      const customerId = await ensureStripeCustomer(db, user.id, user.email);
+      const pixRecurringEarly = body.recurring !== false;
+      const [customerId, pixCoupon] = await Promise.all([
+        ensureStripeCustomer(db, user.id, user.email),
+        pixRecurringEarly && effPct > 0 ? ensureStripeCoupon(effPct, discKind) : Promise.resolve(undefined),
+      ]);
       // Toggle do checkout: recorrência ON (padrão) → assinatura com Pix
       // Automático (mandato autorizado no banco, renova sozinho a cada
       // ciclo); OFF → cobrança PIX única pelo período — renovar depois
@@ -992,14 +1026,13 @@ Deno.serve(async (req) => {
         ? await createStripeSession(
             plan, user.id, customerId, "brl", amountCents, periodDef.months,
             periodDef.label,
-            effPct > 0
-              ? await ensureStripeCoupon(effPct, discKind)
-              : undefined,
+            pixCoupon,
             true,
           )
         : await createStripePlanPayment(
             plan, user.id, customerId, chargedCents, periodDef.months, periodDef.label,
           );
+      await expirePending;
       const { error: pixErr } = await db.from("payments").insert({
         user_id: user.id,
         plan_id: plan.id,

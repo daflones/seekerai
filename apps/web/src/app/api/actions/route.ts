@@ -15,6 +15,10 @@ const bodySchema = z.object({
   payload: z.record(z.string(), z.unknown()),
 });
 
+// Região do projeto Supabase (Oregon). Vazio desliga o forçamento —
+// útil se o banco mudar de lugar (ex.: Supabase próprio).
+const functionsRegion = (process.env.SUPABASE_FUNCTIONS_REGION ?? "us-west-2").trim();
+
 export async function POST(request: NextRequest) {
   if (!allowedOrigin(request.headers.get("origin"))) {
     return NextResponse.json({ error: "Origem não permitida." }, { status: 403 });
@@ -131,6 +135,10 @@ export async function POST(request: NextRequest) {
       Authorization: `Bearer ${token}`,
       apikey: config.key,
       "Content-Type": "application/json",
+      // Roda a edge function na mesma região do banco: sem isso ela sobe
+      // na região mais perto deste servidor e cada consulta ao banco
+      // (o checkout faz várias) cruza continentes.
+      ...(functionsRegion && parsed.data.funcao === "billing-checkout" ? { "x-region": functionsRegion } : {}),
     },
     body: JSON.stringify(upstreamPayload),
     signal: AbortSignal.timeout(150_000),
