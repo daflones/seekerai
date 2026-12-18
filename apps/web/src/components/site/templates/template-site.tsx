@@ -31,19 +31,19 @@ import "./templates.css";
 
 /* ---------------- textos próprios (pt/en/es; resto cai no pt) ---------------- */
 const T = {
-  pt: { sobre: "Sobre", menu: "Cardápio", servicos: "Serviços", galeria: "Galeria", depo: "Depoimentos", contato: "Contato",
+  pt: { kDif: "Diferenciais", kFaq: "Dúvidas", kAgenda: "Agendamento", kEquipe: "Equipe", dentro: "Por dentro da casa", sobre: "Sobre", menu: "Cardápio", servicos: "Serviços", galeria: "Galeria", depo: "Depoimentos", contato: "Contato",
     porque: "Por que nos escolher", reserve: "Reserve seu horário", reserveMesa: "Reserve sua mesa", enviar: "Enviar pelo WhatsApp",
     nome: "Seu nome", dia: "Dia", hora: "Horário", escolha: "Escolha", todos: "Todos", equipe: "Nossa equipe",
     hoje: "Hoje", fechado: "Fechado", aberto: "Aberto agora", avaliacoes: "avaliações no", duvidas: "Perguntas frequentes",
     verMais: "Ver no Instagram", rota: "Como chegar", promo: "Promoção", siga: "Siga", feito: "Site feito com SeekerAi",
     semHorario: "Sem horários livres neste dia", consulte: "Sob consulta", nota: "nota", clientes: "clientes", dizem: "O que dizem", dizemEm: "os clientes" },
-  en: { sobre: "About", menu: "Menu", servicos: "Services", galeria: "Gallery", depo: "Reviews", contato: "Contact",
+  en: { kDif: "Why us", kFaq: "Questions", kAgenda: "Booking", kEquipe: "Team", dentro: "A look inside", sobre: "About", menu: "Menu", servicos: "Services", galeria: "Gallery", depo: "Reviews", contato: "Contact",
     porque: "Why choose us", reserve: "Book your time", reserveMesa: "Book a table", enviar: "Send on WhatsApp",
     nome: "Your name", dia: "Day", hora: "Time", escolha: "Choose", todos: "All", equipe: "Our team",
     hoje: "Today", fechado: "Closed", aberto: "Open now", avaliacoes: "reviews on", duvidas: "FAQ",
     verMais: "See on Instagram", rota: "Directions", promo: "Deal", siga: "Follow", feito: "Site made with SeekerAi",
     semHorario: "No free times this day", consulte: "On request", nota: "rating", clientes: "clients", dizem: "What our", dizemEm: "clients say" },
-  es: { sobre: "Nosotros", menu: "Menú", servicos: "Servicios", galeria: "Galería", depo: "Opiniones", contato: "Contacto",
+  es: { kDif: "Diferenciales", kFaq: "Dudas", kAgenda: "Reservas", kEquipe: "Equipo", dentro: "Por dentro de la casa", sobre: "Nosotros", menu: "Menú", servicos: "Servicios", galeria: "Galería", depo: "Opiniones", contato: "Contacto",
     porque: "Por qué elegirnos", reserve: "Reserva tu hora", reserveMesa: "Reserva tu mesa", enviar: "Enviar por WhatsApp",
     nome: "Tu nombre", dia: "Día", hora: "Hora", escolha: "Elige", todos: "Todos", equipe: "Nuestro equipo",
     hoje: "Hoy", fechado: "Cerrado", aberto: "Abierto ahora", avaliacoes: "opiniones en", duvidas: "Preguntas frecuentes",
@@ -286,8 +286,9 @@ export function TemplateSite({ slug, config: cfg, dir }: { slug: string; config:
         );
         const copy = (
           <div className="tw-hero-copy">
-            {cfg.cidade && <span className="tw-eyebrow">{cfg.cidade}</span>}
-            {heroKicker && <span className="tw-kicker">{heroKicker}</span>}
+            {(heroKicker || cfg.cidade) && (
+              <span className="tw-kicker">{heroKicker}{heroKicker && cfg.cidade && <span className="tw-kicker-sep" aria-hidden> · </span>}{cfg.cidade && <span className="tw-kicker-city">{cfg.cidade}</span>}</span>
+            )}
             {h1}
             {heroDesc && <p className="tw-hero-desc">{heroDesc}</p>}
             <div className="tw-hero-actions">
@@ -381,7 +382,7 @@ export function TemplateSite({ slug, config: cfg, dir }: { slug: string; config:
         return (
           <section className={`tw-sec tw-features-${p.variant}`} key={i}>
             <div className="tw-wrap">
-              <Head kicker={marca} title={L.porque} center />
+              <Head kicker={L.kDif} title={L.porque} center />
               <div className="tw-feat-grid">
                 {difs.map((d, k) => {
                   const I = difIcon(d);
@@ -448,7 +449,7 @@ export function TemplateSite({ slug, config: cfg, dir }: { slug: string; config:
       case "team": return (
         <section className="tw-sec tw-team" key={i}>
           <div className="tw-wrap">
-            <Head kicker={marca} title={L.equipe} center />
+            <Head kicker={L.kEquipe} title={L.equipe} center />
             <div className="tw-team-grid">
               {(cfg.profissionais ?? []).slice(0, 8).map((pr) => (
                 <FadeUp key={pr.nome} className="tw-member">
@@ -465,7 +466,7 @@ export function TemplateSite({ slug, config: cfg, dir }: { slug: string; config:
 
       case "gallery": return (
         <section className={`tw-gallery tw-gallery-${p.variant}`} id="galeria" key={i}>
-          {p.variant !== "fullbleed" && <div className="tw-wrap"><Head kicker={L.galeria} title={marca} /></div>}
+          {p.variant !== "fullbleed" && <div className="tw-wrap"><Head kicker={L.galeria} title={L.dentro} /></div>}
           <div className={p.variant === "fullbleed" ? "tw-gal-grid" : p.variant === "masonry" ? "tw-wrap tw-gal-masonry" : "tw-gal-rail"}>
             {p.photos.map((u) => <Img key={u} src={u} alt={marca} />)}
           </div>
@@ -480,7 +481,7 @@ export function TemplateSite({ slug, config: cfg, dir }: { slug: string; config:
         return (
           <section className={`tw-sec tw-faq tw-faq-${p.variant}`} key={i}>
             <div className={`tw-wrap ${p.variant === "two-col" ? "tw-split tw-split-top" : "tw-narrow"}`}>
-              <Head kicker={marca} title={L.duvidas} />
+              <Head kicker={L.kFaq} title={L.duvidas} />
               <div className="tw-faq-list">
                 {faq.map((f, k) => (
                   <details key={k} className="tw-faq-item"><summary>{f.q}</summary><p>{f.a}</p></details>
@@ -570,7 +571,10 @@ function MenuSection({ variant, cfg, L, money, title, em, label, waNumber, prep 
   const fotos = all.filter((s) => s.foto).length >= all.length * 0.6;
   const price = (s: SiteServico) => s.preco != null ? money.format(s.preco) : null;
   const ask = (s: SiteServico) => waNumber ? `https://wa.me/${waNumber}?text=${encodeURIComponent(`Olá! Tenho interesse em ${s.nome}${prep ? "" : ""}.`)}` : undefined;
-  const tabs = cats.length >= 2 && (
+  // Abas só quando filtram de verdade: com 4 serviços em 4 categorias cada
+  // aba mostraria um item só (elemento sem sentido).
+  const porCat = cats.map((c) => all.filter((s) => s.categoria === c).length);
+  const tabs = cats.length >= 2 && all.length >= 6 && porCat.every((n) => n >= 2) && (
     <div className="tw-tabs" role="tablist">
       <button role="tab" aria-selected={!cat} onClick={() => setCat(null)}>{L.todos}</button>
       {cats.map((c) => <button key={c} role="tab" aria-selected={cat === c} onClick={() => setCat(c)}>{c}</button>)}
@@ -698,6 +702,25 @@ function ReviewsSection({ variant, cfg, L, nota, total }: { variant: string; cfg
       </div>
     </section>
   );
+  // Um depoimento só não sustenta uma seção inteira centralizada: vira faixa
+  // com a nota grande ao lado.
+  if (items.length === 1) return (
+    <section className="tw-sec tw-reviews tw-reviews-solo" id="depoimentos">
+      <div className="tw-wrap tw-rev-solo">
+        <FadeUp className="tw-rev-solo-score">
+          <span className="tw-kicker">{L.depo}</span>
+          {nota > 0 ? <b>{nota.toFixed(1)}</b> : stars(cur.nota)}
+          {nota > 0 && total > 0 && <small>{stars(nota)} {total} {L.avaliacoes} {cfg.avaliacoes?.fonte ?? "Google"}</small>}
+        </FadeUp>
+        <FadeUp delay={0.06}>
+          <blockquote className="tw-quote">
+            <p>“{cur.texto.length > 320 ? `${cur.texto.slice(0, 317)}…` : cur.texto}”</p>
+            <footer><b>{cur.autor}</b>{cur.quando && <small> · {cur.quando}</small>}</footer>
+          </blockquote>
+        </FadeUp>
+      </div>
+    </section>
+  );
   return (
     <section className={`tw-sec tw-reviews tw-reviews-${variant}`} id="depoimentos">
       <div className="tw-wrap tw-narrow tw-center">
@@ -738,7 +761,7 @@ function BookingSection({ cfg, L, S, title, bk, setBk, dias, slots, waNumber, lo
     <section className="tw-sec tw-booking" id="reservar">
       {photo && <Img className="tw-booking-bg" src={photo} />}
       <div className="tw-wrap tw-booking-box">
-        <Head kicker={cfg.marca || cfg.nome} title={title} center />
+        <Head kicker={L.kAgenda} title={title} center />
         <form className="tw-form" onSubmit={enviar}>
           <label>{S.sumServico}
             <select value={bk.servico?.nome ?? ""} onChange={(e) => setBk((b) => ({ ...b, servico: (cfg.servicos ?? []).find((s) => s.nome === e.target.value) ?? null, hora: null }))}>
