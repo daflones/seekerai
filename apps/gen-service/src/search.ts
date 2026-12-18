@@ -23,7 +23,7 @@ import { getSetting, requireSecret, serperApiKeys } from "./secrets.ts";
 import { igProfileCached } from "./instagram.ts";
 import { notifyError, type NotifyErrorInput } from "./notify.ts";
 import { callingCodeFor, toE164 } from "./phone.ts";
-import { emitJobEvent } from "./bus.ts";
+import { emitJobEvent, shouldPersistProgress } from "./bus.ts";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -491,6 +491,7 @@ export async function handleSearch(req: Request): Promise<Response> {
     const progress = async (p: number, etapa: string) => {
       if (!jobId) return;
       emitJobEvent(jobId, p, etapa);
+      if (!shouldPersistProgress(jobId, p)) return;
       await db.rpc("report_job_event", {
         p_table: "search_jobs", p_id: jobId,
         p_pct: p, p_etapa: etapa,

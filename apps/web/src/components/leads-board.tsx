@@ -251,9 +251,16 @@ export function LeadsBoard({ initialLeads, inventory = {}, serviceNames, service
         if (typeof e.done === "boolean") void check();
       } catch { /* ping */ }
     };
+    // Com o SSE aberto o banco só é consultado a cada 15s (rede de
+    // segurança); o evento terminal do SSE já dispara o check na hora.
+    let lastCheck = Date.now();
     sitePollers.current[lead.id] = {
       stream,
-      poll: setInterval(() => { void check(); }, 5000),
+      poll: setInterval(() => {
+        if (stream.readyState === EventSource.OPEN && Date.now() - lastCheck < 15_000) return;
+        lastCheck = Date.now();
+        void check();
+      }, 5000),
     };
   }
 

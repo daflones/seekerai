@@ -181,7 +181,13 @@ export function StudioStudio({ t, lang = "pt", loc, trial = false, dailyActive =
   function startPoll(id: string) {
     stopPoll();
     startStream(id);
-    pollRef.current = setInterval(() => { void checkProject(id); }, 5000);
+    // SSE aberto → banco só a cada 15s (rede de segurança).
+    let lastCheck = Date.now();
+    pollRef.current = setInterval(() => {
+      if (streamRef.current?.readyState === EventSource.OPEN && Date.now() - lastCheck < 15_000) return;
+      lastCheck = Date.now();
+      void checkProject(id);
+    }, 5000);
   }
 
   async function onPick(files: FileList | null, kind: "image" | "video") {

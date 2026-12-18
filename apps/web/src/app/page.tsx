@@ -6,8 +6,9 @@ import { Brand } from "@/components/brand";
 import { Navigation } from "@/components/navigation";
 import { Pricing } from "@/components/pricing";
 import { ProductDemo } from "@/components/product-demo";
-import { publicPlanCards } from "@/lib/plans/server";
+import { landingPlanCards, publicPlanCards } from "@/lib/plans/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { unstable_cache } from "next/cache";
 import { formatPlanPrice } from "@/lib/plans/model";
 import { formatMoney, planIntlCents } from "@/lib/i18n/shared";
 import { getLocale, getTheme } from "@/lib/i18n";
@@ -24,7 +25,7 @@ import { LandingHover } from "@/components/landing-hover";
 import { LandingBackground } from "@/components/landing-background";
 import { getLandingMessages } from "@/lib/i18n/landing-messages";
 import { publicLandingContent } from "@/lib/landing-server";
-import { readLandingCounters } from "@/lib/landing-counters";
+import { cachedLandingCounters, readLandingCounters } from "@/lib/landing-counters";
 import { videoSource } from "@/lib/landing-content";
 import { LANDING_LANGS, landingOrder, ovHasPositioned, ovProps, ovText, type LandingBlock, type LandingOverrides } from "@/lib/landing-overrides";
 import type { Lang } from "@/lib/i18n/shared";
@@ -37,6 +38,15 @@ import "./landing-signature.css";
 export const dynamic = "force-dynamic";
 
 const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "https://seekerai.digital";
+
+// Chaves de app_settings que a landing lê — uma consulta só.
+async function loadLandingSettings() {
+  const { data } = await createSupabaseAdminClient().from("app_settings").select("key,value")
+    .in("key", ["landing_show_prices", "first_purchase_discount_pct"]);
+  const get = (key: string) => data?.find((row) => row.key === key)?.value;
+  return { showPrices: get("landing_show_prices") !== false, firstPurchasePct: get("first_purchase_discount_pct") ?? null };
+}
+const cachedLandingSettings = unstable_cache(loadLandingSettings, ["landing-settings-v1"], { revalidate: 300, tags: ["landing"] });
 
 export async function generateMetadata(): Promise<Metadata> {
   const loc = await getLocale();
@@ -98,22 +108,19 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ b
   const t = getMessages(lang);
   const h = t.home;
   const l = getLandingMessages(lang);
-  const admin = createSupabaseAdminClient();
-  const [{ data: priceRow }, counters, landing] = await Promise.all([
-    admin.from("app_settings").select("value").eq("key", "landing_show_prices").maybeSingle(),
-    readLandingCounters(),
-    publicLandingContent(loc.lang),
+  // Tudo da landing sai de cache (5–10min, invalidado pelo admin ao salvar)
+  // numa única rodada — antes eram ~10 consultas em 2–3 rodadas por visita.
+  // O editor visual (builder) sempre lê o banco direto.
+  const [settings, counters, landing, cachedPlans] = await Promise.all([
+    builder ? loadLandingSettings() : cachedLandingSettings(),
+    builder ? readLandingCounters() : cachedLandingCounters(),
+    publicLandingContent(loc.lang, { fresh: builder }),
+    builder ? publicPlanCards() : landingPlanCards(),
   ]);
   const ov = landing.overrides;
-  const SHOW_LANDING_PRICES = priceRow?.value !== false;
-  const [pricing, { data: discRow }] = await Promise.all([
-    SHOW_LANDING_PRICES
-      ? publicPlanCards()
-      : Promise.resolve<Awaited<ReturnType<typeof publicPlanCards>>>({ plans: [], source: "preview" }),
-    SHOW_LANDING_PRICES
-      ? admin.from("app_settings").select("value").eq("key", "first_purchase_discount_pct").maybeSingle()
-      : Promise.resolve({ data: null }),
-  ]);
+  const SHOW_LANDING_PRICES = settings.showPrices;
+  const pricing: Awaited<ReturnType<typeof publicPlanCards>> = SHOW_LANDING_PRICES ? cachedPlans : { plans: [], source: "preview" };
+  const discRow = SHOW_LANDING_PRICES ? { value: settings.firstPurchasePct } : null;
   const discountPct = Math.min(90, Math.max(0, Math.trunc(Number(discRow?.value ?? 0)) || 0));
   const disc = (cents: number) =>
     discountPct > 0 ? Math.max(100, Math.round(cents * (100 - discountPct) / 100)) : cents;

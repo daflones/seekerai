@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { z } from "zod";
 import { verifiedSession } from "@/lib/auth/session";
 import { allowedOrigin } from "@/lib/auth/validation";
@@ -41,6 +41,7 @@ export async function POST(request: NextRequest) {
         : "Não foi possível salvar a configuração. Tente novamente.";
     return NextResponse.json({ error: message }, { status: 400 });
   }
+  revalidateTag("landing");
   revalidatePath("/");
   revalidatePath("/admin/landing");
   return NextResponse.json({ content: parsed.data.content }, { headers: { "Cache-Control": "no-store" } });
