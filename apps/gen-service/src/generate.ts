@@ -2791,6 +2791,10 @@ function baseSiteConfig(lead: Record<string, unknown>, tipo: string): Record<str
     nome: asString(lead.nome, 150) ?? "Estabelecimento",
     marca: asString(lead.nome, 150) ?? "Estabelecimento",
     pais: leadPais(lead) ?? undefined,
+    // Categoria do lead (ex.: "Hamburgueria") — escolhe o acervo visual do
+    // sub-nicho quando a paleta junta vários (trattoria = pizzaria,
+    // restaurante, hamburgueria…).
+    categoria: asString(lead.categoria, 150) ?? undefined,
     cidade: cidade || undefined,
     contato: {
       telefone: telefone ?? undefined,

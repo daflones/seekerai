@@ -27,6 +27,7 @@ import { siteLocale, siteMoney, siteStrings } from "../site-i18n";
 import { brandFontFamily, brandFontsHref } from "../brand";
 import { directionPalette, type ArtDirection } from "../art-direction";
 import { composeBlueprint, type SectionKind } from "./blueprints";
+import { ACERVO_ICON, acervoFor } from "./acervo";
 import "./templates.css";
 
 /* ---------------- textos próprios (pt/en/es; resto cai no pt) ---------------- */
@@ -63,7 +64,7 @@ function uniq(list: (string | null | undefined)[]): string[] {
   return out;
 }
 
-export function planPage(cfg: SiteConfig, slots: { kind: SectionKind; variant: string }[], opts: { booking: boolean; cta: boolean }) {
+export function planPage(cfg: SiteConfig, slots: { kind: SectionKind; variant: string }[], opts: { booking: boolean; cta: boolean; ambiente?: string }) {
   const svcPhotos = new Set((cfg.servicos ?? []).map((s) => s.foto).filter(Boolean) as string[]);
   const pool = uniq([...(cfg.fotos.galeria ?? []), ...(cfg.igFeed ?? [])])
     .filter((u) => u !== cfg.fotos.hero && !svcPhotos.has(u));
@@ -89,8 +90,13 @@ export function planPage(cfg: SiteConfig, slots: { kind: SectionKind; variant: s
       case "about": {
         if (!historia && !cfg.tagline) continue;
         if (v === "photo-checklist" && difs.length < 3) v = "split-dark";
-        if (v === "collage-badge") { photos = take(2); if (photos.length < 2) v = photos.length ? "split-dark" : "statement"; }
-        if (v === "split-dark" || v === "photo-checklist") { if (!photos.length) photos = take(1); if (!photos.length) v = "statement"; }
+        if (v === "collage-badge") { photos = take(2); if (photos.length < 2) v = photos.length || opts.ambiente ? "split-dark" : "statement"; }
+        if (v === "split-dark" || v === "photo-checklist") {
+          if (!photos.length) photos = take(1);
+          // Sem foto própria: a foto de ambiente do acervo do nicho segura o layout.
+          if (!photos.length && opts.ambiente) photos = [opts.ambiente];
+          if (!photos.length) v = "statement";
+        }
         if (v === "photo-checklist") difsUsed = true;
         break;
       }
@@ -181,6 +187,23 @@ function difIcon(text: string) {
   return Sparkles;
 }
 
+/** Nome do ícone do acervo equivalente ao ícone lucide do diferencial. */
+function difIconName(text: string) {
+  const I = difIcon(text);
+  return I === MapPin ? "pin_localizacao" : I === Clock3 ? "relogio" : I === Award ? "estrela"
+    : I === ShieldCheck ? "check" : I === Heart ? "coracao" : "brilho";
+}
+
+/** Recortes do acervo flutuando (enfeite: aria-hidden, sem alt). */
+function Floats({ srcs, where }: { srcs: string[]; where: string }) {
+  if (!srcs.length) return null;
+  return (
+    <div className={`tw-floats tw-floats--${where}`} aria-hidden>
+      {srcs.map((u, k) => <Img key={u} className={`tw-floatimg tw-floatimg-${k}`} src={u} />)}
+    </div>
+  );
+}
+
 function splitTitle(t: string): [string, string | undefined] {
   const w = t.trim().split(/\s+/);
   if (w.length < 3) return [t, undefined];
@@ -198,6 +221,7 @@ export function TemplateSite({ slug, config: cfg, dir }: { slug: string; config:
   const paleta = cfg.tema?.paleta ?? "generico";
   const food = FOOD.test(paleta);
   const marca = cfg.marca || cfg.nome;
+  const acervo = useMemo(() => acervoFor(paleta, cfg.categoria), [paleta, cfg.categoria]);
 
   const { bk, setBk, dias, slots, waNumber, bookingEnabled } = useBooking(cfg);
   const [scrolled, setScrolled] = useState(false);
@@ -227,7 +251,7 @@ export function TemplateSite({ slug, config: cfg, dir }: { slug: string; config:
 
   /* ---- página ---- */
   const blueprint = useMemo(() => composeBlueprint({ paleta, slug, seed: cfg.tema?.seed, dirHero: dir.hero }), [paleta, slug, cfg.tema, dir.hero]);
-  const plan = useMemo(() => planPage(cfg, blueprint.slots, { booking, cta: Boolean(ctaHref) }), [cfg, blueprint, booking, ctaHref]);
+  const plan = useMemo(() => planPage(cfg, blueprint.slots, { booking, cta: Boolean(ctaHref), ambiente: acervo?.ambiente }), [cfg, blueprint, booking, ctaHref, acervo]);
   const has = (k: SectionKind) => plan.some((p) => p.kind === k);
 
   /* ---- tema ---- */
@@ -251,8 +275,14 @@ export function TemplateSite({ slug, config: cfg, dir }: { slug: string; config:
   const nota = cfg.avaliacoes?.nota ?? 0;
   const total = cfg.avaliacoes?.total ?? 0;
   const showRating = nota >= 4.3 && total >= 5;
-  const heroKind = cfg.fotos.hero ? (blueprint.hero ?? dir.hero) : "centered";
-  const heroImg = cfg.fotos.hero;
+  // Sem foto própria no topo, a foto vertical do acervo do nicho entra —
+  // só em formato emoldurado (dividido/arco/bloco/círculo): em tela cheia
+  // ela estica e borra. Foto real sempre tem prioridade.
+  const heroStock = !cfg.fotos.hero && acervo ? acervo.hero : undefined;
+  const heroImg = cfg.fotos.hero || heroStock;
+  const framed = (k: string) => (["split", "editorial", "block", "cutout"].includes(k) ? k : dir.mood === "dark" ? "editorial" : "split");
+  const heroKind = cfg.fotos.hero ? (blueprint.hero ?? dir.hero) : heroStock ? framed(blueprint.hero ?? dir.hero) : "centered";
+  const heroAlt = heroStock ? "" : marca;
   const svcWord = food ? L.menu : (vocab?.servicosLabel ?? L.servicos);
   const menuAnchor = has("menu") ? "#menu" : null;
 
@@ -305,11 +335,11 @@ export function TemplateSite({ slug, config: cfg, dir }: { slug: string; config:
             {(heroKind === "bleed" || heroKind === "centered") && heroImg && <Img className="tw-hero-bg" src={heroImg} />}
             <div className="tw-wrap tw-hero-grid">
               {copy}
-              {heroImg && heroKind === "split" && <div className="tw-hero-media"><Img src={heroImg} alt={marca} /></div>}
-              {heroImg && heroKind === "editorial" && <div className="tw-hero-media tw-hero-arch"><Img src={heroImg} alt={marca} /></div>}
-              {heroImg && heroKind === "block" && <div className="tw-hero-media tw-hero-blockimg"><Img src={heroImg} alt={marca} /></div>}
+              {heroImg && heroKind === "split" && <div className="tw-hero-media"><Img src={heroImg} alt={heroAlt} /></div>}
+              {heroImg && heroKind === "editorial" && <div className="tw-hero-media tw-hero-arch"><Img src={heroImg} alt={heroAlt} /></div>}
+              {heroImg && heroKind === "block" && <div className="tw-hero-media tw-hero-blockimg"><Img src={heroImg} alt={heroAlt} /></div>}
               {heroImg && heroKind === "cutout" && (
-                <div className="tw-hero-media tw-hero-circle"><Img src={heroImg} alt={marca} />{showRating && <span className="tw-circle-badge"><b>{nota.toFixed(1)}</b><small>{L.nota}</small></span>}</div>
+                <div className="tw-hero-media tw-hero-circle"><Img src={heroImg} alt={heroAlt} />{showRating && <span className="tw-circle-badge"><b>{nota.toFixed(1)}</b><small>{L.nota}</small></span>}</div>
               )}
               {heroImg && heroKind === "collage" && (
                 <div className="tw-hero-media tw-hero-collage">
@@ -318,6 +348,7 @@ export function TemplateSite({ slug, config: cfg, dir }: { slug: string; config:
                 </div>
               )}
             </div>
+            {acervo && heroKind !== "bleed" && heroKind !== "centered" && <Floats srcs={acervo.floats.slice(0, 2)} where="hero" />}
           </header>
         );
       }
@@ -375,7 +406,10 @@ export function TemplateSite({ slug, config: cfg, dir }: { slug: string; config:
         if (p.variant === "band") return (
           <section className="tw-features-band" key={i}>
             <div className="tw-wrap tw-band-grid">
-              {difs.map((d) => { const I = difIcon(d); return <FadeUp key={d} className="tw-band-item"><I size={26} /><span>{d}</span></FadeUp>; })}
+              {difs.map((d) => {
+                const I = difIcon(d);
+                return <FadeUp key={d} className="tw-band-item">{acervo ? <span className="tw-acv-ic tw-acv-ic-lg" style={{ ["--ic" as string]: `url(${ACERVO_ICON(difIconName(d))})` }} /> : <I size={26} />}<span>{d}</span></FadeUp>;
+              })}
             </div>
           </section>
         );
@@ -388,7 +422,9 @@ export function TemplateSite({ slug, config: cfg, dir }: { slug: string; config:
                   const I = difIcon(d);
                   return (
                     <FadeUp key={d} delay={k * 0.05} className="tw-feat">
-                      {p.variant === "numbered" ? <span className="tw-feat-n">{String(k + 1).padStart(2, "0")}</span> : <span className="tw-feat-ic"><I size={22} /></span>}
+                      {p.variant === "numbered" ? <span className="tw-feat-n">{String(k + 1).padStart(2, "0")}</span>
+                        : acervo ? <span className="tw-feat-ic"><span className="tw-acv-ic" style={{ ["--ic" as string]: `url(${ACERVO_ICON(difIconName(d))})` }} /></span>
+                        : <span className="tw-feat-ic"><I size={22} /></span>}
                       <p>{d}</p>
                     </FadeUp>
                   );
@@ -399,7 +435,13 @@ export function TemplateSite({ slug, config: cfg, dir }: { slug: string; config:
         );
       }
 
-      case "menu": return <MenuSection key={i} variant={p.variant} cfg={cfg} L={L} money={money} title={vocab?.servicosTitle ?? svcWord} em={vocab?.servicosEm} label={svcWord} waNumber={waNumber} prep={vocab?.prep} />;
+      case "menu": if (acervo && acervo.floats.length > 2) return (
+        <div className="tw-float-host" key={i}>
+          <MenuSection variant={p.variant} cfg={cfg} L={L} money={money} title={vocab?.servicosTitle ?? svcWord} em={vocab?.servicosEm} label={svcWord} waNumber={waNumber} prep={vocab?.prep} />
+          <Floats srcs={acervo.floats.slice(2, 3)} where="menu" />
+        </div>
+      );
+      return <MenuSection key={i} variant={p.variant} cfg={cfg} L={L} money={money} title={vocab?.servicosTitle ?? svcWord} em={vocab?.servicosEm} label={svcWord} waNumber={waNumber} prep={vocab?.prep} />;
 
       case "offers": {
         const of = cfg.ofertas ?? [];
@@ -492,7 +534,13 @@ export function TemplateSite({ slug, config: cfg, dir }: { slug: string; config:
         );
       }
 
-      case "contact": return (
+      case "contact": if (acervo) return (
+        <div className="tw-float-host" key={i}>
+          <ContactSection variant={p.variant} cfg={cfg} L={L} S={S} hoje={hoje} mapsHref={mapsHref} waHref={waHref} telHref={telHref} />
+          <Floats srcs={[acervo.fachada]} where="contact" />
+        </div>
+      );
+      return (
         <ContactSection key={i} variant={p.variant} cfg={cfg} L={L} S={S} hoje={hoje} mapsHref={mapsHref} waHref={waHref} telHref={telHref} />
       );
 

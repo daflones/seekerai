@@ -462,3 +462,21 @@
 @media (prefers-reduced-motion: reduce) {
   .tw * { transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* ---------------- acervo do nicho: recortes, fachada, ícones ---------------- */
+.tw-float-host { position: relative; overflow: hidden; }
+.tw-floats { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
+.tw-floatimg { position: absolute; height: auto; filter: drop-shadow(0 24px 30px rgb(0 0 0 / .35)); animation: tw-bob 7s ease-in-out infinite; }
+.tw-floats--hero .tw-floatimg-0 { width: clamp(90px, 10vw, 150px); left: 44%; bottom: 7%; transform: rotate(-12deg); }
+.tw-floats--hero .tw-floatimg-1 { width: clamp(80px, 8vw, 130px); right: 4%; top: 18%; animation-delay: -3s; transform: rotate(10deg); }
+.tw-floats--menu .tw-floatimg-0 { width: clamp(110px, 13vw, 200px); right: 2%; top: 40px; animation-delay: -1.5s; }
+.tw-floats--contact { inset: 36px auto auto 3%; width: clamp(110px, 10vw, 150px); height: auto; }
+.tw-floats--contact .tw-floatimg-0 { position: static; width: 100%; animation-duration: 9s; }
+@keyframes tw-bob { 0%, 100% { translate: 0 0; } 50% { translate: 0 -12px; } }
+@media (prefers-reduced-motion: reduce) { .tw-floatimg { animation: none; } }
+@media (max-width: 860px) {
+  .tw-floats--hero .tw-floatimg-0 { left: auto; right: 6%; bottom: auto; top: 96px; width: 74px; }
+  .tw-floats--hero .tw-floatimg-1, .tw-floats--menu, .tw-floats--contact { display: none; }
+}
+.tw-acv-ic { display: block; width: 30px; height: 30px; background: currentColor; -webkit-mask: var(--ic) center / contain no-repeat; mask: var(--ic) center / contain no-repeat; }
+.tw-acv-ic-lg { width: 34px; height: 34px; flex: none; }

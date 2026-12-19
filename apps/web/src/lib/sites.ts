@@ -32,6 +32,9 @@ export interface SiteConfig {
   /** ISO do país do estabelecimento ("BR", "US"…) — usado pra
       normalizar o WhatsApp sem assumir "+55". Ausente = "BR". */
   pais?: string;
+  /** Categoria do lead ("Hamburgueria", "Barbearia") — escolhe o acervo
+      visual do sub-nicho (templates/acervo.ts). Ausente em sites antigos. */
+  categoria?: string;
   logo?: string;
   tagline?: string;
   cidade?: string;
