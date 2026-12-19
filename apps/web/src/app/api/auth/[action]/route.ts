@@ -151,7 +151,15 @@ export async function POST(request: NextRequest, context: { params: Promise<{ ac
       // SSR) — entra direto no app; /app direciona pro onboarding.
       // Em dev os tokens também voltam no corpo pro browser adotar via
       // setSession, sem depender do Set-Cookie do fetch.
-      if (data.session) return reply({ redirect: next, signupStatus: "ready", session: sessionPayload(data.session) });
+      // Conta nova (onboarding ainda não visto) vai direto pro /onboarding,
+      // sem passar pelo /app só para ser redirecionada.
+      if (data.session) {
+        const { data: prof } = userId
+          ? await createSupabaseAdminClient().from("profiles").select("onboarding_visto_em").eq("id", userId).single()
+          : { data: null };
+        const dest = prof?.onboarding_visto_em ? next : input.plan ? `/onboarding?plano=${input.plan}` : "/onboarding";
+        return reply({ redirect: dest, signupStatus: "ready", session: sessionPayload(data.session) });
+      }
       return reply({ signupStatus: "signin_required" });
     }
 

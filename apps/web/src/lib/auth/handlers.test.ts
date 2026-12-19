@@ -116,9 +116,14 @@ describe("endpoints de autenticação", () => {
     expect((await request("signup", signup)).status).toBe(200);
     expect(sdk.rpc).not.toHaveBeenCalled();
   });
-  it("abre o painel no cadastro com sessão e preserva o plano escolhido", async () => {
+  it("conta nova com sessão vai direto pro onboarding e preserva o plano escolhido", async () => {
     sdk.auth.signUp.mockResolvedValue({ data: { user: verifiedUser, session: { access_token: "test-token", refresh_token: "test-refresh" } }, error: null });
-    expect(await (await request("signup", signup)).json()).toEqual({ redirect: "/app", signupStatus: "ready" });
+    expect(await (await request("signup", signup)).json()).toEqual({ redirect: "/onboarding", signupStatus: "ready" });
+    expect(await (await request("signup", { ...signup, plan: "pro" })).json()).toEqual({ redirect: "/onboarding?plano=pro", signupStatus: "ready" });
+  });
+  it("quem já viu o onboarding vai pro painel no cadastro com sessão", async () => {
+    sdk.auth.signUp.mockResolvedValue({ data: { user: verifiedUser, session: { access_token: "test-token", refresh_token: "test-refresh" } }, error: null });
+    sdk.from.mockImplementation(() => ({ select: () => ({ eq: () => ({ single: async () => ({ data: { ...profile, onboarding_visto_em: "2026-01-01T00:00:00Z" }, error: null }) }) }) }));
     expect(await (await request("signup", { ...signup, plan: "pro" })).json()).toEqual({ redirect: "/app?plano=pro", signupStatus: "ready" });
   });
   it("com sessão, falha de consentimento leva ao complemento do perfil sem pedir e-mail", async () => {
