@@ -490,20 +490,38 @@
 .tw-stage--block .tw-pin-0 { left: calc(-12% - 14%); }
 .tw-stage--cutout .tw-pin-0 { left: -6%; bottom: 0; }
 
-/* Produto num disco de luz com ingredientes em órbita (Restoran/Feane) */
-.tw-pstage { position: relative; aspect-ratio: 1; width: 100%; max-width: 560px; justify-self: center; overflow: visible !important; }
-.tw-pstage-disc { position: absolute; inset: 9%; border-radius: 50%;
-  background: radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--c-accent) 55%, transparent), color-mix(in srgb, var(--c-accent) 12%, transparent) 62%, transparent 72%); }
-.tw-pstage-ring { position: absolute; inset: 2%; border-radius: 50%; border: 1.5px dashed color-mix(in srgb, var(--c-accent) 55%, transparent); animation: tw-spin 60s linear infinite; }
-.tw-pstage-main { position: absolute; left: 50%; top: 50%; height: 80% !important; width: auto !important; max-width: 70%; object-fit: contain !important; transform: translate(-50%, -50%);
-  filter: drop-shadow(0 40px 40px rgb(0 0 0 / .5)); animation: tw-bob 8s ease-in-out infinite; }
-.tw-orb { position: absolute; height: auto !important; object-fit: contain !important; filter: drop-shadow(0 16px 18px rgb(0 0 0 / .4)); animation: tw-bob 6s ease-in-out infinite; }
-.tw-orb-0 { width: 23% !important; left: 0; top: 10%; rotate: -18deg; }
-.tw-orb-1 { width: 19% !important; right: 2%; top: 4%; rotate: 14deg; animation-delay: -1.2s; }
-.tw-orb-2 { width: 17% !important; right: -2%; top: 52%; rotate: -8deg; animation-delay: -2.4s; }
-.tw-orb-3 { width: 15% !important; left: 6%; bottom: 6%; rotate: 20deg; animation-delay: -3.6s; }
-.tw-orb-4 { width: 16% !important; right: 20%; bottom: -2%; rotate: -14deg; animation-delay: -4.8s; }
-.tw-pstage .tw-circle-badge { position: absolute; left: 2%; top: auto; bottom: 22%; right: auto; z-index: 3; }
+/* Vista explodida (topo das hamburguerias sem foto própria): montado no
+   centro do disco → explode do meio pra fora com leve exagero → cada
+   camada flutua. A onda de choque e o brilho marcam o instante. */
+@keyframes tw-x-out { 0% { top: var(--y0); rotate: 0deg; } 100% { top: var(--y1); rotate: var(--r); } }
+@keyframes tw-x-float { 0%, 100% { translate: 0 0; } 50% { translate: 0 -7px; } }
+@keyframes tw-x-wave { 0% { scale: .35; opacity: 0; } 15% { opacity: .9; } 100% { scale: 1.25; opacity: 0; } }
+@keyframes tw-x-glow { 0% { scale: .7; opacity: .35; } 45% { scale: 1.08; opacity: 1; } 100% { scale: 1; opacity: .85; } }
+@keyframes tw-x-in { from { opacity: 0; scale: .86; } to { opacity: 1; scale: 1; } }
+.tw-xstage { position: relative; width: 100%; max-width: 520px; aspect-ratio: 4 / 5; justify-self: center; overflow: visible !important; }
+.tw-x-disc { position: absolute; left: 4%; right: 4%; top: 10%; aspect-ratio: 1; border-radius: 50%;
+  background: radial-gradient(circle at 50% 48%, color-mix(in srgb, var(--c-accent) 62%, transparent) 0%, color-mix(in srgb, var(--c-accent) 18%, transparent) 55%, transparent 71%);
+  opacity: .35; scale: .7; }
+.tw-x-wave { position: absolute; left: 50%; top: 52%; width: 92%; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--c-accent) 80%, transparent); opacity: 0; pointer-events: none; }
+.tw-x-layer { position: absolute; left: 50%; top: var(--y0); width: var(--w) !important; height: auto !important; object-fit: contain !important;
+  transform: translate(-50%, -50%); filter: drop-shadow(0 18px 18px rgb(0 0 0 / .45)); opacity: 0; }
+.tw-x-shadow { position: absolute; left: 22%; right: 22%; bottom: -1%; height: 5%; border-radius: 50%; background: radial-gradient(rgb(0 0 0 / .55), transparent 70%); filter: blur(4px); }
+.tw-xstage .tw-circle-badge { position: absolute; left: auto; right: -6%; top: auto; bottom: 16%; z-index: 20; }
+@keyframes tw-x-crumb { 0% { opacity: 0; transform: translate(-50%, -50%) rotate(var(--a)) translateY(0) scale(var(--s)); }
+  12% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -50%) rotate(var(--a)) translateY(calc(var(--dist) * -1)) scale(var(--s)); } }
+.tw-x-crumb { position: absolute; left: 50%; top: 52%; width: 9px; height: 5px; border-radius: 50%; background: #f3e2bd; box-shadow: 0 1px 2px rgb(0 0 0 / .35); opacity: 0; z-index: 15; pointer-events: none; }
+.tw-xstage.is-ready .tw-x-crumb { animation: tw-x-crumb 1.2s cubic-bezier(.15, .7, .3, 1) .92s both; }
+.tw-xstage.is-ready .tw-x-layer {
+  animation: tw-x-in .45s ease-out .1s both, tw-x-out 1.15s cubic-bezier(.3, 1.45, .55, 1) var(--d) both, tw-x-float 5.5s ease-in-out calc(var(--d) + 1.2s + var(--b)) infinite; }
+.tw-xstage.is-ready .tw-x-disc { animation: tw-x-glow 1.4s ease-out .85s both; }
+.tw-xstage.is-ready .tw-x-wave { animation: tw-x-wave 1.1s ease-out .9s both; }
+.tw-xstage.is-ready .tw-x-wave-2 { animation-delay: 1.08s; }
+@media (prefers-reduced-motion: reduce) {
+  .tw-xstage .tw-x-layer, .tw-xstage.is-ready .tw-x-layer { animation: none; opacity: 1; top: var(--y1); rotate: var(--r); }
+  .tw-xstage .tw-x-disc { animation: none; opacity: .85; scale: 1; }
+  .tw-xstage .tw-x-wave, .tw-xstage .tw-x-crumb { display: none; }
+}
 
 /* Vitrine ao lado do título do cardápio */
 .tw-head-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 32px; }
@@ -518,13 +536,14 @@
 .tw-fachada img { position: relative; width: 84%; height: auto; filter: drop-shadow(0 16px 18px rgb(0 0 0 / .35)); }
 .tw-contact-cards .tw-fachada { margin-inline: auto; }
 
-@media (prefers-reduced-motion: reduce) { .tw-pin, .tw-pstage-main, .tw-orb, .tw-vitrine img, .tw-pstage-ring { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .tw-pin, .tw-vitrine img { animation: none; } }
 @media (max-width: 860px) {
   .tw-stage { margin: 8px 26px 30px 18px; width: auto; justify-self: stretch; }
   .tw-stage::before { inset: 14px -14px -14px 14px; }
   .tw-stage-dots { display: none; }
   .tw-pin-0 { width: 34%; left: -8%; } .tw-pin-1 { width: 20%; right: 1%; top: -3%; }
-  .tw-pstage { max-width: 420px; }
+  .tw-xstage { max-width: 360px; }
+  .tw-xstage .tw-circle-badge { right: -2%; width: 84px; height: 84px; }
   .tw-head-row { align-items: center; }
   .tw-vitrine { width: 104px; }
 }

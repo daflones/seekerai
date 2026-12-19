@@ -20,18 +20,22 @@ export interface AcervoKit {
   ambiente: string;
   /** Como o topo sem foto própria se monta:
       - "frame": a foto do acervo numa moldura, com recortes presos aos cantos;
-      - "product": o recorte grande do produto num disco de luz, com
-        ingredientes em órbita (Restoran/Feane), e a foto vai pro "sobre". */
-  heroMode: "frame" | "product";
-  /** Recorte grande do produto (modo "product"). */
-  produto?: string;
-  /** Recortes presos à moldura/órbita do topo, do maior pro menor. */
+      - "explode": o produto montado camada por camada no centro, que
+        explode em vista explodida assim que a página abre; a foto vai pro "sobre". */
+  heroMode: "frame" | "explode";
+  /** Camadas do produto, de baixo pra cima (modo "explode"). */
+  camadas?: Camada[];
+  /** Recortes presos aos cantos da moldura do topo, do maior pro menor. */
   orbit: string[];
   /** Recorte de vitrine ao lado do título do cardápio/serviços. */
   vitrine: string;
   /** Fachada 3D em miniatura — ilustração, não a fachada real. */
   fachada: string;
 }
+
+/** Camada da vista explodida. w = largura (% do palco); y0 = centro
+    montado e y1 = centro explodido (% da altura); r = giro final (graus). */
+export interface Camada { src: string; w: number; y0: number; y1: number; r: number }
 
 const u = (nicho: string, f: string) => `${BASE}/${nicho}/${f}.webp`;
 
@@ -43,8 +47,12 @@ export const ACERVO: Record<string, AcervoKit> = {
   },
   hamburguerias: {
     nicho: "hamburguerias", hero: u("hamburguerias", "hero"), ambiente: u("hamburguerias", "ambiente"),
-    heroMode: "product", produto: u("hamburguerias", "explodido"),
-    orbit: ["alface", "tomate", "queijo", "picles", "cebola"].map((f) => u("hamburguerias", f)),
+    heroMode: "explode", orbit: [],
+    camadas: ([
+      ["pao-base", 50, 60, 87, 0], ["carne", 51, 57, 73, -3], ["queijo", 47, 54.5, 62.5, 4],
+      ["cebola", 38, 53, 53, -6], ["picles", 34, 52, 45.5, 8], ["tomate", 42, 50.5, 34.5, -4],
+      ["alface", 53, 49, 25, 3], ["pao-topo", 51, 44, 10, -2],
+    ] as const).map(([f, w, y0, y1, r]) => ({ src: u("hamburguerias", f), w, y0, y1, r })),
     vitrine: u("hamburguerias", "batata"), fachada: u("hamburguerias", "fachada"),
   },
 };

@@ -15,7 +15,7 @@
    - cada foto aparece uma vez (o planejador distribui as fotos);
    - mídia que não carrega some em vez de deixar buraco. */
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ArrowRight, Award, Check, ChevronLeft, ChevronRight, Clock3, Heart, Instagram,
   Leaf, MapPin, Menu, MessageCircle, Phone, ShieldCheck, Sparkles, Star, X,
@@ -27,7 +27,7 @@ import { siteLocale, siteMoney, siteStrings } from "../site-i18n";
 import { brandFontFamily, brandFontsHref } from "../brand";
 import { directionPalette, type ArtDirection } from "../art-direction";
 import { composeBlueprint, type SectionKind } from "./blueprints";
-import { ACERVO_ICON, acervoFor } from "./acervo";
+import { ACERVO_ICON, acervoFor, type Camada } from "./acervo";
 import "./templates.css";
 
 /* ---------------- textos próprios (pt/en/es; resto cai no pt) ---------------- */
@@ -166,11 +166,11 @@ export function planPage(cfg: SiteConfig, slots: { kind: SectionKind; variant: s
 }
 
 /* ---------------- peças pequenas ---------------- */
-function Img({ src, alt = "", className }: { src: string; alt?: string; className?: string }) {
+function Img({ src, alt = "", className, style }: { src: string; alt?: string; className?: string; style?: React.CSSProperties }) {
   const [dead, setDead] = useState(false);
   if (dead) return null;
   // eslint-disable-next-line @next/next/no-img-element
-  return <img src={src} alt={alt} className={className} loading="lazy" decoding="async" onError={() => setDead(true)} />;
+  return <img src={src} alt={alt} className={className} style={style} loading="lazy" decoding="async" onError={() => setDead(true)} />;
 }
 
 function Head({ kicker, title, em, center }: { kicker?: string; title: string; em?: string; center?: boolean }) {
@@ -212,14 +212,42 @@ function Stage({ kind, pins, children }: { kind: string; pins: string[]; childre
   );
 }
 
-/** Produto recortado num disco de luz, ingredientes em órbita
-    (topo das casas de comida sem foto própria). */
-function ProductStage({ produto, orbit, badge }: { produto: string; orbit: string[]; badge?: ReactNode }) {
+/** Vista explodida (Feane/Restoran): o produto aparece montado no centro
+    do disco e, assim que a página abre, explode camada por camada; depois
+    cada camada flutua de leve. Só CSS — sem JS, sem custo de rolagem. */
+function ExplodeStage({ camadas, badge }: { camadas: Camada[]; badge?: ReactNode }) {
+  const n = camadas.length;
+  // A explosão só começa com todas as camadas carregadas (senão explode
+  // no vazio e a camada chega já parada no lugar).
+  // Imagem que carrega antes da hidratação não dispara onLoad no React:
+  // conta pelo DOM (complete) e escuta só as que faltam.
+  const ref = useRef<HTMLDivElement>(null);
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const imgs = Array.from(ref.current?.querySelectorAll("img.tw-x-layer") ?? []) as HTMLImageElement[];
+    let left = imgs.filter((i) => !i.complete).length;
+    if (!left) { setReady(true); return; }
+    const done = () => { left -= 1; if (left <= 0) setReady(true); };
+    imgs.filter((i) => !i.complete).forEach((i) => { i.addEventListener("load", done, { once: true }); i.addEventListener("error", done, { once: true }); });
+    // rede lenta: não segura o topo montado pra sempre
+    const t = setTimeout(() => setReady(true), 4000);
+    return () => clearTimeout(t);
+  }, [n]);
   return (
-    <div className="tw-hero-media tw-pstage" aria-hidden>
-      <span className="tw-pstage-disc" /><span className="tw-pstage-ring" />
-      <Img className="tw-pstage-main" src={produto} />
-      {orbit.slice(0, 5).map((u, k) => <Img key={u} className={`tw-orb tw-orb-${k}`} src={u} />)}
+    <div ref={ref} className={`tw-hero-media tw-xstage${ready ? " is-ready" : ""}`} aria-hidden>
+      <span className="tw-x-disc" /><span className="tw-x-wave" /><span className="tw-x-wave tw-x-wave-2" />
+      {camadas.map((c, k) => (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img key={c.src} className="tw-x-layer" src={c.src} alt="" decoding="async"
+          style={{ ["--w" as string]: `${c.w}%`, ["--y0" as string]: `${c.y0}%`, ["--y1" as string]: `${c.y1}%`, ["--r" as string]: `${c.r}deg`,
+            // explode do meio pra fora: as camadas das pontas saem por último
+            ["--d" as string]: `${0.9 + Math.abs(k - (n - 1) / 2) * 0.07}s`, ["--b" as string]: `${-k * 0.6}s`, zIndex: k + 1 }} />
+      ))}
+      {/* migalhas de gergelim saindo no instante da explosão */}
+      {Array.from({ length: 14 }, (_, k) => (
+        <span key={k} className="tw-x-crumb" style={{ ["--a" as string]: `${k * 25.7 + (k % 3) * 7}deg`, ["--dist" as string]: `${150 + (k % 4) * 38}px`, ["--s" as string]: `${0.7 + (k % 3) * 0.3}` }} />
+      ))}
+      <span className="tw-x-shadow" />
       {badge}
     </div>
   );
@@ -272,7 +300,7 @@ export function TemplateSite({ slug, config: cfg, dir }: { slug: string; config:
 
   /* ---- página ---- */
   const blueprint = useMemo(() => composeBlueprint({ paleta, slug, seed: cfg.tema?.seed, dirHero: dir.hero }), [paleta, slug, cfg.tema, dir.hero]);
-  const plan = useMemo(() => planPage(cfg, blueprint.slots, { booking, cta: Boolean(ctaHref), stock: acervo ? (acervo.heroMode === "product" && !cfg.fotos.hero ? [acervo.hero, acervo.ambiente] : [acervo.ambiente]) : [] }), [cfg, blueprint, booking, ctaHref, acervo]);
+  const plan = useMemo(() => planPage(cfg, blueprint.slots, { booking, cta: Boolean(ctaHref), stock: acervo ? (acervo.heroMode === "explode" && !cfg.fotos.hero ? [acervo.hero, acervo.ambiente] : [acervo.ambiente]) : [] }), [cfg, blueprint, booking, ctaHref, acervo]);
   const has = (k: SectionKind) => plan.some((p) => p.kind === k);
 
   /* ---- tema ---- */
@@ -299,7 +327,7 @@ export function TemplateSite({ slug, config: cfg, dir }: { slug: string; config:
   // Sem foto própria no topo, a foto vertical do acervo do nicho entra —
   // só em formato emoldurado (dividido/arco/bloco/círculo): em tela cheia
   // ela estica e borra. Foto real sempre tem prioridade.
-  const productHero = !cfg.fotos.hero && acervo?.heroMode === "product" && acervo.produto ? acervo.produto : undefined;
+  const productHero = !cfg.fotos.hero && acervo?.heroMode === "explode" && acervo.camadas?.length ? acervo.camadas : undefined;
   const heroStock = !cfg.fotos.hero && acervo && !productHero ? acervo.hero : undefined;
   const heroImg = cfg.fotos.hero || heroStock;
   const framed = (k: string) => (["split", "editorial", "block", "cutout"].includes(k) ? k : dir.mood === "dark" ? "editorial" : "split");
@@ -358,7 +386,7 @@ export function TemplateSite({ slug, config: cfg, dir }: { slug: string; config:
             <div className="tw-wrap tw-hero-grid">
               {copy}
               {productHero && acervo && (
-                <ProductStage produto={productHero} orbit={acervo.orbit}
+                <ExplodeStage camadas={productHero}
                   badge={showRating ? <span className="tw-circle-badge"><b>{nota.toFixed(1)}</b><small>{L.nota}</small></span> : undefined} />
               )}
               {heroImg && ["split", "editorial", "block", "cutout"].includes(heroKind) && (
