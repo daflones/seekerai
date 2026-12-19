@@ -90,6 +90,9 @@ const DemoPhoto = ({ big = false }: { big?: boolean }) => (
 
 export function OnboardingFlow({ nome: nomeProp, plano, lang: langProp }: { nome: string; plano: string | null; lang?: string }) {
   const router = useRouter();
+  // Escolheu plano pago na landing → qualquer saída do onboarding cai
+  // na tela de pagamento desse plano (Pix ou cartão) em vez do painel.
+  const exitTo = plano && plano !== "gratis" ? `/app/planos?plano=${plano}` : "/app";
   const lang = onbLang(langProp);
   const L: OnbStrings = ONB[lang];
   const [phase, setPhase] = useState<Phase>("boot");
@@ -220,12 +223,12 @@ export function OnboardingFlow({ nome: nomeProp, plano, lang: langProp }: { nome
     const ck = `onb:cfg:${lang}`;
     const apply = (d: State | { enabled?: false } | null) => {
       if (!live) return;
-      if (!d || !("enabled" in d) || d.enabled !== true) { router.replace("/app"); return; }
+      if (!d || !("enabled" in d) || d.enabled !== true) { router.replace(exitTo); return; }
       const s = d as State;
       setState(s);
       // replay=1 (teste): ignora progresso e recomeça do welcome sempre.
       if (!replay && s.progress?.status === "iniciado") { setIdx(Math.min(s.progress.etapa, s.steps.length - 1)); setPhase("tour"); }
-      else if (!replay && s.progress?.status === "concluido") router.replace("/app");
+      else if (!replay && s.progress?.status === "concluido") router.replace(exitTo);
       else setPhase("welcome");
     };
     const cached = replay ? null : (cacheGet(ck) as State | null);
@@ -233,7 +236,7 @@ export function OnboardingFlow({ nome: nomeProp, plano, lang: langProp }: { nome
     else void fetch("/api/onboarding/tour", { cache: "no-store" })
       .then((r) => r.ok ? r.json() : null)
       .then((d) => { if (d?.enabled) cacheSet(ck, d); apply(d); })
-      .catch(() => router.replace("/app"));
+      .catch(() => router.replace(exitTo));
     return () => { live = false; stopAudio(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -402,8 +405,8 @@ export function OnboardingFlow({ nome: nomeProp, plano, lang: langProp }: { nome
   const abandon = useCallback(async () => {
     await post({ acao: "abandonar", etapa: idx });
     stopAudio();
-    router.replace("/app");
-  }, [idx, stopAudio, router]);
+    router.replace(exitTo);
+  }, [idx, stopAudio, router, exitTo]);
 
   // Responde em voz ao que a pessoa disse, salva a origem e vai pro
   // convite. A resposta ("que legal que você veio pelo X!") é gerada
@@ -664,7 +667,7 @@ export function OnboardingFlow({ nome: nomeProp, plano, lang: langProp }: { nome
             }}>
               <Sparkles size={15} /> {L.yesBtn}
             </button>
-            <button type="button" className="onb-btn-no" onClick={async () => { stopAudio(); await post({ acao: "recusar" }); router.replace("/app"); }}>
+            <button type="button" className="onb-btn-no" onClick={async () => { stopAudio(); await post({ acao: "recusar" }); router.replace(exitTo); }}>
               {L.noBtn}
             </button>
           </div>
