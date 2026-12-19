@@ -51,7 +51,6 @@ export function AuthForm({ mode, available, siteKey, next, plan, email, t, regio
   const [epoch, setEpoch] = useState(0);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
-  const [destination, setDestination] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const profileMode = mode === "signup" || mode === "onboarding";
   const passwordMode = mode === "login" || mode === "signup" || mode === "password";
@@ -109,19 +108,19 @@ export function AuthForm({ mode, available, siteKey, next, plan, email, t, regio
             });
           } catch { /* os cookies gravados no servidor ainda valem */ }
         }
-        if (mode === "signup") {
-          setMessage(data.signupStatus === "profile_required" ? tt.signupProfile : tt.signupReady);
-          setDestination(`${target.pathname}${target.search}${target.hash}`);
-        }
         // A document navigation avoids stale RSC/session state after cookie mutations.
         window.location.replace(target.href);
+        // Cadastro: já autenticado, vai direto pro destino (onboarding)
+        // sem tela intermediária — o botão segue em "aguarde" até a
+        // página nova carregar.
+        if (mode === "signup") await new Promise<never>(() => {});
       }
       else setMessage(mode === "signup" ? tt.signupSignIn : data.message || tt.received);
     } catch { setError(tt.errConn); }
     finally { clearTimeout(timer); setToken(DEV_TOKEN); setEpoch((value) => value + 1); }
   }
 
-  if (message) return <div className="auth-success" role="status"><CheckCircle2 size={30} /><h3>{mode === "signup" ? destination ? tt.signupReadyTitle : tt.signupSignInTitle : tt.emailStep}</h3><p>{message}</p><Link href={destination || (mode === "signup" && plan ? `/login?next=${encodeURIComponent(`/app?plano=${plan}`)}` : "/login")} className="button button-primary">{destination ? tt.signupContinue : tt.backLogin} <ArrowUpRight size={16} /></Link></div>;
+  if (message) return <div className="auth-success" role="status"><CheckCircle2 size={30} /><h3>{mode === "signup" ? tt.signupSignInTitle : tt.emailStep}</h3><p>{message}</p><Link href={(mode === "signup" && plan ? `/login?next=${encodeURIComponent(`/app?plano=${plan}`)}` : "/login")} className="button button-primary">{tt.backLogin} <ArrowUpRight size={16} /></Link></div>;
 
   const oauthTarget = mode === "signup" && plan ? `/app?plano=${encodeURIComponent(plan)}` : (next || "/app");
   const googleHref = `/api/auth/google?next=${encodeURIComponent(oauthTarget)}`;

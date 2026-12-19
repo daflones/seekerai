@@ -39,9 +39,11 @@ export default async function AppPage({ searchParams }: { searchParams: Promise<
     }, {}),
   ).sort((a, b) => b[1] - a[1]).slice(0, 5);
   const assinatura = subs?.length ? "ativa" : null;
-  // Voltou do cadastro escolhendo plano e ainda não assinou — abre o radar
-  // com a oferta desse plano já expandida (Cartão/PIX a um toque).
-  if (planIntent && !assinatura) redirect(`/app/buscar?plano=${planIntent}`);
+  // Voltou do cadastro escolhendo plano e ainda não assinou — plano pago
+  // abre direto o pagamento dele (Pix ou cartão); o grátis vai pro radar.
+  if (planIntent && !assinatura) {
+    redirect(planIntent === "gratis" ? `/app/buscar?plano=${planIntent}` : `/app/planos?plano=${planIntent}`);
+  }
   const dateLocale = { pt: "pt-BR", en: "en-US", es: "es-ES", fr: "fr-FR", de: "de-DE", it: "it-IT" }[loc.lang];
   type WonLead = { id: string; nome: string; valor_fechado: number | null; updated_at: string };
   const ganhos = (wonLeads ?? []) as WonLead[];
