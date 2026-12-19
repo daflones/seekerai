@@ -1,8 +1,8 @@
 -- Onboarding redesenhado (dez/2026):
--- 1) créditos de boas-vindas do tour passam a ser 25 (eram 5);
+-- 1) créditos de boas-vindas do tour: 5 (decisão final, sem anúncio);
 -- 2) a etapa "arsenal" deixa de falar em "site de demonstração": o site
 --    que a IA entrega é site PRONTO, no ar em segundos.
-insert into public.app_settings (key, value) values ('onb_bonus_credits', '25'::jsonb)
+insert into public.app_settings (key, value) values ('onb_bonus_credits', '5'::jsonb)
 on conflict (key) do update set value = excluded.value;
 
 update public.onboarding_steps
