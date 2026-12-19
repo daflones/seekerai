@@ -1,0 +1,274 @@
+/* ============================================================
+   Direções de arte (art-direction.ts) — camada sobre o tema
+   .bbeauty. Só vale quando o site tem data-dir; sites antigos
+   ficam exatamente como estavam.
+   Referências: templates do ThemeWagon por nicho
+   (site-templates/REFERENCIAS-THEMEWAGON.md).
+   ============================================================ */
+
+.bbeauty[data-dir] {
+  --bb-display-weight: 600;
+  --bb-display-tracking: -.01em;
+  --bb-font-script: var(--bb-font-display);
+}
+
+/* ---------- Tipografia: peso, tracking, caixa ---------- */
+.bbeauty[data-dir] .bbeauty-hero h1,
+.bbeauty[data-dir] .bbeauty-h2,
+.bbeauty[data-dir] .bbeauty-footer-h2,
+.bbeauty[data-dir] .bbeauty-logo-name {
+  font-weight: var(--bb-display-weight);
+  letter-spacing: var(--bb-display-tracking);
+}
+.bbeauty[data-dir] .bbeauty-hero h1 { line-height: 1; text-wrap: balance; }
+.bbeauty[data-dir][data-caps] .bbeauty-hero h1,
+.bbeauty[data-dir][data-caps] .bbeauty-h2,
+.bbeauty[data-dir][data-caps] .bbeauty-footer-h2 { text-transform: uppercase; line-height: .95; }
+.bbeauty[data-dir][data-caps] .bbeauty-hero h1 { font-size: clamp(48px, 7.4vw, 112px); }
+.bbeauty[data-dir] .bbeauty-logo-name small { max-width: 30ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---------- Destaque (h1-em / h2 em) ---------- */
+.bbeauty[data-em="accent"] .bbeauty-hero h1 .h1-em,
+.bbeauty[data-em="accent"] .bbeauty-h2 em,
+.bbeauty[data-em="accent"] .bbeauty-footer-h2 em { font-style: normal; font-weight: inherit; color: var(--bb-accent); }
+.bbeauty[data-em="script"] .bbeauty-hero h1 .h1-em,
+.bbeauty[data-em="script"] .bbeauty-h2 em,
+.bbeauty[data-em="script"] .bbeauty-footer-h2 em {
+  font-family: var(--bb-font-script); font-style: normal; font-weight: 400;
+  text-transform: none; letter-spacing: 0; color: var(--bb-accent);
+}
+.bbeauty[data-em="script"] .bbeauty-hero h1 .h1-em { font-size: .78em; line-height: 1.15; }
+.bbeauty[data-em="outline"] .bbeauty-hero h1 .h1-em {
+  font-style: normal; font-weight: inherit; color: transparent;
+  -webkit-text-stroke: 1.5px var(--bb-accent);
+}
+
+/* Em títulos menores o contorno some: destaque em cor cheia. */
+.bbeauty[data-em="outline"] :is(.bbeauty-h2, .bbeauty-footer-h2) em { font-style: normal; color: var(--bb-accent); }
+
+/* ---------- Kicker: linha manuscrita/curta acima do título ---------- */
+.bbeauty-kicker {
+  display: block; margin: 0 0 10px;
+  font-family: var(--bb-font-script); font-size: clamp(24px, 2.6vw, 36px);
+  line-height: 1.1; color: var(--bb-accent);
+}
+.bbeauty[data-dir="clinica-clara"] .bbeauty-kicker,
+.bbeauty[data-dir="imovel-confianca"] .bbeauty-kicker,
+.bbeauty[data-dir="corporativo-moderno"] .bbeauty-kicker,
+.bbeauty[data-dir="mercado-oferta"] .bbeauty-kicker,
+.bbeauty[data-dir="farmacia-verde"] .bbeauty-kicker,
+.bbeauty[data-dir="vitrine-minimal"] .bbeauty-kicker,
+.bbeauty[data-dir="arquitetonica"] .bbeauty-kicker,
+.bbeauty[data-dir="obra-forte"] .bbeauty-kicker,
+.bbeauty[data-dir="oficina-tech"] .bbeauty-kicker,
+.bbeauty[data-dir="gym-power"] .bbeauty-kicker,
+.bbeauty[data-dir="fight-club"] .bbeauty-kicker,
+.bbeauty[data-dir="studio-clean"] .bbeauty-kicker,
+.bbeauty[data-dir="clinica-premium"] .bbeauty-kicker,
+.bbeauty[data-dir="clinica-acolhedora"] .bbeauty-kicker,
+.bbeauty[data-dir="advocacia-classica"] .bbeauty-kicker,
+.bbeauty[data-dir="loja-pop"] .bbeauty-kicker,
+.bbeauty[data-dir="brasa-acougue"] .bbeauty-kicker,
+.bbeauty[data-dir="barber-classic"] .bbeauty-kicker {
+  font-family: var(--bb-font-body); font-size: 13px; font-weight: 800;
+  letter-spacing: .22em; text-transform: uppercase;
+}
+/* A cidade vira detalhe quando há kicker — sem eyebrow duplicado. */
+.bbeauty[data-dir] .bbeauty-hero .bbeauty-eyebrow { font-size: 11px; opacity: .85; }
+
+/* ---------- CTA do hero ---------- */
+.bbeauty-hero-cta {
+  display: inline-flex; align-items: center; justify-content: center; gap: 9px;
+  padding: 16px 30px; border: 0; border-radius: 999px; cursor: pointer;
+  background: var(--bb-accent); color: var(--bb-accent-ink);
+  font: 800 13px/1 var(--bb-font-body); letter-spacing: .14em; text-transform: uppercase;
+  text-decoration: none; box-shadow: 0 18px 40px -18px color-mix(in srgb, var(--bb-accent) 80%, transparent);
+  transition: transform .2s ease, filter .2s ease;
+}
+.bbeauty-hero-cta:hover { transform: translateY(-2px); filter: brightness(1.06); }
+.bbeauty[data-dir] .bbeauty-hero-actions { align-items: center; gap: 26px; }
+
+/* ---------- Forma dos botões ---------- */
+.bbeauty[data-btn="square"] :is(.bbeauty-nav-cta, .bbeauty-mobile-cta, .bbeauty-btn, .bbeauty-hero-cta, .bbeauty-pill, .bbeauty-stickycta, .bbeauty-slot) { border-radius: 2px; }
+.bbeauty[data-btn="soft"] :is(.bbeauty-nav-cta, .bbeauty-mobile-cta, .bbeauty-btn, .bbeauty-hero-cta, .bbeauty-pill, .bbeauty-stickycta, .bbeauty-slot) { border-radius: 10px; }
+.bbeauty[data-btn="square"] { --bb-radius: 4px; }
+.bbeauty[data-btn="soft"] { --bb-radius: 14px; }
+
+/* ---------- Mood escuro ---------- */
+.bbeauty[data-mood="dark"] .bbeauty-grain { mix-blend-mode: screen; opacity: .035; }
+.bbeauty[data-mood="dark"] .bbeauty-ambient i { opacity: .28; }
+.bbeauty[data-mood="dark"] .bbeauty-nav.is-scrolled { box-shadow: 0 1px 0 var(--bb-line); }
+
+/* ============================================================
+   HERO "bleed" — foto cheia com véu escuro, texto à esquerda
+   (Restaurantly, Pato, Gymlife, Brber, Resort/Sona).
+   ============================================================ */
+.bbeauty-hero--bleed { min-height: 100svh; color: #fff; }
+.bbeauty-hero--bleed::before { display: none; }
+.bbeauty-hero--bleed .bbeauty-hero-bg::after {
+  background:
+    linear-gradient(90deg, rgb(8 7 6 / .86) 0%, rgb(8 7 6 / .62) 42%, rgb(8 7 6 / .18) 100%),
+    linear-gradient(180deg, rgb(8 7 6 / .45) 0%, transparent 30%, transparent 70%, rgb(8 7 6 / .55) 100%);
+}
+.bbeauty-hero--bleed .bbeauty-hero-content { grid-template-columns: minmax(0, 720px); }
+.bbeauty-hero--bleed h1, .bbeauty-hero--bleed .bbeauty-hero-desc { color: #fff; }
+.bbeauty-hero--bleed .bbeauty-hero-desc { color: rgb(255 255 255 / .82); max-width: 540px; }
+.bbeauty-hero--bleed .bbeauty-eyebrow { color: rgb(255 255 255 / .8); }
+.bbeauty-hero--bleed .bbeauty-rating-chip { background: rgb(255 255 255 / .1); border-color: rgb(255 255 255 / .22); color: rgb(255 255 255 / .85); }
+.bbeauty-hero--bleed .bbeauty-shader-text { background: none; -webkit-text-fill-color: rgb(255 255 255 / .75); color: rgb(255 255 255 / .75); animation: none; }
+.bbeauty-hero--bleed .bbeauty-hero-scroll { border-color: rgb(255 255 255 / .4); }
+.bbeauty[data-hero="bleed"] .bbeauty-nav:not(.is-scrolled) :is(.bbeauty-nav-links a:not(.bbeauty-nav-cta), .bbeauty-logo-name, .bbeauty-logo-name small, .bbeauty-nav-burger) { color: #fff; }
+.bbeauty[data-hero="bleed"] .bbeauty-nav:not(.is-scrolled) .bbeauty-logo-name small { color: rgb(255 255 255 / .7); }
+
+/* centered com direção: véu também escuro (Pretty, Tasty, spa) */
+.bbeauty[data-dir] .bbeauty-hero--centered { color: #fff; }
+.bbeauty[data-dir] .bbeauty-hero--centered .bbeauty-hero-bg::after {
+  background: radial-gradient(70% 70% at 50% 50%, rgb(10 9 8 / .45), rgb(10 9 8 / .72));
+}
+.bbeauty[data-dir] .bbeauty-hero--centered:not(:has(.bbeauty-hero-bg))  { color: inherit; }
+.bbeauty[data-dir] .bbeauty-hero--centered:has(.bbeauty-hero-bg) :is(h1, .bbeauty-hero-desc, .bbeauty-eyebrow) { color: #fff; }
+.bbeauty[data-dir] .bbeauty-hero--centered:has(.bbeauty-hero-bg) .bbeauty-hero-desc { color: rgb(255 255 255 / .85); }
+.bbeauty[data-dir][data-hero="centered"]:has(.bbeauty-hero-bg) .bbeauty-nav:not(.is-scrolled) :is(.bbeauty-nav-links a:not(.bbeauty-nav-cta), .bbeauty-logo-name, .bbeauty-nav-burger) { color: #fff; }
+
+/* ============================================================
+   HERO "cutout" — produto em círculo com anel + selo de nota
+   (Feane, Restoran, Pizza, Sarab, Yummy, Fruitkha).
+   ============================================================ */
+.bbeauty-hero--cutout .bbeauty-hero-content { grid-template-columns: 1.05fr .95fr; }
+.bbeauty-hero-cutout {
+  position: relative; width: min(100%, 560px); aspect-ratio: 1; justify-self: center;
+}
+.bbeauty-hero-cutout > figure {
+  position: absolute; inset: 7%; margin: 0; border-radius: 50%; overflow: hidden;
+  border: 10px solid var(--bb-panel);
+  box-shadow: 0 50px 100px -40px color-mix(in srgb, var(--bb-espresso) 70%, transparent);
+}
+.bbeauty-hero-cutout > figure img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.bbeauty-hero-cutout .ring {
+  position: absolute; inset: 0; border-radius: 50%;
+  border: 2px dashed color-mix(in srgb, var(--bb-accent) 70%, transparent);
+  animation: bbd-spin 40s linear infinite;
+}
+.bbeauty-hero-cutout::before {
+  content: ""; position: absolute; inset: 14% -6% -4% 18%; border-radius: 50%; z-index: -1;
+  background: radial-gradient(circle, color-mix(in srgb, var(--bb-accent) 38%, transparent), transparent 68%);
+  filter: blur(20px);
+}
+.bbeauty-cutout-badge {
+  position: absolute; left: -2%; bottom: 12%; z-index: 2;
+  display: grid; gap: 2px; padding: 14px 18px; border-radius: var(--bb-radius);
+  background: var(--bb-panel); color: var(--bb-text); border: 1px solid var(--bb-line-2);
+  box-shadow: 0 24px 50px -24px color-mix(in srgb, var(--bb-espresso) 60%, transparent);
+}
+.bbeauty-cutout-badge b { font: 800 26px/1 var(--bb-font-display); }
+.bbeauty-cutout-badge .stars { color: var(--bb-accent); letter-spacing: 2px; font-size: 12px; }
+.bbeauty-cutout-badge small { font-size: 11px; color: var(--bb-muted); font-weight: 700; }
+.bbeauty-cutout-mini {
+  position: absolute; right: -2%; top: 6%; width: 26%; aspect-ratio: 1; margin: 0; z-index: 2;
+  border-radius: 50%; overflow: hidden; border: 6px solid var(--bb-panel);
+  box-shadow: 0 20px 40px -20px color-mix(in srgb, var(--bb-espresso) 60%, transparent);
+}
+.bbeauty-cutout-mini img { width: 100%; height: 100%; object-fit: cover; display: block; }
+@keyframes bbd-spin { to { transform: rotate(360deg); } }
+
+/* ============================================================
+   HERO "block" — painel de cor da marca + foto sangrando
+   (Klassy Cafe, Chocolux, Careo, FreshCart, A1 Pharmacy).
+   ============================================================ */
+.bbeauty-hero--block { padding-block: 120px 90px; }
+.bbeauty-hero--block::before {
+  inset: 0 auto 0 0; width: 54%;
+  background: var(--bb-accent);
+}
+.bbeauty-hero--block .bbeauty-hero-content { grid-template-columns: minmax(0, 46%); }
+.bbeauty-hero--block .bbeauty-hero-main,
+.bbeauty-hero--block h1, .bbeauty-hero--block .h1-em, .bbeauty-hero--block .bbeauty-kicker,
+.bbeauty-hero--block .bbeauty-eyebrow, .bbeauty-hero--block .bbeauty-hero-desc { color: var(--bb-accent-ink) !important; -webkit-text-stroke-color: var(--bb-accent-ink); }
+.bbeauty-hero--block .bbeauty-hero-desc { opacity: .86; }
+.bbeauty-hero--block .bbeauty-eyebrow::before { background: currentColor; }
+.bbeauty-hero--block .bbeauty-hero-cta { background: var(--bb-accent-ink); color: var(--bb-accent); }
+.bbeauty-hero--block .bbeauty-rating-chip { background: rgb(255 255 255 / .12); border-color: rgb(255 255 255 / .25); color: var(--bb-accent-ink); }
+.bbeauty-hero--block .bbeauty-rating-chip .stars { color: var(--bb-accent-ink); }
+.bbeauty-hero--block .bbeauty-shader-text { background: none; -webkit-text-fill-color: currentColor; color: var(--bb-accent-ink); animation: none; opacity: .8; }
+.bbeauty-hero-blockimg {
+  position: absolute; top: 0; right: 0; bottom: 0; width: 46%; margin: 0; overflow: hidden; z-index: 1;
+}
+.bbeauty-hero-blockimg img { width: 100%; height: 112%; object-fit: cover; display: block; }
+.bbeauty[data-hero="block"] .bbeauty-nav:not(.is-scrolled) :is(.bbeauty-logo-name, .bbeauty-logo-name small) { color: var(--bb-accent-ink); }
+
+/* ---------- divisor no pé do hero ---------- */
+.bbeauty[data-divider] .bbeauty-hero::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: clamp(34px, 5vw, 70px);
+  z-index: 3; pointer-events: none; background: var(--bb-bg);
+  -webkit-mask-size: 100% 100%; mask-size: 100% 100%;
+}
+.bbeauty[data-divider="wave"] .bbeauty-hero::after {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 80' preserveAspectRatio='none'%3E%3Cpath d='M0 48 C240 92 480 4 720 36 C960 68 1200 20 1440 44 L1440 80 L0 80Z'/%3E%3C/svg%3E");
+          mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 80' preserveAspectRatio='none'%3E%3Cpath d='M0 48 C240 92 480 4 720 36 C960 68 1200 20 1440 44 L1440 80 L0 80Z'/%3E%3C/svg%3E");
+}
+.bbeauty[data-divider="angle"] .bbeauty-hero::after {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 10' preserveAspectRatio='none'%3E%3Cpath d='M0 10 L100 0 L100 10Z'/%3E%3C/svg%3E");
+          mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 10' preserveAspectRatio='none'%3E%3Cpath d='M0 10 L100 0 L100 10Z'/%3E%3C/svg%3E");
+}
+.bbeauty[data-divider="torn"] .bbeauty-hero::after {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 60' preserveAspectRatio='none'%3E%3Cpath d='M0 30 L40 22 L80 34 L130 18 L170 30 L220 20 L270 36 L320 24 L360 32 L410 16 L460 30 L510 22 L560 36 L610 20 L660 30 L700 18 L750 34 L800 24 L850 32 L900 16 L950 30 L1000 22 L1050 36 L1100 20 L1150 30 L1200 18 L1250 34 L1300 22 L1350 32 L1400 20 L1440 28 L1440 60 L0 60Z'/%3E%3C/svg%3E");
+          mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 60' preserveAspectRatio='none'%3E%3Cpath d='M0 30 L40 22 L80 34 L130 18 L170 30 L220 20 L270 36 L320 24 L360 32 L410 16 L460 30 L510 22 L560 36 L610 20 L660 30 L700 18 L750 34 L800 24 L850 32 L900 16 L950 30 L1000 22 L1050 36 L1100 20 L1150 30 L1200 18 L1250 34 L1300 22 L1350 32 L1400 20 L1440 28 L1440 60 L0 60Z'/%3E%3C/svg%3E");
+}
+.bbeauty[data-divider="drip"] .bbeauty-hero::after {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 80' preserveAspectRatio='none'%3E%3Cpath d='M0 40 Q60 40 70 60 Q80 78 90 60 Q100 40 200 40 Q300 40 310 66 Q322 80 334 62 Q344 40 520 40 Q640 40 650 56 Q660 72 670 56 Q680 40 900 40 Q1040 40 1050 64 Q1062 80 1074 62 Q1084 40 1260 40 Q1330 40 1340 58 Q1350 72 1360 58 Q1370 40 1440 40 L1440 80 L0 80Z'/%3E%3C/svg%3E");
+          mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 80' preserveAspectRatio='none'%3E%3Cpath d='M0 40 Q60 40 70 60 Q80 78 90 60 Q100 40 200 40 Q300 40 310 66 Q322 80 334 62 Q344 40 520 40 Q640 40 650 56 Q660 72 670 56 Q680 40 900 40 Q1040 40 1050 64 Q1062 80 1074 62 Q1084 40 1260 40 Q1330 40 1340 58 Q1350 72 1360 58 Q1370 40 1440 40 L1440 80 L0 80Z'/%3E%3C/svg%3E");
+}
+
+/* ---------- Responsivo ---------- */
+@media (max-width: 900px) {
+  .bbeauty-hero--cutout .bbeauty-hero-content { grid-template-columns: 1fr; }
+  .bbeauty-hero-cutout { order: -1; width: min(86vw, 420px); }
+  .bbeauty-hero--block { padding-top: 0; }
+  .bbeauty-hero--block::before { width: 100%; top: 44vh; }
+  .bbeauty-hero--block .bbeauty-hero-content { grid-template-columns: 1fr; padding-top: calc(44vh + 36px); }
+  .bbeauty-hero-blockimg { width: 100%; bottom: auto; height: 44vh; }
+  .bbeauty-hero--bleed .bbeauty-hero-content { grid-template-columns: 1fr; }
+  .bbeauty[data-dir] .bbeauty-hero-actions { justify-content: center; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bbeauty-hero-cutout .ring { animation: none; }
+}
+
+/* ---------- Ajustes de legibilidade com direção ---------- */
+.bbeauty[data-dir] .bbeauty-nav-cta,
+.bbeauty[data-dir] .bbeauty-mobile-cta { background: var(--bb-accent); color: var(--bb-accent-ink); }
+.bbeauty[data-dir] .bbeauty-rating-chip {
+  background: color-mix(in srgb, var(--bb-panel) 82%, transparent); color: var(--bb-text);
+  border: 1px solid var(--bb-line-2);
+}
+.bbeauty[data-dir] .bbeauty-rating-chip .stars { color: var(--bb-accent); }
+.bbeauty[data-dir] .bbeauty-hero h1 { font-size: clamp(44px, 6.1vw, 96px); }
+.bbeauty[data-dir][data-caps] .bbeauty-hero h1 { font-size: clamp(44px, 6.4vw, 100px); }
+.bbeauty[data-dir] .bbeauty-hero-bottom { gap: 18px; margin-top: 24px; }
+.bbeauty[data-dir] .bbeauty-hero-desc { margin-top: 14px; max-width: 520px; }
+.bbeauty[data-dir] .bbeauty-hero { padding-top: 110px; }
+
+/* `.bbeauty nav { position: relative }` (beauty.css) vence `.bbeauty-nav { position: fixed }`
+   por especificidade, então o menu nunca ficou fixo. Nas direções o menu fica fixo e
+   transparente sobre o hero (foto/painel começam no topo da página). */
+.bbeauty[data-dir] .bbeauty-nav { position: fixed; z-index: 50; }
+
+/* Legibilidade sobre foto: contorno some em foto movimentada, então vira texto cheio. */
+.bbeauty[data-em="outline"] :is(.bbeauty-hero--bleed, .bbeauty-hero--centered) h1 .h1-em {
+  -webkit-text-stroke: 0; color: var(--bb-accent);
+}
+.bbeauty[data-dir] :is(.bbeauty-hero--bleed, .bbeauty-hero--centered:has(.bbeauty-hero-bg)) :is(h1, .bbeauty-kicker, .bbeauty-eyebrow) {
+  text-shadow: 0 2px 24px rgb(0 0 0 / .45);
+}
+/* Paletas claras sobre foto: o acento (pensado para fundo claro) clareia para não sumir. */
+.bbeauty[data-dir]:not([data-mood="dark"]) :is(.bbeauty-hero--bleed, .bbeauty-hero--centered:has(.bbeauty-hero-bg)) :is(h1 .h1-em, .bbeauty-kicker) {
+  color: color-mix(in srgb, var(--bb-accent) 50%, #fff);
+}
+/* `.bbeauty a { color: inherit }` vence a classe simples: reforça a cor do texto do CTA. */
+.bbeauty .bbeauty-hero-cta { color: var(--bb-accent-ink); }
+.bbeauty .bbeauty-hero--block .bbeauty-hero-cta { color: var(--bb-accent); }
+/* Hero "block": os links do menu passam por cima do painel colorido → cápsula clara atrás. */
+.bbeauty[data-hero="block"] .bbeauty-nav:not(.is-scrolled) .bbeauty-nav-links {
+  background: color-mix(in srgb, var(--bb-bg) 90%, transparent); backdrop-filter: blur(10px);
+  padding: 6px 6px 6px 20px; border-radius: 999px;
+}

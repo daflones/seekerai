@@ -28,6 +28,8 @@ import { igCachePut, igMediaCached, igProfileCached, scMedia } from "./instagram
 import { notifyError, NotifyErrorInput } from "./notify.ts";
 import { callingCodeFor, toE164 } from "./phone.ts";
 import { emitJobEvent, shouldPersistProgress } from "./bus.ts";
+import { analyzeRemoteImage, heroScore, mediaKind, mediaReport, pickHero, type ImgQa } from "./media-qa.ts";
+import { BARBER_CINEMA, chooseDirection } from "./art-direction.ts";
 
 const ACTIONS = new Set([
   "deep_strategy",
@@ -2835,6 +2837,17 @@ function sanitizeConfigPatch(raw: unknown, sourceText = ""): Record<string, unkn
       ? Math.round(v * 100) / 100 : null;
 
   patch.tagline = str(raw.tagline, 120);
+  if (isRecord(raw.hero)) {
+    const cliche = /um lugar para|seja bem.?vindo|excel[eê]ncia|qualidade|o melhor da cidade/i;
+    const h = {
+      kicker: str(raw.hero.kicker, 48),
+      titulo: str(raw.hero.titulo, 42),
+      destaque: str(raw.hero.destaque, 42),
+    };
+    if (h.titulo && !cliche.test(`${h.titulo} ${h.destaque ?? ""}`)) {
+      patch.hero = Object.fromEntries(Object.entries(h).filter(([, v]) => v));
+    }
+  }
   if (Array.isArray(raw.servicos)) {
     patch.servicos = raw.servicos.filter(isRecord).slice(0, 12).map((s) => {
       const preco = precoCitado(s.preco);
@@ -2921,6 +2934,7 @@ function configPatchSystem(lang: string): string {
     "Você é um diretor de arte e copywriter sênior montando o SiteConfig JSON de um site premium.",
     "Responda APENAS com JSON válido (sem markdown, sem comentários) neste formato exato:",
     '{ "tagline": "frase curta de marca",',
+    '  "hero": {"kicker":"…","titulo":"…","destaque":"…"},',
     '  "servicos": [{"nome":"…","categoria":"…","descricao":"…","duracaoMin":null,"preco":null,"precoDe":null,"badge":null,"foto":null}],',
     '  "profissionais": [{"nome":"…","cargo":"…","especialidade":"…"}],',
     '  "historia": {"titulo":"…","paragrafos":["…","…"]}, "diferenciais":["…"],',
@@ -2939,6 +2953,7 @@ function configPatchSystem(lang: string): string {
     "- profissionais: SÓ quando nomes reais aparecerem na bio ou legendas ('@joao barbeiro', 'equipe: Maria e Ana', 'dono @x'). cargo = papel em MAIÚSCULAS ('DONO','BARBEIRO','TATUADORA'). especialidade = nicho curto ('fades','coloração'). Sem nomes reais → omita o campo.",
     "- ofertas: SÓ preencha quando o material real (legendas/fotos do Instagram) mostrar promoções, panfletos, combos, pacotes ou campanhas — ex.: panfleto de mercado, happy hour, combo de banho+tosa. tag é um selo curto ('OFERTA DA SEMANA', 'COMBO'). Sem material promocional, omita o campo. Nunca invente preço ou validade; pode mencionar valores apenas se estiverem escritos nas legendas.",
     "- tagline: elegante, max 8 palavras, no tom do negócio.",
+    "- hero: a manchete do topo do site, escrita PRA ESTE negócio (nunca genérica). kicker = 2-5 palavras de contexto (especialidade, bairro, 'desde 2012' só se estiver no material). titulo = 2-4 palavras concretas sobre o que o lugar entrega de melhor (o produto/serviço-estrela tirado das legendas e avaliações). destaque = 2-4 palavras que completam o titulo com emoção ou diferencial real. PROIBIDO: 'um lugar para você', 'seja bem-vindo', 'excelência', 'qualidade', 'o melhor da cidade', repetir o nome do negócio. Ex.: kicker 'Smash burger no Centro', titulo 'Burger artesanal', destaque 'na brasa, sem pressa'.",
     "- historia: 2 parágrafos acolhedores sobre a proposta do lugar — sem inventar datas/fatos; pode falar de proposta e experiência, não de biografia.",
     "- faq: 4-6 perguntas práticas ADAPTADAS ao nicho (o guia diz quais temas fazem sentido — entrega, estacionamento, matrícula, orçamento… nunca agendamento quando o negócio não agenda).",
     "- seo.description: 1 frase com nome + categoria + cidade.",
@@ -3129,6 +3144,7 @@ async function publishPremiumSite(
   let nichoResolve: (v: NichoResult | null) => void = () => {};
   const nichoPromise = new Promise<NichoResult | null>((r) => { nichoResolve = r; });
   let resolvedVocab: NichoVocab | null = null;
+  let mediaQa: Record<string, unknown> | null = null;
 
   // Slug: o do lead se já existir (sanitizado — um valor legado
   // fora do padrão derrubava o insert); senão nome+bairro/cidade.
@@ -3291,8 +3307,21 @@ async function publishPremiumSite(
     }
   }
 
+  // QA local de cada foto real (resolução, luz, duplicata, texto queimado)
+  // em paralelo com a visão — vale mesmo quando todo provedor de visão cai.
+  const qaBySrc = new Map<number, ImgQa>();
+  const qaPromise = Promise.all(publicUrls.filter((x) => x.real).map(async (x) => {
+    const q = await analyzeRemoteImage(x.url).catch(() => null);
+    if (q) {
+      qaBySrc.set(x.src, q);
+      x.dark = q.luma < 40;
+      x.ahash = q.ahash;
+    }
+  }));
+
   // Vídeos que subiram de verdade — só eles contam como cobertura.
   const videos = await igVideoPromise;
+  await qaPromise;
 
   const descPairs = (await descsPromise) ?? [];
   const verdictBySrc = new Map<number, ImgVerdict>();
@@ -3380,6 +3409,7 @@ async function publishPremiumSite(
   )).filter((u): u is string => Boolean(u));
 
   const config = baseSiteConfig(lead, tipo);
+  let siteTipo: string = tipo;
   config.lang = siteLang;
   const { patch, modelo } = await patchPromise;
   // patch.vocab (campos traduzidos) é merge no vocab determinístico mais
@@ -3397,7 +3427,8 @@ async function publishPremiumSite(
   // quando existem fotos de verdade — a ordem segue a nota de apelo.
   const realRanked = publicUrls.filter((x) => x.real && x.src !== igFotoSrc).map((x) => {
     const v = verdictBySrc.get(x.src);
-    return { url: x.url, hero: v?.hero ?? 5, kind: v?.kind ?? ("photo" as const), dark: x.dark ?? false, ahash: x.ahash };
+    const qa = qaBySrc.get(x.src) ?? null;
+    return { url: x.url, hero: heroScore(v?.hero, qa), kind: mediaKind(v?.kind, qa), dark: x.dark ?? false, ahash: x.ahash, qa, src: x.src };
   });
   // Imagem quase preta (frame de reel escuro, scan sem luz) não vende —
   // sai da vitrine quando existe alternativa clara.
@@ -3415,7 +3446,17 @@ async function publishPremiumSite(
   };
   const ranked = bright.length ? bright : realRanked;
   const sellable = dedup(ranked.filter((x) => x.kind === "photo").sort((a, b) => b.hero - a.hero));
-  const realPhotos = (sellable.length ? sellable : dedup(ranked)).map((x) => x.url);
+  const ordered = sellable.length ? sellable : dedup(ranked);
+  // Hero: foto limpa E nítida no desktop (≥900 px) quando existir — frame
+  // de reel 480 px ou panfleto nunca abre o site se houver alternativa.
+  const heroPick = pickHero(ordered.map((x) => ({ ...x, score: x.hero })));
+  const realPhotos = heroPick
+    ? [heroPick.url, ...ordered.filter((x) => x.url !== heroPick.url).map((x) => x.url)]
+    : ordered.map((x) => x.url);
+  mediaQa = mediaReport(realRanked.map((x) => ({
+    url: x.url, kind: x.kind, qa: x.qa,
+    usado: x.url === realPhotos[0] ? "hero" as const : realPhotos.includes(x.url) ? "galeria" as const : "fora" as const,
+  })));
   const genPhotos = publicUrls.filter((x) => !x.real).map((x) => x.url);
   config.fotos = {
     hero: realPhotos[0] ?? genPhotos[0],
@@ -3428,10 +3469,7 @@ async function publishPremiumSite(
     .filter((u) => u.src < igImages.length || (igFoto ? imgSources[u.src] === igFoto : false))
     // mesmo filtro da galeria: panfleto/anúncio não entra no feed —
     // quando a visão classificou (sem veredito, mantém pra não esvaziar)
-    .filter((u) => {
-      const k = verdictBySrc.get(u.src)?.kind;
-      return !k || k === "photo";
-    })
+    .filter((u) => mediaKind(verdictBySrc.get(u.src)?.kind, qaBySrc.get(u.src)) === "photo")
     .map((u) => u.url);
   // A banda "siga no Instagram" mostra de preferência fotos que ainda
   // não apareceram no site — se quase tudo já está na galeria, devolve
@@ -3571,6 +3609,30 @@ async function publishPremiumSite(
       estilo: { radius: brandKit.radius, mood: brandKit.mood },
     } : {}),
   };
+  // Direção de arte: tipografia, hero, botões e mood — escolhida pela
+  // categoria + estilo do Instagram + hash do slug (duas barbearias não
+  // saem iguais); a regeneração (seed) gira pra próxima direção.
+  const igBioDir = ((lead.dados as Record<string, unknown> | null)?.ig as { bio?: string | null } | undefined)?.bio ?? null;
+  const direcao = chooseDirection({
+    paleta: tipo === "barbearia" ? "barbearia" : paleta,
+    slug, seed,
+    categoria: asString(lead.categoria, 150),
+    estilo: brandKit?.estilo ?? null,
+    bio: igBioDir,
+    mood: brandKit?.mood ?? null,
+    allowBarberCinema: true,
+  });
+  if (direcao.id !== BARBER_CINEMA) {
+    (config.tema as Record<string, unknown>).direcao = direcao.id;
+    // Versão da página: o renderizador gira estrutura de template e
+    // variantes das seções com ela (apps/web/.../templates/blueprints.ts).
+    (config.tema as Record<string, unknown>).seed = seed;
+    // Barbearia com direção do tema editorial troca de template.
+    if (siteTipo === "barbearia") {
+      siteTipo = "beleza"; config.tipo = "beleza";
+      (config.tema as Record<string, unknown>).paleta = "barbearia";
+    }
+  }
   const vocabBase = resolvedVocab ?? nicheVocab(paleta, asString(lead.categoria, 150));
   // Idioma do site ≠ pt: a IA devolve os campos adaptados (patch.vocab);
   // sem patch (modelo fora), cai num vocab genérico no idioma em vez de PT.
@@ -3639,7 +3701,7 @@ async function publishPremiumSite(
   // 4) Publica.
   onStep?.(90, "Publicando o site");
   const { error: siteErr } = await db.from("sites").upsert(
-    { slug, tipo, nome, lead_id: leadId, config, publicado: true, owner_id: lead.user_id ?? null },
+    { slug, tipo: siteTipo, nome, lead_id: leadId, config, publicado: true, owner_id: lead.user_id ?? null },
     { onConflict: "slug" },
   );
   if (siteErr) throw httpError(502, `Falha ao publicar site: ${siteErr.message}`);
@@ -3668,6 +3730,8 @@ async function publishPremiumSite(
       videosRehosted: videos.length,
       place: { reviews: place.reviews.length, imgs: placeImgs.length, horarios: place.horariosLabel?.length ?? 0, instagram: place.instagram ?? null },
       sources: sources.length,
+      midia: mediaQa,
+      direcao: isRecord(config.tema) ? config.tema.direcao ?? null : null,
     },
   };
 }

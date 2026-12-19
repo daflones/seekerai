@@ -57,7 +57,17 @@ export interface SiteConfig {
     fontes?: { display?: string; body?: string };
     /** Personalidade física do kit — radius dos cards/botões e mood. */
     estilo?: { radius?: "sharp" | "soft" | "round" | string; mood?: "dark" | "light" | string };
+    /** Direção de arte (components/site/art-direction.ts) — tipografia,
+        hero, botões e mood escolhidos pro estabelecimento. Ausente =
+        visual editorial clássico (sites antigos). */
+    direcao?: string;
+    /** Versão da página (regeneração) — gira estrutura e variantes das
+        seções (templates/blueprints.ts). Ausente = 0. */
+    seed?: number;
   };
+  /** Hero escrito pro negócio: kicker curto acima, título (2-6 palavras)
+      e destaque opcional. Ausente com direção = nome da marca. */
+  hero?: { kicker?: string; titulo?: string; destaque?: string };
   /** Vocabulário por nicho — rótulos e textos do tema ("O estúdio", hero em…). */
   vocab?: {
     rotulo: string;

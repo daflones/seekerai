@@ -25,12 +25,32 @@ import { IgFeedStrip, StatsBand, StickyCta } from "./elements";
 import { LibrarySections } from "./library/render";
 import { brandFontFamily, brandFontsHref, brandRadius } from "./brand";
 import { siteRuntimeJson } from "./runtime-payload";
+import { directionPalette, getDirection } from "./art-direction";
+import { TemplateSite } from "./templates/template-site";
 import "./beauty.css";
 import "./library/elements.css";
+import "./directions.css";
 
 if (typeof window !== "undefined") gsap.registerPlugin(ScrollTrigger);
 
-export function BeautySite({ slug, config, landingPortrait = false, translatedPreview = false }: { slug: string; config: SiteConfig; landingPortrait?: boolean; translatedPreview?: boolean }) {
+/** Fundo escuro? (luminância relativa < .2) — liga o data-mood="dark". */
+function contrastIsDark(hex: string): boolean {
+  const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex.trim());
+  if (!m) return false;
+  const [r, g, b] = [m[1], m[2], m[3]].map((x) => parseInt(x, 16) / 255);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.2;
+}
+
+/* Com direção de arte (sites novos/regerados) a página inteira segue a
+   estrutura de template (templates/template-site.tsx); sem ela, o
+   visual editorial clássico continua igual para os sites publicados. */
+export function BeautySite(props: { slug: string; config: SiteConfig; landingPortrait?: boolean; translatedPreview?: boolean }) {
+  const dir = getDirection(props.config.tema?.direcao);
+  if (dir && !props.landingPortrait && !props.translatedPreview) return <TemplateSite slug={props.slug} config={props.config} dir={dir} />;
+  return <BeautyClassic {...props} />;
+}
+
+function BeautyClassic({ slug, config, landingPortrait = false, translatedPreview = false }: { slug: string; config: SiteConfig; landingPortrait?: boolean; translatedPreview?: boolean }) {
   const cfg = config;
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -134,7 +154,17 @@ export function BeautySite({ slug, config, landingPortrait = false, translatedPr
   });
 
   const vocab = cfg.vocab;
-  const heroKind = cfg.layout?.hero ?? "editorial";
+  // Direção de arte do estabelecimento: tipografia, hero, botões e mood.
+  // Sem direção (sites antigos) o visual editorial clássico continua.
+  const dir = getDirection(cfg.tema?.direcao);
+  const heroKind = dir
+    ? (cfg.fotos.hero ? dir.hero : "centered")
+    : (cfg.layout?.hero ?? "editorial");
+  // Título do hero escrito pro negócio (cfg.hero, vindo da IA) — sem ele
+  // a marca vira o título, como nos templates de referência ("PATO PLACE").
+  const heroTitulo = cfg.hero?.titulo?.trim() || marca;
+  const heroDestaque = cfg.hero?.titulo?.trim() ? cfg.hero?.destaque?.trim() || null : null;
+  const heroKicker = cfg.hero?.kicker?.trim() || vocab?.rotulo || null;
   const S = siteStrings(cfg.lang);
   const money = siteMoney(cfg.lang);
   const dows = S.dows;
@@ -187,20 +217,36 @@ export function BeautySite({ slug, config, landingPortrait = false, translatedPr
   const paleta = cfg.tema?.paleta;
   // Cores das fotos reais, da regeneração ou do Brand Kit — cada chave
   // presente vira a --bb-* correspondente; fontes/raio do kit idem.
-  const fontes = cfg.tema?.fontes;
+  const fontes = dir
+    ? { display: cfg.tema?.fontes?.display ?? dir.display, body: cfg.tema?.fontes?.body ?? dir.body, script: dir.script }
+    : cfg.tema?.fontes;
   const radius = brandRadius(cfg.tema?.estilo?.radius);
-  const themeVars = (cfg.tema?.cores || fontes || radius)
+  // Com direção: superfícies da direção + acento da marca (fotos/Brand Kit).
+  // Brand Kit completo (com fundo próprio) continua mandando nas cores.
+  const temaCores = dir && !cfg.tema?.cores?.bg
+    ? directionPalette(dir, cfg.tema?.cores)
+    : cfg.tema?.cores;
+  const themeVars = (temaCores || fontes || radius)
     ? Object.fromEntries([
-      ...(cfg.tema?.cores
+      ...(temaCores
         ? ([
           ["accent", "--bb-accent"], ["accent2", "--bb-accent-2"], ["accentInk", "--bb-accent-ink"],
           ["espresso", "--bb-espresso"], ["bg", "--bb-bg"], ["bg2", "--bb-bg-2"],
           ["panel", "--bb-panel"], ["panel2", "--bb-panel-2"],
           ["text", "--bb-text"], ["muted", "--bb-muted"],
         ] as const)
-          .filter(([key]) => typeof cfg.tema!.cores![key] === "string")
-          .map(([key, cssVar]) => [cssVar, cfg.tema!.cores![key] as string])
+          .filter(([key]) => typeof (temaCores as Record<string, unknown>)[key] === "string")
+          .map(([key, cssVar]) => [cssVar, (temaCores as Record<string, string>)[key]])
         : []),
+      ...(dir && temaCores?.text ? [
+        ["--bb-line", `color-mix(in srgb, ${temaCores.text} 10%, transparent)`],
+        ["--bb-line-2", `color-mix(in srgb, ${temaCores.text} 20%, transparent)`],
+      ] : []),
+      ...(dir ? [
+        ["--bb-display-weight", String(dir.weight)],
+        ["--bb-display-tracking", `${dir.tracking}em`],
+        ...(brandFontFamily(dir.script) ? [["--bb-font-script", brandFontFamily(dir.script)!]] : []),
+      ] : []),
       ...(brandFontFamily(fontes?.display) ? [["--bb-font-display", brandFontFamily(fontes?.display)!]] : []),
       ...(brandFontFamily(fontes?.body) ? [["--bb-font-body", brandFontFamily(fontes?.body)!]] : []),
       ...(radius ? [["--bb-radius", radius]] : []),
@@ -223,7 +269,10 @@ export function BeautySite({ slug, config, landingPortrait = false, translatedPr
   };
 
   return (
-    <div className="bbeauty" data-landing-portrait={landingPortrait || undefined} lang={cfg.lang ?? "pt"} ref={rootRef} data-palette={paleta} data-variant={cfg.tema?.variant} style={themeVars}>
+    <div className="bbeauty" data-landing-portrait={landingPortrait || undefined} lang={cfg.lang ?? "pt"} ref={rootRef} data-palette={paleta} data-variant={cfg.tema?.variant} style={themeVars}
+      data-dir={dir?.id} data-hero={dir ? heroKind : undefined} data-caps={dir?.caps ? "1" : undefined}
+      data-em={dir?.em} data-btn={dir?.button} data-divider={dir && dir.divider !== "none" ? dir.divider : undefined}
+      data-mood={dir ? (temaCores?.bg && (contrastIsDark(temaCores.bg)) ? "dark" : "light") : undefined}>
       {fontsHref && <link rel="stylesheet" href={fontsHref} />}
       <div className="bbeauty-grain" aria-hidden />
       <motion.div className="bbeauty-progress" style={{ scaleX: scrollYProgress }} aria-hidden />
@@ -277,7 +326,7 @@ export function BeautySite({ slug, config, landingPortrait = false, translatedPr
 
       {/* ---------- HERO — layout.hero: editorial (padrão) | split | centered | collage ---------- */}
       <header className={`bbeauty-hero${heroKind !== "editorial" ? ` bbeauty-hero--${heroKind}` : ""}`} id="top">
-        {heroKind === "centered" && cfg.fotos.hero && (
+        {(heroKind === "centered" || heroKind === "bleed") && cfg.fotos.hero && (
           <div className="bbeauty-hero-bg" aria-hidden>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img ref={heroImgRef} src={cfg.fotos.hero} alt="" />
@@ -290,10 +339,24 @@ export function BeautySite({ slug, config, landingPortrait = false, translatedPr
               transition={{ duration: 0.7, delay: 0.15, ease: EASE }}>
               {cfg.cidade ?? vocab?.rotulo ?? "Estabelecimento"}
             </motion.span>
-            <h1>
-              <RevealText text={S.heroTop} delay={0.2} />
-              <span className="h1-em"><RevealText text={vocab?.em ?? "se cuidar e se amar"} delay={0.55} /></span>
-            </h1>
+            {dir ? (
+              <>
+                {heroKicker && (
+                  <motion.span className="bbeauty-kicker"
+                    initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.7, delay: 0.2, ease: EASE }}>{heroKicker}</motion.span>
+                )}
+                <h1 className="bbeauty-h1-dir">
+                  <RevealText text={heroTitulo} delay={0.25} />
+                  {heroDestaque && <span className="h1-em"><RevealText text={heroDestaque} delay={0.55} /></span>}
+                </h1>
+              </>
+            ) : (
+              <h1>
+                <RevealText text={S.heroTop} delay={0.2} />
+                <span className="h1-em"><RevealText text={vocab?.em ?? "se cuidar e se amar"} delay={0.55} /></span>
+              </h1>
+            )}
             <div className="bbeauty-hero-bottom">
               <motion.div
                 initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }}
@@ -311,6 +374,7 @@ export function BeautySite({ slug, config, landingPortrait = false, translatedPr
               <motion.div className="bbeauty-hero-actions"
                 initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.8, delay: 0.9, ease: EASE }}>
+                {dir && <CtaButton className="bbeauty-hero-cta">{ctaLabel}</CtaButton>}
                 <a className="bbeauty-scroll-hint" href="#espaco" onClick={anchor("#espaco")}>
                   <span className="bbeauty-shader-text">{S.scrollConhecer(vocab?.prep ?? S.prepFallback)}</span>
                   <span className="bbeauty-scroll-hint-line" aria-hidden />
@@ -345,6 +409,40 @@ export function BeautySite({ slug, config, landingPortrait = false, translatedPr
                 </div>
               )}
             </div>
+          )}
+          {heroKind === "cutout" && cfg.fotos.hero && (
+            <motion.div className="bbeauty-hero-cutout"
+              initial={{ opacity: 0, scale: 0.92, rotate: -4 }}
+              animate={{ opacity: 1, scale: 1, rotate: 0 }}
+              transition={{ duration: 1.1, delay: 0.35, ease: EASE }}>
+              <span className="ring" aria-hidden />
+              <figure>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img ref={heroImgRef} src={cfg.fotos.hero} alt={`${cfg.nome} — ${siteMediaLabel("work", cfg.lang)}`} />
+              </figure>
+              {cfg.avaliacoes && (
+                <span className="bbeauty-cutout-badge">
+                  <b>{cfg.avaliacoes.nota.toFixed(1)}</b>
+                  <span className="stars">★★★★★</span>
+                  <small>{S.reviewsTotal(cfg.avaliacoes.total, cfg.avaliacoes.fonte)}</small>
+                </span>
+              )}
+              {galeria[0] && (
+                <figure className="bbeauty-cutout-mini" aria-hidden>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={galeria[0]} alt="" loading="lazy" decoding="async" />
+                </figure>
+              )}
+            </motion.div>
+          )}
+          {heroKind === "block" && cfg.fotos.hero && (
+            <motion.figure className="bbeauty-hero-blockimg"
+              initial={{ opacity: 0, x: 50 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ duration: 1.1, delay: 0.3, ease: EASE }}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img ref={heroImgRef} src={cfg.fotos.hero} alt={`${cfg.nome} — ${siteMediaLabel("work", cfg.lang)}`} />
+            </motion.figure>
           )}
           {heroKind === "split" && cfg.fotos.hero && (
             <motion.figure className="bbeauty-hero-bleed"
