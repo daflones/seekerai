@@ -28,7 +28,7 @@ import { igCachePut, igMediaCached, igProfileCached, scMedia } from "./instagram
 import { notifyError, NotifyErrorInput } from "./notify.ts";
 import { callingCodeFor, toE164 } from "./phone.ts";
 import { emitJobEvent, shouldPersistProgress } from "./bus.ts";
-import { analyzeRemoteImage, heroScore, mediaKind, mediaReport, pickHero, type ImgQa } from "./media-qa.ts";
+import { analyzeRemoteImage, heroScore, isGoodGallery, isGoodHero, mediaKind, mediaReport, pickHero, type ImgQa } from "./media-qa.ts";
 import { BARBER_CINEMA, chooseDirection } from "./art-direction.ts";
 
 const ACTIONS = new Set([
@@ -3451,20 +3451,30 @@ async function publishPremiumSite(
   const ranked = bright.length ? bright : realRanked;
   const sellable = dedup(ranked.filter((x) => x.kind === "photo").sort((a, b) => b.hero - a.hero));
   const ordered = sellable.length ? sellable : dedup(ranked);
-  // Hero: foto limpa E nítida no desktop (≥900 px) quando existir — frame
-  // de reel 480 px ou panfleto nunca abre o site se houver alternativa.
-  const heroPick = pickHero(ordered.map((x) => ({ ...x, score: x.hero })));
-  const realPhotos = heroPick
-    ? [heroPick.url, ...ordered.filter((x) => x.url !== heroPick.url).map((x) => x.url)]
-    : ordered.map((x) => x.url);
-  mediaQa = mediaReport(realRanked.map((x) => ({
-    url: x.url, kind: x.kind, qa: x.qa,
-    usado: x.url === realPhotos[0] ? "hero" as const : realPhotos.includes(x.url) ? "galeria" as const : "fora" as const,
-  })));
+  // Hero: só foto do negócio que passa no QA (limpa, nítida ≥900 px, com
+  // luz, nota ≥ 5). Sem nenhuma, o site abre com o acervo visual do nicho
+  // (templates/acervo.ts no web) e a melhor peça fraca vira só reserva,
+  // usada quando o nicho não tem acervo.
+  const heroCands = ordered.map((x) => ({ ...x, score: x.hero }));
+  const heroGood = pickHero(heroCands.filter(isGoodHero));
+  const heroWeak = heroGood ? null : pickHero(heroCands);
+  // Galeria e demais seções: só fotos que passam no QA. Panfleto, arte,
+  // print, foto escura ou miniatura ficam fora — as seções sem foto usam o
+  // acervo do nicho ou trocam pra variante sem imagem.
+  const galeriaReal = ordered.filter((x) => x.url !== heroGood?.url && isGoodGallery(x)).map((x) => x.url);
+  const realPhotos = heroGood ? [heroGood.url, ...galeriaReal] : galeriaReal;
+  mediaQa = {
+    ...mediaReport(realRanked.map((x) => ({
+      url: x.url, kind: x.kind, qa: x.qa,
+      usado: x.url === heroGood?.url ? "hero" as const : galeriaReal.includes(x.url) ? "galeria" as const : "fora" as const,
+    }))),
+    heroDoAcervo: !heroGood,
+  };
   const genPhotos = publicUrls.filter((x) => !x.real).map((x) => x.url);
   config.fotos = {
-    hero: realPhotos[0] ?? genPhotos[0],
-    galeria: [...realPhotos.slice(1), ...placeImgs, ...genPhotos],
+    hero: heroGood?.url,
+    reserva: heroGood ? undefined : (heroWeak?.url ?? genPhotos[0]),
+    galeria: [...galeriaReal, ...placeImgs, ...genPhotos],
   };
   // Feed do Instagram: as fontes [0..igImages.length) do merge são os
   // posts do perfil (+ a foto de perfil no fim, quando entrou) — o site
@@ -3473,12 +3483,12 @@ async function publishPremiumSite(
     .filter((u) => u.src < igImages.length || (igFoto ? imgSources[u.src] === igFoto : false))
     // mesmo filtro da galeria: panfleto/anúncio não entra no feed —
     // quando a visão classificou (sem veredito, mantém pra não esvaziar)
-    .filter((u) => mediaKind(verdictBySrc.get(u.src)?.kind, qaBySrc.get(u.src)) === "photo")
+    .filter((u) => isGoodGallery({ kind: mediaKind(verdictBySrc.get(u.src)?.kind, qaBySrc.get(u.src)), qa: qaBySrc.get(u.src) }))
     .map((u) => u.url);
   // A banda "siga no Instagram" mostra de preferência fotos que ainda
   // não apareceram no site — se quase tudo já está na galeria, devolve
   // o feed original pra ela não sair vazia.
-  const inGaleriaSet = new Set<string>([realPhotos[0], ...realPhotos.slice(1), ...placeImgs, ...genPhotos].filter(Boolean));
+  const inGaleriaSet = new Set<string>([...realPhotos, ...placeImgs, ...genPhotos].filter(Boolean));
   const feedFresh = (config.igFeed as string[]).filter((u) => !inGaleriaSet.has(u));
   if (feedFresh.length >= 3) config.igFeed = feedFresh;
   // Foto de perfil do IG = logo real da marca — o nav/footer preferem ela
@@ -3626,6 +3636,10 @@ async function publishPremiumSite(
     mood: brandKit?.mood ?? null,
     allowBarberCinema: true,
   });
+  if (direcao.id === BARBER_CINEMA && isRecord(config.fotos) && !config.fotos.hero && config.fotos.reserva) {
+    // O template antigo da barbearia não usa o acervo: a reserva volta pro topo.
+    config.fotos.hero = config.fotos.reserva;
+  }
   if (direcao.id !== BARBER_CINEMA) {
     (config.tema as Record<string, unknown>).direcao = direcao.id;
     // Versão da página: o renderizador gira estrutura de template e

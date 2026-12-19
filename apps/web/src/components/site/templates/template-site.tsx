@@ -67,7 +67,7 @@ function uniq(list: (string | null | undefined)[]): string[] {
 export function planPage(cfg: SiteConfig, slots: { kind: SectionKind; variant: string }[], opts: { booking: boolean; cta: boolean; stock?: string[] }) {
   const svcPhotos = new Set((cfg.servicos ?? []).map((s) => s.foto).filter(Boolean) as string[]);
   const pool = uniq([...(cfg.fotos.galeria ?? []), ...(cfg.igFeed ?? [])])
-    .filter((u) => u !== cfg.fotos.hero && !svcPhotos.has(u));
+    .filter((u) => u !== cfg.fotos.hero && u !== cfg.fotos.reserva && !svcPhotos.has(u));
   let next = 0;
   const take = (n: number) => { const out = pool.slice(next, next + n); next += out.length; return out; };
   const left = () => pool.length - next;
@@ -125,7 +125,9 @@ export function planPage(cfg: SiteConfig, slots: { kind: SectionKind; variant: s
         break;
       case "cta":
         if (ctaUsed || !opts.cta) continue;
-        photos = take(1); if (!photos.length) v = "split-color";
+        photos = take(1);
+        if (!photos.length && opts.stock?.length) photos = [opts.stock[opts.stock.length - 1]];
+        if (!photos.length) v = "split-color";
         ctaUsed = true; break;
       case "booking":
         if (bookingUsed || !opts.booking || !servicos.length) continue;
@@ -384,9 +386,11 @@ export function TemplateSite({ slug, config: cfg, dir }: { slug: string; config:
   // só em formato emoldurado (dividido/arco/bloco/círculo): em tela cheia
   // ela estica e borra. Foto real sempre tem prioridade.
   const heroStock = !cfg.fotos.hero && acervo && !heroPlan.motion ? acervo.hero : undefined;
-  const heroImg = cfg.fotos.hero || heroStock;
+  // Sem foto aprovada e sem acervo pro nicho: a melhor peça fraca segura o topo.
+  const heroReserva = !cfg.fotos.hero && !acervo ? cfg.fotos.reserva : undefined;
+  const heroImg = cfg.fotos.hero || heroStock || heroReserva;
   const framed = (k: string) => (["split", "editorial", "block", "cutout"].includes(k) ? k : dir.mood === "dark" ? "editorial" : "split");
-  const heroKind = cfg.fotos.hero ? (blueprint.hero ?? dir.hero) : heroPlan.motion ? heroPlan.motion : heroStock ? framed(blueprint.hero ?? dir.hero) : "centered";
+  const heroKind = cfg.fotos.hero || heroReserva ? (blueprint.hero ?? dir.hero) : heroPlan.motion ? heroPlan.motion : heroStock ? framed(blueprint.hero ?? dir.hero) : "centered";
   const heroAlt = heroStock ? "" : marca;
   const svcWord = food ? L.menu : (vocab?.servicosLabel ?? L.servicos);
   const menuAnchor = has("menu") ? "#menu" : null;
