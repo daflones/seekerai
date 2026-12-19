@@ -64,7 +64,7 @@ function uniq(list: (string | null | undefined)[]): string[] {
   return out;
 }
 
-export function planPage(cfg: SiteConfig, slots: { kind: SectionKind; variant: string }[], opts: { booking: boolean; cta: boolean; ambiente?: string }) {
+export function planPage(cfg: SiteConfig, slots: { kind: SectionKind; variant: string }[], opts: { booking: boolean; cta: boolean; stock?: string[] }) {
   const svcPhotos = new Set((cfg.servicos ?? []).map((s) => s.foto).filter(Boolean) as string[]);
   const pool = uniq([...(cfg.fotos.galeria ?? []), ...(cfg.igFeed ?? [])])
     .filter((u) => u !== cfg.fotos.hero && !svcPhotos.has(u));
@@ -90,11 +90,17 @@ export function planPage(cfg: SiteConfig, slots: { kind: SectionKind; variant: s
       case "about": {
         if (!historia && !cfg.tagline) continue;
         if (v === "photo-checklist" && difs.length < 3) v = "split-dark";
-        if (v === "collage-badge") { photos = take(2); if (photos.length < 2) v = photos.length || opts.ambiente ? "split-dark" : "statement"; }
+        // Sem foto própria, as fotos do acervo do nicho seguram o layout.
+        const stock = opts.stock ?? [];
+        if (v === "statement" && stock.length) v = stock.length > 1 ? "collage-badge" : "split-dark";
+        if (v === "collage-badge") {
+          photos = take(2);
+          if (photos.length < 2) photos = [...photos, ...stock].slice(0, 2);
+          if (photos.length < 2) v = photos.length ? "split-dark" : "statement";
+        }
         if (v === "split-dark" || v === "photo-checklist") {
           if (!photos.length) photos = take(1);
-          // Sem foto própria: a foto de ambiente do acervo do nicho segura o layout.
-          if (!photos.length && opts.ambiente) photos = [opts.ambiente];
+          if (!photos.length && stock.length) photos = [stock[stock.length - 1]];
           if (!photos.length) v = "statement";
         }
         if (v === "photo-checklist") difsUsed = true;
@@ -194,12 +200,27 @@ function difIconName(text: string) {
     : I === ShieldCheck ? "check" : I === Heart ? "coracao" : "brilho";
 }
 
-/** Recortes do acervo flutuando (enfeite: aria-hidden, sem alt). */
-function Floats({ srcs, where }: { srcs: string[]; where: string }) {
-  if (!srcs.length) return null;
+/** Moldura do topo com os recortes do acervo presos aos cantos e um
+    bloco pontilhado atrás (Razor/Brber/Restoran). Enfeite: aria-hidden. */
+function Stage({ kind, pins, children }: { kind: string; pins: string[]; children: ReactNode }) {
   return (
-    <div className={`tw-floats tw-floats--${where}`} aria-hidden>
-      {srcs.map((u, k) => <Img key={u} className={`tw-floatimg tw-floatimg-${k}`} src={u} />)}
+    <div className={`tw-stage tw-stage--${kind}`}>
+      <span className="tw-stage-dots" aria-hidden />
+      {children}
+      {pins.slice(0, 2).map((u, k) => <Img key={u} className={`tw-pin tw-pin-${k}`} src={u} />)}
+    </div>
+  );
+}
+
+/** Produto recortado num disco de luz, ingredientes em órbita
+    (topo das casas de comida sem foto própria). */
+function ProductStage({ produto, orbit, badge }: { produto: string; orbit: string[]; badge?: ReactNode }) {
+  return (
+    <div className="tw-hero-media tw-pstage" aria-hidden>
+      <span className="tw-pstage-disc" /><span className="tw-pstage-ring" />
+      <Img className="tw-pstage-main" src={produto} />
+      {orbit.slice(0, 5).map((u, k) => <Img key={u} className={`tw-orb tw-orb-${k}`} src={u} />)}
+      {badge}
     </div>
   );
 }
@@ -251,7 +272,7 @@ export function TemplateSite({ slug, config: cfg, dir }: { slug: string; config:
 
   /* ---- página ---- */
   const blueprint = useMemo(() => composeBlueprint({ paleta, slug, seed: cfg.tema?.seed, dirHero: dir.hero }), [paleta, slug, cfg.tema, dir.hero]);
-  const plan = useMemo(() => planPage(cfg, blueprint.slots, { booking, cta: Boolean(ctaHref), ambiente: acervo?.ambiente }), [cfg, blueprint, booking, ctaHref, acervo]);
+  const plan = useMemo(() => planPage(cfg, blueprint.slots, { booking, cta: Boolean(ctaHref), stock: acervo ? (acervo.heroMode === "product" && !cfg.fotos.hero ? [acervo.hero, acervo.ambiente] : [acervo.ambiente]) : [] }), [cfg, blueprint, booking, ctaHref, acervo]);
   const has = (k: SectionKind) => plan.some((p) => p.kind === k);
 
   /* ---- tema ---- */
@@ -278,10 +299,11 @@ export function TemplateSite({ slug, config: cfg, dir }: { slug: string; config:
   // Sem foto própria no topo, a foto vertical do acervo do nicho entra —
   // só em formato emoldurado (dividido/arco/bloco/círculo): em tela cheia
   // ela estica e borra. Foto real sempre tem prioridade.
-  const heroStock = !cfg.fotos.hero && acervo ? acervo.hero : undefined;
+  const productHero = !cfg.fotos.hero && acervo?.heroMode === "product" && acervo.produto ? acervo.produto : undefined;
+  const heroStock = !cfg.fotos.hero && acervo && !productHero ? acervo.hero : undefined;
   const heroImg = cfg.fotos.hero || heroStock;
   const framed = (k: string) => (["split", "editorial", "block", "cutout"].includes(k) ? k : dir.mood === "dark" ? "editorial" : "split");
-  const heroKind = cfg.fotos.hero ? (blueprint.hero ?? dir.hero) : heroStock ? framed(blueprint.hero ?? dir.hero) : "centered";
+  const heroKind = cfg.fotos.hero ? (blueprint.hero ?? dir.hero) : productHero ? "product" : heroStock ? framed(blueprint.hero ?? dir.hero) : "centered";
   const heroAlt = heroStock ? "" : marca;
   const svcWord = food ? L.menu : (vocab?.servicosLabel ?? L.servicos);
   const menuAnchor = has("menu") ? "#menu" : null;
@@ -335,11 +357,19 @@ export function TemplateSite({ slug, config: cfg, dir }: { slug: string; config:
             {(heroKind === "bleed" || heroKind === "centered") && heroImg && <Img className="tw-hero-bg" src={heroImg} />}
             <div className="tw-wrap tw-hero-grid">
               {copy}
-              {heroImg && heroKind === "split" && <div className="tw-hero-media"><Img src={heroImg} alt={heroAlt} /></div>}
-              {heroImg && heroKind === "editorial" && <div className="tw-hero-media tw-hero-arch"><Img src={heroImg} alt={heroAlt} /></div>}
-              {heroImg && heroKind === "block" && <div className="tw-hero-media tw-hero-blockimg"><Img src={heroImg} alt={heroAlt} /></div>}
-              {heroImg && heroKind === "cutout" && (
-                <div className="tw-hero-media tw-hero-circle"><Img src={heroImg} alt={heroAlt} />{showRating && <span className="tw-circle-badge"><b>{nota.toFixed(1)}</b><small>{L.nota}</small></span>}</div>
+              {productHero && acervo && (
+                <ProductStage produto={productHero} orbit={acervo.orbit}
+                  badge={showRating ? <span className="tw-circle-badge"><b>{nota.toFixed(1)}</b><small>{L.nota}</small></span> : undefined} />
+              )}
+              {heroImg && ["split", "editorial", "block", "cutout"].includes(heroKind) && (
+                <Stage kind={heroKind} pins={acervo?.orbit ?? []}>
+                  {heroKind === "split" && <div className="tw-hero-media"><Img src={heroImg} alt={heroAlt} /></div>}
+                  {heroKind === "editorial" && <div className="tw-hero-media tw-hero-arch"><Img src={heroImg} alt={heroAlt} /></div>}
+                  {heroKind === "block" && <div className="tw-hero-media tw-hero-blockimg"><Img src={heroImg} alt={heroAlt} /></div>}
+                  {heroKind === "cutout" && (
+                    <div className="tw-hero-media tw-hero-circle"><Img src={heroImg} alt={heroAlt} />{showRating && <span className="tw-circle-badge"><b>{nota.toFixed(1)}</b><small>{L.nota}</small></span>}</div>
+                  )}
+                </Stage>
               )}
               {heroImg && heroKind === "collage" && (
                 <div className="tw-hero-media tw-hero-collage">
@@ -348,7 +378,6 @@ export function TemplateSite({ slug, config: cfg, dir }: { slug: string; config:
                 </div>
               )}
             </div>
-            {acervo && heroKind !== "bleed" && heroKind !== "centered" && <Floats srcs={acervo.floats.slice(0, 2)} where="hero" />}
           </header>
         );
       }
@@ -435,13 +464,7 @@ export function TemplateSite({ slug, config: cfg, dir }: { slug: string; config:
         );
       }
 
-      case "menu": if (acervo && acervo.floats.length > 2) return (
-        <div className="tw-float-host" key={i}>
-          <MenuSection variant={p.variant} cfg={cfg} L={L} money={money} title={vocab?.servicosTitle ?? svcWord} em={vocab?.servicosEm} label={svcWord} waNumber={waNumber} prep={vocab?.prep} />
-          <Floats srcs={acervo.floats.slice(2, 3)} where="menu" />
-        </div>
-      );
-      return <MenuSection key={i} variant={p.variant} cfg={cfg} L={L} money={money} title={vocab?.servicosTitle ?? svcWord} em={vocab?.servicosEm} label={svcWord} waNumber={waNumber} prep={vocab?.prep} />;
+      case "menu": return <MenuSection key={i} vitrine={acervo?.vitrine} variant={p.variant} cfg={cfg} L={L} money={money} title={vocab?.servicosTitle ?? svcWord} em={vocab?.servicosEm} label={svcWord} waNumber={waNumber} prep={vocab?.prep} />;
 
       case "offers": {
         const of = cfg.ofertas ?? [];
@@ -534,14 +557,8 @@ export function TemplateSite({ slug, config: cfg, dir }: { slug: string; config:
         );
       }
 
-      case "contact": if (acervo) return (
-        <div className="tw-float-host" key={i}>
-          <ContactSection variant={p.variant} cfg={cfg} L={L} S={S} hoje={hoje} mapsHref={mapsHref} waHref={waHref} telHref={telHref} />
-          <Floats srcs={[acervo.fachada]} where="contact" />
-        </div>
-      );
-      return (
-        <ContactSection key={i} variant={p.variant} cfg={cfg} L={L} S={S} hoje={hoje} mapsHref={mapsHref} waHref={waHref} telHref={telHref} />
+      case "contact": return (
+        <ContactSection key={i} fachada={acervo?.fachada} variant={p.variant} cfg={cfg} L={L} S={S} hoje={hoje} mapsHref={mapsHref} waHref={waHref} telHref={telHref} />
       );
 
       case "footer": return (
@@ -607,8 +624,8 @@ export function TemplateSite({ slug, config: cfg, dir }: { slug: string; config:
 }
 
 /* ---------------- cardápio / serviços ---------------- */
-function MenuSection({ variant, cfg, L, money, title, em, label, waNumber, prep }: {
-  variant: string; cfg: SiteConfig; L: Tx; money: Intl.NumberFormat; title: string; em?: string; label: string; waNumber: string; prep?: string;
+function MenuSection({ variant, cfg, L, money, title, em, label, waNumber, prep, vitrine }: {
+  variant: string; cfg: SiteConfig; L: Tx; money: Intl.NumberFormat; title: string; em?: string; label: string; waNumber: string; prep?: string; vitrine?: string;
 }) {
   const all = (cfg.servicos ?? []).slice(0, 14);
   const cats = Array.from(new Set(all.map((s) => s.categoria).filter(Boolean))) as string[];
@@ -628,7 +645,12 @@ function MenuSection({ variant, cfg, L, money, title, em, label, waNumber, prep 
       {cats.map((c) => <button key={c} role="tab" aria-selected={cat === c} onClick={() => setCat(c)}>{c}</button>)}
     </div>
   );
-  const head = <Head kicker={label} title={title} em={em} center={variant !== "index"} />;
+  const head = vitrine ? (
+    <div className="tw-head-row">
+      <Head kicker={label} title={title} em={em} center={variant !== "index"} />
+      <span className="tw-vitrine" aria-hidden><span className="tw-vitrine-disc" /><Img src={vitrine} /></span>
+    </div>
+  ) : <Head kicker={label} title={title} em={em} center={variant !== "index"} />;
 
   if (variant === "dotted-tabs") return (
     <section className="tw-sec tw-menu tw-menu-dotted" id="menu">
@@ -841,10 +863,13 @@ function BookingSection({ cfg, L, S, title, bk, setBk, dias, slots, waNumber, lo
 }
 
 /* ---------------- contato + horários ---------------- */
-function ContactSection({ variant, cfg, L, S, hoje, mapsHref, waHref, telHref }: {
+function ContactSection({ variant, cfg, L, S, hoje, mapsHref, waHref, telHref, fachada }: {
   variant: string; cfg: SiteConfig; L: Tx; S: ReturnType<typeof siteStrings>; hoje: number | null;
-  mapsHref: string | null; waHref: string | null; telHref: string | null;
+  mapsHref: string | null; waHref: string | null; telHref: string | null; fachada?: string;
 }) {
+  // Fachada 3D do acervo: ilustração no fluxo, acima do título (nunca
+  // por cima de botão ou mapa) — não é a fachada real do lugar.
+  const ilustra = fachada ? <span className="tw-fachada" aria-hidden><Img src={fachada} /></span> : null;
   const rows = cfg.horariosLabel ?? [];
   const dowIdx = (k: number) => (k + 1) % 7; // horariosLabel começa na segunda
   const hours = rows.length > 0 && (
@@ -866,7 +891,7 @@ function ContactSection({ variant, cfg, L, S, hoje, mapsHref, waHref, telHref }:
   if (variant === "map-split") return (
     <section className="tw-sec tw-contact tw-contact-map" id="contato">
       <div className="tw-wrap tw-split">
-        <div><Head kicker={L.contato} title={S.esperamosA} em={S.esperamosB} />{info}{hours}</div>
+        <div>{ilustra}<Head kicker={L.contato} title={S.esperamosA} em={S.esperamosB} />{info}{hours}</div>
         <iframe className="tw-map" title={`Mapa — ${cfg.nome}`} src={`https://www.google.com/maps?q=${q}&output=embed`} loading="lazy" referrerPolicy="no-referrer-when-downgrade" />
       </div>
     </section>
@@ -874,6 +899,7 @@ function ContactSection({ variant, cfg, L, S, hoje, mapsHref, waHref, telHref }:
   return (
     <section className={`tw-sec tw-contact tw-contact-${variant}`} id="contato">
       <div className="tw-wrap">
+        {ilustra}
         <Head kicker={L.contato} title={S.esperamosA} em={S.esperamosB} center={variant === "cards"} />
         <div className="tw-contact-grid">
           <div className="tw-contact-card">{info}</div>

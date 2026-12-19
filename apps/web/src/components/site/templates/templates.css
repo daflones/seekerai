@@ -463,20 +463,71 @@
   .tw * { transition: none !important; scroll-behavior: auto !important; }
 }
 
-/* ---------------- acervo do nicho: recortes, fachada, ícones ---------------- */
-.tw-float-host { position: relative; overflow: hidden; }
-.tw-floats { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
-.tw-floatimg { position: absolute; height: auto; filter: drop-shadow(0 24px 30px rgb(0 0 0 / .35)); animation: tw-bob 7s ease-in-out infinite; }
-.tw-floats--hero .tw-floatimg-0 { width: clamp(90px, 10vw, 150px); left: 44%; bottom: 7%; transform: rotate(-12deg); }
-.tw-floats--hero .tw-floatimg-1 { width: clamp(80px, 8vw, 130px); right: 4%; top: 18%; animation-delay: -3s; transform: rotate(10deg); }
-.tw-floats--menu .tw-floatimg-0 { width: clamp(110px, 13vw, 200px); right: 2%; top: 40px; animation-delay: -1.5s; }
-.tw-floats--contact { inset: 36px auto auto 3%; width: clamp(110px, 10vw, 150px); height: auto; }
-.tw-floats--contact .tw-floatimg-0 { position: static; width: 100%; animation-duration: 9s; }
-@keyframes tw-bob { 0%, 100% { translate: 0 0; } 50% { translate: 0 -12px; } }
-@media (prefers-reduced-motion: reduce) { .tw-floatimg { animation: none; } }
+/* ---------------- acervo do nicho: moldura, produto, vitrine, fachada ----------------
+   Os recortes ficam PRESOS a uma forma (canto da moldura, órbita do disco,
+   disco da vitrine) — nunca soltos pela seção. */
+@keyframes tw-bob { 0%, 100% { translate: 0 0; } 50% { translate: 0 -10px; } }
+@keyframes tw-spin { to { rotate: 360deg; } }
+
+/* Moldura do topo: contorno deslocado + bloco pontilhado + 2 recortes nos cantos */
+.tw-stage { position: relative; display: grid; isolation: isolate; }
+.tw-stage > .tw-hero-media { position: relative; z-index: 1; }
+.tw-stage--split, .tw-stage--block { width: 100%; }
+.tw-stage--editorial { justify-self: end; width: 100%; max-width: 460px; }
+.tw-stage--editorial > .tw-hero-arch { max-width: none; }
+.tw-stage--cutout { justify-self: center; width: 100%; max-width: 500px; }
+.tw-stage::before { content: ""; position: absolute; z-index: 0; inset: 22px -22px -22px 22px; border: 1.5px solid color-mix(in srgb, var(--c-accent) 70%, transparent); border-radius: inherit; pointer-events: none; }
+.tw-stage--split::before, .tw-stage--block::before { border-radius: var(--radius); }
+.tw-stage--editorial::before { border-radius: 999px 999px var(--radius) var(--radius); }
+.tw-stage--cutout::before { display: none; }
+.tw-stage--block::before { inset: 22px -22px -22px calc(-12% + 22px); }
+.tw-stage-dots { position: absolute; z-index: 0; width: 132px; height: 132px; left: -44px; top: 18%; opacity: .55;
+  background-image: radial-gradient(var(--c-accent) 1.6px, transparent 1.7px); background-size: 14px 14px; pointer-events: none; }
+.tw-stage--block .tw-stage-dots { left: calc(-12% - 44px); }
+.tw-pin { position: absolute; z-index: 2; height: auto; pointer-events: none; filter: drop-shadow(0 22px 26px rgb(0 0 0 / .42)); animation: tw-bob 7s ease-in-out infinite; }
+.tw-pin-0 { width: 40%; max-width: 210px; left: -16%; bottom: -6%; rotate: -10deg; }
+.tw-pin-1 { width: 24%; max-width: 130px; right: -9%; top: -5%; rotate: 12deg; animation-delay: -3.5s; }
+.tw-stage--block .tw-pin-0 { left: calc(-12% - 14%); }
+.tw-stage--cutout .tw-pin-0 { left: -6%; bottom: 0; }
+
+/* Produto num disco de luz com ingredientes em órbita (Restoran/Feane) */
+.tw-pstage { position: relative; aspect-ratio: 1; width: 100%; max-width: 560px; justify-self: center; overflow: visible !important; }
+.tw-pstage-disc { position: absolute; inset: 9%; border-radius: 50%;
+  background: radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--c-accent) 55%, transparent), color-mix(in srgb, var(--c-accent) 12%, transparent) 62%, transparent 72%); }
+.tw-pstage-ring { position: absolute; inset: 2%; border-radius: 50%; border: 1.5px dashed color-mix(in srgb, var(--c-accent) 55%, transparent); animation: tw-spin 60s linear infinite; }
+.tw-pstage-main { position: absolute; left: 50%; top: 50%; height: 80% !important; width: auto !important; max-width: 70%; object-fit: contain !important; transform: translate(-50%, -50%);
+  filter: drop-shadow(0 40px 40px rgb(0 0 0 / .5)); animation: tw-bob 8s ease-in-out infinite; }
+.tw-orb { position: absolute; height: auto !important; object-fit: contain !important; filter: drop-shadow(0 16px 18px rgb(0 0 0 / .4)); animation: tw-bob 6s ease-in-out infinite; }
+.tw-orb-0 { width: 23% !important; left: 0; top: 10%; rotate: -18deg; }
+.tw-orb-1 { width: 19% !important; right: 2%; top: 4%; rotate: 14deg; animation-delay: -1.2s; }
+.tw-orb-2 { width: 17% !important; right: -2%; top: 52%; rotate: -8deg; animation-delay: -2.4s; }
+.tw-orb-3 { width: 15% !important; left: 6%; bottom: 6%; rotate: 20deg; animation-delay: -3.6s; }
+.tw-orb-4 { width: 16% !important; right: 20%; bottom: -2%; rotate: -14deg; animation-delay: -4.8s; }
+.tw-pstage .tw-circle-badge { position: absolute; left: 2%; top: auto; bottom: 22%; right: auto; z-index: 3; }
+
+/* Vitrine ao lado do título do cardápio */
+.tw-head-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 32px; }
+.tw-head-row > .tw-head { flex: 1 1 auto; }
+.tw-vitrine { position: relative; flex: none; width: clamp(130px, 14vw, 190px); aspect-ratio: 1; margin-bottom: clamp(24px, 3vw, 44px); display: grid; place-items: center; }
+.tw-vitrine-disc { position: absolute; inset: 8%; border-radius: 50%; background: color-mix(in srgb, var(--c-accent) 16%, transparent); box-shadow: 0 0 0 10px color-mix(in srgb, var(--c-accent) 7%, transparent); }
+.tw-vitrine img { position: relative; width: 86%; height: auto; object-fit: contain; filter: drop-shadow(0 18px 22px rgb(0 0 0 / .4)); animation: tw-bob 7s ease-in-out infinite; }
+
+/* Fachada 3D no contato: ilustração no fluxo */
+.tw-fachada { position: relative; display: grid; place-items: center; width: clamp(120px, 11vw, 150px); aspect-ratio: 1; margin-bottom: 14px; }
+.tw-fachada::before { content: ""; position: absolute; inset: 10%; border-radius: 50%; background: color-mix(in srgb, var(--c-accent) 16%, transparent); box-shadow: 0 0 0 10px color-mix(in srgb, var(--c-accent) 7%, transparent); }
+.tw-fachada img { position: relative; width: 84%; height: auto; filter: drop-shadow(0 16px 18px rgb(0 0 0 / .35)); }
+.tw-contact-cards .tw-fachada { margin-inline: auto; }
+
+@media (prefers-reduced-motion: reduce) { .tw-pin, .tw-pstage-main, .tw-orb, .tw-vitrine img, .tw-pstage-ring { animation: none; } }
 @media (max-width: 860px) {
-  .tw-floats--hero .tw-floatimg-0 { left: auto; right: 6%; bottom: auto; top: 96px; width: 74px; }
-  .tw-floats--hero .tw-floatimg-1, .tw-floats--menu, .tw-floats--contact { display: none; }
+  .tw-stage { margin: 8px 26px 30px 18px; width: auto; justify-self: stretch; }
+  .tw-stage::before { inset: 14px -14px -14px 14px; }
+  .tw-stage-dots { display: none; }
+  .tw-pin-0 { width: 34%; left: -8%; } .tw-pin-1 { width: 20%; right: 1%; top: -3%; }
+  .tw-pstage { max-width: 420px; }
+  .tw-head-row { align-items: center; }
+  .tw-vitrine { width: 104px; }
 }
+
 .tw-acv-ic { display: block; width: 30px; height: 30px; background: currentColor; -webkit-mask: var(--ic) center / contain no-repeat; mask: var(--ic) center / contain no-repeat; }
 .tw-acv-ic-lg { width: 34px; height: 34px; flex: none; }

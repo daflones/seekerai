@@ -14,27 +14,39 @@ const BASE = (process.env.NEXT_PUBLIC_ACERVO_BASE ?? "https://seekerai.com.br").
 
 export interface AcervoKit {
   nicho: string;
-  /** Foto vertical (~940×1670): só em topo dividido/arco/bloco, nunca tela cheia. */
+  /** Foto vertical (~940×1670): só em topo emoldurado, nunca tela cheia. */
   hero: string;
   /** Foto de ambiente (768×512): imagem de apoio da seção "sobre". */
   ambiente: string;
-  /** Recortes que flutuam no topo (2 primeiros) e no cardápio (3º em diante). */
-  floats: string[];
+  /** Como o topo sem foto própria se monta:
+      - "frame": a foto do acervo numa moldura, com recortes presos aos cantos;
+      - "product": o recorte grande do produto num disco de luz, com
+        ingredientes em órbita (Restoran/Feane), e a foto vai pro "sobre". */
+  heroMode: "frame" | "product";
+  /** Recorte grande do produto (modo "product"). */
+  produto?: string;
+  /** Recortes presos à moldura/órbita do topo, do maior pro menor. */
+  orbit: string[];
+  /** Recorte de vitrine ao lado do título do cardápio/serviços. */
+  vitrine: string;
   /** Fachada 3D em miniatura — ilustração, não a fachada real. */
   fachada: string;
 }
 
-const kit = (nicho: string, floats: string[]): AcervoKit => ({
-  nicho,
-  hero: `${BASE}/${nicho}/hero.webp`,
-  ambiente: `${BASE}/${nicho}/ambiente.webp`,
-  floats: floats.map((f) => `${BASE}/${nicho}/${f}.webp`),
-  fachada: `${BASE}/${nicho}/fachada.webp`,
-});
+const u = (nicho: string, f: string) => `${BASE}/${nicho}/${f}.webp`;
 
 export const ACERVO: Record<string, AcervoKit> = {
-  barbearias: kit("barbearias", ["navalha", "maquina", "conjunto", "poste"]),
-  hamburguerias: kit("hamburguerias", ["alface", "tomate", "explodido", "batata", "queijo", "picles", "cebola", "carne", "milkshake"]),
+  barbearias: {
+    nicho: "barbearias", hero: u("barbearias", "hero"), ambiente: u("barbearias", "ambiente"),
+    heroMode: "frame", orbit: [u("barbearias", "navalha"), u("barbearias", "maquina")],
+    vitrine: u("barbearias", "conjunto"), fachada: u("barbearias", "fachada"),
+  },
+  hamburguerias: {
+    nicho: "hamburguerias", hero: u("hamburguerias", "hero"), ambiente: u("hamburguerias", "ambiente"),
+    heroMode: "product", produto: u("hamburguerias", "explodido"),
+    orbit: ["alface", "tomate", "queijo", "picles", "cebola"].map((f) => u("hamburguerias", f)),
+    vitrine: u("hamburguerias", "batata"), fachada: u("hamburguerias", "fachada"),
+  },
 };
 
 /** Kit do acervo para o negócio (paleta do site + categoria do lead).
