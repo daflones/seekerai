@@ -26,7 +26,7 @@ import { FadeUp, useBooking } from "../primitives";
 import { siteLocale, siteMoney, siteStrings } from "../site-i18n";
 import { brandFontFamily, brandFontsHref } from "../brand";
 import { directionPalette, type ArtDirection } from "../art-direction";
-import { composeBlueprint, type SectionKind } from "./blueprints";
+import { composeBlueprint, hashStr, type SectionKind } from "./blueprints";
 import { ACERVO_ICON, acervoFor, type Camada } from "./acervo";
 import "./templates.css";
 
@@ -253,6 +253,53 @@ function ExplodeStage({ camadas, badge }: { camadas: Camada[]; badge?: ReactNode
   );
 }
 
+/** Leque explosivo (todos os nichos sem camadas): o objeto principal do
+    nicho surge no centro do disco e, num estalo, os outros objetos saem de
+    trás dele para posições fixas de uma composição assimétrica — os de
+    baixo passam na frente (profundidade). Efeitos (ervas, gotas, sal…)
+    estouram mais longe, menores. Mesmo relógio da vista explodida. */
+const BURST_LAYOUTS: [number, number, number, number][][] = [
+  // [x%, y%, largura%, giro°] — satélites
+  [[17, 21, 30, -10], [84, 23, 27, 9], [83, 80, 31, -5], [15, 79, 25, 7]],
+  [[14, 64, 31, 8], [81, 15, 28, -8], [87, 68, 25, 10], [27, 13, 23, -6]],
+];
+const FX_SPOTS: [number, number, number, number][] = [
+  [10, 30, 26, -20], [88, 18, 22, 25], [92, 60, 20, -12], [14, 76, 24, 14], [70, 92, 22, -30], [34, 6, 18, 18],
+];
+function BurstStage({ main, sats, fx, layout, badge }: { main: string; sats: string[]; fx: string[]; layout: number; badge?: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const imgs = Array.from(ref.current?.querySelectorAll("img.tw-b-img") ?? []) as HTMLImageElement[];
+    let left = imgs.filter((i) => !i.complete).length;
+    if (!left) { setReady(true); return; }
+    const done = () => { left -= 1; if (left <= 0) setReady(true); };
+    imgs.filter((i) => !i.complete).forEach((i) => { i.addEventListener("load", done, { once: true }); i.addEventListener("error", done, { once: true }); });
+    const t = setTimeout(() => setReady(true), 4000);
+    return () => clearTimeout(t);
+  }, [main]);
+  const spots = BURST_LAYOUTS[layout % BURST_LAYOUTS.length];
+  const items = [
+    ...sats.slice(0, 4).map((src, k) => ({ src, at: spots[k], fx: false, d: 0.95 + k * 0.08 })),
+    ...fx.slice(0, 6).map((src, k) => ({ src, at: FX_SPOTS[k], fx: true, d: 0.92 + k * 0.05 })),
+  ];
+  return (
+    <div ref={ref} className={`tw-hero-media tw-bstage${ready ? " is-ready" : ""}`} aria-hidden>
+      <span className="tw-x-disc" /><span className="tw-x-wave" /><span className="tw-x-wave tw-x-wave-2" />
+      {items.map(({ src, at: [x, y, w, r], fx: isFx, d }, k) => (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img key={src} src={src} alt="" decoding="async" className={`tw-b-img tw-b-sat${isFx ? " tw-b-fx" : ""}`}
+          style={{ ["--x" as string]: `${x}%`, ["--y" as string]: `${y}%`, ["--w" as string]: `${w}%`, ["--r" as string]: `${r}deg`,
+            ["--d" as string]: `${d}s`, ["--b" as string]: `${-k * 0.7}s`, zIndex: !isFx && y > 60 ? 6 : 2 }} />
+      ))}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={main} alt="" decoding="async" className="tw-b-img tw-b-main" />
+      <span className="tw-x-shadow" />
+      {badge}
+    </div>
+  );
+}
+
 function splitTitle(t: string): [string, string | undefined] {
   const w = t.trim().split(/\s+/);
   if (w.length < 3) return [t, undefined];
@@ -299,8 +346,17 @@ export function TemplateSite({ slug, config: cfg, dir }: { slug: string; config:
     : null;
 
   /* ---- página ---- */
+  // Topo sem foto própria: o nicho com foto vertical no acervo alterna, por
+  // estabelecimento/versão, entre a foto emoldurada e o movimento do nicho
+  // (explosão/leque); os outros sempre usam o movimento.
+  const heroPlan = useMemo(() => {
+    if (cfg.fotos.hero || !acervo) return { motion: null as null | "explode" | "burst", layout: 0 };
+    const h = hashStr(`${slug}|${cfg.tema?.seed ?? 0}|acervo`);
+    const motion = acervo.motion === "explode" || !acervo.hero || h % 2 === 0 ? acervo.motion : null;
+    return { motion, layout: (h >>> 3) % 2 };
+  }, [cfg.fotos.hero, acervo, slug, cfg.tema?.seed]);
   const blueprint = useMemo(() => composeBlueprint({ paleta, slug, seed: cfg.tema?.seed, dirHero: dir.hero }), [paleta, slug, cfg.tema, dir.hero]);
-  const plan = useMemo(() => planPage(cfg, blueprint.slots, { booking, cta: Boolean(ctaHref), stock: acervo ? (acervo.heroMode === "explode" && !cfg.fotos.hero ? [acervo.hero, acervo.ambiente] : [acervo.ambiente]) : [] }), [cfg, blueprint, booking, ctaHref, acervo]);
+  const plan = useMemo(() => planPage(cfg, blueprint.slots, { booking, cta: Boolean(ctaHref), stock: acervo ? (heroPlan.motion && acervo.hero ? [acervo.hero, acervo.ambiente] : [acervo.ambiente]) : [] }), [cfg, blueprint, booking, ctaHref, acervo, heroPlan]);
   const has = (k: SectionKind) => plan.some((p) => p.kind === k);
 
   /* ---- tema ---- */
@@ -327,11 +383,10 @@ export function TemplateSite({ slug, config: cfg, dir }: { slug: string; config:
   // Sem foto própria no topo, a foto vertical do acervo do nicho entra —
   // só em formato emoldurado (dividido/arco/bloco/círculo): em tela cheia
   // ela estica e borra. Foto real sempre tem prioridade.
-  const productHero = !cfg.fotos.hero && acervo?.heroMode === "explode" && acervo.camadas?.length ? acervo.camadas : undefined;
-  const heroStock = !cfg.fotos.hero && acervo && !productHero ? acervo.hero : undefined;
+  const heroStock = !cfg.fotos.hero && acervo && !heroPlan.motion ? acervo.hero : undefined;
   const heroImg = cfg.fotos.hero || heroStock;
   const framed = (k: string) => (["split", "editorial", "block", "cutout"].includes(k) ? k : dir.mood === "dark" ? "editorial" : "split");
-  const heroKind = cfg.fotos.hero ? (blueprint.hero ?? dir.hero) : productHero ? "product" : heroStock ? framed(blueprint.hero ?? dir.hero) : "centered";
+  const heroKind = cfg.fotos.hero ? (blueprint.hero ?? dir.hero) : heroPlan.motion ? heroPlan.motion : heroStock ? framed(blueprint.hero ?? dir.hero) : "centered";
   const heroAlt = heroStock ? "" : marca;
   const svcWord = food ? L.menu : (vocab?.servicosLabel ?? L.servicos);
   const menuAnchor = has("menu") ? "#menu" : null;
@@ -385,12 +440,16 @@ export function TemplateSite({ slug, config: cfg, dir }: { slug: string; config:
             {(heroKind === "bleed" || heroKind === "centered") && heroImg && <Img className="tw-hero-bg" src={heroImg} />}
             <div className="tw-wrap tw-hero-grid">
               {copy}
-              {productHero && acervo && (
-                <ExplodeStage camadas={productHero}
+              {heroPlan.motion === "burst" && acervo?.main && (
+                <BurstStage main={acervo.main} sats={acervo.sats} fx={acervo.fx} layout={heroPlan.layout}
+                  badge={showRating ? <span className="tw-circle-badge"><b>{nota.toFixed(1)}</b><small>{L.nota}</small></span> : undefined} />
+              )}
+              {heroPlan.motion === "explode" && acervo?.camadas && (
+                <ExplodeStage camadas={acervo.camadas}
                   badge={showRating ? <span className="tw-circle-badge"><b>{nota.toFixed(1)}</b><small>{L.nota}</small></span> : undefined} />
               )}
               {heroImg && ["split", "editorial", "block", "cutout"].includes(heroKind) && (
-                <Stage kind={heroKind} pins={acervo?.orbit ?? []}>
+                <Stage kind={heroKind} pins={acervo?.pins ?? []}>
                   {heroKind === "split" && <div className="tw-hero-media"><Img src={heroImg} alt={heroAlt} /></div>}
                   {heroKind === "editorial" && <div className="tw-hero-media tw-hero-arch"><Img src={heroImg} alt={heroAlt} /></div>}
                   {heroKind === "block" && <div className="tw-hero-media tw-hero-blockimg"><Img src={heroImg} alt={heroAlt} /></div>}

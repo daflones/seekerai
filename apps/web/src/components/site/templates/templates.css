@@ -523,6 +523,32 @@
   .tw-xstage .tw-x-wave, .tw-xstage .tw-x-crumb { display: none; }
 }
 
+/* Leque explosivo (demais nichos): principal surge no centro; satélites
+   saem de trás dele (scale .2 → 1) com leve exagero; depois flutuam. */
+@keyframes tw-b-main { 0% { opacity: 0; scale: .78; } 60% { opacity: 1; scale: 1.04; } 100% { opacity: 1; scale: 1; } }
+@keyframes tw-b-out { 0% { opacity: 0; left: 50%; top: 52%; scale: .2; rotate: 0deg; } 18% { opacity: 1; } 100% { opacity: 1; left: var(--x); top: var(--y); scale: 1; rotate: var(--r); } }
+.tw-bstage { position: relative; width: 100%; max-width: 540px; aspect-ratio: 1; justify-self: center; overflow: visible !important; }
+.tw-bstage .tw-x-disc { top: 6%; left: 6%; right: 6%; }
+.tw-bstage .tw-x-wave { top: 50%; }
+.tw-b-img { position: absolute; height: auto !important; object-fit: contain !important; }
+.tw-b-main { left: 50%; top: 52%; width: 60% !important; max-height: 68%; transform: translate(-50%, -50%); z-index: 4; opacity: 0;
+  filter: drop-shadow(0 30px 34px rgb(0 0 0 / .5)); }
+.tw-b-sat { left: var(--x); top: var(--y); width: var(--w) !important; max-height: 34%; transform: translate(-50%, -50%); opacity: 0;
+  filter: drop-shadow(0 18px 20px rgb(0 0 0 / .42)); }
+.tw-b-fx { filter: drop-shadow(0 10px 12px rgb(0 0 0 / .35)); }
+.tw-bstage .tw-circle-badge { position: absolute; left: auto; right: -2%; top: auto; bottom: 4%; z-index: 20; }
+.tw-bstage.is-ready .tw-b-main { animation: tw-b-main .9s cubic-bezier(.3, 1.3, .5, 1) .15s both, tw-x-float 6s ease-in-out 2.2s infinite; }
+.tw-bstage.is-ready .tw-b-sat { animation: tw-b-out 1.1s cubic-bezier(.25, 1.35, .5, 1) var(--d) both, tw-x-float 5.5s ease-in-out calc(var(--d) + 1.2s + var(--b)) infinite; }
+.tw-bstage.is-ready .tw-x-disc { animation: tw-x-glow 1.4s ease-out .8s both; }
+.tw-bstage.is-ready .tw-x-wave { animation: tw-x-wave 1.1s ease-out .9s both; }
+.tw-bstage.is-ready .tw-x-wave-2 { animation-delay: 1.08s; }
+@media (prefers-reduced-motion: reduce) {
+  .tw-bstage .tw-b-main, .tw-bstage.is-ready .tw-b-main, .tw-bstage .tw-b-sat, .tw-bstage.is-ready .tw-b-sat { animation: none; opacity: 1; }
+  .tw-bstage .tw-x-disc { animation: none; opacity: .85; scale: 1; }
+  .tw-bstage .tw-x-wave { display: none; }
+}
+@media (max-width: 860px) { .tw-bstage { max-width: 380px; margin-inline: auto; } .tw-bstage .tw-circle-badge { width: 84px; height: 84px; } }
+
 /* Vitrine ao lado do título do cardápio */
 .tw-head-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 32px; }
 .tw-head-row > .tw-head { flex: 1 1 auto; }
