@@ -18,10 +18,8 @@ const actionSchema = z.object({
 
 async function readConfig() {
   const admin = createSupabaseAdminClient();
-  const [{ data }, { data: rule }] = await Promise.all([
-    admin.from("app_settings").select("key,value").in("key", [...SETTING_KEYS]),
-    admin.from("credit_action_rules").select("cost,enabled").eq("action", "search").maybeSingle(),
-  ]);
+  const { data } = await admin.from("app_settings")
+    .select("key,value").in("key", [...SETTING_KEYS]);
   const map = new Map((data ?? []).map((r) => [String(r.key), r.value]));
   const num = (k: string, def: number) => {
     const v = map.get(k);
@@ -32,11 +30,9 @@ async function readConfig() {
     enabled: map.get("onb_enabled") !== false,
     narracao: map.get("onb_narration") !== false,
     versao: String(map.get("onb_version") ?? "v1").replaceAll('"', ""),
-    // Crédito de boas-vindas = exatamente o custo de UMA busca (regra
-    // "search" do admin), pra primeira busca do tour rodar. Não é citado
-    // na tela. Sem regra legível, cai no valor salvo em onb_bonus_credits.
-    bonus: Math.min(200, Math.max(0, rule?.enabled && Number.isFinite(Number(rule.cost))
-      ? Number(rule.cost) : num("onb_bonus_credits", 0))),
+    // Crédito de boas-vindas: 5 (editável no admin), concedido em silêncio
+    // ao aceitar o tour — não é anunciado na tela.
+    bonus: Math.min(200, Math.max(0, num("onb_bonus_credits", 5))),
     welcomeAudio: typeof map.get("onb_welcome_audio") === "string" ? String(map.get("onb_welcome_audio")) : null,
     couponPct: Math.min(90, Math.max(0, num("first_purchase_discount_pct", 0))),
   };

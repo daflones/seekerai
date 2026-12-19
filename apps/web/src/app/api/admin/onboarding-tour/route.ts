@@ -56,7 +56,7 @@ export async function GET() {
       enabled: map.get("onb_enabled") !== false,
       narracao: map.get("onb_narration") !== false,
       versao: String(map.get("onb_version") ?? "v1").replaceAll('"', ""),
-      bonus: Number(map.get("onb_bonus_credits") ?? 25),
+      bonus: Number(map.get("onb_bonus_credits") ?? 5),
       welcomeAudio: typeof map.get("onb_welcome_audio") === "string" ? String(map.get("onb_welcome_audio")) : "",
     },
     steps: steps ?? [],
