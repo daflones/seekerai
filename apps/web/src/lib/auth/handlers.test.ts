@@ -15,11 +15,12 @@ vi.mock("@/lib/auth/welcome", () => ({ sendWelcomeWhatsapp: mocks.welcome }));
 import { POST } from "../../app/api/auth/[action]/route";
 
 const verifiedUser = { id: "user-test", email: "teste@example.com", email_confirmed_at: "2026-10-21", identities: [{ id: "identity-test" }] };
-let profile: { role: string; consentimento_em: string | null; onboarding_concluido: boolean };
+let profile: { role: string; consentimento_em: string | null; onboarding_concluido: boolean; onboarding_visto_em: string | null };
 const sdk = {
   auth: {
     signInWithPassword: vi.fn(), signUp: vi.fn(), resetPasswordForEmail: vi.fn(),
-    getUser: vi.fn(), signOut: vi.fn(), updateUser: vi.fn(),
+    getUser: vi.fn(), signOut: vi.fn(), updateUser: vi.fn(), verifyOtp: vi.fn(),
+    admin: { generateLink: vi.fn() },
   },
   from: vi.fn(),
   rpc: vi.fn(),
@@ -45,7 +46,7 @@ beforeEach(() => {
   mocks.client.mockResolvedValue(sdk);
   mocks.admin.mockReturnValue(sdk);
   mocks.captcha.mockResolvedValue(true);
-  profile = { role: "user", consentimento_em: "2026-10-21", onboarding_concluido: true };
+  profile = { role: "user", consentimento_em: "2026-10-21", onboarding_concluido: true, onboarding_visto_em: "2026-10-21" };
   sdk.from.mockImplementation(() => ({ select: () => ({ eq: () => ({ single: async () => ({ data: profile, error: null }) }) }) }));
   sdk.auth.signInWithPassword.mockResolvedValue({ data: { user: verifiedUser }, error: null });
   sdk.auth.signUp.mockResolvedValue({ data: { user: verifiedUser }, error: null });
@@ -53,6 +54,8 @@ beforeEach(() => {
   sdk.auth.signOut.mockResolvedValue({ error: null });
   sdk.auth.updateUser.mockResolvedValue({ error: null });
   sdk.auth.resetPasswordForEmail.mockResolvedValue({ error: null });
+  sdk.auth.admin.generateLink.mockResolvedValue({ data: { properties: {} }, error: null });
+  sdk.auth.verifyOtp.mockResolvedValue({ data: { session: null }, error: null });
   sdk.rpc.mockResolvedValue({ error: null });
 });
 afterEach(() => vi.unstubAllEnvs());
@@ -117,6 +120,7 @@ describe("endpoints de autenticação", () => {
     expect(sdk.rpc).not.toHaveBeenCalled();
   });
   it("conta nova com sessão vai direto pro onboarding e preserva o plano escolhido", async () => {
+    profile.onboarding_visto_em = null;
     sdk.auth.signUp.mockResolvedValue({ data: { user: verifiedUser, session: { access_token: "test-token", refresh_token: "test-refresh" } }, error: null });
     expect(await (await request("signup", signup)).json()).toEqual({ redirect: "/onboarding", signupStatus: "ready" });
     expect(await (await request("signup", { ...signup, plan: "pro" })).json()).toEqual({ redirect: "/onboarding?plano=pro", signupStatus: "ready" });
