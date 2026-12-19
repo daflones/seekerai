@@ -96,7 +96,8 @@ const DemoPhoto = ({ big = false }: { big?: boolean }) => (
 
 export function OnboardingFlow({ nome: nomeProp, plano, lang: langProp }: { nome: string; plano: string | null; lang?: string }) {
   const router = useRouter();
-  // Saída do onboarding: quem veio de um plano pago volta pro checkout.
+  // Escolheu plano pago na landing → qualquer saída do onboarding cai
+  // na tela de pagamento desse plano (Pix ou cartão) em vez do painel.
   const exitTo = plano && plano !== "gratis" ? `/app/planos?plano=${plano}` : "/app";
   const lang = onbLang(langProp);
   const L: OnbStrings = ONB[lang];

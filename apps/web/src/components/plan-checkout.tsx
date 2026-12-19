@@ -245,6 +245,21 @@ export function PlanCheckout({ plans, allPlans, hasSubscription, currentPlanSlug
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Plano escolhido na landing (/app/planos?plano=<slug>) → abre a escolha
+  // de pagamento (Pix ou cartão) desse plano. Criar o pagamento ainda
+  // exige o clique da pessoa.
+  const intentRef = useRef(false);
+  useEffect(() => {
+    if (intentRef.current) return;
+    const slug = new URLSearchParams(window.location.search).get("plano");
+    if (!slug || slug === "gratis" || slug === currentPlanSlug) return;
+    if (!plans.some((p) => p.slug === slug)) return;
+    intentRef.current = true;
+    window.history.replaceState(null, "", window.location.pathname);
+    setSheet({ slug, method: isIntl ? "card" : "pix" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   async function copyPix(code: string) {
     await copyText(code, "Código Pix copiado!");
     setCopied(true);
