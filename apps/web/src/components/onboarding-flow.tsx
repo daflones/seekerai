@@ -10,6 +10,7 @@
 // arsenal: Brand Kit, posts, site PRONTO de verdade e mensagem) → final.
 // Os áudios continuam iguais: arquivos fixos por etapa + falas com o nome.
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { bellChime, stepTick } from "@/lib/notify-sound";
 import { trackMeta } from "@/lib/meta";
@@ -24,7 +25,7 @@ import {
   ChevronDown, ChevronLeft, ChevronRight, CircleEllipsis, ExternalLink,
   Facebook, Globe, GripVertical, Images, Instagram, Loader2, MapPin, MessageCircle,
   MessagesSquare, Mic, MicOff, Palette, Phone, Radar, Search, Share2,
-  ShieldCheck, Sparkles, Star, Users, Volume2, VolumeX, Wand2, Youtube, Zap,
+  ShieldCheck, Sparkles, Star, Users, Volume2, VolumeX, Wand2, Youtube,
 } from "lucide-react";
 import { toast } from "./toast-host";
 import "./onboarding-x.css";
@@ -817,21 +818,10 @@ export function OnboardingFlow({ nome: nomeProp, plano, lang: langProp }: { nome
         <span className="onx-eyebrow"><Sparkles size={12} /> {L.inviteEyebrow}</span>
         <h2 className="onx-title sm"><Words text={L.inviteTitle(primeiro)} /></h2>
         <p className="onx-sub onx-rise" style={{ "--d": "0.7s" } as CSSProperties}>{L.inviteSub}</p>
-        {state.bonus > 0 && (
-          <div className="onx-gift onx-rise" style={{ "--d": "0.9s" } as CSSProperties}>
-            <span className="onx-gift-ic" aria-hidden="true"><Zap size={20} /></span>
-            <div>
-              <small>{U.creditsEyebrow}</small>
-              <strong>+<CountUp to={state.bonus} /> {L.bonusTitle(state.bonus).replace(/^\+\d+\s*/, "")}</strong>
-              <span>{L.bonusSub}</span>
-            </div>
-          </div>
-        )}
         <div className="onx-actions onx-rise" style={{ "--d": "1.1s" } as CSSProperties}>
           <button type="button" className="onx-cta" onClick={async () => {
             stopAudio();
-            const r = await post({ acao: "iniciar" });
-            if (r.creditos > 0) toast(L.bonusTitle(r.creditos) + "!");
+            await post({ acao: "iniciar" });
             setIdx(0);
             setPhase("tour");
           }}>
@@ -858,7 +848,6 @@ export function OnboardingFlow({ nome: nomeProp, plano, lang: langProp }: { nome
           {U.finishDone.map((d, i) => (
             <li key={d} style={{ "--i": i } as CSSProperties}><i><Check size={13} /></i>{d}</li>
           ))}
-          {state.bonus > 0 && <li className="gift" style={{ "--i": 3 } as CSSProperties}><i><Zap size={13} /></i>{U.bonusReady(state.bonus)}</li>}
         </ul>
         <button type="button" className="onx-cta big onx-rise" style={{ "--d": "1.2s" } as CSSProperties}
           onClick={() => { stopAudio(); router.push(plano ? `/app/planos?plano=${plano}` : "/app/planos"); router.refresh(); }}>
@@ -951,21 +940,6 @@ function Backdrop() {
   );
 }
 
-function CountUp({ to, ms = 1100 }: { to: number; ms?: number }) {
-  const [v, setV] = useState(0);
-  useEffect(() => {
-    const t0 = performance.now();
-    let raf = 0;
-    const tick = (t: number) => {
-      const k = Math.min(1, (t - t0) / ms);
-      setV(Math.round(to * (1 - Math.pow(1 - k, 3))));
-      if (k < 1) raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [to, ms]);
-  return <>{v}</>;
-}
 
 // Chuva curta de confete no encerramento (CSS, sem lib).
 function Confetti() {
@@ -1112,8 +1086,10 @@ function DemoPanel({ chave, search, L, U, lang }: { chave: string; search: TourS
 
 // Kanban de exemplo — mesma marcação do CRM real (crm-track/crm-lane/
 // crm-ticket), com dois clientes e cards arrastáveis entre as colunas.
-// O drag usa position:fixed (o transform antigo era cortado pelo
-// overflow das colunas — o CRM real faz o mesmo via crm-ghost).
+// No arraste o card fica no lugar como "levantado" (igual ao CRM real) e
+// uma cópia segue o cursor num portal no <body>: o palco do tour tem
+// backdrop-filter e animação, que prendiam o position:fixed dentro dele
+// (o card ia parar longe do cursor e era cortado).
 const LANE_VARS = ["violet-light", "info", "ok"] as const;
 
 type BoardCard = {
@@ -1153,12 +1129,14 @@ function DemoBoard({ L, results }: { L: OnbStrings; results: TourSearch["results
 
   const countIn = (li: number) => laneOf.filter((l, i) => l === li && drag?.i !== i).length;
 
-  const renderCard = (c: BoardCard, i: number) => {
-    const isDrag = drag?.i === i;
+  const renderCard = (c: BoardCard, i: number, ghost = false) => {
+    const isDrag = !ghost && drag?.i === i;
     return (
-      <article key={i} className={`crm-ticket onbd-drag${isDrag ? " dragging" : ""}`}
-        style={isDrag ? { position: "fixed", left: drag.x, top: drag.y, width: drag.w, zIndex: 70 } : undefined}
-        onPointerDown={(e) => {
+      <article key={ghost ? "ghost" : i} className={`crm-ticket onbd-drag${ghost ? " dragging onbd-ghost" : ""}`}
+        data-lifted={isDrag || undefined} aria-hidden={ghost || undefined}
+        style={ghost && drag ? { position: "fixed", left: drag.x, top: drag.y, width: drag.w, zIndex: 1000, pointerEvents: "none",
+          "--stage": `var(--${LANE_VARS[laneOf[i]]})` } as CSSProperties : undefined}
+        onPointerDown={ghost ? undefined : (e) => {
           if (e.button !== 0 && e.pointerType === "mouse") return;
           if ((e.target as HTMLElement).closest("select,button,a,input")) return;
           e.preventDefault();
@@ -1228,15 +1206,15 @@ function DemoBoard({ L, results }: { L: OnbStrings; results: TourSearch["results
             style={{ "--stage": `var(--${LANE_VARS[li]})` } as CSSProperties}>
             <header><i /><h2>{name}</h2><b>{countIn(li)}</b></header>
             <div className="crm-stack">
-              {deck.map((c, i) => (laneOf[i] === li && drag?.i !== i ? renderCard(c, i) : null))}
-              {deck.map((c, i) => (laneOf[i] === li && drag?.i === i ? renderCard(c, i) : null))}
-              {countIn(li) === 0 && <div className="crm-empty">{L.laneEmpty}</div>}
+              {deck.map((c, i) => (laneOf[i] === li ? renderCard(c, i) : null))}
+              {countIn(li) === 0 && !laneOf.some((l, i) => l === li && drag?.i === i) && <div className="crm-empty">{L.laneEmpty}</div>}
             </div>
           </section>
         ))}
       </div>
       <small className="crm-hint"><GripVertical size={14} />{L.dragHint}</small>
       </div>
+      {drag && typeof document !== "undefined" && createPortal(renderCard(deck[drag.i], drag.i, true), document.body)}
     </div>
   );
 }
