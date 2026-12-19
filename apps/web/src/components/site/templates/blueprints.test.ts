@@ -66,4 +66,14 @@ describe("planejamento sem seção vazia nem repetida", () => {
     const cfg = base({ avaliacoes: { nota: 5, total: 3, fonte: "Google", itens: [{ autor: "A", texto: "Top!" }] } });
     expect(planPage(cfg, [{ kind: "reviews", variant: "cards" }], { booking: false, cta: false })).toEqual([]);
   });
+
+  it("sem fotos boas do Instagram, sobre e chamada usam o acervo do nicho e a reserva fica fora", () => {
+    const cfg = base({ historia: { titulo: "T", paragrafos: ["p"] }, fotos: { reserva: "fraca.jpg", galeria: [] }, igFeed: ["fraca.jpg"] });
+    const stock = ["acervo/hero.webp", "acervo/ambiente.webp"];
+    const plan = planPage(cfg, [{ kind: "about", variant: "statement" }, { kind: "cta", variant: "photo" }, { kind: "gallery", variant: "masonry" }], { booking: false, cta: true, stock });
+    expect(plan.map((p) => p.kind)).toEqual(["about", "cta"]);
+    expect(plan[0].photos).toEqual(stock);
+    expect(plan[1].photos).toEqual(["acervo/ambiente.webp"]);
+    expect(plan.flatMap((p) => p.photos)).not.toContain("fraca.jpg");
+  });
 });

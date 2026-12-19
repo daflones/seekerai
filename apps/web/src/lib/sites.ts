@@ -32,6 +32,9 @@ export interface SiteConfig {
   /** ISO do país do estabelecimento ("BR", "US"…) — usado pra
       normalizar o WhatsApp sem assumir "+55". Ausente = "BR". */
   pais?: string;
+  /** Categoria do lead ("Hamburgueria", "Barbearia") — escolhe o acervo
+      visual do sub-nicho (templates/acervo.ts). Ausente em sites antigos. */
+  categoria?: string;
   logo?: string;
   tagline?: string;
   cidade?: string;
@@ -103,7 +106,9 @@ export interface SiteConfig {
   horariosLabel?: [string, string][];
   servicos: SiteServico[];
   profissionais?: { nome: string; especialidade?: string; foto?: string; cargo?: string }[];
-  fotos: { hero?: string; galeria: string[] };
+  /** hero = foto do negócio aprovada no QA de mídia. reserva = melhor peça
+      fraca, usada no topo só quando o nicho não tem acervo visual. */
+  fotos: { hero?: string; reserva?: string; galeria: string[] };
   /** Fotos reais vindas do Instagram (re-hospedadas) — o IgFeedStrip usa
       pra apresentar o feed com link pro perfil. Subconjunto de galeria. */
   igFeed?: string[];

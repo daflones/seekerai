@@ -15,7 +15,7 @@
    - cada foto aparece uma vez (o planejador distribui as fotos);
    - mídia que não carrega some em vez de deixar buraco. */
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ArrowRight, Award, Check, ChevronLeft, ChevronRight, Clock3, Heart, Instagram,
   Leaf, MapPin, Menu, MessageCircle, Phone, ShieldCheck, Sparkles, Star, X,
@@ -26,7 +26,8 @@ import { FadeUp, useBooking } from "../primitives";
 import { siteLocale, siteMoney, siteStrings } from "../site-i18n";
 import { brandFontFamily, brandFontsHref } from "../brand";
 import { directionPalette, type ArtDirection } from "../art-direction";
-import { composeBlueprint, type SectionKind } from "./blueprints";
+import { composeBlueprint, hashStr, type SectionKind } from "./blueprints";
+import { ACERVO_ICON, acervoFor, type Camada } from "./acervo";
 import "./templates.css";
 
 /* ---------------- textos próprios (pt/en/es; resto cai no pt) ---------------- */
@@ -63,10 +64,10 @@ function uniq(list: (string | null | undefined)[]): string[] {
   return out;
 }
 
-export function planPage(cfg: SiteConfig, slots: { kind: SectionKind; variant: string }[], opts: { booking: boolean; cta: boolean }) {
+export function planPage(cfg: SiteConfig, slots: { kind: SectionKind; variant: string }[], opts: { booking: boolean; cta: boolean; stock?: string[] }) {
   const svcPhotos = new Set((cfg.servicos ?? []).map((s) => s.foto).filter(Boolean) as string[]);
   const pool = uniq([...(cfg.fotos.galeria ?? []), ...(cfg.igFeed ?? [])])
-    .filter((u) => u !== cfg.fotos.hero && !svcPhotos.has(u));
+    .filter((u) => u !== cfg.fotos.hero && u !== cfg.fotos.reserva && !svcPhotos.has(u));
   let next = 0;
   const take = (n: number) => { const out = pool.slice(next, next + n); next += out.length; return out; };
   const left = () => pool.length - next;
@@ -89,8 +90,19 @@ export function planPage(cfg: SiteConfig, slots: { kind: SectionKind; variant: s
       case "about": {
         if (!historia && !cfg.tagline) continue;
         if (v === "photo-checklist" && difs.length < 3) v = "split-dark";
-        if (v === "collage-badge") { photos = take(2); if (photos.length < 2) v = photos.length ? "split-dark" : "statement"; }
-        if (v === "split-dark" || v === "photo-checklist") { if (!photos.length) photos = take(1); if (!photos.length) v = "statement"; }
+        // Sem foto própria, as fotos do acervo do nicho seguram o layout.
+        const stock = opts.stock ?? [];
+        if (v === "statement" && stock.length) v = stock.length > 1 ? "collage-badge" : "split-dark";
+        if (v === "collage-badge") {
+          photos = take(2);
+          if (photos.length < 2) photos = [...photos, ...stock].slice(0, 2);
+          if (photos.length < 2) v = photos.length ? "split-dark" : "statement";
+        }
+        if (v === "split-dark" || v === "photo-checklist") {
+          if (!photos.length) photos = take(1);
+          if (!photos.length && stock.length) photos = [stock[stock.length - 1]];
+          if (!photos.length) v = "statement";
+        }
         if (v === "photo-checklist") difsUsed = true;
         break;
       }
@@ -113,7 +125,9 @@ export function planPage(cfg: SiteConfig, slots: { kind: SectionKind; variant: s
         break;
       case "cta":
         if (ctaUsed || !opts.cta) continue;
-        photos = take(1); if (!photos.length) v = "split-color";
+        photos = take(1);
+        if (!photos.length && opts.stock?.length) photos = [opts.stock[opts.stock.length - 1]];
+        if (!photos.length) v = "split-color";
         ctaUsed = true; break;
       case "booking":
         if (bookingUsed || !opts.booking || !servicos.length) continue;
@@ -154,11 +168,11 @@ export function planPage(cfg: SiteConfig, slots: { kind: SectionKind; variant: s
 }
 
 /* ---------------- peças pequenas ---------------- */
-function Img({ src, alt = "", className }: { src: string; alt?: string; className?: string }) {
+function Img({ src, alt = "", className, style }: { src: string; alt?: string; className?: string; style?: React.CSSProperties }) {
   const [dead, setDead] = useState(false);
   if (dead) return null;
   // eslint-disable-next-line @next/next/no-img-element
-  return <img src={src} alt={alt} className={className} loading="lazy" decoding="async" onError={() => setDead(true)} />;
+  return <img src={src} alt={alt} className={className} style={style} loading="lazy" decoding="async" onError={() => setDead(true)} />;
 }
 
 function Head({ kicker, title, em, center }: { kicker?: string; title: string; em?: string; center?: boolean }) {
@@ -181,6 +195,113 @@ function difIcon(text: string) {
   return Sparkles;
 }
 
+/** Nome do ícone do acervo equivalente ao ícone lucide do diferencial. */
+function difIconName(text: string) {
+  const I = difIcon(text);
+  return I === MapPin ? "pin_localizacao" : I === Clock3 ? "relogio" : I === Award ? "estrela"
+    : I === ShieldCheck ? "check" : I === Heart ? "coracao" : "brilho";
+}
+
+/** Moldura do topo com os recortes do acervo presos aos cantos e um
+    bloco pontilhado atrás (Razor/Brber/Restoran). Enfeite: aria-hidden. */
+function Stage({ kind, pins, children }: { kind: string; pins: string[]; children: ReactNode }) {
+  return (
+    <div className={`tw-stage tw-stage--${kind}`}>
+      <span className="tw-stage-dots" aria-hidden />
+      {children}
+      {pins.slice(0, 2).map((u, k) => <Img key={u} className={`tw-pin tw-pin-${k}`} src={u} />)}
+    </div>
+  );
+}
+
+/** Vista explodida (Feane/Restoran): o produto aparece montado no centro
+    do disco e, assim que a página abre, explode camada por camada; depois
+    cada camada flutua de leve. Só CSS — sem JS, sem custo de rolagem. */
+function ExplodeStage({ camadas, badge }: { camadas: Camada[]; badge?: ReactNode }) {
+  const n = camadas.length;
+  // A explosão só começa com todas as camadas carregadas (senão explode
+  // no vazio e a camada chega já parada no lugar).
+  // Imagem que carrega antes da hidratação não dispara onLoad no React:
+  // conta pelo DOM (complete) e escuta só as que faltam.
+  const ref = useRef<HTMLDivElement>(null);
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const imgs = Array.from(ref.current?.querySelectorAll("img.tw-x-layer") ?? []) as HTMLImageElement[];
+    let left = imgs.filter((i) => !i.complete).length;
+    if (!left) { setReady(true); return; }
+    const done = () => { left -= 1; if (left <= 0) setReady(true); };
+    imgs.filter((i) => !i.complete).forEach((i) => { i.addEventListener("load", done, { once: true }); i.addEventListener("error", done, { once: true }); });
+    // rede lenta: não segura o topo montado pra sempre
+    const t = setTimeout(() => setReady(true), 4000);
+    return () => clearTimeout(t);
+  }, [n]);
+  return (
+    <div ref={ref} className={`tw-hero-media tw-xstage${ready ? " is-ready" : ""}`} aria-hidden>
+      <span className="tw-x-disc" /><span className="tw-x-wave" /><span className="tw-x-wave tw-x-wave-2" />
+      {camadas.map((c, k) => (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img key={c.src} className="tw-x-layer" src={c.src} alt="" decoding="async"
+          style={{ ["--w" as string]: `${c.w}%`, ["--y0" as string]: `${c.y0}%`, ["--y1" as string]: `${c.y1}%`, ["--r" as string]: `${c.r}deg`,
+            // explode do meio pra fora: as camadas das pontas saem por último
+            ["--d" as string]: `${0.9 + Math.abs(k - (n - 1) / 2) * 0.07}s`, ["--b" as string]: `${-k * 0.6}s`, zIndex: k + 1 }} />
+      ))}
+      {/* migalhas de gergelim saindo no instante da explosão */}
+      {Array.from({ length: 14 }, (_, k) => (
+        <span key={k} className="tw-x-crumb" style={{ ["--a" as string]: `${k * 25.7 + (k % 3) * 7}deg`, ["--dist" as string]: `${150 + (k % 4) * 38}px`, ["--s" as string]: `${0.7 + (k % 3) * 0.3}` }} />
+      ))}
+      <span className="tw-x-shadow" />
+      {badge}
+    </div>
+  );
+}
+
+/** Leque explosivo (todos os nichos sem camadas): o objeto principal do
+    nicho surge no centro do disco e, num estalo, os outros objetos saem de
+    trás dele para posições fixas de uma composição assimétrica — os de
+    baixo passam na frente (profundidade). Efeitos (ervas, gotas, sal…)
+    estouram mais longe, menores. Mesmo relógio da vista explodida. */
+const BURST_LAYOUTS: [number, number, number, number][][] = [
+  // [x%, y%, largura%, giro°] — satélites
+  [[17, 21, 30, -10], [84, 23, 27, 9], [83, 80, 31, -5], [15, 79, 25, 7]],
+  [[14, 64, 31, 8], [81, 15, 28, -8], [87, 68, 25, 10], [27, 13, 23, -6]],
+];
+const FX_SPOTS: [number, number, number, number][] = [
+  [10, 30, 26, -20], [88, 18, 22, 25], [92, 60, 20, -12], [14, 76, 24, 14], [70, 92, 22, -30], [34, 6, 18, 18],
+];
+function BurstStage({ main, sats, fx, layout, badge }: { main: string; sats: string[]; fx: string[]; layout: number; badge?: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const imgs = Array.from(ref.current?.querySelectorAll("img.tw-b-img") ?? []) as HTMLImageElement[];
+    let left = imgs.filter((i) => !i.complete).length;
+    if (!left) { setReady(true); return; }
+    const done = () => { left -= 1; if (left <= 0) setReady(true); };
+    imgs.filter((i) => !i.complete).forEach((i) => { i.addEventListener("load", done, { once: true }); i.addEventListener("error", done, { once: true }); });
+    const t = setTimeout(() => setReady(true), 4000);
+    return () => clearTimeout(t);
+  }, [main]);
+  const spots = BURST_LAYOUTS[layout % BURST_LAYOUTS.length];
+  const items = [
+    ...sats.slice(0, 4).map((src, k) => ({ src, at: spots[k], fx: false, d: 0.95 + k * 0.08 })),
+    ...fx.slice(0, 6).map((src, k) => ({ src, at: FX_SPOTS[k], fx: true, d: 0.92 + k * 0.05 })),
+  ];
+  return (
+    <div ref={ref} className={`tw-hero-media tw-bstage${ready ? " is-ready" : ""}`} aria-hidden>
+      <span className="tw-x-disc" /><span className="tw-x-wave" /><span className="tw-x-wave tw-x-wave-2" />
+      {items.map(({ src, at: [x, y, w, r], fx: isFx, d }, k) => (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img key={src} src={src} alt="" decoding="async" className={`tw-b-img tw-b-sat${isFx ? " tw-b-fx" : ""}`}
+          style={{ ["--x" as string]: `${x}%`, ["--y" as string]: `${y}%`, ["--w" as string]: `${w}%`, ["--r" as string]: `${r}deg`,
+            ["--d" as string]: `${d}s`, ["--b" as string]: `${-k * 0.7}s`, zIndex: !isFx && y > 60 ? 6 : 2 }} />
+      ))}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={main} alt="" decoding="async" className="tw-b-img tw-b-main" />
+      <span className="tw-x-shadow" />
+      {badge}
+    </div>
+  );
+}
+
 function splitTitle(t: string): [string, string | undefined] {
   const w = t.trim().split(/\s+/);
   if (w.length < 3) return [t, undefined];
@@ -198,6 +319,7 @@ export function TemplateSite({ slug, config: cfg, dir }: { slug: string; config:
   const paleta = cfg.tema?.paleta ?? "generico";
   const food = FOOD.test(paleta);
   const marca = cfg.marca || cfg.nome;
+  const acervo = useMemo(() => acervoFor(paleta, cfg.categoria), [paleta, cfg.categoria]);
 
   const { bk, setBk, dias, slots, waNumber, bookingEnabled } = useBooking(cfg);
   const [scrolled, setScrolled] = useState(false);
@@ -226,8 +348,17 @@ export function TemplateSite({ slug, config: cfg, dir }: { slug: string; config:
     : null;
 
   /* ---- página ---- */
+  // Topo sem foto própria: o nicho com foto vertical no acervo alterna, por
+  // estabelecimento/versão, entre a foto emoldurada e o movimento do nicho
+  // (explosão/leque); os outros sempre usam o movimento.
+  const heroPlan = useMemo(() => {
+    if (cfg.fotos.hero || !acervo) return { motion: null as null | "explode" | "burst", layout: 0 };
+    const h = hashStr(`${slug}|${cfg.tema?.seed ?? 0}|acervo`);
+    const motion = acervo.motion === "explode" || !acervo.hero || h % 2 === 0 ? acervo.motion : null;
+    return { motion, layout: (h >>> 3) % 2 };
+  }, [cfg.fotos.hero, acervo, slug, cfg.tema?.seed]);
   const blueprint = useMemo(() => composeBlueprint({ paleta, slug, seed: cfg.tema?.seed, dirHero: dir.hero }), [paleta, slug, cfg.tema, dir.hero]);
-  const plan = useMemo(() => planPage(cfg, blueprint.slots, { booking, cta: Boolean(ctaHref) }), [cfg, blueprint, booking, ctaHref]);
+  const plan = useMemo(() => planPage(cfg, blueprint.slots, { booking, cta: Boolean(ctaHref), stock: acervo ? (heroPlan.motion && acervo.hero ? [acervo.hero, acervo.ambiente] : [acervo.ambiente]) : [] }), [cfg, blueprint, booking, ctaHref, acervo, heroPlan]);
   const has = (k: SectionKind) => plan.some((p) => p.kind === k);
 
   /* ---- tema ---- */
@@ -251,8 +382,16 @@ export function TemplateSite({ slug, config: cfg, dir }: { slug: string; config:
   const nota = cfg.avaliacoes?.nota ?? 0;
   const total = cfg.avaliacoes?.total ?? 0;
   const showRating = nota >= 4.3 && total >= 5;
-  const heroKind = cfg.fotos.hero ? (blueprint.hero ?? dir.hero) : "centered";
-  const heroImg = cfg.fotos.hero;
+  // Sem foto própria no topo, a foto vertical do acervo do nicho entra —
+  // só em formato emoldurado (dividido/arco/bloco/círculo): em tela cheia
+  // ela estica e borra. Foto real sempre tem prioridade.
+  const heroStock = !cfg.fotos.hero && acervo && !heroPlan.motion ? acervo.hero : undefined;
+  // Sem foto aprovada e sem acervo pro nicho: a melhor peça fraca segura o topo.
+  const heroReserva = !cfg.fotos.hero && !acervo ? cfg.fotos.reserva : undefined;
+  const heroImg = cfg.fotos.hero || heroStock || heroReserva;
+  const framed = (k: string) => (["split", "editorial", "block", "cutout"].includes(k) ? k : dir.mood === "dark" ? "editorial" : "split");
+  const heroKind = cfg.fotos.hero || heroReserva ? (blueprint.hero ?? dir.hero) : heroPlan.motion ? heroPlan.motion : heroStock ? framed(blueprint.hero ?? dir.hero) : "centered";
+  const heroAlt = heroStock ? "" : marca;
   const svcWord = food ? L.menu : (vocab?.servicosLabel ?? L.servicos);
   const menuAnchor = has("menu") ? "#menu" : null;
 
@@ -305,11 +444,23 @@ export function TemplateSite({ slug, config: cfg, dir }: { slug: string; config:
             {(heroKind === "bleed" || heroKind === "centered") && heroImg && <Img className="tw-hero-bg" src={heroImg} />}
             <div className="tw-wrap tw-hero-grid">
               {copy}
-              {heroImg && heroKind === "split" && <div className="tw-hero-media"><Img src={heroImg} alt={marca} /></div>}
-              {heroImg && heroKind === "editorial" && <div className="tw-hero-media tw-hero-arch"><Img src={heroImg} alt={marca} /></div>}
-              {heroImg && heroKind === "block" && <div className="tw-hero-media tw-hero-blockimg"><Img src={heroImg} alt={marca} /></div>}
-              {heroImg && heroKind === "cutout" && (
-                <div className="tw-hero-media tw-hero-circle"><Img src={heroImg} alt={marca} />{showRating && <span className="tw-circle-badge"><b>{nota.toFixed(1)}</b><small>{L.nota}</small></span>}</div>
+              {heroPlan.motion === "burst" && acervo?.main && (
+                <BurstStage main={acervo.main} sats={acervo.sats} fx={acervo.fx} layout={heroPlan.layout}
+                  badge={showRating ? <span className="tw-circle-badge"><b>{nota.toFixed(1)}</b><small>{L.nota}</small></span> : undefined} />
+              )}
+              {heroPlan.motion === "explode" && acervo?.camadas && (
+                <ExplodeStage camadas={acervo.camadas}
+                  badge={showRating ? <span className="tw-circle-badge"><b>{nota.toFixed(1)}</b><small>{L.nota}</small></span> : undefined} />
+              )}
+              {heroImg && ["split", "editorial", "block", "cutout"].includes(heroKind) && (
+                <Stage kind={heroKind} pins={acervo?.pins ?? []}>
+                  {heroKind === "split" && <div className="tw-hero-media"><Img src={heroImg} alt={heroAlt} /></div>}
+                  {heroKind === "editorial" && <div className="tw-hero-media tw-hero-arch"><Img src={heroImg} alt={heroAlt} /></div>}
+                  {heroKind === "block" && <div className="tw-hero-media tw-hero-blockimg"><Img src={heroImg} alt={heroAlt} /></div>}
+                  {heroKind === "cutout" && (
+                    <div className="tw-hero-media tw-hero-circle"><Img src={heroImg} alt={heroAlt} />{showRating && <span className="tw-circle-badge"><b>{nota.toFixed(1)}</b><small>{L.nota}</small></span>}</div>
+                  )}
+                </Stage>
               )}
               {heroImg && heroKind === "collage" && (
                 <div className="tw-hero-media tw-hero-collage">
@@ -375,7 +526,10 @@ export function TemplateSite({ slug, config: cfg, dir }: { slug: string; config:
         if (p.variant === "band") return (
           <section className="tw-features-band" key={i}>
             <div className="tw-wrap tw-band-grid">
-              {difs.map((d) => { const I = difIcon(d); return <FadeUp key={d} className="tw-band-item"><I size={26} /><span>{d}</span></FadeUp>; })}
+              {difs.map((d) => {
+                const I = difIcon(d);
+                return <FadeUp key={d} className="tw-band-item">{acervo ? <span className="tw-acv-ic tw-acv-ic-lg" style={{ ["--ic" as string]: `url(${ACERVO_ICON(difIconName(d))})` }} /> : <I size={26} />}<span>{d}</span></FadeUp>;
+              })}
             </div>
           </section>
         );
@@ -388,7 +542,9 @@ export function TemplateSite({ slug, config: cfg, dir }: { slug: string; config:
                   const I = difIcon(d);
                   return (
                     <FadeUp key={d} delay={k * 0.05} className="tw-feat">
-                      {p.variant === "numbered" ? <span className="tw-feat-n">{String(k + 1).padStart(2, "0")}</span> : <span className="tw-feat-ic"><I size={22} /></span>}
+                      {p.variant === "numbered" ? <span className="tw-feat-n">{String(k + 1).padStart(2, "0")}</span>
+                        : acervo ? <span className="tw-feat-ic"><span className="tw-acv-ic" style={{ ["--ic" as string]: `url(${ACERVO_ICON(difIconName(d))})` }} /></span>
+                        : <span className="tw-feat-ic"><I size={22} /></span>}
                       <p>{d}</p>
                     </FadeUp>
                   );
@@ -399,7 +555,7 @@ export function TemplateSite({ slug, config: cfg, dir }: { slug: string; config:
         );
       }
 
-      case "menu": return <MenuSection key={i} variant={p.variant} cfg={cfg} L={L} money={money} title={vocab?.servicosTitle ?? svcWord} em={vocab?.servicosEm} label={svcWord} waNumber={waNumber} prep={vocab?.prep} />;
+      case "menu": return <MenuSection key={i} vitrine={acervo?.vitrine} variant={p.variant} cfg={cfg} L={L} money={money} title={vocab?.servicosTitle ?? svcWord} em={vocab?.servicosEm} label={svcWord} waNumber={waNumber} prep={vocab?.prep} />;
 
       case "offers": {
         const of = cfg.ofertas ?? [];
@@ -493,7 +649,7 @@ export function TemplateSite({ slug, config: cfg, dir }: { slug: string; config:
       }
 
       case "contact": return (
-        <ContactSection key={i} variant={p.variant} cfg={cfg} L={L} S={S} hoje={hoje} mapsHref={mapsHref} waHref={waHref} telHref={telHref} />
+        <ContactSection key={i} fachada={acervo?.fachada} variant={p.variant} cfg={cfg} L={L} S={S} hoje={hoje} mapsHref={mapsHref} waHref={waHref} telHref={telHref} />
       );
 
       case "footer": return (
@@ -559,8 +715,8 @@ export function TemplateSite({ slug, config: cfg, dir }: { slug: string; config:
 }
 
 /* ---------------- cardápio / serviços ---------------- */
-function MenuSection({ variant, cfg, L, money, title, em, label, waNumber, prep }: {
-  variant: string; cfg: SiteConfig; L: Tx; money: Intl.NumberFormat; title: string; em?: string; label: string; waNumber: string; prep?: string;
+function MenuSection({ variant, cfg, L, money, title, em, label, waNumber, prep, vitrine }: {
+  variant: string; cfg: SiteConfig; L: Tx; money: Intl.NumberFormat; title: string; em?: string; label: string; waNumber: string; prep?: string; vitrine?: string;
 }) {
   const all = (cfg.servicos ?? []).slice(0, 14);
   const cats = Array.from(new Set(all.map((s) => s.categoria).filter(Boolean))) as string[];
@@ -580,7 +736,12 @@ function MenuSection({ variant, cfg, L, money, title, em, label, waNumber, prep 
       {cats.map((c) => <button key={c} role="tab" aria-selected={cat === c} onClick={() => setCat(c)}>{c}</button>)}
     </div>
   );
-  const head = <Head kicker={label} title={title} em={em} center={variant !== "index"} />;
+  const head = vitrine ? (
+    <div className="tw-head-row">
+      <Head kicker={label} title={title} em={em} center={variant !== "index"} />
+      <span className="tw-vitrine" aria-hidden><span className="tw-vitrine-disc" /><Img src={vitrine} /></span>
+    </div>
+  ) : <Head kicker={label} title={title} em={em} center={variant !== "index"} />;
 
   if (variant === "dotted-tabs") return (
     <section className="tw-sec tw-menu tw-menu-dotted" id="menu">
@@ -793,10 +954,13 @@ function BookingSection({ cfg, L, S, title, bk, setBk, dias, slots, waNumber, lo
 }
 
 /* ---------------- contato + horários ---------------- */
-function ContactSection({ variant, cfg, L, S, hoje, mapsHref, waHref, telHref }: {
+function ContactSection({ variant, cfg, L, S, hoje, mapsHref, waHref, telHref, fachada }: {
   variant: string; cfg: SiteConfig; L: Tx; S: ReturnType<typeof siteStrings>; hoje: number | null;
-  mapsHref: string | null; waHref: string | null; telHref: string | null;
+  mapsHref: string | null; waHref: string | null; telHref: string | null; fachada?: string;
 }) {
+  // Fachada 3D do acervo: ilustração no fluxo, acima do título (nunca
+  // por cima de botão ou mapa) — não é a fachada real do lugar.
+  const ilustra = fachada ? <span className="tw-fachada" aria-hidden><Img src={fachada} /></span> : null;
   const rows = cfg.horariosLabel ?? [];
   const dowIdx = (k: number) => (k + 1) % 7; // horariosLabel começa na segunda
   const hours = rows.length > 0 && (
@@ -818,7 +982,7 @@ function ContactSection({ variant, cfg, L, S, hoje, mapsHref, waHref, telHref }:
   if (variant === "map-split") return (
     <section className="tw-sec tw-contact tw-contact-map" id="contato">
       <div className="tw-wrap tw-split">
-        <div><Head kicker={L.contato} title={S.esperamosA} em={S.esperamosB} />{info}{hours}</div>
+        <div>{ilustra}<Head kicker={L.contato} title={S.esperamosA} em={S.esperamosB} />{info}{hours}</div>
         <iframe className="tw-map" title={`Mapa — ${cfg.nome}`} src={`https://www.google.com/maps?q=${q}&output=embed`} loading="lazy" referrerPolicy="no-referrer-when-downgrade" />
       </div>
     </section>
@@ -826,6 +990,7 @@ function ContactSection({ variant, cfg, L, S, hoje, mapsHref, waHref, telHref }:
   return (
     <section className={`tw-sec tw-contact tw-contact-${variant}`} id="contato">
       <div className="tw-wrap">
+        {ilustra}
         <Head kicker={L.contato} title={S.esperamosA} em={S.esperamosB} center={variant === "cards"} />
         <div className="tw-contact-grid">
           <div className="tw-contact-card">{info}</div>

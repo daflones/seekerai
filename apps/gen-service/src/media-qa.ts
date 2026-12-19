@@ -98,6 +98,24 @@ export function pickHero<T extends { url: string; score: number; qa?: ImgQa | nu
   return [...pool].sort((a, b) => b.score - a.score)[0] ?? null;
 }
 
+/** Foto do próprio negócio boa o bastante pra abrir o site: foto limpa
+    (não panfleto/arte), nítida no desktop, com luz e nota de apelo ≥ 5.
+    Sem nenhuma assim, o site abre com o acervo visual do nicho e a melhor
+    peça fraca fica só de reserva (usada quando o nicho não tem acervo). */
+export function isGoodHero(x: { score: number; kind: MediaKind; qa?: ImgQa | null }): boolean {
+  if (x.kind !== "photo" || x.score < 5) return false;
+  if (!x.qa) return true;
+  return x.qa.width >= HERO_MIN_WIDTH && x.qa.luma >= DARK_LUMA && x.qa.textScore < TEXT_HEAVY;
+}
+
+/** Foto que pode entrar na galeria: limpa, com luz e sem ser miniatura. */
+export const GALLERY_MIN_WIDTH = 480;
+export function isGoodGallery(x: { kind: MediaKind; qa?: ImgQa | null }): boolean {
+  if (x.kind !== "photo") return false;
+  if (!x.qa) return true;
+  return x.qa.width >= GALLERY_MIN_WIDTH && x.qa.luma >= DARK_LUMA;
+}
+
 /** Relatório de QA da mídia — vai pro debug do job e pro log. */
 export function mediaReport(items: { url: string; kind: MediaKind; qa?: ImgQa | null; usado: "hero" | "galeria" | "fora" }[]): Record<string, unknown> {
   const fora = items.filter((x) => x.usado === "fora");
