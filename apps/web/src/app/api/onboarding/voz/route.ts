@@ -17,6 +17,10 @@ import { ONB, TTS_LANG, onbLang, speakify } from "@/lib/onboarding-i18n";
 
 const FALLBACK_MODEL = "eleven_multilingual_v2";
 
+// Etapas cujo roteiro vem do código (onboarding-i18n) e não do banco,
+// com a pasta da versão do áudio. Mudou o roteiro → sobe a versão.
+const CODE_STEPS: Record<string, string> = { arsenal: "v3" };
+
 async function synth(apiKey: string, voiceId: string, texto: string, model: string, lang: string) {
   const expressive = model.startsWith("eleven_v");
   return fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voiceId}?output_format=mp3_44100_128`, {
@@ -67,10 +71,15 @@ export async function GET(request: NextRequest) {
       .select("texto,narracao_texto").eq("chave", chave).eq("ativo", true).maybeSingle();
     if (!st) return NextResponse.json({ audio: null }, { status: 404 });
     const chaveKey = chave as keyof typeof L.steps;
-    texto = lang !== "pt" && L.steps[chaveKey]
+    // "arsenal" segue o roteiro do código (site PRONTO em segundos, não
+    // demonstração) em todos os idiomas — o texto casa com a animação.
+    const fromCode = chave in CODE_STEPS || lang !== "pt";
+    texto = fromCode && L.steps[chaveKey]
       ? L.steps[chaveKey].narracao
       : String(st.narracao_texto ?? "").trim() || String(st.texto);
-    path = lang === "pt" ? `steps/v2/${chave}.mp3` : `steps/v2/${chave}-${lang}.mp3`;
+    // Pasta versionada: roteiro novo = arquivo novo (o antigo não é servido).
+    const v = CODE_STEPS[chave] ?? "v2";
+    path = lang === "pt" ? `steps/${v}/${chave}.mp3` : `steps/${v}/${chave}-${lang}.mp3`;
   } else if (qual === "finish") {
     texto = L.narr.finish;
     path = lang === "pt" ? "steps/v2/_finish.mp3" : `steps/v2/_finish-${lang}.mp3`;

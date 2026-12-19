@@ -30,7 +30,7 @@ async function readConfig() {
     enabled: map.get("onb_enabled") !== false,
     narracao: map.get("onb_narration") !== false,
     versao: String(map.get("onb_version") ?? "v1").replaceAll('"', ""),
-    bonus: Math.min(200, Math.max(0, num("onb_bonus_credits", 15))),
+    bonus: Math.min(200, Math.max(0, num("onb_bonus_credits", 25))),
     welcomeAudio: typeof map.get("onb_welcome_audio") === "string" ? String(map.get("onb_welcome_audio")) : null,
     couponPct: Math.min(90, Math.max(0, num("first_purchase_discount_pct", 0))),
   };
