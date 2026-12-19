@@ -64,16 +64,16 @@ export function onboardingDemoSite(lang: string): SiteConfig {
       [t("Sábado", "Saturday", "Sábado"), "08:00 – 18:00"],
     ],
     servicos: [
-      { nome: t("Corte degradê", "Skin fade", "Corte degradado"), duracaoMin: 45, preco: 55, foto: `${IMG}/barber-corte.webp`, badge: t("MAIS PEDIDO", "MOST BOOKED", "EL MÁS PEDIDO"), descricao: t("Máquina e tesoura, acabamento na navalha.", "Clippers and scissors, razor finish.", "Máquina y tijera, acabado a navaja.") },
-      { nome: t("Barba na navalha", "Razor beard", "Barba a navaja"), duracaoMin: 30, preco: 40, foto: `${IMG}/barber-barba.webp`, descricao: t("Toalha quente, desenho e hidratação.", "Hot towel, shaping and balm.", "Toalla caliente, perfilado e hidratación.") },
+      { nome: t("Corte degradê", "Skin fade", "Corte degradado"), duracaoMin: 45, preco: 55, foto: `${IMG}/horizonte-corte.webp`, badge: t("MAIS PEDIDO", "MOST BOOKED", "EL MÁS PEDIDO"), descricao: t("Máquina e tesoura, acabamento na navalha.", "Clippers and scissors, razor finish.", "Máquina y tijera, acabado a navaja.") },
+      { nome: t("Barba na navalha", "Razor beard", "Barba a navaja"), duracaoMin: 30, preco: 40, foto: `${IMG}/horizonte-barba.webp`, descricao: t("Toalha quente, desenho e hidratação.", "Hot towel, shaping and balm.", "Toalla caliente, perfilado e hidratación.") },
       { nome: t("Corte + barba", "Cut + beard", "Corte + barba"), duracaoMin: 75, preco: 85, precoDe: 95, badge: t("COMBO", "COMBO", "COMBO") },
       { nome: t("Sobrancelha", "Eyebrows", "Cejas"), duracaoMin: 15, preco: 20 },
       { nome: t("Pigmentação", "Beard pigment", "Pigmentación"), duracaoMin: 30, preco: 45 },
     ],
     profissionais: [],
     fotos: {
-      hero: `${IMG}/barber-hero.webp`,
-      galeria: [`${IMG}/barber-cliente.webp`, `${IMG}/barber-detalhe.webp`],
+      hero: `${IMG}/horizonte-hero.webp`,
+      galeria: ["cliente", "detalhe", "ambiente", "equipe", "cadeira"].map((n) => `${IMG}/horizonte-${n}.webp`),
     },
     historia: {
       titulo: t("Tradição de bairro, técnica de hoje", "Neighborhood tradition, modern craft", "Tradición de barrio, técnica de hoy"),

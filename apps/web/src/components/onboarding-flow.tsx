@@ -1282,10 +1282,10 @@ function ArsenalDemo({ L, U, lang }: { L: OnbStrings; U: UxStrings; lang: string
             <div className="onx-posts-row">
               {/* eslint-disable-next-line @next/next/no-img-element -- asset local */}
               <img src={landingPostSrc(l, "post-horizonte-barbearia.webp")} alt="" style={{ "--i": 0 } as CSSProperties} />
-              <span className="onx-post" style={{ "--i": 1, backgroundImage: `url(${IMG}/barber-corte.webp)` } as CSSProperties}>
+              <span className="onx-post" style={{ "--i": 1, backgroundImage: `url(${IMG}/horizonte-corte.webp)` } as CSSProperties}>
                 <b>{L.leadCat}</b><strong>Degradê</strong><em>R$ 55</em>
               </span>
-              <span className="onx-post" style={{ "--i": 2, backgroundImage: `url(${IMG}/barber-barba.webp)` } as CSSProperties}>
+              <span className="onx-post" style={{ "--i": 2, backgroundImage: `url(${IMG}/horizonte-barba.webp)` } as CSSProperties}>
                 <b>Horizonte</b><strong>Barba</strong><em>{L.siteCta}</em>
               </span>
             </div>
