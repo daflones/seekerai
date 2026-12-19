@@ -1,27 +1,33 @@
 "use client";
 
-// Onboarding dedicado /onboarding): welcome narrado com o nome,
-// pergunta "por onde conheceu" (voz via microfone transcrita pelo
-// ElevenLabs Scribe, ou sugestões clicáveis), convite narrado pro tour,
-// 4 etapas com demos embutidos (lead, Brand Kit e site de exemplo —
-// visuais, não interativos) e encerramento com cupom → /app/planos.
-// Substitui o quiz antigo e o tour overlay: tudo numa página só,
-// carregando por fases — sem travar a navegação.
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+// Onboarding dedicado (/onboarding), redesenhado (dez/2026): palco em
+// tela cheia com aurora animada, orbe de voz que reage à narração e ao
+// microfone, textos que entram palavra por palavra e trilha de progresso.
+// Fases: welcome narrado com o nome → pergunta "por onde conheceu" (o
+// microfone é pedido assim que a pergunta aparece e a fala é transcrita
+// AO VIVO pelo ElevenLabs Scribe Realtime) → convite com +créditos →
+// tour de 4 etapas com demos (radar real, resultados, CRM arrastável e o
+// arsenal: Brand Kit, posts, site PRONTO de verdade e mensagem) → final.
+// Os áudios continuam iguais: arquivos fixos por etapa + falas com o nome.
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { bellChime, stepTick } from "@/lib/notify-sound";
 import { trackMeta } from "@/lib/meta";
 import { ONB, onbLang, speakify, type OnbStrings } from "@/lib/onboarding-i18n";
-import { landingPosts, landingPostSrc } from "@/lib/landing-posts";
+import { ORIGEM_KEYTERMS, origemDaFala } from "@/lib/onboarding-origem";
+import { startRealtimeScribe, type ScribeSession } from "@/lib/realtime-scribe";
+import { landingPostSrc } from "@/lib/landing-posts";
 import type { Lang } from "@/lib/i18n/shared";
+import { UX, type UxStrings } from "./onboarding-ux";
 import {
   ArrowUpRight, BookmarkPlus, BriefcaseBusiness, Building2, Check,
   ChevronDown, ChevronLeft, ChevronRight, CircleEllipsis, ExternalLink,
-  Facebook, Globe, GripVertical, Images, Instagram, MapPin, MessageCircle,
-  MessagesSquare, Mic, MicOff, Palette, Pause, Phone, Search, Share2,
-  ShieldCheck, Sparkles, Star, Users, Volume2, VolumeX, Youtube, Zap,
+  Facebook, Globe, GripVertical, Images, Instagram, Loader2, MapPin, MessageCircle,
+  MessagesSquare, Mic, MicOff, Palette, Phone, Radar, Search, Share2,
+  ShieldCheck, Sparkles, Star, Users, Volume2, VolumeX, Wand2, Youtube, Zap,
 } from "lucide-react";
 import { toast } from "./toast-host";
+import "./onboarding-x.css";
 
 type Step = {
   id: number; ordem: number; chave: string; titulo: string; texto: string;
@@ -110,6 +116,18 @@ export function OnboardingFlow({ nome: nomeProp, plano, lang: langProp }: { nome
   const [recording, setRecording] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
   const [micDenied, setMicDenied] = useState(false);
+  // Microfone ao vivo da etapa "origem": a permissão é pedida assim que a
+  // pergunta aparece; a escuta começa quando a narração termina. O texto
+  // parcial do ElevenLabs aparece enquanto a pessoa fala.
+  const [micState, setMicState] = useState<"idle" | "asking" | "ready" | "listening" | "heard">("idle");
+  const [liveText, setLiveText] = useState("");
+  const streamRef = useRef<MediaStream | null>(null);
+  const scribeRef = useRef<ScribeSession | null>(null);
+  const tokenRef = useRef<Promise<string | null> | null>(null);
+  const silenceRef = useRef<number | null>(null);
+  const answeredRef = useRef(false);
+  const narrBarRef = useRef<HTMLSpanElement>(null);
+  const U = UX[lang];
   const [busy, setBusy] = useState(false);
   const [search, setSearch] = useState<TourSearch>({ status: "idle", etapa: null, progresso: null, results: [] });
   const searchStarted = useRef(false);
@@ -136,7 +154,7 @@ export function OnboardingFlow({ nome: nomeProp, plano, lang: langProp }: { nome
   const nome = state?.nome || nomeProp;
   const primeiro = nome.trim().split(/\s+/)[0] ?? "";
   const stepText = (s: Step | null) => {
-    const t = s && lang !== "pt" ? L.steps[s.chave as keyof typeof L.steps] : undefined;
+    const t = s && (lang !== "pt" || s.chave === "arsenal") ? L.steps[s.chave as keyof typeof L.steps] : undefined;
     return { titulo: t?.titulo ?? s?.titulo ?? "", corpo: t?.texto ?? s?.narracao_texto ?? s?.texto ?? "" };
   };
 
@@ -175,7 +193,11 @@ export function OnboardingFlow({ nome: nomeProp, plano, lang: langProp }: { nome
     if (!url || muted) { onDone?.(false); return; }
     const a = new Audio(url);
     a.playbackRate = rate;
-    a.onended = () => { setAudioOn(false); onDone?.(true); };
+    narrBarRef.current?.style.setProperty("--p", "0");
+    a.ontimeupdate = () => {
+      if (a.duration > 0) narrBarRef.current?.style.setProperty("--p", (a.currentTime / a.duration).toFixed(3));
+    };
+    a.onended = () => { narrBarRef.current?.style.setProperty("--p", "1"); setAudioOn(false); onDone?.(true); };
     a.onerror = () => { setAudioOn(false); onDone?.(false); };
     audioRef.current = a;
     void a.play().then(() => setAudioOn(true)).catch(() => { setAudioOn(false); onDone?.(false); });
@@ -262,20 +284,23 @@ export function OnboardingFlow({ nome: nomeProp, plano, lang: langProp }: { nome
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, state, muted]);
 
-  // Origem: narração da pergunta com o nome — e quando ela acaba o
-  // microfone já abre sozinho (a pessoa pode só falar, sem apertar
-  // nada). Com a narração muda/desligada o mic abre direto, ~1s depois.
+  // Origem: assim que a pergunta aparece, pede o microfone (o aviso do
+  // navegador surge na hora) e já busca o token da transcrição ao vivo.
+  // A narração da pergunta toca; quando termina, a escuta começa sozinha.
+  // Com a narração desligada, escuta ~1s depois.
   useEffect(() => {
     if (phase !== "origem" || !state) return;
     let cancelled = false;
     micAutoRef.current = false;
+    answeredRef.current = false;
+    void prepareMic();
     const autoMic = () => {
-      if (cancelled || micAutoRef.current || recRef.current || micDenied) return;
+      if (cancelled || micAutoRef.current || answeredRef.current) return;
       micAutoRef.current = true;
-      void startMic();
+      void startListening();
     };
     if (!state.narracao || muted) {
-      const t = window.setTimeout(autoMic, 1200);
+      const t = window.setTimeout(autoMic, 1000);
       return () => { cancelled = true; window.clearTimeout(t); };
     }
     void (async () => {
@@ -286,6 +311,19 @@ export function OnboardingFlow({ nome: nomeProp, plano, lang: langProp }: { nome
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, state?.narracao, muted]);
+
+  // Saiu da pergunta (ou da página): fecha escuta e libera o microfone.
+  useEffect(() => {
+    if (phase === "origem") return;
+    stopListening(true);
+    streamRef.current?.getTracks().forEach((t) => t.stop());
+    streamRef.current = null;
+     
+  }, [phase]);
+  useEffect(() => () => {
+    scribeRef.current?.stop();
+    streamRef.current?.getTracks().forEach((t) => t.stop());
+  }, []);
 
   // Invite: narração com o nome — "quer conhecer? não precisa se não quiser".
   useEffect(() => {
@@ -341,7 +379,7 @@ export function OnboardingFlow({ nome: nomeProp, plano, lang: langProp }: { nome
       void poll();
     })();
     return () => { stop = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, [phase, step?.chave]);
 
   // Etapa do tour: tick + narração (arquivo pré-gerado ou audio_url do
@@ -363,7 +401,8 @@ export function OnboardingFlow({ nome: nomeProp, plano, lang: langProp }: { nome
         }, 750);
       };
       void (async () => {
-        let url = step.audio_url;
+        // "arsenal" tem roteiro novo no código — ignora áudio antigo do admin.
+        let url = step.chave === "arsenal" ? null : step.audio_url;
         if (!url) {
           url = await fetchVoiceTwice(`t=step&step=${encodeURIComponent(step.chave)}`);
           if (cancelAudio || idxRef.current !== idxAtStep || finishingRef.current || mutedRef.current) return;
@@ -413,6 +452,8 @@ export function OnboardingFlow({ nome: nomeProp, plano, lang: langProp }: { nome
   // na hora se não existir — e fica cacheada pra próxima pessoa que
   // falar igual.
   async function respondOrigem(value: string) {
+    answeredRef.current = true;
+    stopListening(true);
     // Se o mic ainda estiver aberto (resposta por clique/"não quero
     // falar" durante a gravação), para e descarta sem transcrever.
     if (recRef.current) {
@@ -445,19 +486,117 @@ export function OnboardingFlow({ nome: nomeProp, plano, lang: langProp }: { nome
 
   const ORIGEM_VALUES = new Set(ORIGENS.map((o) => o.value));
 
-  // Abre o microfone e grava até a pessoa parar de falar (VAD) — usado
-  // tanto pelo botão quanto pelo auto-start ao fim da narração.
-  async function startMic() {
+  // Pede o microfone (aviso do navegador) e busca o token da transcrição
+  // ao vivo em paralelo. Idempotente: chamado ao entrar na pergunta e de
+  // novo pelo botão.
+  async function prepareMic(): Promise<MediaStream | null> {
+    if (!tokenRef.current) {
+      tokenRef.current = fetch("/api/onboarding/escuta/token", { method: "POST" })
+        .then((r) => (r.status === 200 ? r.json() : null))
+        .then((d) => (typeof d?.token === "string" ? d.token : null))
+        .catch(() => null);
+    }
+    if (streamRef.current?.active) return streamRef.current;
+    if (!navigator.mediaDevices?.getUserMedia) { setMicDenied(true); return null; }
+    setMicState("asking");
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      });
+      streamRef.current = stream;
+      setMicDenied(false);
+      setMicState((m) => (m === "asking" ? "ready" : m));
+      return stream;
+    } catch {
+      setMicDenied(true);
+      setMicState("idle");
+      return null;
+    }
+  }
+
+  function stopListening(discard = false) {
+    if (silenceRef.current) { window.clearTimeout(silenceRef.current); silenceRef.current = null; }
+    scribeRef.current?.stop();
+    scribeRef.current = null;
+    if (recRef.current) {
+      recDiscardRef.current = discard;
+      try { if (recRef.current.state !== "inactive") recRef.current.stop(); } catch { /* já parado */ }
+      recRef.current = null;
+    }
+    setRecording(false);
+    setMicState((m) => (m === "listening" ? "ready" : m));
+  }
+
+  // Entendeu a fala: mostra o que ouviu, responde em voz e segue.
+  function handleSpeech(texto: string, origemHint?: string | null) {
+    if (answeredRef.current) return;
+    const txt = texto.trim().slice(0, 80);
+    if (!txt) return;
+    const hint = origemHint === undefined ? origemDaFala(txt) : origemHint;
+    if (hint === "skip") { void respondOrigem(""); return; }
+    const o = hint && ORIGEM_VALUES.has(hint) ? hint : "outro";
+    setOrigem(o);
+    if (o === "outro") setOrigemOutro(txt);
+    setLiveText(txt);
+    setMicState("heard");
+    void respondOrigem(o === "outro" ? txt : o);
+  }
+
+  // Escuta: tempo real (ElevenLabs Scribe Realtime) quando há token; sem
+  // token ou se o WebSocket falhar, grava e transcreve em lote como antes.
+  async function startListening() {
+    if (answeredRef.current || scribeRef.current || recRef.current) return;
+    const stream = await prepareMic();
+    if (!stream || answeredRef.current) return;
+    stopAudio();
+    setLiveText("");
+    const token = await (tokenRef.current ?? Promise.resolve(null));
+    if (answeredRef.current) return;
+    // Sem fala em 14s → para de ouvir (o botão reabre).
+    const armSilence = (ms: number) => {
+      if (silenceRef.current) window.clearTimeout(silenceRef.current);
+      silenceRef.current = window.setTimeout(() => { stopListening(true); toast(L.micEmpty); }, ms);
+    };
+    if (token) {
+      try {
+        tokenRef.current = null; // token é de uso único
+        let lastPartial = "";
+        scribeRef.current = await startRealtimeScribe(stream, {
+          token, lang, keyterms: ORIGEM_KEYTERMS,
+        }, {
+          onPartial: (t) => {
+            lastPartial = t;
+            setLiveText(t);
+            if (t.trim()) armSilence(9000);
+            // Reconheceu a plataforma no meio da frase → já responde.
+            const hint = origemDaFala(t);
+            if (hint && hint !== "skip" && t.trim().split(/\s+/).length >= 2) handleSpeech(t, hint);
+          },
+          onCommit: (t) => handleSpeech(t),
+          onLevel: (lvl) => micLvlRef.current?.style.setProperty("--lvl", lvl.toFixed(2)),
+          onError: () => {
+            const had = lastPartial;
+            stopListening(true);
+            if (had.trim()) handleSpeech(had); else void startBatch(stream);
+          },
+        });
+        setRecording(true);
+        setMicState("listening");
+        armSilence(14000);
+        return;
+      } catch { scribeRef.current = null; }
+    }
+    void startBatch(stream);
+  }
+
+  // Plano B: grava até a pessoa parar de falar (VAD local) e transcreve
+  // em lote no /api/onboarding/escuta.
+  async function startBatch(stream: MediaStream) {
+    if (answeredRef.current || recRef.current) return;
+    try {
       const rec = new MediaRecorder(stream, { mimeType: MediaRecorder.isTypeSupported("audio/webm") ? "audio/webm" : "audio/mp4" });
       chunksRef.current = [];
       rec.ondataavailable = (e) => { if (e.data.size) chunksRef.current.push(e.data); };
-      // Detecção de voz: analisa o volume em tempo real — quando a
-      // pessoa começa a falar e depois fica ~1.4s em silêncio, a
-      // gravação corta sozinha e vai direto pra transcrição. Sem fala
-      // por 12s ou passou de 25s → encerra também (nunca fica gravando
-      // pra sempre). O nível alimenta as barras "estou ouvindo".
       const ctx = new AudioContext();
       const analyser = ctx.createAnalyser();
       analyser.fftSize = 512;
@@ -484,11 +623,10 @@ export function OnboardingFlow({ nome: nomeProp, plano, lang: langProp }: { nome
       rec.onstop = async () => {
         cancelAnimationFrame(raf);
         void ctx.close().catch(() => {});
-        stream.getTracks().forEach((t) => t.stop());
         setRecording(false);
         recRef.current = null;
+        setMicState((m) => (m === "listening" ? "ready" : m));
         const blob = new Blob(chunksRef.current, { type: rec.mimeType });
-        // Parada por clique/navegação — joga fora sem transcrever.
         if (recDiscardRef.current) { recDiscardRef.current = false; return; }
         if (blob.size < 800 || !heard) { toast(L.micEmpty); return; }
         setTranscribing(true);
@@ -497,21 +635,12 @@ export function OnboardingFlow({ nome: nomeProp, plano, lang: langProp }: { nome
         const r = await fetch(`/api/onboarding/escuta?lang=${lang}`, { method: "POST", body: fd }).catch(() => null);
         const d = r?.ok ? await r.json().catch(() => ({})) : null;
         setTranscribing(false);
-        // "Não quero falar" / recusa → segue sem salvar origem.
-        if (d?.origem === "skip") { void respondOrigem(""); return; }
-        if (d?.texto) {
-          const txt = String(d.texto).slice(0, 80);
-          const o = ORIGEM_VALUES.has(d.origem) ? d.origem : "outro";
-          setOrigem(o);
-          if (o === "outro") setOrigemOutro(txt);
-          toast(L.heardToast(txt.slice(0, 60)));
-          // Entendeu → responde em voz, salva e segue pro convite.
-          void respondOrigem(o === "outro" ? txt : o);
-        }
+        if (d?.texto) handleSpeech(String(d.texto), d.origem ?? null);
       };
       recRef.current = rec;
       rec.start();
       setRecording(true);
+      setMicState("listening");
     } catch {
       setMicDenied(true);
       setOrigem("outro");
@@ -519,11 +648,16 @@ export function OnboardingFlow({ nome: nomeProp, plano, lang: langProp }: { nome
   }
 
   async function toggleMic() {
-    // Qualquer uso manual conta como "mic já acionado" — o auto-start da
-    // narração não reabre depois que a pessoa interagiu.
+    // Uso manual conta como "mic já acionado": o auto-start não reabre.
     micAutoRef.current = true;
-    if (recording) { recRef.current?.stop(); return; }
-    await startMic();
+    if (recording) {
+      const wasLive = !!scribeRef.current;
+      const heardSoFar = liveText;
+      stopListening(false);
+      if (wasLive && heardSoFar.trim()) handleSpeech(heardSoFar);
+      return;
+    }
+    await startListening();
   }
 
   const advanceBlocked = !!(state?.narracao && !muted && !narrDone)
@@ -544,202 +678,309 @@ export function OnboardingFlow({ nome: nomeProp, plano, lang: langProp }: { nome
     return () => window.removeEventListener("keydown", onKey);
   }, [phase, idx, steps.length, abandon, finish, advanceBlocked]);
 
-  if (phase === "boot" || !state) {
-    return <div className="onbf-shell"><div className="onbf-boot"><span className="onb-eq"><i /><i /><i /></span></div></div>;
-  }
+  const phaseIdx = phase === "welcome" ? 0 : phase === "origem" ? 1 : phase === "invite" ? 1 : phase === "tour" ? 2 : 3;
+  const orbMode: OrbMode = recording ? "listening" : transcribing ? "thinking" : audioOn ? "speaking" : "idle";
 
-  const audioControls = (
-    <div className="onb-audio-row">
-      <button type="button" className="onb-icon-btn" onClick={() => { setMuted(!muted); if (!muted) stopAudio(); }}
+  const audioControls = state ? (
+    <div className="onx-audio">
+      <button type="button" className="onx-icon" onClick={() => { setMuted(!muted); if (!muted) stopAudio(); }}
         title={muted ? "Ativar narração" : "Silenciar narração"} aria-pressed={muted}>
         {muted || !state.narracao ? <VolumeX size={15} /> : <Volume2 size={15} />}
       </button>
-      <label className="onb-rate" title={L.speedTitle}>
+      <label className="onx-rate" title={L.speedTitle}>
         <input type="range" min={0.5} max={2} step={0.25} value={rate}
           aria-label={L.speedTitle}
           onChange={(e) => setRate(Math.min(2, Math.max(0.5, Number(e.target.value))))} />
         <span>{rate}×</span>
       </label>
-      {audioOn && <span className="onb-eq" aria-hidden="true"><i /><i /><i /></span>}
+    </div>
+  ) : null;
+
+  const shell = (body: ReactNode, opts: { label?: string; wide?: boolean } = {}) => (
+    <div className={`onx${opts.wide ? " onx-wide" : ""}`} data-phase={phase} role="dialog" aria-modal="true" aria-label={opts.label}>
+      <Backdrop />
+      <header className="onx-top">
+        <span className="onx-brand">
+          <svg viewBox="0 0 64 64" fill="none" aria-hidden="true"><circle cx="27" cy="27" r="17" /><path d="M39.5 39.5 54 54" /><circle cx="27" cy="27" r="4.5" /></svg>
+          SeekerAI
+        </span>
+        {phase !== "boot" && (
+          <ol className="onx-rail" aria-label="Progresso">
+            {U.rail.map((r, i) => (
+              <li key={r} className={i < phaseIdx ? "done" : i === phaseIdx ? "on" : ""}>
+                <i>{i < phaseIdx ? <Check size={11} /> : i + 1}</i><span>{r}</span>
+              </li>
+            ))}
+          </ol>
+        )}
+        {audioControls}
+      </header>
+      <main className="onx-main" key={phase}>{body}</main>
     </div>
   );
 
+  if (phase === "boot" || !state) {
+    return shell(<div className="onx-boot"><VoiceOrb mode="thinking" /></div>);
+  }
+
   // ── Welcome ──
   if (phase === "welcome") {
-    return (
-      <div className="onbf-shell" role="dialog" aria-modal="true" aria-label="Boas-vindas ao SeekerAI">
-        <span className="onb-invite-glow" aria-hidden="true" />
-        <div className="onb-card onb-invite">
-          <svg className="splash-mark" viewBox="0 0 64 64" fill="none" aria-hidden="true">
-            <circle className="splash-ring" cx="27" cy="27" r="17" />
-            <path className="splash-handle" d="M39.5 39.5 54 54" />
-            <circle className="splash-dot" cx="27" cy="27" r="4.5" />
-          </svg>
-          <h1 className="onb-welcome-title">
-            {L.welcomePre} <span className="gradient-text">SeekerAI</span>
-            {nome ? <>, <em className="onb-name">{nome}</em></> : null}!
-          </h1>
-          <p className="onb-welcome-sub">{L.welcomeSub}</p>
-          {audioControls}
-          <button type="button" className="onb-btn-yes" disabled={advanceBlocked}
-            onClick={() => { stopAudio(); setPhase("origem"); }}>
-            {L.continueBtn} <ChevronRight size={15} />
-          </button>
-        </div>
-      </div>
+    return shell(
+      <section className="onx-hero">
+        <VoiceOrb mode={orbMode} />
+        <span className="onx-eyebrow"><Sparkles size={12} /> {U.rail[0]}</span>
+        <h1 className="onx-title">
+          <Words text={`${L.welcomePre} SeekerAI${primeiro ? "," : "!"}`} />
+          {primeiro ? <span className="onx-name"><Words text={`${primeiro}!`} delay={5} /></span> : null}
+        </h1>
+        <p className="onx-sub onx-rise" style={{ "--d": "0.9s" } as CSSProperties}>{L.welcomeSub}</p>
+        <button type="button" className="onx-cta onx-rise" style={{ "--d": "1.1s" } as CSSProperties} disabled={advanceBlocked}
+          onClick={() => { stopAudio(); setPhase("origem"); }}>
+          {advanceBlocked ? <span className="onx-eq" aria-hidden="true"><i /><i /><i /></span> : null}
+          {L.continueBtn} <ChevronRight size={16} />
+        </button>
+      </section>,
+      { label: "Boas-vindas ao SeekerAI" },
     );
   }
 
   // ── Pergunta: por onde conheceu? ──
   if (phase === "origem") {
-    return (
-      <div className="onbf-shell" role="dialog" aria-modal="true" aria-label="Como você conheceu o SeekerAI">
-        <span className="onb-invite-glow" aria-hidden="true" />
-        <div className="onb-card onb-invite onbf-origem">
-          <span className="eyebrow"><Sparkles size={12} /> {L.origemEyebrow}</span>
-          <h2>{L.origemTitle(nome)}</h2>
-          <p>{L.origemSub}</p>
-          {audioControls}
-          <div className="onbf-origem-grid">
-            {ORIGENS.map(({ value, icon: Icon }) => (
-              <button key={value} type="button" aria-pressed={origem === value}
-                className={origem === value ? "on" : ""} onClick={() => setOrigem(value)}>
-                <Icon size={17} /><span>{L.origemLabels[value] ?? value}</span>
-              </button>
-            ))}
-            <button type="button" aria-pressed={origem === "outro"}
-              className={origem === "outro" ? "on" : ""} onClick={() => setOrigem("outro")}>
-              <CircleEllipsis size={17} /><span>{L.outroLabel}</span>
-            </button>
+    const status = micDenied ? U.micBlocked
+      : micState === "asking" ? U.micAsking
+      : transcribing ? L.micTranscribing
+      : micState === "heard" ? U.micHeard
+      : recording ? U.micListening
+      : audioOn ? U.micWaiting
+      : U.micTapToTalk;
+    return shell(
+      <section className="onx-hero onx-origem">
+        <span className="onx-eyebrow"><Sparkles size={12} /> {L.origemEyebrow}</span>
+        <h2 className="onx-title sm"><Words text={L.origemTitle(primeiro)} /></h2>
+        <p className="onx-sub onx-rise" style={{ "--d": "0.6s" } as CSSProperties}>{L.origemSub}</p>
+
+        <div className={`onx-listen${recording ? " live" : ""}${micState === "heard" ? " heard" : ""}`}>
+          <button type="button" className="onx-mic" onClick={() => void toggleMic()} disabled={transcribing}
+            aria-pressed={recording} title={micDenied ? L.micDenied : recording ? L.micStop : L.micTalk}>
+            <span ref={micLvlRef} className="onx-mic-core">
+              {transcribing ? <Loader2 size={22} className="onx-spin" />
+                : micDenied ? <MicOff size={22} /> : <Mic size={22} />}
+            </span>
+            <span className="onx-mic-ring" aria-hidden="true" /><span className="onx-mic-ring r2" aria-hidden="true" />
+          </button>
+          <div className="onx-live">
+            <small className="onx-live-status">
+              {recording && <span className="onx-wave" aria-hidden="true"><i /><i /><i /><i /><i /></span>}
+              {status}
+            </small>
+            <p className={`onx-live-text${liveText ? "" : " empty"}`} aria-live="polite">
+              {liveText || U.liveHint}{recording && <span className="onx-caret" aria-hidden="true" />}
+            </p>
           </div>
-          {origem === "outro" && (
-            <input className="onbf-outro" value={origemOutro} maxLength={80} autoFocus
-              placeholder={L.outroPh}
-              onChange={(e) => setOrigemOutro(e.target.value)} />
-          )}
-          <div className="onb-invite-btns">
-            <button type="button" className={`onbf-mic${recording ? " rec" : ""}`} disabled={transcribing}
-              onClick={() => void toggleMic()}
-              title={micDenied ? L.micDenied : recording ? L.micStop : L.micTalk}>
-              {transcribing ? <span className="onb-eq mini"><i /><i /><i /></span>
-                : recording ? <span ref={micLvlRef} className="onbf-listen" aria-hidden="true"><i /><i /><i /><i /><i /></span>
-                : micDenied ? <MicOff size={15} /> : <Mic size={15} />}
-              {transcribing ? L.micTranscribing : recording ? L.micStop : L.micTalk}
+        </div>
+
+        <div className="onx-chips">
+          {ORIGENS.map(({ value, icon: Icon }, i) => (
+            <button key={value} type="button" aria-pressed={origem === value} style={{ "--i": i } as CSSProperties}
+              className={origem === value ? "on" : ""} onClick={() => setOrigem(value)}>
+              <Icon size={16} /><span>{L.origemLabels[value] ?? value}</span>
             </button>
-            <button type="button" className="onb-btn-yes" disabled={busy || !origem || (origem === "outro" && !origemOutro.trim())}
-              onClick={() => void saveOrigem()}>
-              {L.continueBtn} <ChevronRight size={15} />
-            </button>
-          </div>
-          <button type="button" className="onb-link" disabled={busy} onClick={() => { setBusy(true); void respondOrigem(""); }}>
+          ))}
+          <button type="button" aria-pressed={origem === "outro"} style={{ "--i": ORIGENS.length } as CSSProperties}
+            className={origem === "outro" ? "on" : ""} onClick={() => setOrigem("outro")}>
+            <CircleEllipsis size={16} /><span>{L.outroLabel}</span>
+          </button>
+        </div>
+        {origem === "outro" && (
+          <input className="onx-input" value={origemOutro} maxLength={80} autoFocus
+            placeholder={L.outroPh} onChange={(e) => setOrigemOutro(e.target.value)} />
+        )}
+        <div className="onx-actions">
+          <button type="button" className="onx-cta" disabled={busy || !origem || (origem === "outro" && !origemOutro.trim())}
+            onClick={() => void saveOrigem()}>
+            {L.continueBtn} <ChevronRight size={16} />
+          </button>
+          <button type="button" className="onx-ghost" disabled={busy} onClick={() => { setBusy(true); void respondOrigem(""); }}>
             {L.noSay}
           </button>
         </div>
-      </div>
+      </section>,
+      { label: "Como você conheceu o SeekerAI" },
     );
   }
 
   // ── Convite ──
   if (phase === "invite") {
-    return (
-      <div className="onbf-shell" role="dialog" aria-modal="true">
-        <div className="onb-card onb-invite">
-          <span className="onb-invite-glow" aria-hidden="true" />
-          <span className="onb-invite-mark" aria-hidden="true">
-            <svg viewBox="0 0 64 64" fill="none"><circle cx="27" cy="27" r="17" /><path d="M39.5 39.5 54 54" /><circle cx="27" cy="27" r="4.5" /></svg>
-          </span>
-          <span className="eyebrow"><Sparkles size={12} /> {L.inviteEyebrow}</span>
-          <h2>{L.inviteTitle(nome)}</h2>
-          <p>{L.inviteSub}</p>
-          {audioControls}
-          {state.bonus > 0 && <div className="onb-bonus-chip">
-            <span className="onb-bonus-icon" aria-hidden="true"><Zap size={17} /></span>
-            <div><strong>{L.bonusTitle(state.bonus)}</strong>
-              <small>{L.bonusSub}</small></div>
-          </div>}
-          <div className="onb-invite-btns">
-            <button type="button" className="onb-btn-yes" onClick={async () => {
-              stopAudio();
-              const r = await post({ acao: "iniciar" });
-              if (r.creditos > 0) toast(L.bonusTitle(r.creditos) + "!");
-              setIdx(0);
-              setPhase("tour");
-            }}>
-              <Sparkles size={15} /> {L.yesBtn}
-            </button>
-            <button type="button" className="onb-btn-no" onClick={async () => { stopAudio(); await post({ acao: "recusar" }); router.replace(exitTo); }}>
-              {L.noBtn}
-            </button>
+    return shell(
+      <section className="onx-hero">
+        <VoiceOrb mode={orbMode} small />
+        <span className="onx-eyebrow"><Sparkles size={12} /> {L.inviteEyebrow}</span>
+        <h2 className="onx-title sm"><Words text={L.inviteTitle(primeiro)} /></h2>
+        <p className="onx-sub onx-rise" style={{ "--d": "0.7s" } as CSSProperties}>{L.inviteSub}</p>
+        {state.bonus > 0 && (
+          <div className="onx-gift onx-rise" style={{ "--d": "0.9s" } as CSSProperties}>
+            <span className="onx-gift-ic" aria-hidden="true"><Zap size={20} /></span>
+            <div>
+              <small>{U.creditsEyebrow}</small>
+              <strong>+<CountUp to={state.bonus} /> {L.bonusTitle(state.bonus).replace(/^\+\d+\s*/, "")}</strong>
+              <span>{L.bonusSub}</span>
+            </div>
           </div>
+        )}
+        <div className="onx-actions onx-rise" style={{ "--d": "1.1s" } as CSSProperties}>
+          <button type="button" className="onx-cta" onClick={async () => {
+            stopAudio();
+            const r = await post({ acao: "iniciar" });
+            if (r.creditos > 0) toast(L.bonusTitle(r.creditos) + "!");
+            setIdx(0);
+            setPhase("tour");
+          }}>
+            <Sparkles size={15} /> {L.yesBtn}
+          </button>
+          <button type="button" className="onx-ghost" onClick={async () => { stopAudio(); await post({ acao: "recusar" }); router.replace(exitTo); }}>
+            {L.noBtn}
+          </button>
         </div>
-      </div>
+      </section>,
     );
   }
 
   // ── Final ──
   if (phase === "finish") {
-    return (
-      <div className="onbf-shell" role="dialog" aria-modal="true">
-        <div className="onb-card onb-finish">
-          <div className="onb-finish-glow" />
-          <Sparkles size={26} className="onb-finish-ic" />
-          <h2>{L.finishTitle}</h2>
-          {state.narracao && audioControls}
-          <p>{L.finishSub}</p>
-          <div className="onb-invite-btns">
-            <button type="button" className="onb-btn-yes" onClick={() => { stopAudio(); router.push(plano ? `/app/planos?plano=${plano}` : "/app/planos"); router.refresh(); }}>
-              {L.finishCta} <ChevronRight size={15} />
-            </button>
-          </div>
-        </div>
-      </div>
+    return shell(
+      <section className="onx-hero onx-finish">
+        <Confetti />
+        <VoiceOrb mode={orbMode} small />
+        <span className="onx-eyebrow"><Check size={12} /> {U.finishEyebrow}</span>
+        <h2 className="onx-title"><Words text={L.finishTitle} /></h2>
+        <p className="onx-sub onx-rise" style={{ "--d": "0.7s" } as CSSProperties}>{L.finishSub}</p>
+        <ul className="onx-done">
+          {U.finishDone.map((d, i) => (
+            <li key={d} style={{ "--i": i } as CSSProperties}><i><Check size={13} /></i>{d}</li>
+          ))}
+          {state.bonus > 0 && <li className="gift" style={{ "--i": 3 } as CSSProperties}><i><Zap size={13} /></i>{U.bonusReady(state.bonus)}</li>}
+        </ul>
+        <button type="button" className="onx-cta big onx-rise" style={{ "--d": "1.2s" } as CSSProperties}
+          onClick={() => { stopAudio(); router.push(plano ? `/app/planos?plano=${plano}` : "/app/planos"); router.refresh(); }}>
+          {L.finishCta} <ChevronRight size={17} />
+        </button>
+      </section>,
     );
   }
 
   // ── Tour (etapas com demo embutido) ──
-  return (
-    <div className="onbf-shell onbf-tour" role="dialog" aria-modal="true" aria-label={step?.titulo}>
-      <div className="onbf-stage">
-        <DemoPanel chave={step?.chave ?? ""} search={search} L={L} lang={lang} />
+  const st = stepText(step);
+  const STEP_ICONS = [Radar, Sparkles, Users, Wand2];
+  return shell(
+    <section className="onx-tour">
+      <div className="onx-stage" key={step?.chave}>
+        <DemoPanel chave={step?.chave ?? ""} search={search} L={L} U={U} lang={lang} />
       </div>
-      <div className="onb-tip onbf-tip">
-        <div className="onb-tip-top">
-          <strong>{stepText(step).titulo}</strong>
-          <span className="onb-tip-count">{idx + 1} / {steps.length}</span>
+      <aside className="onx-guide">
+        <div className="onx-guide-head">
+          <VoiceOrb mode={orbMode} tiny />
+          <small>{U.stepOf(idx + 1, steps.length)}</small>
         </div>
-        <p>{stepText(step).corpo}</p>
-        <div className="onb-tip-dots">
-          {steps.map((s, i) => <i key={s.id} className={i === idx ? "on" : i < idx ? "done" : ""} />)}
-        </div>
-        <div className="onb-tip-btns">
-          <button type="button" className="onb-link" onClick={() => void abandon()}>{L.skipTour}</button>
-          <span className="onb-tip-spacer" />
-          {state.narracao && (
-            <button type="button" className="onb-icon-btn" title={L.listenHint}
-              aria-pressed={muted}
-              onClick={() => { setMuted(!muted); if (!muted) stopAudio(); }}>
-              {muted ? <VolumeX size={13} /> : audioOn ? <Pause size={13} /> : <Volume2 size={13} />}
-            </button>
-          )}
-          {idx > 0 && <button type="button" className="button button-glass button-small" onClick={() => setIdx(idx - 1)}>
-            <ChevronLeft size={14} /> {L.back}
+        <h2 key={`t${idx}`}><Words text={st.titulo} /></h2>
+        <p key={`p${idx}`} className="onx-rise" style={{ "--d": "0.35s" } as CSSProperties}>{st.corpo}</p>
+        <span className={`onx-narr${audioOn ? " on" : ""}`} aria-hidden="true"><span ref={narrBarRef} /></span>
+        <ol className="onx-steps">
+          {steps.map((s, i) => {
+            const Ic = STEP_ICONS[i % STEP_ICONS.length];
+            return (
+              <li key={s.id} className={i === idx ? "on" : i < idx ? "done" : ""}>
+                <i>{i < idx ? <Check size={12} /> : <Ic size={12} />}</i>
+                <span>{stepText(s).titulo}</span>
+              </li>
+            );
+          })}
+        </ol>
+        <div className="onx-guide-btns">
+          <button type="button" className="onx-ghost sm" onClick={() => void abandon()}>{L.skipTour}</button>
+          <span className="onx-spacer" />
+          {idx > 0 && <button type="button" className="onx-icon" aria-label={L.back} onClick={() => setIdx(idx - 1)}>
+            <ChevronLeft size={16} />
           </button>}
-          <button type="button" className="button button-primary button-small" disabled={advanceBlocked}
+          <button type="button" className="onx-cta sm" disabled={advanceBlocked}
             title={advanceBlocked ? L.listenHint : undefined}
             onClick={() => idx >= steps.length - 1 ? void finish() : setIdx(idx + 1)}>
-            {advanceBlocked && <span className="onb-eq mini" aria-hidden="true"><i /><i /><i /></span>}
-            {idx >= steps.length - 1 ? L.conclude : L.next} <ChevronRight size={14} />
+            {advanceBlocked && <span className="onx-eq" aria-hidden="true"><i /><i /><i /></span>}
+            {idx >= steps.length - 1 ? L.conclude : L.next} <ChevronRight size={15} />
           </button>
         </div>
-      </div>
+      </aside>
+    </section>,
+    { label: st.titulo, wide: true },
+  );
+}
+
+// ── Peças visuais ─────────────────────────────────────────────────────
+
+type OrbMode = "idle" | "speaking" | "listening" | "thinking";
+
+// Orbe da voz do Seeker: respira parado, pulsa com ondas quando narra,
+// gira quando pensa. Puro CSS (data-mode).
+function VoiceOrb({ mode, small, tiny }: { mode: OrbMode; small?: boolean; tiny?: boolean }) {
+  return (
+    <span className={`onx-orb${small ? " small" : ""}${tiny ? " tiny" : ""}`} data-mode={mode} aria-hidden="true">
+      <span className="onx-orb-wave" /><span className="onx-orb-wave w2" /><span className="onx-orb-wave w3" />
+      <span className="onx-orb-ring" />
+      <span className="onx-orb-core" />
+    </span>
+  );
+}
+
+// Texto que entra palavra por palavra (desfoque → nítido), em cascata.
+function Words({ text, delay = 0 }: { text: string; delay?: number }) {
+  return (
+    <>
+      {text.split(/(\s+)/).map((w, i) => (/^\s+$/.test(w) ? w : (
+        <span key={i} className="onx-w" style={{ "--i": i / 2 + delay } as CSSProperties}>{w}</span>
+      )))}
+    </>
+  );
+}
+
+// Fundo vivo: aurora em movimento + grade com máscara + grão.
+function Backdrop() {
+  return (
+    <div className="onx-bg" aria-hidden="true">
+      <span className="onx-blob b1" /><span className="onx-blob b2" /><span className="onx-blob b3" />
+      <span className="onx-grid" /><span className="onx-noise" />
     </div>
   );
 }
 
-// ── Demos visuais por etapa — usam os MESMOS componentes visuais do app
-// (seek-form, seek-card, crm-ticket…) pra o tour ser fiel ao produto real.
-// Tudo não-interativo: pointer-events desligado, sem handlers.
-// Na etapa "busca" o radar roda de verdade — progresso e resultados reais.
+function CountUp({ to, ms = 1100 }: { to: number; ms?: number }) {
+  const [v, setV] = useState(0);
+  useEffect(() => {
+    const t0 = performance.now();
+    let raf = 0;
+    const tick = (t: number) => {
+      const k = Math.min(1, (t - t0) / ms);
+      setV(Math.round(to * (1 - Math.pow(1 - k, 3))));
+      if (k < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [to, ms]);
+  return <>{v}</>;
+}
+
+// Chuva curta de confete no encerramento (CSS, sem lib).
+function Confetti() {
+  const pieces = Array.from({ length: 28 }, (_, i) => i);
+  return (
+    <div className="onx-confetti" aria-hidden="true">
+      {pieces.map((i) => (
+        <i key={i} style={{
+          "--x": `${(i * 37) % 100}%`, "--r": `${(i * 53) % 360}deg`,
+          "--d": `${(i % 7) * 0.12}s`, "--c": i % 3,
+        } as CSSProperties} />
+      ))}
+    </div>
+  );
+}
 
 // Select falso com a cara do FancySelect fechado (o real é interativo).
 function FakeSelect({ icon, value }: { icon: React.ReactNode; value: string }) {
@@ -751,7 +992,7 @@ function FakeSelect({ icon, value }: { icon: React.ReactNode; value: string }) {
   );
 }
 
-function DemoPanel({ chave, search, L, lang }: { chave: string; search: TourSearch; L: OnbStrings; lang: string }) {
+function DemoPanel({ chave, search, L, U, lang }: { chave: string; search: TourSearch; L: OnbStrings; U: UxStrings; lang: string }) {
   if (chave === "busca") {
     return (
       <div className="onbd-panel onbd-real" aria-hidden="true">
@@ -865,30 +1106,8 @@ function DemoPanel({ chave, search, L, lang }: { chave: string; search: TourSear
     );
   }
   if (chave === "pipeline") return <DemoBoard L={L} results={search.results} />;
-  // arsenal / fallback: Brand Kit + site + mensagem prontos no lead —
-  // com os posts de exemplo girando sozinhos e o site rolando a página.
-  return (
-    <div className="onbd-panel" aria-hidden="true">
-      <div className="crm-ticket-top onbd-ticket-top">
-        <DemoPhoto />
-        <div><strong className="crm-title">{DEMO_LEAD.nome}</strong>
-          <small>{L.leadCat} <span><Star size={11} />{DEMO_LEAD.avaliacao.toFixed(1)}</span></small></div>
-      </div>
-      <div className="crm-assets onbd-assets">
-        <a data-ready><Globe size={14} />{L.assSite} <b>1</b></a>
-        <a data-ready><Images size={14} />{L.assPosts} <b>3</b></a>
-        <a data-ready><Palette size={14} />{L.assKit} <Check size={13} /></a>
-      </div>
-      <div className="onbd-duo">
-        <DemoSite L={L} />
-        <DemoPosts lang={lang} />
-      </div>
-      <div className="onbd-msg">
-        <small>{L.msgLabel}</small>
-        {L.msgText}
-      </div>
-    </div>
-  );
+  // arsenal / fallback: a IA montando tudo em sequência, na frente da pessoa.
+  return <ArsenalDemo L={L} U={U} lang={lang} />;
 }
 
 // Kanban de exemplo — mesma marcação do CRM real (crm-track/crm-lane/
@@ -1022,54 +1241,126 @@ function DemoBoard({ L, results }: { L: OnbStrings; results: TourSearch["results
   );
 }
 
-// Site de demonstração rolando sozinho — a cada ~2.2s desce uma seção
-// inteira com scroll suave; no fim volta pro topo e recomeça.
-function DemoSite({ L }: { L: OnbStrings }) {
-  const viewRef = useRef<HTMLDivElement>(null);
+
+// ── Arsenal: a IA montando tudo em sequência ───────────────────────────
+// 1) Brand Kit (cores, fontes, marca) → 2) posts → 3) site sendo montado
+// e entrando NO AR (o site de verdade, mesmo template dos gerados) →
+// 4) mensagem de abordagem digitando sozinha.
+const KIT_COLORS = ["#0f0d0b", "#1d1915", "#d19f68", "#e9c79b", "#f3ece1"];
+const IMG = "/images/onboarding";
+
+function ArsenalDemo({ L, U, lang }: { L: OnbStrings; U: UxStrings; lang: string }) {
+  const [stage, setStage] = useState(0);
   useEffect(() => {
-    const view = viewRef.current;
-    if (!view) return;
-    const secs = Array.from(view.querySelectorAll<HTMLElement>(".onbd-site-sec"));
-    let i = 0;
-    const t = window.setInterval(() => {
-      i = (i + 1) % (secs.length + 1);
-      const top = i === secs.length ? 0 : secs[i].offsetTop - view.offsetTop;
-      view.scrollTo({ top, behavior: "smooth" });
-    }, 2200);
-    return () => window.clearInterval(t);
+    const ts = [350, 1500, 2700, 3900, 7800].map((ms, i) => window.setTimeout(() => setStage(i + 1), ms));
+    return () => ts.forEach((t) => window.clearTimeout(t));
   }, []);
+  const l = (["pt", "en", "es", "fr", "de", "it"].includes(lang) ? lang : "pt") as Lang;
   return (
-    <div className="onbd-site">
-      <div className="onbd-site-bar"><i /><i /><i /><span>{DEMO_LEAD.site}</span></div>
-      <div className="onbd-site-view" ref={viewRef}>
-        <div className="onbd-site-sec hero">
-          <b>HORIZONTE</b><strong>{L.leadCat}</strong><span>{L.siteCta}</span>
+    <div className="onbd-panel onx-arsenal" data-stage={stage}>
+      <div className="onx-ars-head">
+        <DemoPhoto />
+        <div><strong>{DEMO_LEAD.nome}</strong>
+          <small>{L.leadCat} <span><Star size={11} />{DEMO_LEAD.avaliacao.toFixed(1)}</span></small></div>
+        <div className="onx-ars-tabs">
+          <span className={stage >= 1 ? "ok" : ""}><Palette size={13} />{L.assKit}{stage >= 1 ? <Check size={12} /> : <Loader2 size={12} className="onx-spin" />}</span>
+          <span className={stage >= 2 ? "ok" : ""}><Images size={13} />{L.assPosts} <b>{stage >= 2 ? 3 : 0}</b></span>
+          <span className={stage >= 4 ? "ok" : ""}><Globe size={13} />{L.assSite} <b>{stage >= 4 ? 1 : 0}</b></span>
         </div>
-        <div className="onbd-site-sec grid3"><i /><i /><i /></div>
-        <div className="onbd-site-sec txt"><b>{L.siteServ}</b><i /><i /><i /></div>
-        <div className="onbd-site-sec band"><b>{L.siteBand}</b></div>
-        <div className="onbd-site-sec foot"><i /><i /></div>
+      </div>
+      <div className="onx-ars-grid">
+        <div className="onx-ars-side">
+          <div className={`onx-kit${stage >= 1 ? " in" : ""}`}>
+            <small><Palette size={12} /> {U.kitTitle}</small>
+            <div className="onx-kit-row">
+              <span className="onx-kit-logo">H</span>
+              <div className="onx-kit-sw">{KIT_COLORS.map((c, i) => <i key={c} style={{ background: c, "--i": i } as CSSProperties} />)}</div>
+            </div>
+            <div className="onx-kit-type"><b>Aa</b><span>{U.kitFonts}</span></div>
+          </div>
+          <div className={`onx-posts${stage >= 2 ? " in" : ""}`}>
+            <small><Images size={12} /> {U.postsTitle}</small>
+            <div className="onx-posts-row">
+              {/* eslint-disable-next-line @next/next/no-img-element -- asset local */}
+              <img src={landingPostSrc(l, "post-horizonte-barbearia.webp")} alt="" style={{ "--i": 0 } as CSSProperties} />
+              <span className="onx-post" style={{ "--i": 1, backgroundImage: `url(${IMG}/horizonte-corte.webp)` } as CSSProperties}>
+                <b>{L.leadCat}</b><strong>Degradê</strong><em>R$ 55</em>
+              </span>
+              <span className="onx-post" style={{ "--i": 2, backgroundImage: `url(${IMG}/horizonte-barba.webp)` } as CSSProperties}>
+                <b>Horizonte</b><strong>Barba</strong><em>{L.siteCta}</em>
+              </span>
+            </div>
+          </div>
+        </div>
+        <ReadySite build={stage >= 3} live={stage >= 4} U={U} lang={lang} />
+      </div>
+      <div className={`onx-msg${stage >= 5 ? " in" : ""}`}>
+        <small><MessageCircle size={12} /> {U.msgTyping}</small>
+        <Typewriter text={L.msgText} run={stage >= 5} />
       </div>
     </div>
   );
 }
 
-// Posts de exemplo dos Brand Kits — giram sozinhos de 2.4s em 2.4s.
-function DemoPosts({ lang }: { lang: string }) {
-  const [i, setI] = useState(0);
+// O site pronto: o iframe carrega escondido desde o começo; a "montagem"
+// (barra + blocos surgindo) dura ~1.2s e aí o site real aparece e rola
+// sozinho, seção por seção.
+function ReadySite({ build, live, U, lang }: { build: boolean; live: boolean; U: UxStrings; lang: string }) {
+  const boxRef = useRef<HTMLDivElement>(null);
+  const frameRef = useRef<HTMLIFrameElement>(null);
+  const [scale, setScale] = useState(0.4);
+  const [loaded, setLoaded] = useState(false);
   useEffect(() => {
-    const t = window.setInterval(() => setI((v) => (v + 1) % landingPosts.length), 2400);
-    return () => window.clearInterval(t);
+    const el = boxRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setScale(el.clientWidth / 1280));
+    ro.observe(el);
+    return () => ro.disconnect();
   }, []);
-  const l = (["pt", "en", "es", "fr", "de", "it"].includes(lang) ? lang : "pt") as Lang;
+  useEffect(() => {
+    if (!live || !loaded) return;
+    const win = frameRef.current?.contentWindow;
+    if (!win) return;
+    let y = 0;
+    const t = window.setInterval(() => {
+      try {
+        const max = win.document.documentElement.scrollHeight - win.innerHeight;
+        y = y >= max - 4 ? 0 : Math.min(max, y + win.innerHeight * 0.8);
+        win.scrollTo({ top: y, behavior: "smooth" });
+      } catch { /* outro domínio — não rola */ }
+    }, 2300);
+    return () => window.clearInterval(t);
+  }, [live, loaded]);
+  const src = `/onboarding/site-pronto${lang === "en" || lang === "es" ? `?lang=${lang}` : ""}`;
   return (
-    <div className="onbd-posts">
-      {landingPosts.map((p, j) => (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img key={p.file} src={landingPostSrc(l, p.file)} alt={p.name}
-          className={j === i ? "on" : ""} loading="lazy" decoding="async" />
-      ))}
-      <b>{landingPosts[i].name}</b>
+    <div className={`onx-site${build ? " build" : ""}${live && loaded ? " live" : ""}`}>
+      <div className="onx-site-bar">
+        <i /><i /><i />
+        <span className="onx-site-url"><ShieldCheck size={11} />horizontebarbearia.seekerai.com.br</span>
+        {live && loaded
+          ? <span className="onx-site-live"><b />{U.siteLive} · {U.siteReadyIn(8)}</span>
+          : build ? <span className="onx-site-building"><Loader2 size={11} className="onx-spin" />{U.siteBuilding}</span> : null}
+      </div>
+      <div className="onx-site-view" ref={boxRef}>
+        <iframe ref={frameRef} src={src} title="Horizonte Barbearia" tabIndex={-1} loading="eager"
+          onLoad={() => setLoaded(true)}
+          style={{ width: 1280, height: `${100 / scale}%`, transform: `scale(${scale})` }} />
+        <div className="onx-site-skel" aria-hidden="true">
+          <span className="sk-nav" /><span className="sk-hero" /><span className="sk-row"><i /><i /><i /></span>
+          <span className="onx-site-prog"><i /></span>
+        </div>
+      </div>
+      {live && loaded && <span className="onx-site-badge"><Check size={12} />{U.siteNotDemo}</span>}
     </div>
   );
+}
+
+function Typewriter({ text, run }: { text: string; run: boolean }) {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    if (!run) return;
+    const t = window.setInterval(() => setN((v) => (v >= text.length ? v : v + 2)), 28);
+    return () => window.clearInterval(t);
+  }, [run, text]);
+  return <p className="onx-type">{text.slice(0, n)}{run && n < text.length && <span className="onx-caret" />}</p>;
 }
