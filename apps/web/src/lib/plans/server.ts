@@ -5,19 +5,25 @@ import { supabasePublicConfig } from "../auth/config";
 import { cardContentSchema, parseCardI18n, parseIntlPrices, planSlug, type PlanCard, type PlanSource } from "./model";
 import { previewPlanCards } from "./preview";
 
-export async function publicPlanCards(): Promise<{ plans: PlanCard[]; source: PlanSource }> {
+/**
+ * Cards publicados. O plano Grátis só entra quando `includeFree` é pedido
+ * (landing e tela de cadastro): dentro do app e nos upsells ele nunca é
+ * oferecido, porque quem está logado já tem o acesso grátis.
+ * Na landing ele aparece só se "Publicar na landing" estiver marcado no admin.
+ */
+export async function publicPlanCards({ includeFree = false }: { includeFree?: boolean } = {}): Promise<{ plans: PlanCard[]; source: PlanSource }> {
   noStore();
-  return loadPlanCards(true);
+  return loadPlanCards(true, includeFree);
 }
 
 /** Planos da landing pública — cache de 5min (tag "landing"); salvar planos no admin invalida. */
 export const landingPlanCards = unstable_cache(
-  () => loadPlanCards(false),
-  ["landing-plan-cards-v1"],
+  () => loadPlanCards(false, true),
+  ["landing-plan-cards-v2"],
   { revalidate: 300, tags: ["landing"] },
 );
 
-async function loadPlanCards(noCache: boolean): Promise<{ plans: PlanCard[]; source: PlanSource }> {
+async function loadPlanCards(noCache: boolean, includeFree: boolean): Promise<{ plans: PlanCard[]; source: PlanSource }> {
   const config = supabasePublicConfig();
   if (!config) return { plans: structuredClone(previewPlanCards), source: "preview" };
   // Use an anonymous client: a logged-in admin must not leak draft cards into the landing.
@@ -31,9 +37,7 @@ async function loadPlanCards(noCache: boolean): Promise<{ plans: PlanCard[]; sou
     if (error || !data) return { plans: [], source: "unavailable" };
     const plans: PlanCard[] = [];
     for (const row of data) {
-      // Sem plano grátis: mesmo que a flag seja reativada no admin,
-      // o card não volta pra landing nem pro checkout.
-      if (row.slug === "gratis") continue;
+      if (row.slug === "gratis" && !includeFree) continue;
       const slug = planSlug.safeParse(row.slug);
       const content = cardContentSchema.safeParse(row.card_content);
       if (!slug.success || !content.success || !Number.isSafeInteger(row.preco_centavos) || row.preco_centavos < 0) {

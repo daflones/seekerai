@@ -17,7 +17,7 @@ export async function AccessPage({ login = false, mode, plan, next, state, email
   // Card clicado na landing: o selo precisa mostrar o MESMO preço que o
   // card exibia — com o desconto de 1ª compra aplicado (era o valor cheio).
   const [{ plans: cardPlans }, { data: discRow }] = await Promise.all([
-    plan ? publicPlanCards() : Promise.resolve({ plans: [] }),
+    plan ? publicPlanCards({ includeFree: true }) : Promise.resolve({ plans: [] }),
     plan ? createSupabaseAdminClient().from("app_settings").select("value")
       .eq("key", "first_purchase_discount_pct").maybeSingle()
       : Promise.resolve({ data: null }),
@@ -25,7 +25,7 @@ export async function AccessPage({ login = false, mode, plan, next, state, email
   const selected = plan ? cardPlans.find((item) => item.slug === plan) : undefined;
   const discountPct = Math.min(90, Math.max(0, Math.trunc(Number(discRow?.value ?? 0)) || 0));
   const disc = (cents: number) =>
-    discountPct > 0 ? Math.max(100, Math.round(cents * (100 - discountPct) / 100)) : cents;
+    discountPct > 0 && cents > 0 ? Math.max(100, Math.round(cents * (100 - discountPct) / 100)) : cents;
   const activeMode = mode || (login ? "login" : "signup");
   const copy = {
     login: a.login,

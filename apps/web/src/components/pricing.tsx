@@ -14,10 +14,10 @@ export function Pricing({ plans, source, locale, t, discountPct = 0 }: { plans: 
   const def = periodDef(period);
   // Desconto de primeira compra — mesmo arredondamento da edge.
   const disc = (cents: number) =>
-    discountPct > 0 ? Math.max(100, Math.round(cents * (100 - discountPct) / 100)) : cents;
+    discountPct > 0 && cents > 0 ? Math.max(100, Math.round(cents * (100 - discountPct) / 100)) : cents;
   // Legenda do total cobrado no ciclo ("R$ 53,97 a cada trimestre").
   const billedCaption = (plan: PlanCard) => {
-    if (def.months === 1) return "";
+    if (def.months === 1 || plan.priceCents === 0) return "";
     const base = locale.isBrazil ? plan.priceCents
       : planIntlCents(plan, locale.currency) ?? plan.priceCents;
     const total = formatMoney(disc(periodTotalCents(base, def)), locale.currency, locale.lang);
@@ -45,7 +45,7 @@ export function Pricing({ plans, source, locale, t, discountPct = 0 }: { plans: 
         )}
       </div>
       )}
-      {plans.length > 0 ? <div className="plans-grid">{plans.map((plan) => <PlanCardView key={plan.slug} plan={plan} method={method} period={period} billedCaption={billedCaption(plan)} locale={locale} freeSuffix={t.freeSuffix} perMonth={t.perMonth} freeNote={t.freeNote} paidNote={t.paidNote} discountPct={discountPct} firstBuy={t.firstBuy} />)}</div>
+      {plans.length > 0 ? <div className={`plans-grid${plans.length === 4 ? " plans-grid-4" : ""}`}>{plans.map((plan) => <PlanCardView key={plan.slug} plan={plan} method={method} period={period} billedCaption={billedCaption(plan)} locale={locale} freeSuffix={t.freeSuffix} perMonth={t.perMonth} freeNote={t.freeNote} paidNote={t.paidNote} discountPct={discountPct} firstBuy={t.firstBuy} />)}</div>
         : <div className="plans-unavailable" role="status">{source === "unavailable" ? t.unavailable : t.preparing}</div>}
       <p className="pricing-note"><ShieldCheck size={15} />{source === "preview" ? t.notePreview : t.noteLive}</p>
       <p className="pricing-detail">
