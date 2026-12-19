@@ -111,7 +111,31 @@ async function resolveCustomDomain(host: string, url: string, key: string): Prom
   return slug;
 }
 
+// Cookies de sessão de OUTRO projeto Supabase (ex.: sb-enhnlektomuoumozjsfp-*
+// do projeto antigo, antes da migração para api.seekerai.com.br). Somados aos
+// cookies novos estouravam o limite de cabeçalho (HTTP 431). Saem do request
+// repassado e são expirados no browser em qualquer resposta.
+const AUTH_COOKIE_RE = /^sb-[a-z0-9-]+-auth-token(-code-verifier)?(\.\d+)?$/;
+
+function foreignAuthCookies(request: NextRequest): string[] {
+  const config = supabasePublicConfig();
+  if (!config) return [];
+  let ref: string;
+  try { ref = new URL(config.url).hostname.split(".")[0]; } catch { return []; }
+  const own = `sb-${ref}-`;
+  return request.cookies.getAll().map((c) => c.name)
+    .filter((n) => AUTH_COOKIE_RE.test(n) && !n.startsWith(own));
+}
+
 export async function middleware(request: NextRequest) {
+  const foreign = foreignAuthCookies(request);
+  for (const n of foreign) request.cookies.delete(n);
+  const response = await handle(request);
+  for (const n of foreign) response.cookies.set(n, "", { ...authCookieOptions, maxAge: 0 });
+  return response;
+}
+
+async function handle(request: NextRequest): Promise<NextResponse> {
   const host = (request.headers.get("host") ?? "").split(":")[0].toLowerCase();
   const config = supabasePublicConfig();
   const path = request.nextUrl.pathname;
