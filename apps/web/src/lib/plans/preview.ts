@@ -53,6 +53,19 @@ export const previewPlanCards: PlanCard[] = [
   },
 ];
 
+// Ponto de partida do card Grátis no admin (só usado se o banco não tiver um card válido).
+const freeCardContent: CardContent = {
+  badge: "SEU PRIMEIRO PASSO", theme: "cream", buttonStyle: "solid", cta: "Começar grátis",
+  description: "Conheça o radar. Encontre o seu próximo ponto de partida.",
+  features: [
+    feature("buscas", "3 Buscas de lead Grátis + Geração de site e estratégia de acordo com o lead.", "sparkles", true),
+    feature("sinais", "Sinais de oportunidade por serviço"),
+    feature("abordagens", "Abordagens para iniciar conversas"),
+    feature("cartao", "Sem cartão de crédito"),
+  ],
+};
+
 export function defaultCardContent(slug: string): CardContent {
+  if (slug === "gratis") return structuredClone(freeCardContent);
   return structuredClone((previewPlanCards.find((plan) => plan.slug === slug) || previewPlanCards[0]).content);
 }

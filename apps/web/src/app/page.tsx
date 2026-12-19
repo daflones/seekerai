@@ -115,7 +115,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ b
     builder ? loadLandingSettings() : cachedLandingSettings(),
     builder ? readLandingCounters() : cachedLandingCounters(),
     publicLandingContent(loc.lang, { fresh: builder }),
-    builder ? publicPlanCards() : landingPlanCards(),
+    builder ? publicPlanCards({ includeFree: true }) : landingPlanCards(),
   ]);
   const ov = landing.overrides;
   const SHOW_LANDING_PRICES = settings.showPrices;
