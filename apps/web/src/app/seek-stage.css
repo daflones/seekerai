@@ -216,6 +216,7 @@
 .seek-stage.has-map .seek-stage-sky { display: none; }
 .seek-map .leaflet-control-attribution { font-size: 10px; background: color-mix(in srgb, var(--panel) 80%, transparent); color: var(--muted); }
 .seek-map .leaflet-control-zoom a { background: var(--panel); color: var(--white); border-color: var(--border); }
+.seek-map .seek-tiles-dark { filter: invert(1) hue-rotate(200deg) brightness(.85) saturate(.6); }
 .seek-map-radar { pointer-events: none; }
 .seek-map-radar span { position: absolute; inset: 0; border-radius: 50%; border: 1.5px solid #7b3ff2aa; background: radial-gradient(circle, #7b3ff214, #7b3ff222 70%, transparent 71%);
   animation: seek-map-wave 3.6s ease-out infinite; }

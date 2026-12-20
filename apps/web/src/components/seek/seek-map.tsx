@@ -52,14 +52,26 @@ export function SeekMap({
       }).setView([c.lat, c.lng], 13);
       mapRef.current = map;
       L.control.zoom({ position: "bottomright" }).addTo(map);
-      L.tileLayer(
+      // Tiles CARTO (estilo Maps); se o CARTO falhar, troca sozinho pro
+      // OpenStreetMap — o fundo nunca fica cinza/vazio.
+      const attribution = "&copy; <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap</a> &copy; <a href=\"https://carto.com/attributions\">CARTO</a>";
+      const carto = L.tileLayer(
         `https://{s}.basemaps.cartocdn.com/rastertiles/${dark ? "dark_all" : "voyager"}/{z}/{x}/{y}{r}.png`,
-        {
-          maxZoom: 19,
-          subdomains: "abcd",
-          attribution: "&copy; <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap</a> &copy; <a href=\"https://carto.com/attributions\">CARTO</a>",
-        },
+        { maxZoom: 19, subdomains: "abcd", attribution },
       ).addTo(map);
+      let fails = 0;
+      let loaded = false;
+      carto.on("tileload", () => { loaded = true; });
+      carto.on("tileerror", () => {
+        fails += 1;
+        if (loaded || fails < 4 || !map || !map.hasLayer(carto)) return;
+        map.removeLayer(carto);
+        L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+          maxZoom: 19,
+          attribution: "&copy; <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap</a>",
+          className: dark ? "seek-tiles-dark" : "",
+        }).addTo(map);
+      });
 
       // Radar no centro da busca (DOM próprio, anima por CSS).
       L.marker([c.lat, c.lng], {
@@ -75,7 +87,8 @@ export function SeekMap({
 
       markers.clear();
       pts.forEach(({ p, i }) => {
-        const img = p.imagem ? placeImageSrc(p.imagem) : null;
+        // Foto do estabelecimento (Maps); sem ela, a foto do Instagram.
+        const img = (p.imagem ? placeImageSrc(p.imagem) : null) ?? p.ig?.foto ?? null;
         const initials = (p.nome ?? "?").trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
         const hot = !p.site || p.prioridade === "alta";
         const html = `<span class="seek-pin${hot ? " is-hot" : ""}">${img

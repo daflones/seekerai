@@ -930,11 +930,12 @@ export function SearchConsole({
                   {siteTag(p)}
                 </span>
                 <span className="seek-res-img">
-                  {p.imagem
-                    // eslint-disable-next-line @next/next/no-img-element -- thumbnail externo do Maps
-                    ? <img src={placeImageSrc(p.imagem) ?? ""} alt="" loading="lazy"
-                        onError={(e) => { e.currentTarget.style.display = "none"; }} />
-                    : <Building2 size={18} />}
+                  <Building2 size={18} />
+                  {(p.imagem || p.ig?.foto) && <>
+                    {/* eslint-disable-next-line @next/next/no-img-element -- foto do Maps (ou do Instagram) */}
+                    <img src={(p.imagem ? placeImageSrc(p.imagem) : null) ?? p.ig?.foto ?? ""} alt="" loading="lazy"
+                      onError={(e) => { e.currentTarget.style.display = "none"; }} />
+                  </>}
                 </span>
               </button>
               <div className="seek-res-actions">
