@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import * as Dialog from "@radix-ui/react-dialog";
-import { ChevronDown, ChevronRight, CircleDollarSign, Compass, Globe, Headset, Images, LayoutDashboard, LogOut, Menu, PanelLeftClose, PanelLeftOpen, ShieldCheck, Sparkles, UserRound, Users, X, Zap } from "lucide-react";
+import { ChevronDown, ChevronRight, CircleDollarSign, Compass, Globe, HandCoins, Headset, Images, LayoutDashboard, LogOut, Menu, PanelLeftClose, PanelLeftOpen, ShieldCheck, Sparkles, UserRound, Users, X, Zap } from "lucide-react";
 import { Brand } from "./brand";
 import { CopilotDock } from "./copilot-dock";
 import { NotificationBell } from "./notification-bell";
@@ -12,6 +12,7 @@ import { PwaManager } from "./pwa-manager";
 import { LocaleSwitcher } from "./locale-switcher";
 import { ThemeToggle } from "./theme-toggle";
 import { getWorkspaceMessages } from "@/lib/i18n/workspace-messages";
+import { partnerAreaVisible } from "@/lib/partner-program";
 import type { Locale, Theme } from "@/lib/i18n/shared";
 import type { Messages } from "@/lib/i18n/messages";
 
@@ -69,7 +70,10 @@ export function WorkspaceShell({ name, email, avatar = null, admin, credits, unr
       { href: "/app/criar?tab=creations", label: t.creations, tab: "creations" },
     ] }] },
     { title: w.presence, items: [{ href: "/app/portfolio", label: t.portfolio, icon: Images }, { href: "/app/dominios", label: t.domains, icon: Globe }] },
-    { title: w.account, items: [{ href: "/app/planos", label: t.plans, icon: CircleDollarSign }, { href: "/app/suporte", label: t.support, icon: Headset }] },
+    { title: w.account, items: [{ href: "/app/planos", label: t.plans, icon: CircleDollarSign },
+      // Área do parceiro: oculta para clientes até o programa de indicação lançar.
+      ...(partnerAreaVisible(admin) ? [{ href: "/app/parceiro", label: locale?.lang === "pt" || !locale ? "Área do parceiro" : "Partner area", icon: HandCoins }] : []),
+      { href: "/app/suporte", label: t.support, icon: Headset }] },
   ];
   const activeItem = nav.flatMap(group => group.items).find(item => ("exact" in item && item.exact) ? pathname === item.href : pathname === item.href || pathname.startsWith(item.href + "/"));
   const sidebar = (mobile = false) => <div className={`workspace-sidebar${mobile ? " is-mobile" : ""}`}>

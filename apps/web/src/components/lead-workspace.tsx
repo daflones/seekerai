@@ -736,12 +736,23 @@ export function LeadWorkspace({ lead: initialLead, outputs: initialOutputs, serv
     {notice && <p role="status" className="notice-ok"><Sparkles size={14} />{notice}</p>}
     {siteActivity && <GenActivity events={siteActivity.eventos} running lang={lang} />}
 
-    <section className="lead-journey">
-      <h2><Sparkles size={17} /> {t.journey}</h2>
+    <section className="lead-journey is-v2">
+      <div className="lead-journey-top">
+        <h2><Sparkles size={17} /> {t.journey}</h2>
+        {(() => {
+          const total = (canBrand ? 1 : 0) + (canSite ? 1 : 0) + 1;
+          const done = (canBrand && hasKit ? 1 : 0) + (canSite && hasSite ? 1 : 0) + (latestReply ? 1 : 0);
+          return <div className="lead-journey-progress" role="img" aria-label={`${done}/${total}`}>
+            <span>{done}/{total}</span>
+            <i><b style={{ width: `${Math.round((done / total) * 100)}%` }} /></i>
+          </div>;
+        })()}
+      </div>
       <ol className="lead-steps">
         {canBrand && <li className={`lead-step ${hasKit ? "is-done" : "is-active"}`}>
           <div className="lead-step-head">
             <span className="lead-step-num">{hasKit ? <Check size={13} /> : 1}</span>
+            <span className="lead-step-ic" aria-hidden="true"><Palette size={18} /></span>
             <div><strong>{t.stepBrand}</strong><small>{t.stepBrandHint}</small></div>
           </div>
           {hasKit && kitData ? <div className="lead-brandkit">
@@ -780,6 +791,7 @@ export function LeadWorkspace({ lead: initialLead, outputs: initialOutputs, serv
             <span className="lead-step-num">
               {hasSite ? <Check size={13} /> : canBrand && !hasKit ? <Lock size={12} /> : canBrand ? 2 : 1}
             </span>
+            <span className="lead-step-ic" aria-hidden="true"><MonitorSmartphone size={18} /></span>
             <div><strong>{t.step1}</strong><small>{canBrand && !hasSite ? t.step1HintKit : t.step1Hint}</small></div>
           </div>
           {hasSite && siteHref ? <div className="lead-site-done">
@@ -896,6 +908,7 @@ export function LeadWorkspace({ lead: initialLead, outputs: initialOutputs, serv
             <span className="lead-step-num">
               {!hasSite && canSite ? <Lock size={12} /> : latestReply ? <Check size={13} /> : (canBrand ? 1 : 0) + (canSite ? 1 : 0) + 1}
             </span>
+            <span className="lead-step-ic" aria-hidden="true"><MessageSquareText size={18} /></span>
             <div><strong>{t.step2}</strong><small>{t.step2Hint}</small></div>
           </div>
           {!hasSite && canSite ? <small className="lead-step-locked">{t.stepLocked}</small>
