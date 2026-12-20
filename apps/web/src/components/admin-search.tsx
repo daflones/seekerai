@@ -102,6 +102,11 @@ export function AdminSearch({ initial }: { initial: LeadSearchConfig }) {
             onChange={(e) => setCfg((c) => ({ ...c, fallback_site_ok: e.target.checked }))} />
           <span><strong>Fallback com site fraco</strong><small>Se não achar leads sem site suficientes, inclui quem tem Insta + site desatualizado/fora do ar.</small></span>
         </label>
+        <label className="cred-check">
+          <input type="checkbox" checked={cfg.only_no_site ?? true}
+            onChange={(e) => setCfg((c) => ({ ...c, only_no_site: e.target.checked }))} />
+          <span><strong>Só quem não tem site</strong><small>Tira da lista quem já tem site e busca vizinhos até completar a quantidade do plano só com quem não tem site.</small></span>
+        </label>
       </div>
 
       <label className="pack-field" style={{ marginTop: 14, maxWidth: 420 }}>

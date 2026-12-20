@@ -3,7 +3,7 @@
 // Mapa dos resultados (estilo Maps): ruas de verdade, radar pulsando no
 // centro da busca e um pino por estabelecimento. Clicar no pino destaca o
 // card na lista; clicar no card voa até o pino. Leaflet + tiles CARTO
-// (OpenStreetMap) — carregado só quando os resultados aparecem.
+// (com chave) ou OpenStreetMap — carregado só quando os resultados aparecem.
 
 import { useEffect, useRef } from "react";
 import type { Map as LMap, Marker } from "leaflet";
@@ -13,18 +13,56 @@ import type { GlobePoint } from "./seek-globe";
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
+const OSM_ATTR = "&copy; <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap</a>";
+
+// Testa a chave CARTO uma vez por sessão: o mesmo tile com e sem a chave.
+// Se vierem iguais, a chave não foi aceita (os dois são a marca d'água).
+const keyChecks = new Map<string, Promise<boolean>>();
+function cartoKeyWorks(key: string): Promise<boolean> {
+  const hit = keyChecks.get(key);
+  if (hit) return hit;
+  const tile = "https://a.basemaps.cartocdn.com/rastertiles/voyager/3/2/4.png";
+  const grab = async (url: string) => {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 3500);
+    try {
+      const r = await fetch(url, { signal: ctl.signal, mode: "cors", cache: "force-cache" });
+      if (!r.ok) return null;
+      return new Uint8Array(await r.arrayBuffer());
+    } catch { return null; } finally { clearTimeout(timer); }
+  };
+  const p = (async () => {
+    try {
+      const memo = sessionStorage.getItem(`seek_carto_${key.slice(-12)}`);
+      if (memo) return memo === "1";
+    } catch { /* sem storage */ }
+    const [withKey, without] = await Promise.all([grab(`${tile}?key=${encodeURIComponent(key)}`), grab(tile)]);
+    let ok = false;
+    if (withKey && without) {
+      ok = withKey.length !== without.length || withKey.some((b, i) => b !== without[i]);
+    }
+    try { sessionStorage.setItem(`seek_carto_${key.slice(-12)}`, ok ? "1" : "0"); } catch { /* quota */ }
+    return ok;
+  })();
+  keyChecks.set(key, p);
+  return p;
+}
+
 export function SeekMap({
   places,
   center,
   activeIndex,
   onPick,
   dark,
+  tileKey,
 }: {
   places: PlaceResult[];
   center: GlobePoint | null;
   activeIndex: number | null;
   onPick: (index: number) => void;
   dark: boolean;
+  /** Chave dos mapas CARTO; sem ela o mapa usa OpenStreetMap. */
+  tileKey?: string | null;
 }) {
   const boxRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<LMap | null>(null);
@@ -52,29 +90,53 @@ export function SeekMap({
       }).setView([c.lat, c.lng], 13);
       mapRef.current = map;
       L.control.zoom({ position: "bottomright" }).addTo(map);
-      // Tiles CARTO (estilo Maps); se o CARTO falhar, troca sozinho pro
-      // OpenStreetMap — o fundo nunca fica cinza/vazio.
-      const attribution = "&copy; <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap</a> &copy; <a href=\"https://carto.com/attributions\">CARTO</a>";
-      const carto = L.tileLayer(
-        `https://{s}.basemaps.cartocdn.com/rastertiles/${dark ? "dark_all" : "voyager"}/{z}/{x}/{y}{r}.png`,
-        { maxZoom: 19, subdomains: "abcd", attribution },
-      ).addTo(map);
-      let fails = 0;
-      let loaded = false;
-      carto.on("tileload", () => { loaded = true; });
-      carto.on("tileerror", () => {
-        fails += 1;
-        if (loaded || fails < 4 || !map || !map.hasLayer(carto)) return;
-        map.removeLayer(carto);
-        L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-          maxZoom: 19,
-          attribution: "&copy; <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap</a>",
-          className: dark ? "seek-tiles-dark" : "",
-        }).addTo(map);
+      // Fundo do mapa. CARTO só entra se a chave for aceita de verdade:
+      // chave errada/sem chave devolve a marca d'água "API KEY REQUIRED"
+      // com HTTP 200 (o Leaflet nem percebe erro). Senão usa o fundo grátis
+      // (Esri; se o Esri falhar, OpenStreetMap).
+      const cartoKey = tileKey?.trim() || null;
+      const osm = () => L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 19,
+        attribution: "&copy; <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap</a>",
+        className: dark ? "seek-tiles-dark" : "",
       });
+      const withFallback = (layer: ReturnType<typeof L.tileLayer>, extra?: ReturnType<typeof L.tileLayer>) => {
+        layer.addTo(map!);
+        extra?.addTo(map!);
+        let fails = 0;
+        let loaded = false;
+        layer.on("tileload", () => { loaded = true; });
+        layer.on("tileerror", () => {
+          fails += 1;
+          if (loaded || fails < 4 || !map || !map.hasLayer(layer)) return;
+          map.removeLayer(layer);
+          if (extra) map.removeLayer(extra);
+          osm().addTo(map);
+        });
+      };
+      const addBase = (useCarto: boolean) => {
+        if (disposed || !map) return;
+        if (useCarto && cartoKey) {
+          const style = dark ? "dark_all" : "rastertiles/voyager";
+          withFallback(L.tileLayer(
+            `https://{s}.basemaps.cartocdn.com/${style}/{z}/{x}/{y}{r}.png?key=${encodeURIComponent(cartoKey)}`,
+            { maxZoom: 19, subdomains: "abcd", attribution: `${OSM_ATTR} &copy; <a href="https://carto.com/attributions">CARTO</a>` },
+          ));
+        } else {
+          const esri = (svc: string, opts: Record<string, unknown> = {}) => L.tileLayer(
+            `https://server.arcgisonline.com/ArcGIS/rest/services/${svc}/MapServer/tile/{z}/{y}/{x}`,
+            { maxZoom: 19, maxNativeZoom: dark ? 16 : 19, attribution: "Tiles &copy; Esri &mdash; Esri, HERE, Garmin, &copy; OpenStreetMap", ...opts },
+          );
+          if (dark) withFallback(esri("Canvas/World_Dark_Gray_Base"), esri("Canvas/World_Dark_Gray_Reference", { attribution: "" }));
+          else withFallback(esri("World_Street_Map"));
+        }
+      };
+      // Pinos não esperam o teste da chave; o fundo entra assim que souber.
+      if (cartoKey) void cartoKeyWorks(cartoKey).then(addBase); else addBase(false);
 
-      // Radar no centro da busca (DOM próprio, anima por CSS).
-      L.marker([c.lat, c.lng], {
+      // Radar no centro da busca (DOM próprio, anima por CSS). Busca no
+      // país todo não tem um centro só — sem radar, só os pinos.
+      if (center) L.marker([c.lat, c.lng], {
         interactive: false,
         keyboard: false,
         icon: L.divIcon({

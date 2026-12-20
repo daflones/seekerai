@@ -11,8 +11,10 @@ import {
   Dumbbell, Gem, Info, Map as MapIcon, PawPrint, Pencil, Pizza, Rocket, Scissors, Send, Smile,
   UtensilsCrossed, Wrench,
 } from "lucide-react";
-import { SeekGlobe, type GlobePhase, type GlobePoint } from "./seek/seek-globe";
+import { SeekGlobe, type GlobePhase, type GlobePing, type GlobePoint } from "./seek/seek-globe";
 import { CityInput } from "./seek/city-input";
+import { CountryInput } from "./seek/country-input";
+import { countryList } from "@/lib/geo/countries";
 import { getSeekStageMessages } from "./seek/seek-stage-messages";
 import { findCity, loadBrCities, type BrCity } from "@/lib/geo/br-cities";
 
@@ -29,17 +31,39 @@ const NICHE_CHIPS: [string, typeof Scissors][] = [
   ["Restaurantes", UtensilsCrossed], ["Pizzarias", Pizza], ["Oficinas mecânicas", Wrench],
 ];
 const TICKET_KEY = "seekerai_ticket_v1";
-const AUTO_KEY = "seekerai_auto_city_v1";
+const AUTO_KEY = "seekerai_auto_city_v2";
+const BR_CENTER: GlobePoint = { lat: -14.2, lng: -51.9 };
+// Lotes do "Abordar agora": /api/leads aceita até 30 por pedido e 32 KB
+// de corpo — 8 por vez fica folgado mesmo com fotos e dados do Instagram.
+const SAVE_CHUNK = 8;
+// Idioma da busca lá fora: o nicho vai escrito na língua do país.
+const COUNTRY_LANG: Record<string, "pt" | "es" | "fr" | "de" | "it"> = {
+  PT: "pt", AO: "pt", MZ: "pt", ES: "es", MX: "es", AR: "es", CL: "es", CO: "es", PE: "es", UY: "es",
+  PY: "es", BO: "es", EC: "es", VE: "es", CR: "es", PA: "es", GT: "es", HN: "es", SV: "es", NI: "es",
+  DO: "es", CU: "es", FR: "fr", BE: "fr", LU: "fr", SN: "fr", CI: "fr", DE: "de", AT: "de", CH: "de", IT: "it",
+};
+
+/** Lugar efetivamente buscado (centro do globo/mapa e textos do painel). */
+interface Searched {
+  label: string;
+  pt: GlobePoint | null;
+  auto: boolean;
+  at: number;
+  /** País inteiro (Brasil todo ou um país lá fora): globo mais aberto. */
+  wide?: boolean;
+  /** "Brasil todo": cidades varridas. */
+  cities?: string[];
+}
 const DEFAULT_TICKET = 700;
 const brl = (n: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 }).format(n);
 import { fmtCompact, igHandle, igUrl, placeImageSrc, type PlaceResult } from "@/lib/app-client";
 import { isCreditsError, OutOfCredits } from "./out-of-credits";
 import { UpgradeModal } from "./upgrade-modal";
 import { clearPendingSearch, readPendingSearch, writePendingSearch } from "./pending-search-resume";
-import { formatPotential, potentialEstimate } from "@/lib/catalog";
-import { cityGroupsFor, nicheGroupsFor, serviceCategory, serviceName } from "@/lib/catalog-i18n";
+import { potentialEstimate } from "@/lib/catalog";
+import { cityGroupsFor, nicheGroupsFor, nicheNameIn, serviceCategory, serviceName } from "@/lib/catalog-i18n";
 import { getMessages, type Messages } from "@/lib/i18n/messages";
-import type { Locale } from "@/lib/i18n/shared";
+import type { Lang, Locale } from "@/lib/i18n/shared";
 import { FancySelect } from "./fancy-select";
 import { GenActivity, type GenEvent } from "./gen-activity";
 import { getSearchUiMessages } from "@/lib/i18n/search-ui-messages";
@@ -81,7 +105,7 @@ interface StoredState {
   results: PlaceResult[] | null;
   meta: { provedor?: string; replay?: boolean; creditos?: number } | null;
   /** Cidade buscada (centro do mapa) — preenchido automaticamente por store(). */
-  searched?: { label: string; pt: GlobePoint | null; auto: boolean; at: number } | null;
+  searched?: Searched | null;
 }
 
 function siteCheckBadge(check: NonNullable<PlaceResult["siteCheck"]>, t: Messages["seek"]) {
@@ -107,6 +131,7 @@ export function SearchConsole({
   forcePaywall = false,
   planIntent = null,
   leadTarget = 20,
+  mapKey = null,
   t = getMessages("pt").seek,
   loc,
 }: {
@@ -123,6 +148,8 @@ export function SearchConsole({
   planIntent?: string | null;
   /** Quantos leads a busca entrega no plano da pessoa (admin → Busca de leads). */
   leadTarget?: number;
+  /** Chave CARTO (env CARTO_KEY) pros tiles do mapa de resultados. */
+  mapKey?: string | null;
   t?: Messages["seek"];
   loc?: Locale;
 }) {
@@ -131,7 +158,8 @@ export function SearchConsole({
   const ui = getSearchUiMessages(lang);
   const [view, setView] = useState<"grid" | "list">("grid");
   const nGroups = nicheGroupsFor(lang);
-  const cGroups = cityGroupsFor(locale);
+  // Cidades do Brasil (ranking de potencial) — valem pra qualquer idioma.
+  const brGroups = cityGroupsFor({ ...locale, region: "BR" });
   // Nicho/cidade exibidos localizados; o canônico PT alimenta pesos e a query pro provedor.
   const canonicalNiche = (label: string) =>
     nGroups.flatMap((g) => g.options).find((o) => o.label === label)?.canonical ?? label;
@@ -144,14 +172,17 @@ export function SearchConsole({
   // Brasil: campo livre com autocompletar ("" = Brasil todo, o Seeker
   // escolhe a região). Outros países seguem com a lista de cidades.
   const isBR = locale.region === "BR" || (lang === "pt" && locale.region !== "PT");
-  const [city, setCity] = useState(isBR ? "" :
-    cGroups.flatMap((g) => g.cities)[0]?.label ?? "",
-  );
+  const [city, setCity] = useState("");
+  // Onde: "No Brasil" (cidade opcional) ou "Fora do Brasil" (país + cidade opcional).
+  const [scope, setScope] = useState<"br" | "fora">(isBR ? "br" : "fora");
+  const [country, setCountry] = useState<string | null>(
+    !isBR && locale.region && locale.region !== "BR" ? locale.region : null);
+  const [abroadCity, setAbroadCity] = useState("");
   const [refine, setRefine] = useState("");
   const st = getSeekStageMessages(lang);
   // Globo/mapa: ponto da cidade escolhida e a cidade efetivamente buscada.
   const [focusPt, setFocusPt] = useState<GlobePoint | null>(null);
-  const [searched, setSearched] = useState<{ label: string; pt: GlobePoint | null; auto: boolean; at: number } | null>(null);
+  const [searched, setSearched] = useState<Searched | null>(null);
   const [editing, setEditing] = useState(false);
   const [resultsView, setResultsView] = useState<"mapa" | "lista">("mapa");
   const [activeIdx, setActiveIdx] = useState<number | null>(null);
@@ -204,7 +235,7 @@ export function SearchConsole({
   searchedRef.current = searched;
 
   useEffect(() => {
-    if (isBR) void loadBrCities().then(setBrCities).catch(() => {});
+    void loadBrCities().then(setBrCities).catch(() => {});
     try {
       const v = Number(localStorage.getItem(TICKET_KEY));
       if (Number.isFinite(v) && v >= 50 && v <= 100_000) setTicket(Math.round(v));
@@ -216,23 +247,30 @@ export function SearchConsole({
     const mo = new MutationObserver(read);
     mo.observe(root, { attributes: true, attributeFilter: ["data-theme"] });
     return () => mo.disconnect();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Cidade digitada que bate com uma cidade real: o globo já vira pra ela.
   useEffect(() => {
-    if (!isBR || busy || results) return;
+    if (scope !== "br" || busy || results) return;
     if (!city.trim()) { setFocusPt(null); return; }
     if (!brCities) return;
     const c = findCity(brCities, city);
     if (c) setFocusPt({ lat: c.lat, lng: c.lng });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [city, brCities]);
+  }, [city, brCities, scope]);
+
+  // Fora do Brasil: o globo vira pro país escolhido.
+  useEffect(() => {
+    if (scope !== "fora" || busy || results) return;
+    const c = country ? countryList(lang).find((x) => x.code === country) : null;
+    setFocusPt(c ? { lat: c.lat, lng: c.lng } : null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [country, scope]);
 
   // Cidades acesas no globo: capitais (maiores) + polos do catálogo.
   const globeDots = useMemo(() => {
     if (!brCities) return [];
-    const wanted = new Set(cGroups.flatMap((g) => g.cities).map((c) => c.label));
+    const wanted = new Set(brGroups.flatMap((g) => g.cities).map((c) => c.label));
     return brCities.filter((c) => c.capital || wanted.has(c.label))
       .map((c) => ({ lat: c.lat, lng: c.lng, big: c.capital }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -434,44 +472,82 @@ export function SearchConsole({
     void doSearch();
   }
 
-  // "Brasil todo": o Seeker escolhe a cidade com maior potencial pro
-  // nicho+serviço, girando entre as melhores pra não repetir a mesma.
-  function pickAutoCity(): string {
+  // "Brasil todo": varre de verdade as cidades com mais potencial pro
+  // nicho+serviço (até 12 por busca), girando a ordem a cada busca pra não
+  // repetir sempre as mesmas no topo.
+  function nationalCities(): string[] {
     const canon = canonicalNiche(niche);
-    const ranked = [...new Map(cGroups.flatMap((g) => g.cities).map((c) => [c.label, c])).values()]
+    const ranked = [...new Map(brGroups.flatMap((g) => g.cities).map((c) => [c.label, c])).values()]
       .map((c) => ({ label: c.label, e: potentialEstimate(c, canon, service) }))
-      .sort((a, b) => b.e - a.e).slice(0, 14);
-    let hist: string[] = [];
-    try { hist = JSON.parse(localStorage.getItem(AUTO_KEY) ?? "[]") as string[]; } catch { /* ignora */ }
-    const mine = hist.filter((h) => h.startsWith(`${canon}|`)).map((h) => h.split("|")[1]);
-    const recent = new Set(mine.slice(-6));
-    const pick = ranked.find((c) => !recent.has(c.label)) ?? ranked[0];
-    const next = [...hist, `${canon}|${pick?.label ?? ""}`].slice(-60);
-    try { localStorage.setItem(AUTO_KEY, JSON.stringify(next)); } catch { /* quota */ }
-    return pick?.label ?? "São Paulo, SP";
+      .sort((x, y) => y.e - x.e).slice(0, 24).map((c) => c.label);
+    if (!ranked.length) return ["São Paulo, SP", "Rio de Janeiro, RJ", "Belo Horizonte, MG"];
+    let turn = 0;
+    try {
+      const hist = JSON.parse(localStorage.getItem(AUTO_KEY) ?? "{}") as Record<string, number>;
+      turn = Number(hist[canon] ?? 0) || 0;
+      hist[canon] = turn + 1;
+      localStorage.setItem(AUTO_KEY, JSON.stringify(hist));
+    } catch { /* sem storage: começa do topo */ }
+    const start = (turn * 4) % ranked.length;
+    return [...ranked.slice(start), ...ranked.slice(0, start)].slice(0, 12);
   }
 
-  async function resolveCity(text: string): Promise<{ label: string; pt: GlobePoint | null; auto: boolean }> {
-    const auto = isBR && !text.trim();
-    const label = auto ? pickAutoCity() : text.trim();
-    if (!isBR) return { label, pt: null, auto };
+  interface Target {
+    searched: Omit<Searched, "at">;
+    query: string;
+    regionCode: string;
+    nicho?: string;
+    cidades?: string[];
+  }
+
+  async function resolveTarget(cityText: string): Promise<Target | null> {
+    const hood = refine.trim();
+    if (scope === "fora") {
+      const c = country ? countryList(lang).find((x) => x.code === country) : null;
+      if (!c) return null;
+      const nl = (COUNTRY_LANG[c.code] ?? "en") as Lang;
+      const nicheTxt = nicheNameIn(canonicalNiche(niche), nl);
+      const place = [hood, abroadCity.trim(), nl === "en" ? c.nameEn : c.name].filter(Boolean).join(", ");
+      const prep = ({ pt: "em", es: "en", fr: "à", de: "in", it: "a", en: "in" } as Record<Lang, string>)[nl];
+      return {
+        searched: { label: [abroadCity.trim(), c.name].filter(Boolean).join(", "), pt: { lat: c.lat, lng: c.lng }, auto: false, wide: true },
+        query: `${nicheTxt} ${prep} ${place}`,
+        regionCode: c.code,
+      };
+    }
+    const text = cityText.trim();
+    if (!text) {
+      const cidades = nationalCities();
+      return {
+        searched: { label: st.anywhere, pt: BR_CENTER, auto: true, wide: true, cities: cidades },
+        query: `${canonicalNiche(niche)} em ${cidades[0]}`,
+        regionCode: "BR",
+        nicho: canonicalNiche(niche),
+        cidades,
+      };
+    }
+    let label = text;
+    let pt: GlobePoint | null = null;
     try {
       const list = brCities ?? await loadBrCities();
-      const c = findCity(list, label);
-      if (c) return { label: c.label, pt: { lat: c.lat, lng: c.lng }, auto };
+      const c = findCity(list, text);
+      if (c) { label = c.label; pt = { lat: c.lat, lng: c.lng }; }
     } catch { /* sem coordenadas — globo fica no Brasil */ }
-    return { label, pt: null, auto };
+    return {
+      searched: { label, pt, auto: false },
+      query: `${canonicalNiche(niche)} em ${hood ? `${hood}, ` : ""}${label}`,
+      regionCode: "BR",
+    };
   }
 
   async function doSearch(cityOverride?: string) {
-    const resolved = await resolveCity(cityOverride ?? city);
-    const cityName = resolved.label;
-    const q = `${niche} ${lang === "pt" ? "em" : "in"} ${cityName}${refine.trim() ? `, ${refine.trim()}` : ""}`;
+    const target = await resolveTarget(cityOverride ?? city);
+    if (!target) { setError(st.pickCountry); return; }
     if (cityOverride) setCity(cityOverride);
-    const sd = { ...resolved, at: Date.now() };
+    const sd: Searched = { ...target.searched, at: Date.now() };
     searchedRef.current = sd;
     setSearched(sd);
-    setFocusPt(resolved.pt);
+    setFocusPt(sd.pt);
     setEditing(false);
     setActiveIdx(null);
     setResultsView("mapa");
@@ -490,10 +566,13 @@ export function SearchConsole({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          query: q,
+          query: target.query,
           serviceSlug: service,
           requestRef: crypto.randomUUID(),
-          regionCode: locale.region,
+          // Sempre o país do lugar buscado (antes ia o país do navegador e
+          // "Brasil todo" caía nos Estados Unidos).
+          regionCode: target.regionCode,
+          ...(target.cidades ? { nicho: target.nicho, cidades: target.cidades } : {}),
         }),
       });
       const data = (await res.json().catch(() => null)) as { jobId?: string; error?: string } | null;
@@ -633,29 +712,36 @@ export function SearchConsole({
   async function saveIndexes(indexes: number[]): Promise<boolean> {
     if (!results || indexes.length === 0) return true;
     setSaving("all");
-    const items = indexes.map((i) => results[i]).filter(Boolean);
-    const res = await fetch("/api/leads", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ serviceSlug: service, leads: items }),
-    });
-    const data = (await res.json().catch(() => null)) as
-      { leads?: (string | null)[]; salvos?: number; error?: string } | null;
-    setSaving(null);
-    if (!res.ok || !data?.leads) {
-      setError(data?.error ?? t.errSave);
-      return false;
-    }
-    setSaved((s) => {
-      const next = { ...s };
-      indexes.forEach((idx, k) => {
-        const id = data.leads![k];
-        if (id) next[idx] = id;
+    // Em lotes pequenos: um pedido só com 30+ leads passava do limite
+    // ("Solicitação muito grande").
+    let ok = true;
+    for (let k = 0; k < indexes.length; k += SAVE_CHUNK) {
+      const part = indexes.slice(k, k + SAVE_CHUNK).filter((i) => results[i]);
+      if (!part.length) continue;
+      const res = await fetch("/api/leads", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ serviceSlug: service, leads: part.map((i) => results[i]) }),
+      }).catch(() => null);
+      const data = (await res?.json().catch(() => null)) as
+        { leads?: (string | null)[]; salvos?: number; error?: string } | null;
+      if (!res?.ok || !data?.leads) {
+        setError(data?.error ?? t.errSave);
+        ok = false;
+        break;
+      }
+      setSaved((cur) => {
+        const next = { ...cur };
+        part.forEach((idx, j) => {
+          const id = data.leads![j];
+          if (id) next[idx] = id;
+        });
+        return next;
       });
-      return next;
-    });
-    setSelected((cur) => { const next = new Set(cur); indexes.forEach((i) => next.delete(i)); return next; });
-    return true;
+      setSelected((cur) => { const next = new Set(cur); part.forEach((i) => next.delete(i)); return next; });
+    }
+    setSaving(null);
+    return ok;
   }
 
   function unsavedIndexes(): number[] {
@@ -695,9 +781,10 @@ export function SearchConsole({
   // Sugestão pro timeout: cidade com maior potencial estimado pro
   // nicho+serviço escolhidos, diferente da atual.
   const suggestedCity = (() => {
+    if (scope !== "br") return null;
     const canon = canonicalNiche(niche);
     let best: { label: string; e: number } | null = null;
-    for (const g of cGroups) {
+    for (const g of brGroups) {
       for (const c of g.cities) {
         if (c.label === city) continue;
         const e = potentialEstimate(c, canon, service);
@@ -712,11 +799,18 @@ export function SearchConsole({
   const showMap = stageMode === "results" && hasCoords;
   const globePhase: GlobePhase = stageMode === "live" ? "seeking" : stageMode === "results" ? "found"
     : focusPt ? "focus" : "idle";
-  const globePings: GlobePoint[] = (stageMode === "live" ? livePlaces : stageMode === "results" ? (results ?? []) : [])
-    .map((p, i) => typeof p.lat === "number" && typeof p.lng === "number"
-      ? { lat: p.lat, lng: p.lng }
-      // Sem coordenada: o globo espalha o ping dentro do radar.
-      : { lat: 90 - i * 0.001, lng: 0 });
+  const globePings: GlobePing[] = (stageMode === "live" ? livePlaces : stageMode === "results" ? (results ?? []) : [])
+    .map((p, i) => {
+      const img = (p.imagem ? placeImageSrc(p.imagem) : null) ?? p.ig?.foto ?? null;
+      return typeof p.lat === "number" && typeof p.lng === "number"
+        ? { lat: p.lat, lng: p.lng, img, exact: Boolean(searched?.wide) }
+        // Sem coordenada: o globo espalha o ping dentro do radar.
+        : { lat: 90 - i * 0.001, lng: 0, img };
+    });
+  const countryName = country ? countryList(lang).find((x) => x.code === country)?.name ?? country : "";
+  const whereText = scope === "fora"
+    ? (country ? [refine.trim(), abroadCity.trim(), countryName].filter(Boolean).join(", ") : st.pickCountry.toLowerCase())
+    : [refine.trim(), city.trim() || st.anywhere].filter(Boolean).join(", ");
   const nicheLabelOf = (canon: string) =>
     nGroups.flatMap((g) => g.options).find((o) => o.canonical === canon)?.label ?? canon;
   const nicheChips = (() => {
@@ -747,9 +841,9 @@ export function SearchConsole({
     <section className={`seek-stage is-${stageMode}${showMap ? " has-map" : ""}`}>
       <div className="seek-stage-sky" aria-hidden="true" />
       {!showMap && <SeekGlobe className="seek-globe" phase={globePhase} focus={stageMode === "config" ? focusPt : (searched?.pt ?? null)}
-        dots={globeDots} pings={globePings} centerX={0.64} />}
-      {showMap && results && <SeekMap places={results} center={searched?.pt ?? null} activeIndex={activeIdx}
-        onPick={(i) => setActiveIdx(i)} dark={dark} />}
+        dots={globeDots} pings={globePings} centerX={0.64} wide={stageMode !== "config" && Boolean(searched?.wide)} />}
+      {showMap && results && <SeekMap places={results} center={searched?.wide ? null : (searched?.pt ?? null)} activeIndex={activeIdx}
+        onPick={(i) => setActiveIdx(i)} dark={dark} tileKey={mapKey} />}
 
       <aside className="seek-panel" ref={panelRef}>
         {stageMode === "config" && <form className="seek-panel-form" data-onboarding="busca"
@@ -761,7 +855,7 @@ export function SearchConsole({
             </button>}
           </div>
           <p className="seek-ready"><Info size={15} aria-hidden="true" />
-            <span>{st.readyA} <strong>{niche.toLowerCase()}</strong> {st.readyIn} <strong>{city.trim() || st.anywhere}</strong> {st.readyB}</span>
+            <span>{st.readyA} <strong>{niche.toLowerCase()}</strong> {st.readyIn} <strong>{whereText}</strong> {st.readyB}</span>
           </p>
 
           <div className="seek-group">
@@ -811,26 +905,29 @@ export function SearchConsole({
 
           <div className="seek-group">
             <span className="seek-label">{st.where}</span>
-            {isBR
+            <div className="seek-scope" role="radiogroup" aria-label={st.where}>
+              <button type="button" role="radio" aria-checked={scope === "br"} className={scope === "br" ? "is-on" : ""}
+                onClick={() => setScope("br")}>🇧🇷 {st.inBrazil}</button>
+              <button type="button" role="radio" aria-checked={scope === "fora"} className={scope === "fora" ? "is-on" : ""}
+                onClick={() => setScope("fora")}><Globe size={14} aria-hidden="true" /> {st.abroad}</button>
+            </div>
+            {scope === "br"
               ? <CityInput value={city} onChange={setCity}
                   onPick={(c) => setFocusPt(c ? { lat: c.lat, lng: c.lng } : null)}
                   placeholder={st.cityPh} anywhereLabel={st.anywhere} anywhereHint={st.anywhereHint} />
-              : <FancySelect ariaLabel={t.fCity} value={city} onChange={setCity} icon={<MapPin size={14} />}
-                  searchPlaceholder={t.search}
-                  groups={cGroups.map((group) => ({
-                    label: group.region,
-                    options: group.cities.map((item) => ({
-                      value: item.label, label: item.label,
-                      badge: formatPotential(item, canonicalNiche(niche), service),
-                    })),
-                  }))} />}
+              : <>
+                  <CountryInput lang={lang} value={country} onPick={(c) => setCountry(c?.code ?? null)}
+                    placeholder={st.countryPh} emptyText={st.noCountry} />
+                  <input className="seek-refine-input" value={abroadCity} onChange={(e) => setAbroadCity(e.target.value)}
+                    placeholder={st.abroadCityPh} aria-label={st.abroadCityPh} maxLength={80} />
+                </>}
             <button type="button" className="seek-link seek-refine-toggle" aria-expanded={showRefine || Boolean(refine)}
               onClick={() => setShowRefine((v) => !v)}>
               <SlidersHorizontal size={13} /> {st.refine}
             </button>
             {(showRefine || refine) && <input className="seek-refine-input" value={refine}
-              onChange={(e) => setRefine(e.target.value)} placeholder={t.fRefinePh} maxLength={120}
-              aria-label={t.fRefine} />}
+              onChange={(e) => setRefine(e.target.value)} placeholder={st.hoodPh} maxLength={120}
+              aria-label={st.refine} />}
           </div>
 
           <div className="seek-panel-foot">
@@ -855,7 +952,9 @@ export function SearchConsole({
         {stageMode === "live" && <div className="seek-panel-live" aria-live="polite">
           <span className="seek-kicker"><span className="seek-kicker-dot" />{st.scanning}</span>
           <h2>{searched?.label ?? (city || st.anywhere)}</h2>
-          {searched?.auto && <p className="seek-auto"><Sparkles size={13} /> {st.seekerPicked} <strong>{searched.label}</strong> {st.forYou}</p>}
+          {searched?.cities?.length
+            ? <p className="seek-auto"><Sparkles size={13} /> {st.nationalSweep} <strong>{searched.cities.slice(0, 6).map((c) => c.split(",")[0]).join(", ")}{searched.cities.length > 6 ? "…" : ""}</strong></p>
+            : searched?.auto && <p className="seek-auto"><Sparkles size={13} /> {st.seekerPicked} <strong>{searched.label}</strong> {st.forYou}</p>}
           <p className="seek-live-step">{liveEvents[liveEvents.length - 1]?.etapa ?? t.liveThinking}</p>
           <div className="seek-live-count">
             <strong>{livePlaces.length}</strong><span>{st.found}</span>
@@ -926,7 +1025,7 @@ export function SearchConsole({
                   {p.avaliacao !== null && <span className="seek-res-rate">
                     {p.avaliacao.toFixed(1)} <Star size={11} />{p.totalAvaliacoes ? <small>({p.totalAvaliacoes})</small> : null}
                   </span>}
-                  <small>{[p.categoria, p.bairro].filter(Boolean).join(" · ")}</small>
+                  <small>{[p.categoria, searched?.wide ? (p.cidade ?? p.bairro) : p.bairro].filter(Boolean).join(" · ")}</small>
                   {siteTag(p)}
                 </span>
                 <span className="seek-res-img">

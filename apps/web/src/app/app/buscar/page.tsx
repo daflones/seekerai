@@ -59,6 +59,7 @@ export default async function BuscarPage({ searchParams }: {
       planIntent={typeof params.plano === "string" && /^[a-z0-9-]{1,40}$/.test(params.plano)
         ? params.plano : null}
       leadTarget={leadTarget}
+      mapKey={process.env.CARTO_KEY ?? process.env.NEXT_PUBLIC_CARTO_KEY ?? null}
       loc={loc} t={t} />
   </>;
 }

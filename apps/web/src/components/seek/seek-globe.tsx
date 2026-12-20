@@ -3,7 +3,7 @@
 // Globo do radar: planeta girando no fundo da busca, com o Brasil aceso
 // (estados + cidades). Ao buscar, gira até a cidade escolhida, aproxima e
 // liga o radar; cada estabelecimento confirmado vira um "ping" no lugar
-// certo do mapa. Desenhado em <canvas> com d3-geo (projeção ortográfica),
+// certo do mapa, com a foto dele. Dá pra arrastar o globo com o dedo/mouse. Desenhado em <canvas> com d3-geo (projeção ortográfica),
 // geograficamente correto — os contornos vêm do Natural Earth / IBGE.
 
 import { useEffect, useRef } from "react";
@@ -12,6 +12,8 @@ import type { Feature, FeatureCollection, Geometry, MultiLineString } from "geoj
 
 export type GlobePhase = "idle" | "focus" | "seeking" | "found";
 export interface GlobePoint { lat: number; lng: number }
+/** Estabelecimento no globo: posição + foto (Maps/Instagram) quando houver. */
+export interface GlobePing extends GlobePoint { img?: string | null; exact?: boolean }
 
 interface GeoData {
   countries: FeatureCollection<Geometry>;
@@ -63,6 +65,7 @@ export function SeekGlobe({
   dots,
   pings,
   centerX = 0.6,
+  wide = false,
   className,
 }: {
   phase: GlobePhase;
@@ -71,15 +74,18 @@ export function SeekGlobe({
   /** Cidades acesas no Brasil (capitais + polos). */
   dots: (GlobePoint & { big?: boolean })[];
   /** Estabelecimentos achados — aparecem como pings ao redor do foco. */
-  pings: GlobePoint[];
+  pings: GlobePing[];
   /** Posição horizontal do centro do globo (0..1) — o painel fica à esquerda. */
   centerX?: number;
+  /** Busca num país inteiro (Brasil todo, um país lá fora): aproxima menos
+   * e cada estabelecimento aparece no lugar real dele. */
+  wide?: boolean;
   className?: string;
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   // Props vão para refs: o loop de animação não reinicia a cada render.
-  const live = useRef({ phase, focus, dots, pings, centerX });
-  live.current = { phase, focus, dots, pings, centerX };
+  const live = useRef({ phase, focus, dots, pings, centerX, wide });
+  live.current = { phase, focus, dots, pings, centerX, wide };
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -107,6 +113,49 @@ export function SeekGlobe({
     // Pings: quando cada um "nasceu" (animação de entrada) e o deslocamento
     // aleatório usado quando o lugar não tem coordenadas.
     const born = new Map<string, number>();
+    // Fotos dos estabelecimentos (carregadas uma vez, desenhadas em círculo).
+    const imgs = new Map<string, HTMLImageElement | null>();
+    const photo = (src: string): HTMLImageElement | null => {
+      if (imgs.has(src)) return imgs.get(src) ?? null;
+      if (imgs.size > 200) return null;
+      const im = new Image();
+      im.decoding = "async";
+      im.referrerPolicy = "no-referrer";
+      imgs.set(src, null);
+      im.onload = () => imgs.set(src, im);
+      im.onerror = () => imgs.set(src, null);
+      im.src = src;
+      return null;
+    };
+
+    // Arrastar: gira o globo na mão; a câmera volta a seguir sozinha
+    // alguns segundos depois de soltar.
+    let drag: { id: number; x: number; y: number } | null = null;
+    let handUntil = 0;
+    const onDown = (e: PointerEvent) => {
+      if (e.button !== 0 && e.pointerType === "mouse") return;
+      drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+      handUntil = Infinity;
+      canvas.setPointerCapture?.(e.pointerId);
+      canvas.classList.add("is-dragging");
+    };
+    const onMove = (e: PointerEvent) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const k = 0.28 / Math.max(1, zoom);
+      lambda += (e.clientX - drag.x) * k;
+      phi = Math.max(-80, Math.min(80, phi - (e.clientY - drag.y) * k));
+      drag.x = e.clientX; drag.y = e.clientY;
+    };
+    const onUp = (e: PointerEvent) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      drag = null;
+      handUntil = performance.now() + 4000;
+      canvas.classList.remove("is-dragging");
+    };
+    canvas.addEventListener("pointerdown", onDown);
+    canvas.addEventListener("pointermove", onMove);
+    canvas.addEventListener("pointerup", onUp);
+    canvas.addEventListener("pointercancel", onUp);
 
     // Sprite de brilho pré-renderizado: muito mais barato que shadowBlur.
     const glow = document.createElement("canvas");
@@ -147,12 +196,15 @@ export function SeekGlobe({
       if (!visible || document.hidden || !ctx) { last = now; return; }
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
-      const { phase: ph, focus: fc, dots: ds, pings: ps, centerX: cx0 } = live.current;
+      const { phase: ph, focus: fc, dots: ds, pings: ps, centerX: cx0, wide: wd } = live.current;
+      const hand = now < handUntil;
 
       // ── câmera ──
       const target = fc ?? DEFAULT_CENTER;
       const locked = ph === "seeking" || ph === "found";
-      if (ph === "idle" && !fc) {
+      if (hand) {
+        // A pessoa está girando (ou acabou de girar): a câmera espera.
+      } else if (ph === "idle" && !fc) {
         // Gira sozinho, mas sempre puxando o Brasil de volta pra frente.
         lambda += (reduce ? 0 : 7) * dt;
         phi += (14 - phi) * Math.min(1, dt * 0.8);
@@ -161,10 +213,10 @@ export function SeekGlobe({
         lambda += shortest(lambda, -target.lng) * k;
         phi += (-target.lat - phi) * k;
       }
-      const wantZoom = ph === "seeking" || ph === "found" ? 3.4 : fc ? 1.35 : 1;
+      const wantZoom = locked ? (wd ? 1.75 : 3.4) : fc ? 1.35 : 1;
       // Aproxima só depois de virar: o zoom espera a rotação quase acabar.
       const turned = Math.abs(shortest(lambda, -target.lng)) < 12;
-      if (!locked || turned || reduce) zoom += (wantZoom - zoom) * Math.min(1, dt * (locked ? 1.1 : 2));
+      if (!locked || turned || reduce || hand) zoom += (wantZoom - zoom) * Math.min(1, dt * (locked ? 1.1 : 2));
       if (!locked) sweep = 0;
       else sweep += dt * 2.4;
 
@@ -294,36 +346,63 @@ export function SeekGlobe({
           ctx.fillStyle = "#fff";
           ctx.beginPath(); ctx.arc(px, py, 3.2, 0, Math.PI * 2); ctx.fill();
 
-          // ── pings dos estabelecimentos ──
-          if (locked) {
-            const R = Math.min(w, h) * 0.26;
-            ps.forEach((pt, i) => {
-              const key = `${pt.lat.toFixed(5)},${pt.lng.toFixed(5)}`;
-              if (!born.has(key)) born.set(key, now);
-              const age = (now - born.get(key)!) / 1000;
-              // Na escala do globo os lugares de uma cidade ficam todos no
-              // mesmo pixel — espalha pelo radar mantendo a direção real.
-              const q0 = projection([pt.lng, pt.lat]);
-              const ang = q0 && Math.hypot(q0[0] - px, q0[1] - py) > 0.5
-                ? Math.atan2(q0[1] - py, q0[0] - px) + ((i % 3) - 1) * 0.35
-                : i * 2.39996;
-              const rr = R * (0.22 + ((i * 0.618034) % 1) * 0.72);
-              const q: [number, number] = [px + Math.cos(ang) * rr, py + Math.sin(ang) * rr];
-              const pop = Math.min(1, age / 0.45);
-              const ease = 1 - Math.pow(1 - pop, 3);
-              if (age < 1.6) {
-                const ring = age / 1.6;
-                ctx.strokeStyle = `rgba(105,232,204,${0.8 * (1 - ring)})`;
-                ctx.lineWidth = 1.5;
-                ctx.beginPath(); ctx.arc(q[0], q[1], 4 + ring * 22, 0, Math.PI * 2); ctx.stroke();
-              }
-              ctx.fillStyle = "rgba(105,232,204,.25)";
-              ctx.beginPath(); ctx.arc(q[0], q[1], 8 * ease, 0, Math.PI * 2); ctx.fill();
-              ctx.fillStyle = "#69e8cc";
-              ctx.beginPath(); ctx.arc(q[0], q[1], 3.6 * ease, 0, Math.PI * 2); ctx.fill();
-            });
-          }
         }
+      }
+
+      // ── pings dos estabelecimentos (com foto) ──
+      if (locked && ps.length) {
+        const fp = fc && geoDistance([fc.lng, fc.lat], center) < 1.45 ? projection([fc.lng, fc.lat]) : null;
+        const R = Math.min(w, h) * 0.26;
+        const n = ps.length;
+        ps.forEach((pt, i) => {
+          const key = `${pt.lat.toFixed(5)},${pt.lng.toFixed(5)},${i}`;
+          if (!born.has(key)) born.set(key, now);
+          const age = (now - born.get(key)!) / 1000;
+          let q: [number, number] | null = null;
+          if ((wd || pt.exact) && geoDistance([pt.lng, pt.lat], center) < 1.5) {
+            // País inteiro: cada lugar no ponto real dele.
+            const q0 = projection([pt.lng, pt.lat]);
+            if (q0) q = [q0[0] + ((i * 7) % 5 - 2) * 2, q0[1] + ((i * 11) % 5 - 2) * 2];
+          } else if (!wd && fp) {
+            // Numa cidade os lugares caem todos no mesmo pixel — espalha
+            // pelo radar mantendo a direção real.
+            const q0 = projection([pt.lng, pt.lat]);
+            const ang = q0 && Math.hypot(q0[0] - fp[0], q0[1] - fp[1]) > 0.5
+              ? Math.atan2(q0[1] - fp[1], q0[0] - fp[0]) + ((i % 3) - 1) * 0.35
+              : i * 2.39996;
+            const rr = R * (0.22 + ((i * 0.618034) % 1) * 0.72);
+            q = [fp[0] + Math.cos(ang) * rr, fp[1] + Math.sin(ang) * rr];
+          }
+          if (!q) return;
+          const pop = Math.min(1, age / 0.45);
+          const ease = 1 - Math.pow(1 - pop, 3);
+          if (age < 1.6) {
+            const ring = age / 1.6;
+            ctx.strokeStyle = `rgba(105,232,204,${0.8 * (1 - ring)})`;
+            ctx.lineWidth = 1.5;
+            ctx.beginPath(); ctx.arc(q[0], q[1], 6 + ring * 26, 0, Math.PI * 2); ctx.stroke();
+          }
+          // Os mais recentes ganham a foto; os antigos viram ponto (leveza).
+          const im = pt.img && i >= n - 28 ? photo(pt.img) : null;
+          if (im) {
+            const rad = 13 * ease;
+            ctx.save();
+            ctx.fillStyle = "rgba(14,8,32,.6)";
+            ctx.beginPath(); ctx.arc(q[0], q[1] + 1.5, rad + 2.5, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.arc(q[0], q[1], rad, 0, Math.PI * 2); ctx.clip();
+            const side = Math.min(im.naturalWidth, im.naturalHeight) || 1;
+            ctx.drawImage(im, (im.naturalWidth - side) / 2, (im.naturalHeight - side) / 2, side, side,
+              q[0] - rad, q[1] - rad, rad * 2, rad * 2);
+            ctx.restore();
+            ctx.strokeStyle = "#69e8cc"; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.arc(q[0], q[1], rad, 0, Math.PI * 2); ctx.stroke();
+          } else {
+            ctx.fillStyle = "rgba(105,232,204,.25)";
+            ctx.beginPath(); ctx.arc(q[0], q[1], 8 * ease, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = "#69e8cc";
+            ctx.beginPath(); ctx.arc(q[0], q[1], 3.6 * ease, 0, Math.PI * 2); ctx.fill();
+          }
+        });
       }
 
       // ── brilho especular ──
@@ -342,6 +421,10 @@ export function SeekGlobe({
       cancelAnimationFrame(raf);
       ro.disconnect();
       io.disconnect();
+      canvas.removeEventListener("pointerdown", onDown);
+      canvas.removeEventListener("pointermove", onMove);
+      canvas.removeEventListener("pointerup", onUp);
+      canvas.removeEventListener("pointercancel", onUp);
     };
   }, []);
 

@@ -33,6 +33,10 @@ interface SearchBody {
   requestRef?: string;
   regionCode?: string;
   jobId?: string;
+  /** "Brasil todo": cidades onde varrer (a busca roda em várias de uma vez). */
+  cidades?: unknown;
+  /** Nicho puro ("Barbearias") — monta "<nicho> em <cidade>" pra cada cidade. */
+  nicho?: unknown;
 }
 
 interface NormalizedPlace {
@@ -88,6 +92,8 @@ interface LeadSearchConfig {
   expandRounds: number;
   expandRadiusKm: number;
   fallbackSiteOk: boolean;
+  /** Só entrega quem NÃO tem site — os com site são trocados por vizinhos sem site. */
+  onlyNoSite: boolean;
 }
 
 const DEFAULT_SEARCH_CFG: LeadSearchConfig = {
@@ -97,6 +103,7 @@ const DEFAULT_SEARCH_CFG: LeadSearchConfig = {
   expandRounds: 2,
   expandRadiusKm: 25,
   fallbackSiteOk: true,
+  onlyNoSite: true,
 };
 
 async function searchConfig(): Promise<LeadSearchConfig> {
@@ -119,6 +126,7 @@ async function searchConfig(): Promise<LeadSearchConfig> {
       cfg.expandRadiusKm = Math.min(100, Math.max(5, raw.expand_radius_km));
     }
     if (typeof raw.fallback_site_ok === "boolean") cfg.fallbackSiteOk = raw.fallback_site_ok;
+    if (typeof raw.only_no_site === "boolean") cfg.onlyNoSite = raw.only_no_site;
   }
   return cfg;
 }
@@ -453,7 +461,8 @@ function prioridadeOf(tier: number): "alta" | "media" | "baixa" {
 /** Versão enxuta pro feed ao vivo — o card se forma enquanto busca. */
 function litePlace(p: NormalizedPlace) {
   return {
-    id: p.id, nome: p.nome, imagem: p.imagem, cidade: p.cidade, uf: p.uf,
+    id: p.id, nome: p.nome, imagem: p.imagem, cidade: p.cidade, uf: p.uf, bairro: p.bairro,
+    lat: p.lat, lng: p.lng, ig: p.ig?.foto ? { foto: p.ig.foto } : null,
     instagram: p.instagram, site: p.site,
     siteCheck: p.siteCheck ? { estado: p.siteCheck.estado } : null,
     whatsapp: p.whatsapp, avaliacao: p.avaliacao, totalAvaliacoes: p.totalAvaliacoes,
@@ -485,6 +494,12 @@ export async function handleSearch(req: Request): Promise<Response> {
       throw httpError(400, "Informe query, serviceSlug e requestRef");
     }
     notifyCtx.contexto = `busca "${query}" · serviço ${service} · região ${regionCode}`;
+    // "Brasil todo": lista de cidades (até 12) — varre várias ao mesmo tempo.
+    const nicho = asString(body.nicho, 80)?.trim() ?? null;
+    const cidades = Array.isArray(body.cidades) && nicho
+      ? body.cidades.map((c) => asString(c, 80)?.trim()).filter((c): c is string => Boolean(c)).slice(0, 12)
+      : [];
+    const national = cidades.length > 1;
 
     const db = serviceClient();
     // Progresso: SSE em tempo real + RPC atômico no banco (fallback).
@@ -566,8 +581,25 @@ export async function handleSearch(req: Request): Promise<Response> {
     });
 
     try {
+      // Cidades da varredura nacional: 6 na primeira rodada, 3 por expansão.
+      let cityCursor = 0;
+      const nextCities = (n: number) => {
+        const out = cidades.slice(cityCursor, cityCursor + n);
+        cityCursor += out.length;
+        return out;
+      };
       const runProviders = async (bias?: GeoBias, pages = providerPages) => {
         try {
+          if (national) {
+            const batch = nextCities(bias ? 3 : 6);
+            if (!batch.length) return { resultados: [] as NormalizedPlace[], provedor: "serper" };
+            const per = Math.max(1, Math.ceil(pages / batch.length));
+            const lists = await Promise.all(batch.map((c) =>
+              searchSerper(`${nicho} em ${c}`, regionCode, per).catch(() => [] as NormalizedPlace[])));
+            const all = lists.flat();
+            if (!all.length) throw httpError(502, "Serper não retornou resultados");
+            return { resultados: all, provedor: "serper" };
+          }
           return { resultados: await searchSerper(query, regionCode, pages, bias), provedor: "serper" };
         } catch (err) {
           throw err instanceof Error ? err : httpError(502, "Busca indisponível no momento. Tente novamente em instantes.");
@@ -622,13 +654,17 @@ export async function handleSearch(req: Request): Promise<Response> {
       await enrichBatch(resultados);
 
       // Feed ao vivo: os melhores leads confirmados vão aparecendo.
+      // Só sem site (padrão): quem tem site nunca entra — a expansão busca
+      // vizinhos até completar a cota do plano com quem não tem site.
+      const qualifies = (p: NormalizedPlace) =>
+        cfg.onlyNoSite ? !p.site : leadTier(p, cfg.fallbackSiteOk) <= 1;
       const qualifiedNow = () =>
-        resultados.filter((p) => leadTier(p, cfg.fallbackSiteOk) <= 1)
+        resultados.filter(qualifies)
           .sort((a, b) => leadTier(a, cfg.fallbackSiteOk) - leadTier(b, cfg.fallbackSiteOk)
             || leadScore(b) - leadScore(a));
       const emitTop = (n: number) => {
         const top = qualifiedNow().slice(0, n);
-        if (top.length) emitAchados(top, 60, `${top.length} com Instagram${top.some((p) => !p.site) ? " e sem site" : ""}`);
+        if (top.length) emitAchados(top, 60, cfg.onlyNoSite ? `${top.length} sem site até agora` : `${top.length} com Instagram${top.some((p) => !p.site) ? " e sem site" : ""}`);
       };
       emitTop(12);
 
@@ -656,16 +692,20 @@ export async function handleSearch(req: Request): Promise<Response> {
       };
 
       let expandRound = 0;
+      // Só-sem-site descarta muita gente: garante pelo menos 3 rodadas de vizinhos.
+      const maxRounds = cfg.onlyNoSite ? Math.max(3, cfg.expandRounds) : cfg.expandRounds;
       while (
-        cfg.smartFilter && cfg.expandRounds > 0 &&
-        qualifiedNow().length < planTarget && expandRound < cfg.expandRounds
+        (cfg.smartFilter || cfg.onlyNoSite) && maxRounds > 0 &&
+        qualifiedNow().length < planTarget && expandRound < maxRounds
       ) {
-        const c = centroid();
+        const c = national ? { lat: -14, lng: -52 } : centroid();
         if (!c) break;
+        if (national && cityCursor >= cidades.length) break;
         expandRound++;
-        await progress(55 + expandRound * 8,
-          `Expandindo pra região vizinha (${expandRound}/${cfg.expandRounds})`);
-        const bias = offsetKm(c, cfg.expandRadiusKm, expandRound - 1);
+        await progress(55 + expandRound * 8, national
+          ? `Varrendo mais cidades (${expandRound}/${maxRounds})`
+          : `Procurando vizinhos sem site (${expandRound}/${maxRounds})`);
+        const bias = offsetKm(c, cfg.expandRadiusKm * (1 + Math.floor((expandRound - 1) / 4)), expandRound - 1);
         let extra: NormalizedPlace[];
         try {
           const r = await runProviders(bias, Math.max(1, Math.ceil(poolTarget / 40)));
@@ -693,8 +733,9 @@ export async function handleSearch(req: Request): Promise<Response> {
         const tb = leadTier(b, cfg.fallbackSiteOk);
         return ta - tb || leadScore(b) - leadScore(a);
       });
-      // Fallback sem siteOk: quem tem Insta+site bom desce pro fim, mas
-      // ainda entra se sobrar vaga (lead é lead).
+      // Só-sem-site: quem tem site sai da lista final. Sem a regra, quem
+      // tem Insta+site bom desce pro fim e ainda entra se sobrar vaga.
+      if (cfg.onlyNoSite) resultados = resultados.filter((p) => !p.site);
       if (resultados.length > planTarget) resultados = resultados.slice(0, planTarget);
       emitAchados(resultados.slice(0, 12), 92, "Leads qualificados");
 
