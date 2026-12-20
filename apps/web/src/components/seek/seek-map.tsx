@@ -3,7 +3,7 @@
 // Mapa dos resultados (estilo Maps): ruas de verdade, radar pulsando no
 // centro da busca e um pino por estabelecimento. Clicar no pino destaca o
 // card na lista; clicar no card voa até o pino. Leaflet + tiles CARTO
-// (OpenStreetMap) — carregado só quando os resultados aparecem.
+// (com chave) ou OpenStreetMap — carregado só quando os resultados aparecem.
 
 import { useEffect, useRef } from "react";
 import type { Map as LMap, Marker } from "leaflet";
@@ -19,12 +19,15 @@ export function SeekMap({
   activeIndex,
   onPick,
   dark,
+  tileKey,
 }: {
   places: PlaceResult[];
   center: GlobePoint | null;
   activeIndex: number | null;
   onPick: (index: number) => void;
   dark: boolean;
+  /** Chave dos mapas CARTO; sem ela o mapa usa OpenStreetMap. */
+  tileKey?: string | null;
 }) {
   const boxRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<LMap | null>(null);
@@ -52,29 +55,39 @@ export function SeekMap({
       }).setView([c.lat, c.lng], 13);
       mapRef.current = map;
       L.control.zoom({ position: "bottomright" }).addTo(map);
-      // Tiles CARTO (estilo Maps); se o CARTO falhar, troca sozinho pro
-      // OpenStreetMap — o fundo nunca fica cinza/vazio.
-      const attribution = "&copy; <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap</a> &copy; <a href=\"https://carto.com/attributions\">CARTO</a>";
-      const carto = L.tileLayer(
-        `https://{s}.basemaps.cartocdn.com/rastertiles/${dark ? "dark_all" : "voyager"}/{z}/{x}/{y}{r}.png`,
-        { maxZoom: 19, subdomains: "abcd", attribution },
-      ).addTo(map);
-      let fails = 0;
-      let loaded = false;
-      carto.on("tileload", () => { loaded = true; });
-      carto.on("tileerror", () => {
-        fails += 1;
-        if (loaded || fails < 4 || !map || !map.hasLayer(carto)) return;
-        map.removeLayer(carto);
-        L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-          maxZoom: 19,
-          attribution: "&copy; <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap</a>",
-          className: dark ? "seek-tiles-dark" : "",
-        }).addTo(map);
+      // Tiles CARTO (estilo Maps) com a chave da conta (CARTO_KEY no
+      // servidor, repassada pela página). Sem chave o CARTO devolve "API KEY REQUIRED"
+      // com status 200 — então sem chave vai direto pro OpenStreetMap.
+      // Se o CARTO recusar (403/erro), também troca sozinho pro OSM.
+      const osm = () => L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 19,
+        attribution: "&copy; <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap</a>",
+        className: dark ? "seek-tiles-dark" : "",
       });
+      const cartoKey = tileKey?.trim();
+      if (!cartoKey) {
+        osm().addTo(map);
+      } else {
+        const attribution = "&copy; <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap</a> &copy; <a href=\"https://carto.com/attributions\">CARTO</a>";
+        const style = dark ? "dark_all" : "rastertiles/voyager";
+        const carto = L.tileLayer(
+          `https://{s}.basemaps.cartocdn.com/${style}/{z}/{x}/{y}{r}.png?key=${encodeURIComponent(cartoKey)}`,
+          { maxZoom: 19, subdomains: "abcd", attribution },
+        ).addTo(map);
+        let fails = 0;
+        let loaded = false;
+        carto.on("tileload", () => { loaded = true; });
+        carto.on("tileerror", () => {
+          fails += 1;
+          if (loaded || fails < 4 || !map || !map.hasLayer(carto)) return;
+          map.removeLayer(carto);
+          osm().addTo(map);
+        });
+      }
 
-      // Radar no centro da busca (DOM próprio, anima por CSS).
-      L.marker([c.lat, c.lng], {
+      // Radar no centro da busca (DOM próprio, anima por CSS). Busca no
+      // país todo não tem um centro só — sem radar, só os pinos.
+      if (center) L.marker([c.lat, c.lng], {
         interactive: false,
         keyboard: false,
         icon: L.divIcon({

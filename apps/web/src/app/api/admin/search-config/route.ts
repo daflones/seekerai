@@ -18,6 +18,7 @@ const schema = z.object({
   expand_rounds: z.number().int().min(0).max(4),
   expand_radius_km: z.number().min(5).max(100),
   fallback_site_ok: z.boolean(),
+  only_no_site: z.boolean().default(true),
   motivo: z.string().trim().max(300).optional().or(z.literal("")),
 });
 

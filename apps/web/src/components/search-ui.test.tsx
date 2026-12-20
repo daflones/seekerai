@@ -26,7 +26,19 @@ describe("search presentation", () => {
       expect(html).toContain("30 " + st.perSearch);
       expect(html).toContain('type="submit"');
       expect(html).toContain('data-onboarding="busca"');
+      // Onde: escolher entre Brasil e outro país.
+      expect(html).toContain('role="radiogroup"');
+      expect(html).toContain(st.inBrazil);
+      expect(html).toContain(st.abroad);
     }
+  });
+  it("starts outside Brazil with the visitor's country for foreign locales", () => {
+    const st = getSeekStageMessages("en");
+    const html = renderToStaticMarkup(<SearchConsole services={[{ slug: "sites", nome: "Sites", categoria: "Digital" }]}
+      canSearch subscribed loc={{ lang: "en", region: "US", currency: "usd", isBrazil: false }} t={getMessages("en").seek} />);
+    expect(html).toMatch(/role="radio" aria-checked="true"[^>]*>.*?Outside Brazil/);
+    expect(html).toContain(`placeholder="${st.countryPh}"`);
+    expect(html).toContain('value="United States"');
   });
   it("retains a single page heading and the search introduction", () => {
     const t = getMessages("pt").seek;

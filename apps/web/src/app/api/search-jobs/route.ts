@@ -18,6 +18,9 @@ const bodySchema = z.object({
   serviceSlug: z.string().regex(/^[a-z0-9_]{1,60}$/),
   requestRef: z.string().min(8).max(150),
   regionCode: z.string().max(2).default("BR"),
+  // "Brasil todo": o gen-service varre estas cidades com "<nicho> em <cidade>".
+  nicho: z.string().trim().max(80).optional(),
+  cidades: z.array(z.string().trim().min(2).max(80)).max(12).optional(),
 });
 
 async function runJob(jobId: string, userId: string, token: string, payload: z.infer<typeof bodySchema>) {

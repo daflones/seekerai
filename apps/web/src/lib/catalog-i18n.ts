@@ -293,3 +293,8 @@ const PLAN_TEXT: Record<string, Partial<Record<Lang, string>>> = {
 export function planText(pt: string, lang: Lang): string {
   return lang === "pt" ? pt : (PLAN_TEXT[pt]?.[lang] ?? pt);
 }
+
+/** Nome do nicho noutro idioma (busca fora do Brasil usa o inglês). */
+export function nicheNameIn(canonical: string, lang: Lang): string {
+  return lang === "pt" ? canonical : (NICHE_I18N[canonical]?.[lang] ?? canonical);
+}
