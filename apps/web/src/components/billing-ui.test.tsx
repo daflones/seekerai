@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { LeadWorkspace } from "./lead-workspace";
 import type { LeadRow } from "@/lib/app-client";
 import { OutOfCredits, isCreditsError } from "./out-of-credits";
-import { PaymentChoices, PlanCheckout } from "./plan-checkout";
+import { PaymentChoices, PixAutoRenewToggle, PlanCheckout } from "./plan-checkout";
 import { BillingPageHeading } from "./billing-page-heading";
 import { getBillingUiMessages } from "@/lib/i18n/billing-ui-messages";
 import { getMessages } from "@/lib/i18n/messages";
@@ -52,6 +52,13 @@ describe("billing presentation and credit access", () => {
     expect(html).not.toContain("Recurso configurado 7");
     expect(html).not.toContain("MAIS ESCOLHIDO");
   });
+  it("shows the PIX auto-renew switch on by default", () => {
+    const html = renderToStaticMarkup(<PixAutoRenewToggle locale={parseLocaleTag("pt-BR")} />);
+    expect(html).toContain('role="switch"');
+    expect(html).toContain('aria-checked="true"');
+    expect(html).toContain("Cobrança automática no PIX");
+  });
+
   it("keeps payment methods, period controls and packs available to non-subscribers", () => {
     const loc = parseLocaleTag("pt-BR");
     const html = renderToStaticMarkup(<PlanCheckout plans={previewPlanCards} hasSubscription={false} currentPlanSlug={null} locale={loc} t={getMessages("pt").plansPage} planCredits={{ essencial: 100 }} />);

@@ -451,6 +451,7 @@ export function PlanCheckout({ plans, allPlans, hasSubscription, currentPlanSlug
           </ul>}
           <PaymentChoices locale={locale} method={sheet.method} busy={!!busy}
             onSelect={method => setSheet({ ...sheet, method })} />
+          {sheet.method === "pix" && !sheet.pack && <PixAutoRenewToggle locale={locale} disabled={!!busy} />}
           {error && <p role="alert" className="auth-error">{error}</p>}
           <button type="button" className="co-pay" disabled={busy !== null} onClick={() => void pay()}>
             {busy ? <Loader2 size={16} className="spin" aria-hidden="true" /> : null}
@@ -533,6 +534,20 @@ export function PlanCheckout({ plans, allPlans, hasSubscription, currentPlanSlug
         </>}
       </section>
     </div>}
+  </div>;
+}
+
+// Só visual por enquanto: a cobrança recorrente no PIX ainda não está ligada ao checkout.
+export function PixAutoRenewToggle({ locale, disabled }: { locale: Locale; disabled?: boolean }) {
+  const b = getBillingUiMessages(locale.lang);
+  const [on, setOn] = useState(true);
+  return <div className="co-block co-autorenew">
+    <CalendarClock size={17} className="co-m-ico" aria-hidden="true" />
+    <span id="co-autorenew-label"><strong>{b.pixAutoTitle}</strong><small>{b.pixAutoHint}</small></span>
+    <button type="button" role="switch" aria-checked={on} aria-labelledby="co-autorenew-label" disabled={disabled}
+      className={on ? "co-switch on" : "co-switch"} onClick={() => setOn(v => !v)}>
+      <span aria-hidden="true" />
+    </button>
   </div>;
 }
 
