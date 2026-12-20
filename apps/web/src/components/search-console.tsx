@@ -1,13 +1,37 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import {
   BookmarkPlus, BriefcaseBusiness, Building2, CheckCircle2, ChevronLeft, ChevronRight, ExternalLink, LayoutGrid, List,
   AlarmClock, Globe, Heart, Instagram, Loader2, MapPin, MessageCircle, Phone,
   Radar, Search, SlidersHorizontal, Sparkles, Star, Users, XCircle,
+  Dumbbell, Gem, Info, Map as MapIcon, PawPrint, Pencil, Pizza, Rocket, Scissors, Send, Smile,
+  UtensilsCrossed, Wrench,
 } from "lucide-react";
+import { SeekGlobe, type GlobePhase, type GlobePoint } from "./seek/seek-globe";
+import { CityInput } from "./seek/city-input";
+import { getSeekStageMessages } from "./seek/seek-stage-messages";
+import { findCity, loadBrCities, type BrCity } from "@/lib/geo/br-cities";
+
+// Leaflet mexe em window — só no cliente e só quando há resultados.
+const SeekMap = dynamic(() => import("./seek/seek-map").then((m) => m.SeekMap), {
+  ssr: false,
+  loading: () => <div className="seek-map seek-map-loading" aria-hidden="true" />,
+});
+
+// Nichos em destaque no painel (canônico PT → ícone). O resto fica em "Mais nichos".
+const NICHE_CHIPS: [string, typeof Scissors][] = [
+  ["Clínicas odontológicas", Smile], ["Barbearias", Scissors], ["Salões de beleza", Sparkles],
+  ["Clínicas de estética", Gem], ["Pet shops", PawPrint], ["Academias", Dumbbell],
+  ["Restaurantes", UtensilsCrossed], ["Pizzarias", Pizza], ["Oficinas mecânicas", Wrench],
+];
+const TICKET_KEY = "seekerai_ticket_v1";
+const AUTO_KEY = "seekerai_auto_city_v1";
+const DEFAULT_TICKET = 700;
+const brl = (n: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 }).format(n);
 import { fmtCompact, igHandle, igUrl, placeImageSrc, type PlaceResult } from "@/lib/app-client";
 import { isCreditsError, OutOfCredits } from "./out-of-credits";
 import { UpgradeModal } from "./upgrade-modal";
@@ -18,7 +42,6 @@ import { getMessages, type Messages } from "@/lib/i18n/messages";
 import type { Locale } from "@/lib/i18n/shared";
 import { FancySelect } from "./fancy-select";
 import { GenActivity, type GenEvent } from "./gen-activity";
-import { SearchEmptyState, SearchFormHeading } from "./search-ui-parts";
 import { getSearchUiMessages } from "@/lib/i18n/search-ui-messages";
 
 const PAGE_SIZE = 9;
@@ -57,6 +80,8 @@ interface StoredState {
   jobId: string | null;
   results: PlaceResult[] | null;
   meta: { provedor?: string; replay?: boolean; creditos?: number } | null;
+  /** Cidade buscada (centro do mapa) — preenchido automaticamente por store(). */
+  searched?: { label: string; pt: GlobePoint | null; auto: boolean; at: number } | null;
 }
 
 function siteCheckBadge(check: NonNullable<PlaceResult["siteCheck"]>, t: Messages["seek"]) {
@@ -81,6 +106,7 @@ export function SearchConsole({
   checkoutReturn = false,
   forcePaywall = false,
   planIntent = null,
+  leadTarget = 20,
   t = getMessages("pt").seek,
   loc,
 }: {
@@ -95,6 +121,8 @@ export function SearchConsole({
   forcePaywall?: boolean;
   /** Plano escolhido na landing — o modal abre com o card dele expandido. */
   planIntent?: string | null;
+  /** Quantos leads a busca entrega no plano da pessoa (admin → Busca de leads). */
+  leadTarget?: number;
   t?: Messages["seek"];
   loc?: Locale;
 }) {
@@ -113,11 +141,28 @@ export function SearchConsole({
   const [service, setService] = useState(
     (services.find((s) => s.slug === "sites") ?? services[0])?.slug ?? "");
   const [niche, setNiche] = useState(nGroups[0].options[0].label);
-  const [city, setCity] = useState(
-    cGroups.flatMap((g) => g.cities).find((c) => c.label.startsWith("São Paulo"))?.label
-      ?? cGroups[0].cities[0].label,
+  // Brasil: campo livre com autocompletar ("" = Brasil todo, o Seeker
+  // escolhe a região). Outros países seguem com a lista de cidades.
+  const isBR = locale.region === "BR" || (lang === "pt" && locale.region !== "PT");
+  const [city, setCity] = useState(isBR ? "" :
+    cGroups.flatMap((g) => g.cities)[0]?.label ?? "",
   );
   const [refine, setRefine] = useState("");
+  const st = getSeekStageMessages(lang);
+  // Globo/mapa: ponto da cidade escolhida e a cidade efetivamente buscada.
+  const [focusPt, setFocusPt] = useState<GlobePoint | null>(null);
+  const [searched, setSearched] = useState<{ label: string; pt: GlobePoint | null; auto: boolean; at: number } | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [resultsView, setResultsView] = useState<"mapa" | "lista">("mapa");
+  const [activeIdx, setActiveIdx] = useState<number | null>(null);
+  const [ticket, setTicket] = useState(DEFAULT_TICKET);
+  const [editTicket, setEditTicket] = useState(false);
+  const [approaching, setApproaching] = useState(false);
+  const [showRefine, setShowRefine] = useState(false);
+  const [brCities, setBrCities] = useState<BrCity[] | null>(null);
+  const [dark, setDark] = useState(false);
+  const listRef = useRef<HTMLOListElement | null>(null);
+  const panelRef = useRef<HTMLElement | null>(null);
   const [results, setResults] = useState<PlaceResult[] | null>(null);
   const [meta, setMeta] = useState<{ provedor?: string; replay?: boolean; creditos?: number } | null>(null);
   const [saved, setSaved] = useState<Record<number, string>>({});
@@ -155,9 +200,83 @@ export function SearchConsole({
   // Última atividade real do job (evento ou estabelecimento ao vivo).
   const lastAct = useRef<number>(0);
 
+  const searchedRef = useRef(searched);
+  searchedRef.current = searched;
+
+  useEffect(() => {
+    if (isBR) void loadBrCities().then(setBrCities).catch(() => {});
+    try {
+      const v = Number(localStorage.getItem(TICKET_KEY));
+      if (Number.isFinite(v) && v >= 50 && v <= 100_000) setTicket(Math.round(v));
+    } catch { /* sem storage */ }
+    // Tema claro/escuro: o mapa troca os tiles junto.
+    const root = document.documentElement;
+    const read = () => setDark(root.dataset.theme === "dark");
+    read();
+    const mo = new MutationObserver(read);
+    mo.observe(root, { attributes: true, attributeFilter: ["data-theme"] });
+    return () => mo.disconnect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Cidade digitada que bate com uma cidade real: o globo já vira pra ela.
+  useEffect(() => {
+    if (!isBR || busy || results) return;
+    if (!city.trim()) { setFocusPt(null); return; }
+    if (!brCities) return;
+    const c = findCity(brCities, city);
+    if (c) setFocusPt({ lat: c.lat, lng: c.lng });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [city, brCities]);
+
+  // Cidades acesas no globo: capitais (maiores) + polos do catálogo.
+  const globeDots = useMemo(() => {
+    if (!brCities) return [];
+    const wanted = new Set(cGroups.flatMap((g) => g.cities).map((c) => c.label));
+    return brCities.filter((c) => c.capital || wanted.has(c.label))
+      .map((c) => ({ lat: c.lat, lng: c.lng, big: c.capital }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [brCities]);
+
+  // Relógio da busca ao vivo (o contador de segundos anda sozinho).
+  const [nowTick, setNowTick] = useState(() => Date.now());
+  useEffect(() => {
+    if (!busy) return;
+    const id = setInterval(() => setNowTick(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [busy]);
+
+  // Pino clicado no mapa: o card correspondente rola pra vista na lista.
+  useEffect(() => {
+    if (activeIdx === null) return;
+    // Rola só o painel (scrollIntoView rolaria a página inteira junto).
+    const el = listRef.current?.querySelector<HTMLElement>(`[data-idx="${activeIdx}"]`);
+    const panel = panelRef.current;
+    if (!el || !panel) return;
+    const top = el.getBoundingClientRect().top - panel.getBoundingClientRect().top + panel.scrollTop - 90;
+    panel.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+  }, [activeIdx]);
+
+  // "Abordar agora": guarda todos no CRM e leva pro funil de abordagem.
+  async function approachNow() {
+    if (!results?.length) return;
+    setApproaching(true);
+    const ok = await saveIndexes(results.map((_, i) => i).filter((i) => !saved[i]));
+    setApproaching(false);
+    if (ok) router.push("/app/leads");
+  }
+
+  function saveTicket(v: number) {
+    const n = Math.min(100_000, Math.max(50, Math.round(v || DEFAULT_TICKET)));
+    setTicket(n);
+    try { localStorage.setItem(TICKET_KEY, String(n)); } catch { /* quota */ }
+  }
+
   // Persistência: resultado e job ativo sobrevivem a troca de página/aba.
   function store(state: StoredState) {
-    try { sessionStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch { /* quota */ }
+    try {
+      sessionStorage.setItem(STORE_KEY, JSON.stringify({ ...state, searched: searchedRef.current }));
+    } catch { /* quota */ }
   }
 
   function stopPolling() {
@@ -315,10 +434,47 @@ export function SearchConsole({
     void doSearch();
   }
 
+  // "Brasil todo": o Seeker escolhe a cidade com maior potencial pro
+  // nicho+serviço, girando entre as melhores pra não repetir a mesma.
+  function pickAutoCity(): string {
+    const canon = canonicalNiche(niche);
+    const ranked = [...new Map(cGroups.flatMap((g) => g.cities).map((c) => [c.label, c])).values()]
+      .map((c) => ({ label: c.label, e: potentialEstimate(c, canon, service) }))
+      .sort((a, b) => b.e - a.e).slice(0, 14);
+    let hist: string[] = [];
+    try { hist = JSON.parse(localStorage.getItem(AUTO_KEY) ?? "[]") as string[]; } catch { /* ignora */ }
+    const mine = hist.filter((h) => h.startsWith(`${canon}|`)).map((h) => h.split("|")[1]);
+    const recent = new Set(mine.slice(-6));
+    const pick = ranked.find((c) => !recent.has(c.label)) ?? ranked[0];
+    const next = [...hist, `${canon}|${pick?.label ?? ""}`].slice(-60);
+    try { localStorage.setItem(AUTO_KEY, JSON.stringify(next)); } catch { /* quota */ }
+    return pick?.label ?? "São Paulo, SP";
+  }
+
+  async function resolveCity(text: string): Promise<{ label: string; pt: GlobePoint | null; auto: boolean }> {
+    const auto = isBR && !text.trim();
+    const label = auto ? pickAutoCity() : text.trim();
+    if (!isBR) return { label, pt: null, auto };
+    try {
+      const list = brCities ?? await loadBrCities();
+      const c = findCity(list, label);
+      if (c) return { label: c.label, pt: { lat: c.lat, lng: c.lng }, auto };
+    } catch { /* sem coordenadas — globo fica no Brasil */ }
+    return { label, pt: null, auto };
+  }
+
   async function doSearch(cityOverride?: string) {
-    const cityName = cityOverride ?? city;
+    const resolved = await resolveCity(cityOverride ?? city);
+    const cityName = resolved.label;
     const q = `${niche} ${lang === "pt" ? "em" : "in"} ${cityName}${refine.trim() ? `, ${refine.trim()}` : ""}`;
     if (cityOverride) setCity(cityOverride);
+    const sd = { ...resolved, at: Date.now() };
+    searchedRef.current = sd;
+    setSearched(sd);
+    setFocusPt(resolved.pt);
+    setEditing(false);
+    setActiveIdx(null);
+    setResultsView("mapa");
     setConfirming(false);
     setResults(null);
     setMeta(null);
@@ -377,6 +533,7 @@ export function SearchConsole({
     try {
       restored = JSON.parse(sessionStorage.getItem(STORE_KEY) ?? "null") as StoredState | null;
     } catch { /* ignora */ }
+    if (restored?.searched) { setSearched(restored.searched); setFocusPt(restored.searched.pt); }
     if (restored?.results) {
       // Resultados em mãos: só restaura — não retoma job antigo.
       setResults(restored.results);
@@ -550,7 +707,36 @@ export function SearchConsole({
     return best;
   })();
 
-  return <div className="seek-console seek-console-v3">
+  const stageMode: "config" | "live" | "results" = busy ? "live" : results !== null && !editing ? "results" : "config";
+  const hasCoords = Boolean(results?.some((p) => typeof p.lat === "number" && typeof p.lng === "number"));
+  const showMap = stageMode === "results" && hasCoords;
+  const globePhase: GlobePhase = stageMode === "live" ? "seeking" : stageMode === "results" ? "found"
+    : focusPt ? "focus" : "idle";
+  const globePings: GlobePoint[] = (stageMode === "live" ? livePlaces : stageMode === "results" ? (results ?? []) : [])
+    .map((p, i) => typeof p.lat === "number" && typeof p.lng === "number"
+      ? { lat: p.lat, lng: p.lng }
+      // Sem coordenada: o globo espalha o ping dentro do radar.
+      : { lat: 90 - i * 0.001, lng: 0 });
+  const nicheLabelOf = (canon: string) =>
+    nGroups.flatMap((g) => g.options).find((o) => o.canonical === canon)?.label ?? canon;
+  const nicheChips = (() => {
+    const list = NICHE_CHIPS.map(([canon, Icon]) => ({ label: nicheLabelOf(canon), Icon }));
+    if (!list.some((c) => c.label === niche)) list.unshift({ label: niche, Icon: Building2 });
+    return list;
+  })();
+  const siteTag = (p: PlaceResult) => !p.site
+    ? <em className="seek-tag is-hot"><Globe size={10} /> {st.noSite}</em>
+    : p.siteCheck?.estado === "fora" || p.siteCheck?.estado === "desatualizado"
+    ? <em className="seek-tag is-warn"><Globe size={10} /> {st.weakSite}</em>
+    : <em className="seek-tag"><Globe size={10} /> {st.hasSite}</em>;
+  const ticketEditor = <label className="seek-ticket">
+    <span>R$</span>
+    <input type="number" inputMode="numeric" min={50} max={100000} step={50} defaultValue={ticket} autoFocus
+      onBlur={(e) => { saveTicket(Number(e.target.value)); setEditTicket(false); }}
+      onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); } }} />
+  </label>;
+
+  return <div className="seek-console seek-console-v3 seek-console-stage">
     {firstSearchMode && <div className="seek-first" role="note">
       <span className="seek-first-ic"><Sparkles size={20} /></span>
       <div>
@@ -558,101 +744,213 @@ export function SearchConsole({
         <p>{t.firstP}</p>
       </div>
     </div>}
-    <form className="seek-form" data-onboarding="busca" onSubmit={(e) => { e.preventDefault(); void search(); }}>
-      <SearchFormHeading lang={lang} />
-      <label className="seek-field">
-        <span>{t.fService}</span>
-        <FancySelect ariaLabel={t.fServiceAria} icon={<BriefcaseBusiness size={17} />} value={service} onChange={setService}
-          groups={[...new Set(services.map((s) => s.categoria))].map((categoria) => ({
-            label: serviceCategory(categoria, lang),
-            options: services.filter((s) => s.categoria === categoria)
-              .map((s) => ({ value: s.slug, label: serviceName(s.slug, s.nome, lang) })),
-          }))} />
-      </label>
-      <label className="seek-field">
-        <span>{t.fNiche}</span>
-        <FancySelect ariaLabel={t.fNicheAria} icon={<Building2 size={17} />} value={niche} onChange={setNiche}
-          groups={nGroups.map((group) => ({
-            label: group.label,
-            options: group.options.map((o) => ({ value: o.label, label: o.label })),
-          }))} />
-      </label>
-      <label className="seek-field seek-field-grow">
-        <span>{t.fCity}</span>
-        <FancySelect ariaLabel={t.fCity} value={city} onChange={setCity} icon={<MapPin size={14} />}
-          searchPlaceholder={t.search}
-          groups={cGroups.map((group) => ({
-            label: group.region,
-            options: group.cities.map((item) => ({
-              value: item.label,
-              label: item.label,
-              badge: formatPotential(item, canonicalNiche(niche), service),
-            })),
-          }))} />
-      </label>
-      <label className="seek-field seek-field-refine">
-        <span>{t.fRefine} <em>{t.fRefineOpt}</em></span>
-        <input
-          value={refine}
-          onChange={(e) => setRefine(e.target.value)}
-          placeholder={t.fRefinePh}
-          maxLength={120}
-        />
-      </label>
-      <button type="submit" className="button button-primary" disabled={busy}>
-        {busy ? <Loader2 size={16} className="spin" /> : <Search size={16} />}
-        {busy ? t.searching : t.search}
-      </button>
-    </form>
+    <section className={`seek-stage is-${stageMode}${showMap ? " has-map" : ""}`}>
+      <div className="seek-stage-sky" aria-hidden="true" />
+      {!showMap && <SeekGlobe className="seek-globe" phase={globePhase} focus={stageMode === "config" ? focusPt : (searched?.pt ?? null)}
+        dots={globeDots} pings={globePings} centerX={0.64} />}
+      {showMap && results && <SeekMap places={results} center={searched?.pt ?? null} activeIndex={activeIdx}
+        onPick={(i) => setActiveIdx(i)} dark={dark} />}
 
-    {busy && <div className="seek-live">
-      <div className="seek-live-head">
-        <div className="seek-radar seek-radar-sm" aria-hidden="true"><span /><span /><span /><i /><b /><b /><b /></div>
-        <div className="seek-live-head-txt">
-          <strong>{t.liveWorking}</strong>
-          <p>{liveEvents[liveEvents.length - 1]?.etapa ?? t.liveThinking}</p>
-          <span>
-            {livePlaces.length > 0 && <>{livePlaces.length} {t.liveFound} · </>}
-            {jobStart && `${Math.floor((Date.now() - jobStart) / 1000)}s`}
-          </span>
-        </div>
-      </div>
-      {!(firstSearchMode && !firstDone) && <GenActivity events={liveEvents} running={busy} lang={lang} title={t.liveLog} />}
-      {livePlaces.length > 0 && <>
-        <p className="seek-live-title"><Radar size={13} /> {t.liveTitle} · {livePlaces.length}</p>
-        <div className="seek-live-grid" data-onboarding="busca-resultados">
-          {[...livePlaces].reverse().slice(0, 12).map((p) => (
-            <div key={p.id ?? `${p.nome}|${p.imagem}`} className="seek-live-card">
-              <div className="seek-live-side">
-                <div className="seek-live-img">
-                  <MapPin size={15} className="seek-live-img-fb" />
-                  {p.imagem && <>
-                    {/* eslint-disable-next-line @next/next/no-img-element -- thumbnail externo do Maps */}
-                    <img src={placeImageSrc(p.imagem) ?? ""} alt="" loading="lazy"
+      <aside className="seek-panel" ref={panelRef}>
+        {stageMode === "config" && <form className="seek-panel-form" data-onboarding="busca"
+          onSubmit={(e) => { e.preventDefault(); void search(); }}>
+          <div className="seek-panel-head">
+            <h2>{st.title}</h2>
+            {results !== null && <button type="button" className="seek-link" onClick={() => setEditing(false)}>
+              <ChevronLeft size={14} /> {st.backResults}
+            </button>}
+          </div>
+          <p className="seek-ready"><Info size={15} aria-hidden="true" />
+            <span>{st.readyA} <strong>{niche.toLowerCase()}</strong> {st.readyIn} <strong>{city.trim() || st.anywhere}</strong> {st.readyB}</span>
+          </p>
+
+          <div className="seek-group">
+            <span className="seek-label">{st.youSell}</span>
+            <div className="seek-sell">
+              <button type="button" className={`seek-sell-card${service === "sites" ? " is-on" : ""}`}
+                aria-pressed={service === "sites"} onClick={() => setService("sites")}>
+                <span className="seek-sell-ic"><Globe size={17} /></span>
+                <strong>{st.sellSites}</strong><small>{st.sellSitesHint}</small>
+              </button>
+              <button type="button" className="seek-sell-card is-soon" disabled aria-disabled="true">
+                <span className="seek-sell-ic"><Rocket size={17} /></span>
+                <strong>{st.sellReseller}</strong><small>{st.sellResellerHint}</small>
+                <em className="seek-soon">{st.soon}</em>
+              </button>
+            </div>
+            {services.length > 1 && <div className="seek-other">
+              <span>{st.otherService}</span>
+              <FancySelect ariaLabel={t.fServiceAria} icon={<BriefcaseBusiness size={15} />} value={service} onChange={setService}
+                groups={[...new Set(services.map((x) => x.categoria))].map((categoria) => ({
+                  label: serviceCategory(categoria, lang),
+                  options: services.filter((x) => x.categoria === categoria)
+                    .map((x) => ({ value: x.slug, label: serviceName(x.slug, x.nome, lang) })),
+                }))} />
+            </div>}
+          </div>
+
+          <div className="seek-group">
+            <span className="seek-label">{st.forWho}</span>
+            <div className="seek-niche-chips" role="group" aria-label={t.fNicheAria}>
+              {nicheChips.map(({ label, Icon }) => <button key={label} type="button"
+                className={`seek-niche${niche === label ? " is-on" : ""}`} aria-pressed={niche === label}
+                onClick={() => setNiche(label)}>
+                <Icon size={14} aria-hidden="true" />{label}
+              </button>)}
+            </div>
+            <div className="seek-other">
+              <span>{st.moreNiches}</span>
+              <FancySelect ariaLabel={t.fNicheAria} icon={<Building2 size={15} />} value={niche} onChange={setNiche}
+                searchPlaceholder={t.search}
+                groups={nGroups.map((group) => ({
+                  label: group.label,
+                  options: group.options.map((o) => ({ value: o.label, label: o.label })),
+                }))} />
+            </div>
+          </div>
+
+          <div className="seek-group">
+            <span className="seek-label">{st.where}</span>
+            {isBR
+              ? <CityInput value={city} onChange={setCity}
+                  onPick={(c) => setFocusPt(c ? { lat: c.lat, lng: c.lng } : null)}
+                  placeholder={st.cityPh} anywhereLabel={st.anywhere} anywhereHint={st.anywhereHint} />
+              : <FancySelect ariaLabel={t.fCity} value={city} onChange={setCity} icon={<MapPin size={14} />}
+                  searchPlaceholder={t.search}
+                  groups={cGroups.map((group) => ({
+                    label: group.region,
+                    options: group.cities.map((item) => ({
+                      value: item.label, label: item.label,
+                      badge: formatPotential(item, canonicalNiche(niche), service),
+                    })),
+                  }))} />}
+            <button type="button" className="seek-link seek-refine-toggle" aria-expanded={showRefine || Boolean(refine)}
+              onClick={() => setShowRefine((v) => !v)}>
+              <SlidersHorizontal size={13} /> {st.refine}
+            </button>
+            {(showRefine || refine) && <input className="seek-refine-input" value={refine}
+              onChange={(e) => setRefine(e.target.value)} placeholder={t.fRefinePh} maxLength={120}
+              aria-label={t.fRefine} />}
+          </div>
+
+          <div className="seek-panel-foot">
+          <div className="seek-stake">
+            <span>{st.moneyAtStake}</span>
+            <strong>{st.upTo} {brl(leadTarget * ticket)}</strong>
+            <small>
+              {leadTarget} {st.perSearch} × {brl(ticket)}
+              <button type="button" className="seek-ticket-edit" aria-label={st.editTicket} title={st.editTicket}
+                onClick={() => setEditTicket((v) => !v)}><Pencil size={12} /></button>
+            </small>
+            {editTicket && ticketEditor}
+          </div>
+
+          <button type="submit" className="button button-primary seek-go" disabled={busy}>
+            {busy ? <Loader2 size={17} className="spin" /> : <Radar size={17} />}
+            {busy ? st.searching : st.search}
+          </button>
+          </div>
+        </form>}
+
+        {stageMode === "live" && <div className="seek-panel-live" aria-live="polite">
+          <span className="seek-kicker"><span className="seek-kicker-dot" />{st.scanning}</span>
+          <h2>{searched?.label ?? (city || st.anywhere)}</h2>
+          {searched?.auto && <p className="seek-auto"><Sparkles size={13} /> {st.seekerPicked} <strong>{searched.label}</strong> {st.forYou}</p>}
+          <p className="seek-live-step">{liveEvents[liveEvents.length - 1]?.etapa ?? t.liveThinking}</p>
+          <div className="seek-live-count">
+            <strong>{livePlaces.length}</strong><span>{st.found}</span>
+            <em>{jobStart ? `${Math.max(0, Math.floor((nowTick - jobStart) / 1000))}s` : ""}</em>
+          </div>
+          <div className="seek-live-bar" aria-hidden="true">
+            <i style={{ width: `${Math.min(100, Math.max(6, (livePlaces.length / Math.max(1, leadTarget)) * 100))}%` }} />
+          </div>
+          <ul className="seek-live-feed" data-onboarding="busca-resultados">
+            {[...livePlaces].reverse().slice(0, 8).map((p) => <li key={p.id ?? `${p.nome}|${p.imagem}`}>
+              <span className="seek-thumb">
+                <MapPin size={13} />
+                {p.imagem && <>
+                  {/* eslint-disable-next-line @next/next/no-img-element -- thumbnail externo do Maps */}
+                  <img src={placeImageSrc(p.imagem) ?? ""} alt="" loading="lazy"
+                    onError={(e) => { e.currentTarget.style.display = "none"; }} />
+                </>}
+              </span>
+              <span className="seek-feed-txt">
+                <strong>{p.nome ?? "—"}</strong>
+                <small>{[p.bairro, p.cidade].filter(Boolean).join(" · ")}</small>
+              </span>
+              {siteTag(p)}
+            </li>)}
+          </ul>
+          {!(firstSearchMode && !firstDone) && liveEvents.length > 0 && <details className="seek-live-log">
+            <summary>{st.liveLog}</summary>
+            <GenActivity events={liveEvents} running={busy} lang={lang} title={t.liveLog} />
+          </details>}
+        </div>}
+
+        {stageMode === "results" && results && <div className="seek-panel-results">
+          <button type="button" className="seek-link seek-back" onClick={() => setEditing(true)}>
+            <ChevronLeft size={15} /> {st.newSearch}
+          </button>
+          <p className="seek-res-where"><MapPin size={14} /> {searched?.label ?? city} · {st.now}</p>
+          <h2><strong>{results.length}</strong> {niche.toLowerCase()}</h2>
+          {service === "sites" && <p className="seek-res-sub">{st.needSite}</p>}
+          {results.length > 0 && <div className="seek-stake is-result">
+            <span>{st.moneyAtStake}</span>
+            <strong>{brl(results.length * ticket)}</strong>
+            <small>
+              {results.length} × {brl(ticket)}, {st.perSale}
+              <button type="button" className="seek-ticket-edit" aria-label={st.editTicket} title={st.editTicket}
+                onClick={() => setEditTicket((v) => !v)}><Pencil size={12} /></button>
+            </small>
+            {editTicket && ticketEditor}
+          </div>}
+          {results.length > 0 && <button type="button" className="button button-primary seek-go"
+            disabled={approaching || saving !== null} onClick={() => void approachNow()}>
+            {approaching ? <Loader2 size={17} className="spin" /> : <Send size={16} />}
+            {approaching ? st.approaching : st.approach}
+          </button>}
+          {results.length > 0 && <div className="seek-res-toggle" role="group" aria-label={`${st.map} / ${st.list}`}>
+            <button type="button" aria-pressed={resultsView === "mapa"} onClick={() => setResultsView("mapa")}><MapIcon size={14} /> {st.map}</button>
+            <button type="button" aria-pressed={resultsView === "lista"} onClick={() => {
+              setResultsView("lista");
+              requestAnimationFrame(() => document.getElementById("seek-detalhes")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+            }}><List size={14} /> {st.list}</button>
+          </div>}
+          {!hasCoords && results.length > 0 && <p className="seek-res-note">{st.noCoords}</p>}
+          <ol className="seek-res-list" ref={listRef}>
+            {results.map((p, i) => <li key={p.id ?? i} data-idx={i}
+              className={`seek-res-item${activeIdx === i ? " is-active" : ""}`}>
+              <button type="button" className="seek-res-hit" onClick={() => setActiveIdx(i)}>
+                <span className="seek-res-txt">
+                  <strong>{p.nome ?? "—"}</strong>
+                  {p.avaliacao !== null && <span className="seek-res-rate">
+                    {p.avaliacao.toFixed(1)} <Star size={11} />{p.totalAvaliacoes ? <small>({p.totalAvaliacoes})</small> : null}
+                  </span>}
+                  <small>{[p.categoria, p.bairro].filter(Boolean).join(" · ")}</small>
+                  {siteTag(p)}
+                </span>
+                <span className="seek-res-img">
+                  <Building2 size={18} />
+                  {(p.imagem || p.ig?.foto) && <>
+                    {/* eslint-disable-next-line @next/next/no-img-element -- foto do Maps (ou do Instagram) */}
+                    <img src={(p.imagem ? placeImageSrc(p.imagem) : null) ?? p.ig?.foto ?? ""} alt="" loading="lazy"
                       onError={(e) => { e.currentTarget.style.display = "none"; }} />
                   </>}
-                </div>
-                {/* Status do site centralizado embaixo da logo. */}
-                {p.prioridade !== "alta" && (!p.site
-                  ? <em className="seek-live-gap"><Globe size={9} /> {t.noSite}</em>
-                  : p.siteCheck?.estado === "fora" || p.siteCheck?.estado === "desatualizado"
-                  ? <em className="seek-live-site"><Globe size={9} /> {p.siteCheck.estado === "fora" ? t.siteOut : t.siteOld}</em>
-                  : <em className="seek-live-site"><Globe size={9} /> {t.hasSite}</em>)}
-              </div>
-              <div className="seek-live-body">
-                <strong>{p.nome ?? "—"}</strong>
-                <span>{[p.cidade, p.uf].filter(Boolean).join(" · ")}</span>
-                <span className="seek-live-tags">
-                  {p.prioridade === "alta" && <em className="seek-live-hot">{t.prioAlta}</em>}
-                  {p.prioridade === "media" && <em>{t.prioMedia}</em>}
-                  {p.instagram && <em><Instagram size={10} /> @{igHandle(p.instagram)}</em>}
                 </span>
+              </button>
+              <div className="seek-res-actions">
+                {saved[i]
+                  ? <Link href={`/app/leads/${saved[i]}`} className="seek-res-btn is-saved"><CheckCircle2 size={13} /> {st.saved}</Link>
+                  : <button type="button" className="seek-res-btn" disabled={saving !== null} onClick={() => void saveLead(p, i)}>
+                      {saving === i ? <Loader2 size={13} className="spin" /> : <BookmarkPlus size={13} />} {st.save}
+                    </button>}
+                {p.whatsapp === true && <span className="seek-res-wa"><MessageCircle size={12} /> WhatsApp</span>}
               </div>
-            </div>
-          ))}
-        </div>
-      </>}
-    </div>}
+            </li>)}
+          </ol>
+        </div>}
+      </aside>
+    </section>
 
     {upgradeOpen && <UpgradeModal loc={locale}
       initialOpen={planIntent ? `plan:${planIntent}` : null}
@@ -698,9 +996,7 @@ export function SearchConsole({
       ? <OutOfCredits onPaid={() => void doSearch()} beforeCheckout={() => writePendingSearch({ service, niche, city, refine })} loc={locale} lang={locale.lang} trial={!subscribed} expired={!subscribed && !dailyActive} />
       : <p role="alert" className="auth-error">{error}</p>)}
 
-    {results === null && !busy && !error && <SearchEmptyState lang={lang} />}
-
-    {results !== null && !busy && <div className="seek-results-heading"><div><h2>{ui.results}</h2>{meta && <p className="seek-meta">{results.length} {results.length === 1 ? t.foundOne : t.found}</p>}</div>{results.length > 0 && <div className="seek-view-toggle" role="group" aria-label={`${ui.grid} / ${ui.list}`}><button type="button" aria-label={ui.grid} aria-pressed={view === "grid"} onClick={() => setView("grid")}><LayoutGrid size={17} /></button><button type="button" aria-label={ui.list} aria-pressed={view === "list"} onClick={() => setView("list")}><List size={17} /></button></div>}</div>}
+    {results !== null && !busy && <div className="seek-results-heading" id="seek-detalhes"><div><h2>{ui.results}</h2>{meta && <p className="seek-meta">{results.length} {results.length === 1 ? t.foundOne : t.found}</p>}</div>{results.length > 0 && <div className="seek-view-toggle" role="group" aria-label={`${ui.grid} / ${ui.list}`}><button type="button" aria-label={ui.grid} aria-pressed={view === "grid"} onClick={() => setView("grid")}><LayoutGrid size={17} /></button><button type="button" aria-label={ui.list} aria-pressed={view === "list"} onClick={() => setView("list")}><List size={17} /></button></div>}</div>}
 
     {results !== null && results.length === 0 && !error && !busy &&
       <p className="seek-empty">{t.empty}</p>}

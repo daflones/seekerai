@@ -2,24 +2,30 @@ import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { SearchConsole } from "./search-console";
 import { SearchPageHeading } from "./search-ui-parts";
-import { getSearchUiMessages } from "@/lib/i18n/search-ui-messages";
+import { getSeekStageMessages } from "./seek/seek-stage-messages";
 import { getMessages } from "@/lib/i18n/messages";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }) }));
 
 describe("search presentation", () => {
-  it("keeps translated fields and the existing submit/refinement controls", () => {
+  it("renders the globe stage with service, niche, city and submit controls", () => {
     for (const lang of ["pt", "en", "es", "fr", "de", "it"] as const) {
       const t = getMessages(lang).seek;
-      const markup = renderToStaticMarkup(<SearchConsole services={[{ slug: "sites", nome: "Sites", categoria: "Digital" }]} canSearch subscribed loc={{ lang, region: "BR", currency: "brl", isBrazil: true }} t={t} />);
+      const st = getSeekStageMessages(lang);
+      const markup = renderToStaticMarkup(<SearchConsole services={[
+        { slug: "sites", nome: "Sites", categoria: "Digital" },
+        { slug: "trafego", nome: "Tráfego", categoria: "Marketing" },
+      ]} canSearch subscribed leadTarget={30} loc={{ lang, region: "BR", currency: "brl", isBrazil: true }} t={t} />);
       const html = markup.replaceAll("&#x27;", "'").replaceAll("&amp;", "&");
+      expect(html).toContain('class="seek-stage is-config"');
+      expect(html).toContain('<canvas class="seek-globe"');
       expect(html).toContain(`aria-label="${t.fServiceAria}"`);
       expect(html).toContain(`aria-label="${t.fNicheAria}"`);
-      expect(html).toContain('maxLength="120"');
+      expect(html).toContain('role="combobox"');
+      expect(html).toContain(st.soon);
+      expect(html).toContain("30 " + st.perSearch);
       expect(html).toContain('type="submit"');
-      expect(html).toContain(getSearchUiMessages(lang).configure);
-      expect(html).toContain(getSearchUiMessages(lang).emptyTitle);
-      expect(Object.keys(getSearchUiMessages(lang))).toEqual(Object.keys(getSearchUiMessages("pt")));
+      expect(html).toContain('data-onboarding="busca"');
     }
   });
   it("retains a single page heading and the search introduction", () => {
