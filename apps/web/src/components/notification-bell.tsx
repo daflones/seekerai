@@ -6,7 +6,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Bell, BellOff, BellRing, Check, CheckCheck, Loader2, X } from "lucide-react";
 import { getWorkspaceMessages } from "@/lib/i18n/workspace-messages";
-import { emitNotifDismissed, onNotifDismissed } from "@/lib/notif-events";
+import { deleteNotifs, dropDismissed, emitNotifDismissed, onNotifDismissed, type DismissedIds } from "@/lib/notif-events";
+import { notifLabels } from "@/lib/notif-labels";
+import { NotifBulkBar } from "./notif-bulk-bar";
 import { pushState, pushSupported, subscribePush, unsubscribePush } from "@/lib/push-client";
 import { armBellAudio, bellChime } from "@/lib/notify-sound";
 import type { Lang } from "@/lib/i18n/shared";
@@ -34,6 +36,9 @@ function timeAgo(iso: string, lang: Lang): string {
 
 export function NotificationBell({ lang }: { lang: Lang }) {
   const w = getWorkspaceMessages(lang);
+  const nl = notifLabels(lang);
+  const [selecting, setSelecting] = useState(false);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
   const router = useRouter();
   const [state, setState] = useState<State>("off");
   const [supported, setSupported] = useState(true);
@@ -56,9 +61,9 @@ export function NotificationBell({ lang }: { lang: Lang }) {
     };
     navigator.serviceWorker?.addEventListener("message", onMsg);
     // Apagou nos avisos da dashboard (ou outra aba) → some do sino.
-    const offDismissed = onNotifDismissed((id) => {
+    const offDismissed = onNotifDismissed((ids) => {
       setItems((prev) => {
-        const next = prev.filter((x) => x.id !== id);
+        const next = dropDismissed(prev, ids);
         setUnread(next.filter((x) => !x.lida).length);
         return next;
       });
@@ -133,18 +138,26 @@ export function NotificationBell({ lang }: { lang: Lang }) {
     }
   }, [router]);
 
-  const dismiss = useCallback(async (id: string) => {
+  // Apaga um, vários (selecionados) ou todos — some do sino e da dashboard.
+  const remove = useCallback(async (ids: DismissedIds) => {
     setItems((prev) => {
-      const next = prev.filter((x) => x.id !== id);
+      const next = dropDismissed(prev, ids);
       setUnread(next.filter((x) => !x.lida).length);
       return next;
     });
-    emitNotifDismissed(id);
-    await fetch("/api/notifications", {
-      method: "DELETE",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id }),
-    }).catch(() => {});
+    setPicked(new Set());
+    if (ids === "all") setSelecting(false);
+    emitNotifDismissed(ids);
+    if (!await deleteNotifs(ids)) void loadRef.current();
+  }, []);
+  const dismiss = useCallback((id: string) => remove([id]), [remove]);
+
+  const togglePick = useCallback((id: string) => {
+    setPicked((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
   }, []);
 
   const toggle = useCallback(async () => {
@@ -170,26 +183,39 @@ export function NotificationBell({ lang }: { lang: Lang }) {
     <div className="nb-pop nb-feed">
       <div className="nb-feed-head">
         <strong><Bell size={14} /> {w.notifyTitle}</strong>
-        {unread > 0 && <button type="button" className="nb-markall" onClick={() => void markAll()}>
+        {unread > 0 && !selecting && <button type="button" className="nb-markall" onClick={() => void markAll()}>
           <CheckCheck size={13} /> {w.notifMarkAll}
         </button>}
+      </div>
+      <div className="nb-bulk">
+        <NotifBulkBar l={nl} selecting={selecting} picked={picked.size} total={items.length}
+          onSelecting={(on) => { setSelecting(on); setPicked(new Set()); }}
+          onPickAll={() => setPicked((p) => p.size === items.length ? new Set() : new Set(items.map((n) => n.id)))}
+          onDeletePicked={() => {
+            const ids = [...picked];
+            setSelecting(false);
+            void remove(ids);
+          }}
+          onClearAll={() => void remove("all")} />
       </div>
       <div className="nb-list">
         {items.length === 0 && <p className="nb-empty">{w.notifEmpty}</p>}
         {items.map((n) => (
-          <div key={n.id} className="nb-item-wrap">
+          <div key={n.id} className={`nb-item-wrap${selecting ? " is-selecting" : ""}${picked.has(n.id) ? " is-picked" : ""}`}>
+            {selecting && <input type="checkbox" className="notif-pick" checked={picked.has(n.id)}
+              aria-label={n.titulo} onChange={() => togglePick(n.id)} />}
             <button type="button" className={`nb-item${n.lida ? "" : " is-unread"}${n.link_url ? " has-link" : ""}`}
-              onClick={() => void open(n)}>
+              onClick={() => selecting ? togglePick(n.id) : void open(n)}>
               <span className="nb-item-top">
                 <strong>{n.titulo}</strong>
                 <time>{timeAgo(n.created_at, lang)}</time>
               </span>
               {n.corpo && <span className="nb-item-body">{n.corpo}</span>}
             </button>
-            <button type="button" className="nb-del" title={w.notifDel} aria-label={w.notifDel}
+            {!selecting && <button type="button" className="nb-del" title={w.notifDel} aria-label={w.notifDel}
               onClick={() => void dismiss(n.id)}>
               <X size={12} />
-            </button>
+            </button>}
           </div>
         ))}
       </div>

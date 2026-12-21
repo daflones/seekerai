@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import {
   BookmarkPlus, BriefcaseBusiness, Building2, CheckCircle2, ChevronLeft, ChevronRight, ExternalLink, LayoutGrid, List,
   AlarmClock, Globe, Heart, Instagram, Loader2, MapPin, MessageCircle, Phone,
-  Radar, Search, SlidersHorizontal, Sparkles, Star, Users, XCircle,
+  Radar, Search, SlidersHorizontal, Sparkles, Star, Trash2, Users, XCircle,
   Dumbbell, Gem, Info, Map as MapIcon, PawPrint, Pencil, Pizza, Rocket, Scissors, Send, Smile,
   UtensilsCrossed, Wrench,
 } from "lucide-react";
@@ -315,6 +315,24 @@ export function SearchConsole({
     try {
       sessionStorage.setItem(STORE_KEY, JSON.stringify({ ...state, searched: searchedRef.current }));
     } catch { /* quota */ }
+  }
+
+  // "Limpar lista": esvazia os resultados da busca atual e volta pro
+  // formulário. Leads já salvos continuam no CRM.
+  function clearList() {
+    stopPolling();
+    setResults(null);
+    setMeta(null);
+    setSaved({});
+    setSelected(new Set());
+    setActiveIdx(null);
+    setPage(1);
+    setEditing(false);
+    setResultsView("mapa");
+    clearLive();
+    try { sessionStorage.removeItem(STORE_KEY); } catch { /* ignora */ }
+    searchedRef.current = null;
+    setSearched(null);
   }
 
   function stopPolling() {
@@ -987,9 +1005,14 @@ export function SearchConsole({
         </div>}
 
         {stageMode === "results" && results && <div className="seek-panel-results">
-          <button type="button" className="seek-link seek-back" onClick={() => setEditing(true)}>
-            <ChevronLeft size={15} /> {st.newSearch}
-          </button>
+          <div className="seek-res-top">
+            <button type="button" className="seek-link seek-back" onClick={() => setEditing(true)}>
+              <ChevronLeft size={15} /> {st.newSearch}
+            </button>
+            <button type="button" className="seek-clear" title={st.clearListHint} onClick={clearList}>
+              <Trash2 size={14} /> {st.clearList}
+            </button>
+          </div>
           <p className="seek-res-where"><MapPin size={14} /> {searched?.label ?? city} · {st.now}</p>
           <h2><strong>{results.length}</strong> {niche.toLowerCase()}</h2>
           {service === "sites" && <p className="seek-res-sub">{st.needSite}</p>}
