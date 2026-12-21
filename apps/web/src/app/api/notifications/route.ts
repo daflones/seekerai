@@ -33,7 +33,10 @@ export async function PATCH(request: NextRequest) {
 }
 
 // DELETE apaga o aviso de vez — some do sino e dos avisos da dashboard.
-// Body: { id } apaga um; { all: true } limpa tudo (RLS restringe ao dono).
+// Body: { id } apaga um; { ids: [...] } apaga os selecionados;
+// { all: true } limpa tudo. Sempre restrito ao dono (RLS + user_id).
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export async function DELETE(request: NextRequest) {
   if (!allowedOrigin(request.headers.get("origin"))) {
     return NextResponse.json({ error: "Origem não permitida." }, { status: 403 });
@@ -42,12 +45,15 @@ export async function DELETE(request: NextRequest) {
   if (!session) return NextResponse.json({ error: "Entre novamente." }, { status: 401 });
   let body: unknown;
   try { body = await request.json().catch(() => ({})); } catch { body = {}; }
-  const { id, all } = (body ?? {}) as { id?: unknown; all?: unknown };
-  const q = session.supabase.from("notifications").delete();
-  const { error } = typeof id === "string" && id
-    ? await q.eq("id", id)
-    : all === true
-      ? await q.neq("id", "00000000-0000-0000-0000-000000000000")
+  const { id, ids, all } = (body ?? {}) as { id?: unknown; ids?: unknown; all?: unknown };
+  const list = Array.isArray(ids)
+    ? ids.filter((x): x is string => typeof x === "string" && UUID.test(x)).slice(0, 200)
+    : typeof id === "string" && id ? [id] : [];
+  const q = session.supabase.from("notifications").delete().eq("user_id", session.user.id);
+  const { error } = all === true
+    ? await q
+    : list.length
+      ? await q.in("id", list)
       : { error: { message: "id ausente" } };
   if (error) return NextResponse.json({ error: "Falha ao apagar." }, { status: 500 });
   return NextResponse.json({ ok: true });
