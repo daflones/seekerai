@@ -7,7 +7,7 @@
      objetos estourando de trás dele (leque); restaurante estoura ervas,
      gotas e sal. Nicho com foto vertical alterna com a foto emoldurada;
    - foto de ambiente no "sobre" quando faltam fotos;
-   - vitrine ao lado do título do cardápio/serviços e fachada 3D no contato;
+   - vitrine ao lado do título do cardápio/serviços;
    - recortes presos aos cantos da moldura quando o topo tem foto.
    Pessoas do acervo não entram (pareceriam a equipe do cliente).
    A foto real do cliente sempre tem prioridade.
@@ -37,8 +37,6 @@ export interface AcervoKit {
   pins: string[];
   /** Recorte de vitrine ao lado do título do cardápio/serviços. */
   vitrine: string;
-  /** Fachada 3D em miniatura — ilustração, não a fachada real. */
-  fachada: string;
 }
 
 /** Camada da vista explodida. w = largura (% do palco); y0 = centro
@@ -108,7 +106,7 @@ const HAMBURGUER: AcervoKit = {
     ["alface", 53, 49, 25, 3], ["pao-topo", 51, 44, 10, -2],
   ] as const).map(([f, w, y0, y1, r]) => ({ src: u("hamburguerias", f), w, y0, y1, r })),
   pins: [u("hamburguerias", "alface"), u("hamburguerias", "tomate")],
-  vitrine: u("hamburguerias", "batata"), fachada: u("hamburguerias", "fachada"),
+  vitrine: u("hamburguerias", "batata"),
 };
 const HAMBURGUER_RX = /hamb[uú]rgu|burger|lanchonete|smash/;
 
@@ -120,7 +118,7 @@ function kit(nicho: string): AcervoKit {
   return {
     nicho, label, hero: premium ? u(nicho, "hero") : undefined, ambiente: u(nicho, "ambiente"),
     motion: "burst", main: u(nicho, main), sats: s, fx: e,
-    pins: (s.length ? s : e).slice(0, 2), vitrine: s[s.length - 1] ?? u(nicho, main), fachada: u(nicho, "fachada"),
+    pins: (s.length ? s : e).slice(0, 2), vitrine: s[s.length - 1] ?? u(nicho, main),
   };
 }
 
