@@ -463,7 +463,7 @@
   .tw * { transition: none !important; scroll-behavior: auto !important; }
 }
 
-/* ---------------- acervo do nicho: moldura, produto, vitrine, fachada ----------------
+/* ---------------- acervo do nicho: moldura, produto, vitrine ----------------
    Os recortes ficam PRESOS a uma forma (canto da moldura, órbita do disco,
    disco da vitrine) — nunca soltos pela seção. */
 @keyframes tw-bob { 0%, 100% { translate: 0 0; } 50% { translate: 0 -10px; } }
@@ -556,11 +556,6 @@
 .tw-vitrine-disc { position: absolute; inset: 8%; border-radius: 50%; background: color-mix(in srgb, var(--c-accent) 16%, transparent); box-shadow: 0 0 0 10px color-mix(in srgb, var(--c-accent) 7%, transparent); }
 .tw-vitrine img { position: relative; width: 86%; height: auto; object-fit: contain; filter: drop-shadow(0 18px 22px rgb(0 0 0 / .4)); animation: tw-bob 7s ease-in-out infinite; }
 
-/* Fachada 3D no contato: ilustração no fluxo */
-.tw-fachada { position: relative; display: grid; place-items: center; width: clamp(120px, 11vw, 150px); aspect-ratio: 1; margin-bottom: 14px; }
-.tw-fachada::before { content: ""; position: absolute; inset: 10%; border-radius: 50%; background: color-mix(in srgb, var(--c-accent) 16%, transparent); box-shadow: 0 0 0 10px color-mix(in srgb, var(--c-accent) 7%, transparent); }
-.tw-fachada img { position: relative; width: 84%; height: auto; filter: drop-shadow(0 16px 18px rgb(0 0 0 / .35)); }
-.tw-contact-cards .tw-fachada { margin-inline: auto; }
 
 @media (prefers-reduced-motion: reduce) { .tw-pin, .tw-vitrine img { animation: none; } }
 @media (max-width: 860px) {

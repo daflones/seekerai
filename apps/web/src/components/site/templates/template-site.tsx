@@ -649,7 +649,7 @@ export function TemplateSite({ slug, config: cfg, dir }: { slug: string; config:
       }
 
       case "contact": return (
-        <ContactSection key={i} fachada={acervo?.fachada} variant={p.variant} cfg={cfg} L={L} S={S} hoje={hoje} mapsHref={mapsHref} waHref={waHref} telHref={telHref} />
+        <ContactSection key={i} variant={p.variant} cfg={cfg} L={L} S={S} hoje={hoje} mapsHref={mapsHref} waHref={waHref} telHref={telHref} />
       );
 
       case "footer": return (
@@ -954,13 +954,10 @@ function BookingSection({ cfg, L, S, title, bk, setBk, dias, slots, waNumber, lo
 }
 
 /* ---------------- contato + horários ---------------- */
-function ContactSection({ variant, cfg, L, S, hoje, mapsHref, waHref, telHref, fachada }: {
+function ContactSection({ variant, cfg, L, S, hoje, mapsHref, waHref, telHref }: {
   variant: string; cfg: SiteConfig; L: Tx; S: ReturnType<typeof siteStrings>; hoje: number | null;
-  mapsHref: string | null; waHref: string | null; telHref: string | null; fachada?: string;
+  mapsHref: string | null; waHref: string | null; telHref: string | null;
 }) {
-  // Fachada 3D do acervo: ilustração no fluxo, acima do título (nunca
-  // por cima de botão ou mapa) — não é a fachada real do lugar.
-  const ilustra = fachada ? <span className="tw-fachada" aria-hidden><Img src={fachada} /></span> : null;
   const rows = cfg.horariosLabel ?? [];
   const dowIdx = (k: number) => (k + 1) % 7; // horariosLabel começa na segunda
   const hours = rows.length > 0 && (
@@ -982,7 +979,7 @@ function ContactSection({ variant, cfg, L, S, hoje, mapsHref, waHref, telHref, f
   if (variant === "map-split") return (
     <section className="tw-sec tw-contact tw-contact-map" id="contato">
       <div className="tw-wrap tw-split">
-        <div>{ilustra}<Head kicker={L.contato} title={S.esperamosA} em={S.esperamosB} />{info}{hours}</div>
+        <div><Head kicker={L.contato} title={S.esperamosA} em={S.esperamosB} />{info}{hours}</div>
         <iframe className="tw-map" title={`Mapa — ${cfg.nome}`} src={`https://www.google.com/maps?q=${q}&output=embed`} loading="lazy" referrerPolicy="no-referrer-when-downgrade" />
       </div>
     </section>
@@ -990,7 +987,6 @@ function ContactSection({ variant, cfg, L, S, hoje, mapsHref, waHref, telHref, f
   return (
     <section className={`tw-sec tw-contact tw-contact-${variant}`} id="contato">
       <div className="tw-wrap">
-        {ilustra}
         <Head kicker={L.contato} title={S.esperamosA} em={S.esperamosB} center={variant === "cards"} />
         <div className="tw-contact-grid">
           <div className="tw-contact-card">{info}</div>
