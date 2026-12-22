@@ -17,7 +17,9 @@ export interface LiveDemoPlace {
 }
 
 const MAX = 9;
-const TIMEOUT_MS = 60_000;
+// Por serviço: se o gen-service demorar, ainda sobra tempo pra edge antes do
+// limite de 100s do Cloudflare.
+const TIMEOUT_MS = 40_000;
 const CACHE_MS = 6 * 60 * 60_000;
 const cache = new Map<string, { at: number; places: LiveDemoPlace[] }>();
 
@@ -42,7 +44,9 @@ export function toDemoPlace(raw: unknown, city: string): LiveDemoPlace | null {
   return {
     id: str(p.id), nome,
     cidade: str(p.cidade) ?? cityFromAddress(str(p.endereco), city),
-    bairro: str(p.bairro), uf: str(p.uf),
+    // Bairro e UF são lidos no formato de endereço do Brasil; lá fora sairia
+    // um pedaço qualquer do endereço ("Inside - Spaces, Peter House").
+    bairro: null, uf: null,
     // O provedor responde a categoria em português; a tela usa o nicho no
     // idioma do visitante quando ela vem vazia.
     categoria: null,
@@ -63,25 +67,30 @@ export async function liveDemoSearch({ niche, city, region }: {
   if (hit && Date.now() - hit.at < CACHE_MS) return hit.places.map((p) => ({ ...p }));
 
   const config = supabasePublicConfig();
-  const secret = process.env.SUPABASE_SECRET_KEY?.trim() || process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
-  if (!config || !secret) throw new Error("busca de demonstração sem configuração");
-  const demoToken = createHash("sha256").update(`seeker-demo:${secret}`).digest("hex").slice(0, 32);
+  // Os dois serviços podem ter chaves de servidor diferentes (service role ou
+  // secret key): tenta a outra quando o modo demo não é reconhecido (401).
+  const secrets = [...new Set([process.env.SUPABASE_SERVICE_ROLE_KEY?.trim(), process.env.SUPABASE_SECRET_KEY?.trim()])]
+    .filter((v): v is string => Boolean(v));
+  if (!config || !secrets.length) throw new Error("busca de demonstração sem configuração");
+  const demoToken = (secret: string) =>
+    createHash("sha256").update(`seeker-demo:${secret}`).digest("hex").slice(0, 32);
   const gen = genServiceUrl();
   const urls = [...(gen ? [`${gen}/places-search`] : []), `${config.url}/functions/v1/places-search`];
 
-  const signal = AbortSignal.timeout(TIMEOUT_MS);
+  const ask = (url: string, secret: string) => fetch(url, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json", apikey: config.key,
+      Authorization: `Bearer ${config.key}`, "x-seeker-demo": demoToken(secret),
+    },
+    body: JSON.stringify({ query, regionCode: region }),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
   let lastError = "sem resposta";
   for (const url of urls) {
     try {
-      const res = await fetch(url, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json", apikey: config.key,
-          Authorization: `Bearer ${config.key}`, "x-seeker-demo": demoToken,
-        },
-        body: JSON.stringify({ query, regionCode: region }),
-        signal,
-      });
+      let res = await ask(url, secrets[0]);
+      if (res.status === 401 && secrets[1]) res = await ask(url, secrets[1]);
       const data = await res.json().catch(() => null) as { resultados?: unknown } | null;
       if (res.ok && Array.isArray(data?.resultados)) {
         const places = data.resultados.map((p) => toDemoPlace(p, city))
@@ -93,7 +102,6 @@ export async function liveDemoSearch({ niche, city, region }: {
       lastError = `HTTP ${res.status}`;
     } catch (err) {
       lastError = err instanceof Error ? err.message : String(err);
-      if (signal.aborted) break;
     }
   }
   throw new Error(lastError);
