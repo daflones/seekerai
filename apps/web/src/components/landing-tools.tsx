@@ -9,11 +9,11 @@ import { ART_NATY_SLUG } from "@/lib/landing-feature-preview";
 import { StudioDemo } from "./studio-demo";
 import { LandingBrandKit } from "./landing-brand-kit";
 import { LandingPostGallery } from "./landing-post-gallery";
-import { landingExamples } from "@/lib/i18n/landing-examples";
+import { landingExamples, landingExamplesFor } from "@/lib/i18n/landing-examples";
 import type { Lang } from "@/lib/i18n/shared";
 
-function ToolVisual({ index, lang, site, t }: { index: number; lang: Lang; site: ShowcaseSite | null; t: LandingMessages }) {
-  const labels = landingExamples[lang];
+function ToolVisual({ index, lang, region, site, t }: { index: number; lang: Lang; region: string; site: ShowcaseSite | null; t: LandingMessages }) {
+  const labels = landingExamplesFor(lang, region);
   const business = site?.name.split(" | ")[0] ?? "Horizonte Barbearia";
   if (index === 0) return site
     ? <LandingFeatureSite site={site} lang={lang} publishedLabel={t.gallery.live} openLabel={t.gallery.open} />
@@ -34,13 +34,13 @@ function ToolVisual({ index, lang, site, t }: { index: number; lang: Lang; site:
   return <LandingPostGallery lang={lang} />;
 }
 
-export function LandingTools({ t, ov, lang, builder, heroSite, exampleSite = null }: { t: LandingMessages; heroSite?: ShowcaseSite | null; exampleSite?: ShowcaseSite | null } & OvBag) {
+export function LandingTools({ t, ov, lang, region, builder, heroSite, exampleSite = null }: { t: LandingMessages; region: string; heroSite?: ShowcaseSite | null; exampleSite?: ShowcaseSite | null } & OvBag) {
   const P = (lid: string) => ovProps(ov, lid, builder);
   const T = (lid: string, fallback: string) => ovText(ov, lid, lang, fallback);
   const icons = [Globe, MessageCircle, Bookmark, Sparkles];
   return <section id="recursos" className="lp-section lp-tools-section" {...P("sec:tools")}><div className="container">
     <div className="lp-heading"><span className="eyebrow" {...P("tools.kicker")}>{T("tools.kicker", t.tools.kicker)}</span><h2 {...P("tools.title")}>{T("tools.title", t.tools.title)}</h2></div>
-    <BentoGrid>{t.tools.items.map(([title, description], index) => <BentoCard key={index} className={`lp-bento-tool-${index}`} Icon={icons[index]} background={<ToolVisual index={index} lang={lang} site={exampleSite} t={t} />} name={<span {...P(`tools.card${index}.title`)}>{T(`tools.card${index}.title`, title)}</span>} description={<span {...P(`tools.card${index}.desc`)}>{T(`tools.card${index}.desc`, description)}</span>} />)}</BentoGrid>
+    <BentoGrid>{t.tools.items.map(([title, description], index) => <BentoCard key={index} className={`lp-bento-tool-${index}`} Icon={icons[index]} background={<ToolVisual index={index} lang={lang} region={region} site={exampleSite} t={t} />} name={<span {...P(`tools.card${index}.title`)}>{T(`tools.card${index}.title`, title)}</span>} description={<span {...P(`tools.card${index}.desc`)}>{T(`tools.card${index}.desc`, description)}</span>} />)}</BentoGrid>
     <p className="lp-examples-note">{landingExamples[lang].sampleNote}</p>
     {heroSite?.slug === ART_NATY_SLUG && <StudioDemo lang={lang} />}
     <LandingBrandKit lang={lang} />

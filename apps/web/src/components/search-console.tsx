@@ -15,6 +15,8 @@ import { SeekGlobe, type GlobePhase, type GlobePing, type GlobePoint } from "./s
 import { CityInput } from "./seek/city-input";
 import { CountryInput } from "./seek/country-input";
 import { countryList } from "@/lib/geo/countries";
+import { currencySymbol, defaultTicket, formatLocal, localCurrency, ticketLimits } from "@/lib/geo/local-currency";
+import { placeQuery } from "@/lib/geo/search-place";
 import { getSeekStageMessages } from "./seek/seek-stage-messages";
 import { findCity, loadBrCities, type BrCity } from "@/lib/geo/br-cities";
 
@@ -36,13 +38,6 @@ const BR_CENTER: GlobePoint = { lat: -14.2, lng: -51.9 };
 // Lotes do "Abordar agora": /api/leads aceita até 30 por pedido e 32 KB
 // de corpo — 8 por vez fica folgado mesmo com fotos e dados do Instagram.
 const SAVE_CHUNK = 8;
-// Idioma da busca lá fora: o nicho vai escrito na língua do país.
-const COUNTRY_LANG: Record<string, "pt" | "es" | "fr" | "de" | "it"> = {
-  PT: "pt", AO: "pt", MZ: "pt", ES: "es", MX: "es", AR: "es", CL: "es", CO: "es", PE: "es", UY: "es",
-  PY: "es", BO: "es", EC: "es", VE: "es", CR: "es", PA: "es", GT: "es", HN: "es", SV: "es", NI: "es",
-  DO: "es", CU: "es", FR: "fr", BE: "fr", LU: "fr", SN: "fr", CI: "fr", DE: "de", AT: "de", CH: "de", IT: "it",
-};
-
 /** Lugar efetivamente buscado (centro do globo/mapa e textos do painel). */
 interface Searched {
   label: string;
@@ -53,17 +48,27 @@ interface Searched {
   wide?: boolean;
   /** "Brasil todo": cidades varridas. */
   cities?: string[];
+  /** País buscado (ISO-2): define a moeda dos valores do resultado. */
+  region?: string;
 }
-const DEFAULT_TICKET = 700;
-const brl = (n: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 }).format(n);
+// Valor por venda guardado por moeda — a chave antiga (sem sufixo) é o real.
+const ticketKey = (currency: string) => currency === "BRL" ? TICKET_KEY : `${TICKET_KEY}:${currency}`;
+function readTicket(currency: string): number {
+  const { min, max } = ticketLimits(currency);
+  try {
+    const v = Number(localStorage.getItem(ticketKey(currency)));
+    if (Number.isFinite(v) && v >= min && v <= max) return Math.round(v);
+  } catch { /* sem storage */ }
+  return defaultTicket(currency);
+}
 import { fmtCompact, igHandle, igUrl, placeImageSrc, type PlaceResult } from "@/lib/app-client";
 import { isCreditsError, OutOfCredits } from "./out-of-credits";
 import { UpgradeModal } from "./upgrade-modal";
 import { clearPendingSearch, readPendingSearch, writePendingSearch } from "./pending-search-resume";
 import { potentialEstimate } from "@/lib/catalog";
-import { cityGroupsFor, nicheGroupsFor, nicheNameIn, serviceCategory, serviceName } from "@/lib/catalog-i18n";
+import { cityGroupsFor, nicheGroupsFor, serviceCategory, serviceName } from "@/lib/catalog-i18n";
 import { getMessages, type Messages } from "@/lib/i18n/messages";
-import type { Lang, Locale } from "@/lib/i18n/shared";
+import type { Locale } from "@/lib/i18n/shared";
 import { FancySelect } from "./fancy-select";
 import { GenActivity, type GenEvent } from "./gen-activity";
 import { getSearchUiMessages } from "@/lib/i18n/search-ui-messages";
@@ -186,7 +191,6 @@ export function SearchConsole({
   const [editing, setEditing] = useState(false);
   const [resultsView, setResultsView] = useState<"mapa" | "lista">("mapa");
   const [activeIdx, setActiveIdx] = useState<number | null>(null);
-  const [ticket, setTicket] = useState(DEFAULT_TICKET);
   const [editTicket, setEditTicket] = useState(false);
   const [approaching, setApproaching] = useState(false);
   const [showRefine, setShowRefine] = useState(false);
@@ -196,6 +200,14 @@ export function SearchConsole({
   const panelRef = useRef<HTMLElement | null>(null);
   const [results, setResults] = useState<PlaceResult[] | null>(null);
   const [meta, setMeta] = useState<{ provedor?: string; replay?: boolean; creditos?: number } | null>(null);
+  // Moeda do lugar pesquisado: no resultado vale o país da busca feita; no
+  // formulário, o país escolhido agora.
+  const moneyRegion = results !== null && !editing ? (searched?.region ?? "BR")
+    : scope === "br" ? "BR" : (country ?? locale.region);
+  const currency = localCurrency(moneyRegion);
+  const [ticket, setTicket] = useState(() => defaultTicket(currency));
+  useEffect(() => { setTicket(readTicket(currency)); setEditTicket(false); }, [currency]);
+  const money = (n: number) => formatLocal(n, currency, lang);
   const [saved, setSaved] = useState<Record<number, string>>({});
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [busy, setBusy] = useState(false);
@@ -236,10 +248,6 @@ export function SearchConsole({
 
   useEffect(() => {
     void loadBrCities().then(setBrCities).catch(() => {});
-    try {
-      const v = Number(localStorage.getItem(TICKET_KEY));
-      if (Number.isFinite(v) && v >= 50 && v <= 100_000) setTicket(Math.round(v));
-    } catch { /* sem storage */ }
     // Tema claro/escuro: o mapa troca os tiles junto.
     const root = document.documentElement;
     const read = () => setDark(root.dataset.theme === "dark");
@@ -305,9 +313,9 @@ export function SearchConsole({
   }
 
   function saveTicket(v: number) {
-    const n = Math.min(100_000, Math.max(50, Math.round(v || DEFAULT_TICKET)));
+    const n = Math.min(ticketLimits(currency).max, Math.max(ticketLimits(currency).min, Math.round(v || defaultTicket(currency))));
     setTicket(n);
-    try { localStorage.setItem(TICKET_KEY, String(n)); } catch { /* quota */ }
+    try { localStorage.setItem(ticketKey(currency), String(n)); } catch { /* quota */ }
   }
 
   // Persistência: resultado e job ativo sobrevivem a troca de página/aba.
@@ -523,13 +531,9 @@ export function SearchConsole({
     if (scope === "fora") {
       const c = country ? countryList(lang).find((x) => x.code === country) : null;
       if (!c) return null;
-      const nl = (COUNTRY_LANG[c.code] ?? "en") as Lang;
-      const nicheTxt = nicheNameIn(canonicalNiche(niche), nl);
-      const place = [hood, abroadCity.trim(), nl === "en" ? c.nameEn : c.name].filter(Boolean).join(", ");
-      const prep = ({ pt: "em", es: "en", fr: "à", de: "in", it: "a", en: "in" } as Record<Lang, string>)[nl];
       return {
-        searched: { label: [abroadCity.trim(), c.name].filter(Boolean).join(", "), pt: { lat: c.lat, lng: c.lng }, auto: false, wide: true },
-        query: `${nicheTxt} ${prep} ${place}`,
+        searched: { label: [abroadCity.trim(), c.name].filter(Boolean).join(", "), pt: { lat: c.lat, lng: c.lng }, auto: false, wide: true, region: c.code },
+        query: placeQuery(canonicalNiche(niche), c.code, abroadCity, hood),
         regionCode: c.code,
       };
     }
@@ -537,7 +541,7 @@ export function SearchConsole({
     if (!text) {
       const cidades = nationalCities();
       return {
-        searched: { label: st.anywhere, pt: BR_CENTER, auto: true, wide: true, cities: cidades },
+        searched: { label: st.anywhere, pt: BR_CENTER, auto: true, wide: true, cities: cidades, region: "BR" },
         query: `${canonicalNiche(niche)} em ${cidades[0]}`,
         regionCode: "BR",
         nicho: canonicalNiche(niche),
@@ -552,7 +556,7 @@ export function SearchConsole({
       if (c) { label = c.label; pt = { lat: c.lat, lng: c.lng }; }
     } catch { /* sem coordenadas — globo fica no Brasil */ }
     return {
-      searched: { label, pt, auto: false },
+      searched: { label, pt, auto: false, region: "BR" },
       query: `${canonicalNiche(niche)} em ${hood ? `${hood}, ` : ""}${label}`,
       regionCode: "BR",
     };
@@ -842,8 +846,8 @@ export function SearchConsole({
     ? <em className="seek-tag is-warn"><Globe size={10} /> {st.weakSite}</em>
     : <em className="seek-tag"><Globe size={10} /> {st.hasSite}</em>;
   const ticketEditor = <label className="seek-ticket">
-    <span>R$</span>
-    <input type="number" inputMode="numeric" min={50} max={100000} step={50} defaultValue={ticket} autoFocus
+    <span>{currencySymbol(currency, lang)}</span>
+    <input type="number" inputMode="numeric" min={ticketLimits(currency).min} max={ticketLimits(currency).max} step="any" defaultValue={ticket} autoFocus
       onBlur={(e) => { saveTicket(Number(e.target.value)); setEditTicket(false); }}
       onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); } }} />
   </label>;
@@ -951,9 +955,9 @@ export function SearchConsole({
           <div className="seek-panel-foot">
           <div className="seek-stake">
             <span>{st.moneyAtStake}</span>
-            <strong>{st.upTo} {brl(leadTarget * ticket)}</strong>
+            <strong>{st.upTo} {money(leadTarget * ticket)}</strong>
             <small>
-              {leadTarget} {st.perSearch} × {brl(ticket)}
+              {leadTarget} {st.perSearch} × {money(ticket)}
               <button type="button" className="seek-ticket-edit" aria-label={st.editTicket} title={st.editTicket}
                 onClick={() => setEditTicket((v) => !v)}><Pencil size={12} /></button>
             </small>
@@ -1018,9 +1022,9 @@ export function SearchConsole({
           {service === "sites" && <p className="seek-res-sub">{st.needSite}</p>}
           {results.length > 0 && <div className="seek-stake is-result">
             <span>{st.moneyAtStake}</span>
-            <strong>{brl(results.length * ticket)}</strong>
+            <strong>{money(results.length * ticket)}</strong>
             <small>
-              {results.length} × {brl(ticket)}, {st.perSale}
+              {results.length} × {money(ticket)}, {st.perSale}
               <button type="button" className="seek-ticket-edit" aria-label={st.editTicket} title={st.editTicket}
                 onClick={() => setEditTicket((v) => !v)}><Pencil size={12} /></button>
             </small>

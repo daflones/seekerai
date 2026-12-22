@@ -623,8 +623,13 @@ export async function handleSearch(req: Request): Promise<Response> {
       });
 
       await progress(30, `${resultados.length} estabelecimentos encontrados`);
-      if (isDemo) resultados = resultados.slice(0, 15);
       for (const place of resultados) extractInstagram(place);
+      if (isDemo) {
+        // Visitante esperando na página: corta antes de enriquecer, já com
+        // quem interessa (extractInstagram zera "site" que é só Instagram).
+        if (cfg.onlyNoSite) resultados = resultados.filter((p) => !p.site);
+        resultados = resultados.slice(0, 15);
+      }
 
       // Enriquecimento do pool inteiro: WhatsApp + varredura de sites
       // (que também revela o @ no HTML) + perfis de Instagram.
@@ -695,7 +700,7 @@ export async function handleSearch(req: Request): Promise<Response> {
       // Só-sem-site descarta muita gente: garante pelo menos 3 rodadas de vizinhos.
       const maxRounds = cfg.onlyNoSite ? Math.max(3, cfg.expandRounds) : cfg.expandRounds;
       while (
-        (cfg.smartFilter || cfg.onlyNoSite) && maxRounds > 0 &&
+        !isDemo && (cfg.smartFilter || cfg.onlyNoSite) && maxRounds > 0 &&
         qualifiedNow().length < planTarget && expandRound < maxRounds
       ) {
         const c = national ? { lat: -14, lng: -52 } : centroid();

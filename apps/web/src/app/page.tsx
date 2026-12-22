@@ -63,7 +63,8 @@ export async function generateMetadata(): Promise<Metadata> {
 // "Preços na landing", app_settings.landing_show_prices). Ligado:
 // cards reais, "a partir de" no hero, CTA final e JSON-LD. Desligado:
 // a seção #planos vira CTA pro cadastro e o preço só aparece no app.
-// Chave ausente = ligado (comportamento padrão).
+// Chave ausente = ligado (comportamento padrão). Visitantes de fora do
+// Brasil veem os preços sempre, na moeda que o checkout cobra.
 //
 // Editor visual (/admin/landing → "Editor visual"): ?builder=1 libera a
 // landing pra admin logado (senão o redirect pro /app impediria o iframe)
@@ -118,7 +119,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ b
     builder ? publicPlanCards({ includeFree: true }) : landingPlanCards(),
   ]);
   const ov = landing.overrides;
-  const SHOW_LANDING_PRICES = settings.showPrices;
+  // Fora do Brasil o preço aparece sempre: "Pricing" sem valor afasta quem
+  // chega de fora. A chave do admin vale para a landing brasileira.
+  const SHOW_LANDING_PRICES = settings.showPrices || !loc.isBrazil;
   const pricing: Awaited<ReturnType<typeof publicPlanCards>> = SHOW_LANDING_PRICES ? cachedPlans : { plans: [], source: "preview" };
   const discRow = SHOW_LANDING_PRICES ? { value: settings.firstPurchasePct } : null;
   const discountPct = Math.min(90, Math.max(0, Math.trunc(Number(discRow?.value ?? 0)) || 0));
@@ -220,7 +223,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ b
       </section>
     ),
 
-    tools: <LandingTools t={l} heroSite={landing.heroSite} exampleSite={landing.featureSite} {...ovPropsBag} />,
+    tools: <LandingTools t={l} region={loc.region} heroSite={landing.heroSite} exampleSite={landing.featureSite} {...ovPropsBag} />,
 
     pricing: SHOW_LANDING_PRICES && pricing.plans.length === 0 ? null : <div {...P("sec:pricing")} className="container">{SHOW_LANDING_PRICES
       ? <Pricing plans={pricing.plans} source={pricing.source} locale={loc} t={t.pricing} discountPct={discountPct} />

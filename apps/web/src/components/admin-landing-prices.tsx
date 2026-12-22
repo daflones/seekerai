@@ -37,6 +37,7 @@ export function AdminLandingPrices({ initial }: { initial: boolean }) {
         <p>
           Ligado: cards de plano com valores, &ldquo;a partir de R$ X/mês&rdquo; no hero e preços no CTA final.
           Desligado: a seção #planos vira só CTA pro cadastro — o preço aparece apenas dentro do app.
+          Vale para visitantes do Brasil: fora do Brasil os preços aparecem sempre, em US$, € ou £.
         </p>
       </header>
       <div className={`cred-row${show ? "" : " is-off"}`}>
