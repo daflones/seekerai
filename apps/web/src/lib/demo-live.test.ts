@@ -25,6 +25,16 @@ describe("busca real da demonstração", () => {
     await liveDemoSearch(q);
     expect(f).toHaveBeenCalledTimes(2);
   });
+  it("tenta a outra chave de servidor quando a primeira não é reconhecida", async () => {
+    vi.stubEnv("SUPABASE_SECRET_KEY", "outra");
+    const f = vi.fn()
+      .mockResolvedValueOnce(new Response("{}", { status: 401 }))
+      .mockResolvedValueOnce(Response.json({ resultados: [place] }));
+    vi.stubGlobal("fetch", f);
+    await liveDemoSearch({ niche: "Barbearias", city: "Bristol", region: "GB" });
+    expect(f.mock.calls.map((c) => c[0])).toEqual(Array(2).fill("https://gen.example/places-search"));
+    expect(f.mock.calls[0][1].headers["x-seeker-demo"]).not.toBe(f.mock.calls[1][1].headers["x-seeker-demo"]);
+  });
   it("falha em vez de inventar resultado", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 500 })));
     await expect(liveDemoSearch({ niche: "Barbearias", city: "Leeds", region: "GB" })).rejects.toThrow("HTTP 500");
