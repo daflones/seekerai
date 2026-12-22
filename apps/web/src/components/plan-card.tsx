@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ArrowUpRight, Bot, Check, Crown, Globe, Sparkles, Zap } from "lucide-react";
 import { contentFor, formatPlanPrice, type PlanCard } from "@/lib/plans/model";
 import { periodDef, periodMonthlyCents, type BillingPeriod } from "@/lib/plans/periods";
-import { CUR_SYMBOL, formatMoney, formatMoneyNumber, planIntlCents, type Locale } from "@/lib/i18n/shared";
+import { CUR_SYMBOL, formatMoneyNumber, planIntlCents, type Locale } from "@/lib/i18n/shared";
 import { planText } from "@/lib/catalog-i18n";
 
 const featureIcons = { check: Check, bot: Bot, sparkles: Sparkles, globe: Globe };
@@ -52,7 +52,7 @@ export function PlanCardView({
     <div className="plan-title-row"><h3>{L(plan.name)}</h3>{plan.featured && <span className="plan-orbit-dot" aria-hidden="true" />}</div>
     {isIntl
       ? <div className="plan-price">{intlCents !== undefined
-          ? <><span>{CUR_SYMBOL[locale.currency]}</span>{showDisc && <s className="plan-price-was">{formatMoney(monthly, locale.currency, locale.lang)}</s>}{formatMoneyNumber(disc(monthly), locale.lang)}<small>{perMonth}</small></>
+          ? <><span>{CUR_SYMBOL[locale.currency]}</span>{showDisc && <s className="plan-price-was">{formatMoneyNumber(monthly, locale.lang)}</s>}{formatMoneyNumber(disc(monthly), locale.lang)}<small>{perMonth}</small></>
           : plan.priceCents === 0
             ? <><span>{CUR_SYMBOL[locale.currency]}</span>{formatMoneyNumber(0, locale.lang)}<small>{freeSuffix}</small></>
             : <span className="plan-price-na">—</span>}</div>

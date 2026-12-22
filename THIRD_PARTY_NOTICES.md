@@ -126,3 +126,11 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+# GeoNames
+
+`apps/web/src/lib/geo/world-cities.json` (city names and countries) is derived from
+[GeoNames](https://www.geonames.org/) data, licensed under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), obtained through the MIT-licensed
+`all-the-cities` package. Changes: filtered to places with 30,000+ inhabitants, accents removed,
+and only the most populous place kept for each name.

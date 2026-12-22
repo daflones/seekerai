@@ -9,10 +9,13 @@ import { services } from "@/lib/service-catalog";
 import { cityGroupsFor, nicheGroupsFor, serviceCategory, serviceName } from "@/lib/catalog-i18n";
 import { getMessages, type Messages } from "@/lib/i18n/messages";
 import { trackMeta } from "@/lib/meta";
-import type { Locale } from "@/lib/i18n/shared";
+import { dateTag, type Locale } from "@/lib/i18n/shared";
 import { BusinessToolsPreview } from "./business-tools-preview";
 import { FancySelect } from "./fancy-select";
 import { selectDemoResults } from "@/lib/demo-results";
+import { demoLiveMessages } from "@/lib/i18n/demo-live-messages";
+import { countryList } from "@/lib/geo/countries";
+import { regionName } from "@/lib/geo/search-place";
 
 // Shape sanitizado que a rota /api/demo/search devolve — contatos
 // sempre mascarados, sem URLs de site/maps.
@@ -51,6 +54,15 @@ export function ProductDemo({ full = false, loc, t, compactLabels }: {
   const lang = locale.lang;
   const nGroups = useMemo(() => nicheGroupsFor(lang), [lang]);
   const cGroups = useMemo(() => cityGroupsFor(locale), [locale]);
+  const dl = demoLiveMessages[lang];
+  // Países da busca (visitante de fora): o Brasil também vale.
+  const countries = useMemo(() => {
+    const rows = countryList(lang).map((c) => ({ value: c.code, label: c.name }));
+    for (const code of ["BR", locale.region]) {
+      if (!rows.some((c) => c.value === code)) rows.push({ value: code, label: regionName(code, lang) });
+    }
+    return rows.sort((a, b) => a.label.localeCompare(b.label, lang));
+  }, [lang, locale.region]);
   const firstNiche = nGroups[0].options[0].label;
   const firstCity = cGroups.flatMap((g) => g.cities)
     .find((c) => c.label.startsWith("São Paulo"))?.label ?? cGroups[0].cities[0].label;
@@ -58,9 +70,13 @@ export function ProductDemo({ full = false, loc, t, compactLabels }: {
   const [service, setService] = useState("sites");
   const [niche, setNiche] = useState<string>(firstNiche);
   const [city, setCity] = useState<string>(firstCity);
-  const [query, setQuery] = useState({ service: "sites", niche: firstNiche, city: firstCity });
+  // País escolhido na lista; enquanto não escolhe, o servidor deduz pela cidade.
+  const [country, setCountry] = useState(locale.region);
+  const [countryPicked, setCountryPicked] = useState(false);
+  const [query, setQuery] = useState({ service: "sites", niche: firstNiche, city: firstCity, country: locale.region });
+  // Amostra fictícia (visitante de fora, antes da 1ª busca).
+  const [sample, setSample] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [searched, setSearched] = useState(false);
   const [error, setError] = useState("");
   const [leads, setLeads] = useState<DemoResult[] | null>(null);
   const [site, setSite] = useState<DemoSite | null>(null);
@@ -90,6 +106,7 @@ export function ProductDemo({ full = false, loc, t, compactLabels }: {
         if (dead || !d) return;
         if (Array.isArray(d.leads) && d.leads.length) setLeads(d.leads);
         if (d.site?.slug) setSite(d.site);
+        setSample(d.exemplo === true);
         if (typeof d.restante === "number") setRestante(d.restante);
       })
       .catch(() => {});
@@ -104,6 +121,7 @@ export function ProductDemo({ full = false, loc, t, compactLabels }: {
 
   const siteLabel = (l: DemoResult) =>
     l.semSite ? tt.sigNoSite
+    : !l.siteEstado ? dl.hasSite
     : l.siteEstado === "fora" ? tt.sigOut
     : l.siteEstado === "desatualizado" ? tt.sigOld
     : l.siteEstado === "ok" ? tt.sigOk : tt.sigBom;
@@ -111,19 +129,26 @@ export function ProductDemo({ full = false, loc, t, compactLabels }: {
   async function search(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setLoading(true); setError("");
-    const q = `${canonicalNiche(niche)} em ${city}`;
+    const q = `${canonicalNiche(niche)} em ${city.trim()}`;
     const res = await fetch("/api/demo/search", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ query: q, regionCode: locale.region }),
+      body: JSON.stringify({
+        query: q, niche: canonicalNiche(niche), city: city.trim(),
+        regionCode: country, countryPicked,
+      }),
     }).catch(() => null);
     const data = await res?.json().catch(() => null);
     setLoading(false);
     if (res?.status === 403 || data?.limit) { setUpsell(true); return; }
     if (!res?.ok || !data) { setError(tt.searchErr); return; }
-    setQuery({ service, niche, city });
+    const foundIn = typeof data.pais === "string" ? data.pais : country;
+    // A escolha manual vale para uma busca; na próxima, a cidade volta a decidir.
+    if (!locale.isBrazil) { setCountry(foundIn); setCountryPicked(false); }
+    setQuery({ service, niche, city: city.trim(), country: foundIn });
+    setSample(false); setSavedOnly(false);
     setLeads(Array.isArray(data.leads) ? data.leads : []);
     if (data.site?.slug) setSite(data.site);
-    setSearched(true); setSaved([]); setSavedOnly(false); setExpanded(false);
+    setSaved([]); setExpanded(false);
     trackMeta("Search", { content_name: q });
     if (typeof data.restante === "number") {
       setRestante(data.restante);
@@ -142,8 +167,12 @@ export function ProductDemo({ full = false, loc, t, compactLabels }: {
 
   const rating = (l: DemoResult) =>
     l.avaliacao != null
-      ? `${String(l.avaliacao).replace(".", ",")}${l.totalAvaliacoes ? ` (${l.totalAvaliacoes})` : ""}`
+      ? `${l.avaliacao.toLocaleString(dateTag(lang))}${l.totalAvaliacoes ? ` (${l.totalAvaliacoes})` : ""}`
       : "—";
+
+  // Lugar que os resultados na tela realmente cobrem (não o que está sendo digitado).
+  const resultPlace = query.country === "BR" && locale.isBrazil ? query.city
+    : [query.city, regionName(query.country, lang)].filter(Boolean).join(", ");
 
   return (
     <div className={`product-window${full ? " product-full" : ""}${compactLabels ? " product-compact" : ""}`}>
@@ -162,9 +191,9 @@ export function ProductDemo({ full = false, loc, t, compactLabels }: {
         <div className="product-content">
           <div className="product-heading">
             <div><span className="tiny-label">{tt.radar}</span><h3>{tt.heading}<span>.</span></h3></div>
-            <span className="example-tag"><Sparkles size={12} /> {tt.illus}</span>
+            <span className="example-tag"><Sparkles size={12} /> {sample ? dl.sampleTag : tt.illus}</span>
           </div>
-          <form className="search-form" onSubmit={search}>
+          <form className={`search-form${locale.isBrazil ? "" : " has-country"}`} onSubmit={search}>
             <label>{tt.offer}<FancySelect ariaLabel={tt.serviceAria} value={service} onChange={setService}
               groups={[...new Set(services.map((s) => s.category))].map((category) => ({
                 label: serviceCategory(category, lang),
@@ -179,6 +208,9 @@ export function ProductDemo({ full = false, loc, t, compactLabels }: {
             <label>{tt.where}<div className="select-wrap"><MapPin size={14} />
               <input aria-label={tt.cityAria} value={city} onChange={(e) => setCity(e.target.value.slice(0, 80))}
                 placeholder={tt.cityPh} maxLength={80} /></div></label>
+            {!locale.isBrazil && <label>{dl.country}<FancySelect ariaLabel={dl.country} value={country}
+              onChange={(code) => { setCountry(code); setCountryPicked(true); }}
+              searchPlaceholder={dl.countrySearch} options={countries} /></label>}
             <button className="button button-primary search-button" disabled={loading}>
               {loading ? <Loader2 size={16} className="spin" /> : <Search size={16} />}
               {loading ? tt.searching : tt.explore}
@@ -187,7 +219,7 @@ export function ProductDemo({ full = false, loc, t, compactLabels }: {
           </form>
           {error && <p className="auth-error" role="alert">{error}</p>}
           <div className="results-toolbar">
-            <span aria-live="polite"><strong>{filtered.length} {tt.opportunities}</strong><span className="result-location"> {tt.inCity} {searched ? query.city : city}</span></span>
+            <span aria-live="polite">{sample ? dl.sampleBar : <><strong>{filtered.length} {tt.opportunities}</strong><span className="result-location"> {tt.inCity} {resultPlace}</span></>}</span>
             <div><button aria-pressed={savedOnly} onClick={() => setSavedOnly(!savedOnly)}><ListFilter size={13} />{savedOnly ? tt.allBtn : tt.savedBtn}</button><button aria-label={tt.sortAria} aria-pressed={sort} onClick={() => setSort(!sort)}><ArrowDownUp size={13} /><span>Score</span></button><LayoutGrid size={14} className="grid-icon" /></div>
           </div>
           <div className={`lead-grid${loading ? " is-loading" : ""}`} aria-busy={loading}>
@@ -203,12 +235,12 @@ export function ProductDemo({ full = false, loc, t, compactLabels }: {
                   )}
                   <div className="lead-top">
                     {!lead.foto && <div className={`business-avatar ${COLORS[i % 3]}`}>{initials(lead.nome)}</div>}<button className={`bookmark-button${saved.includes(key) ? " is-saved" : ""}`} aria-label={`${saved.includes(key) ? tt.removeAria : tt.saveAria} ${lead.nome}`} onClick={() => setSaved(saved.includes(key) ? saved.filter((id) => id !== key) : [...saved, key])}><Bookmark size={16} fill={saved.includes(key) ? "currentColor" : "none"} /></button></div>
-                  <h4>{lead.nome}</h4><p className="lead-location">{lead.categoria ?? query.niche} <span>·</span> {[lead.bairro, lead.cidade].filter(Boolean).join(", ") || city.split(",")[0]}</p>
+                  <h4>{lead.nome}</h4><p className="lead-location">{lead.categoria ?? query.niche} <span>·</span> {[lead.bairro, lead.cidade].filter(Boolean).join(", ") || regionName(query.country, lang)}</p>
                   <div className="lead-rating"><Star size={11} fill="currentColor" /> {rating(lead)} <span>{tt.rating}</span></div>
                   <div className="opportunity"><span><i /> {tt.strong}</span><strong>{lead.score}<small>/100</small></strong></div>
                   <div className="lead-signals"><span><Globe size={12} />{siteLabel(lead)}</span><span><MapPin size={12} />{tt.local}</span></div>
                   <div className="lead-signals lead-masked"><span><MessageCircle size={12} />{lead.whatsapp ?? "—"}</span><span><Instagram size={12} />{lead.instagram ?? "—"}</span><Lock size={11} /></div>
-                  <div className="lead-domain"><Globe size={12} /><strong>{domainPreview(lead.nome, locale.isBrazil)}</strong><em>{tt.domLbl}</em></div>
+                  <div className="lead-domain"><Globe size={12} /><strong>{domainPreview(lead.nome, query.country === "BR")}</strong><em>{tt.domLbl}</em></div>
                   <button className="lead-action" onClick={() => { setActive(lead); setCopied(false); setCopyError(false); }}>{tt.view} <ArrowRight size={14} /></button>
                 </article>
               );
@@ -231,9 +263,9 @@ export function ProductDemo({ full = false, loc, t, compactLabels }: {
           <Dialog.Overlay className="dialog-overlay" />
           <Dialog.Content className="lead-dialog">
             <Dialog.Close className="dialog-close" aria-label="×"><X size={20} /></Dialog.Close>
-            <span className="eyebrow">{tt.analysis}</span>
+            <span className="eyebrow">{sample ? dl.sampleTag : tt.analysis}</span>
             <Dialog.Title>{active?.nome}</Dialog.Title>
-            <Dialog.Description>{tt.dlgFor} {serviceLabel(query.service).toLowerCase()} {tt.inCity} {searched ? query.city : city}. {tt.dlgIn}</Dialog.Description>
+            <Dialog.Description>{sample ? dl.sampleDialog : <>{tt.dlgFor} {serviceLabel(query.service).toLowerCase()} {tt.inCity} {resultPlace}. {tt.dlgIn}</>}</Dialog.Description>
             <div className="analysis-box"><Sparkles size={19} /><div><strong>{siteLabel(active ?? ({} as DemoResult))}</strong><p>{tt.analysisBody}</p></div></div>
             <h3>{tt.realTitle}</h3>
             <p className="dialog-text">{tt.signalsIntro}</p>

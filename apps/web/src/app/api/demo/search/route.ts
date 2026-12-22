@@ -7,11 +7,15 @@ import { supabasePublicConfig } from "@/lib/auth/config";
 import { signPhotoRef } from "@/lib/demo-photo";
 import { intlLeadsForQuery, type IntlDemoLead } from "@/lib/demo-intl";
 import type { Lang } from "@/lib/i18n/shared";
+import { liveDemoSearch } from "@/lib/demo-live";
+import { countryOfCity } from "@/lib/geo/search-place";
+import { findCity, loadBrCities } from "@/lib/geo/br-cities";
 
-// Demo da landing/explorar: resultados são leads REAIS já salvos no
-// banco (leads), filtrados pelo nicho/cidade escolhidos e com contatos
-// mascarados — nenhuma API externa é chamada. 3 buscas por visitante
-// (cookie HMAC) + cap por IP/dia pra limitar abuso do endpoint.
+// Demo da landing/explorar, sempre com contatos mascarados.
+// - Brasil: leads REAIS já salvos no banco, sem API externa.
+// - Fora do Brasil: o banco não tem cobertura, então a busca vai de verdade
+//   ao mapa (gen-service em modo demo), no país da cidade digitada.
+// 3 buscas por visitante (cookie HMAC) + cap por IP/dia limitam abuso.
 const MAX_BUSCAS = 3;
 const COOKIE = "seeker_demo";
 const SAMPLE_QUERY = "barbearia em São Paulo, SP";
@@ -22,6 +26,11 @@ const secret = () =>
 const bodySchema = z.object({
   query: z.string().trim().min(2).max(200),
   regionCode: z.string().regex(/^[A-Za-z]{2}$/).default("BR"),
+  /** Nicho canônico (PT) e cidade separados — sem eles, saem da query. */
+  niche: z.string().trim().min(2).max(80).optional(),
+  city: z.string().trim().max(80).optional(),
+  /** País escolhido na lista: vale mais que o deduzido pela cidade. */
+  countryPicked: z.boolean().default(false),
 });
 
 // Cookie "3.busca" assinado — evita reset por F5/devtools casual.
@@ -289,6 +298,15 @@ async function randomSite(admin: ReturnType<typeof createSupabaseAdminClient>, i
   return list.length ? list[Math.floor(Math.random() * list.length)] : null;
 }
 
+/** País da busca: município brasileiro primeiro pra quem está no Brasil;
+ *  depois a base mundial; sem reconhecer a cidade, o país do visitante. */
+async function demoCountry(city: string, visitor: string): Promise<string> {
+  try {
+    if (visitor === "BR" && (!city || findCity(await loadBrCities(), city))) return "BR";
+    return (await countryOfCity(city)) ?? visitor;
+  } catch { return visitor; }
+}
+
 async function respond(leads: RawPlace[], restante: number, site: unknown, extra: Record<string, unknown> = {}) {
   return NextResponse.json(
     { leads: leads.map(sanitize), site, restante, ...extra },
@@ -308,7 +326,8 @@ export async function GET(request: NextRequest) {
   if (intl) {
     const sample = intlLeadsForQuery(lang === "pt" ? "en" : lang, "Barbearias").map(intlToPlace);
     const site = await randomSite(admin, true).catch(() => null);
-    return respond(sample, MAX_BUSCAS - readCount(request), site);
+    // Negócios fictícios: a tela precisa dizer que são exemplos.
+    return respond(sample, MAX_BUSCAS - readCount(request), site, { exemplo: true });
   }
   const sample = await leadsForQuery(admin, SAMPLE_QUERY).catch(() => null);
   const site = await randomSite(admin).catch(() => null);
@@ -329,16 +348,27 @@ export async function POST(request: NextRequest) {
   if (usado >= MAX_BUSCAS || !(await ipCap(admin, request.headers))) {
     return NextResponse.json({ limit: true, restante: 0 }, { status: 403 });
   }
-  const intl = parsed.data.regionCode.toUpperCase() !== "BR";
-  const lang = reqLang(request);
-  const found = intl
-    ? intlLeadsForQuery(lang === "pt" ? "en" : lang, parsed.data.query).map(intlToPlace)
-    : await leadsForQuery(admin, parsed.data.query).catch(() => null);
-  const site = await randomSite(admin, intl).catch(() => null);
+  const { query, countryPicked } = parsed.data;
+  const [nicheText, ...cityParts] = query.split(/\s+em\s+/i);
+  const niche = parsed.data.niche ?? nicheText;
+  const city = parsed.data.city ?? cityParts.join(" em ");
+  const visitorBr = parsed.data.regionCode.toUpperCase() === "BR";
+  const region = countryPicked ? parsed.data.regionCode.toUpperCase()
+    : await demoCountry(city, parsed.data.regionCode.toUpperCase());
+
+  // Visitante brasileiro buscando no Brasil usa o banco; o resto vai ao mapa.
+  const live = !(visitorBr && region === "BR");
+  const found = live
+    ? await liveDemoSearch({ niche, city, region }).catch((err) => {
+      console.error("[demo-search] busca ao vivo falhou:", err instanceof Error ? err.message : err);
+      return null;
+    })
+    : await leadsForQuery(admin, query).catch(() => null);
   if (!found) {
     return NextResponse.json({ error: "Busca indisponível agora. Tente mais tarde." }, { status: 500 });
   }
-  if (!intl) await resolvePhotos(admin, found);
+  const site = await randomSite(admin, !visitorBr).catch(() => null);
+  if (!live) await resolvePhotos(admin, found);
   const restante = MAX_BUSCAS - usado - 1;
-  return respond(found, restante, site);
+  return respond(found, restante, site, { pais: region });
 }
