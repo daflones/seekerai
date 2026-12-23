@@ -39,7 +39,7 @@ export async function AccessPage({ login = false, mode, plan, next, state, email
     : 0;
   const showDisc = discountPct > 0 && baseCents > 0 && selected?.slug !== "gratis";
   const money = (cents: number) => loc.isBrazil
-    ? `R$ ${(cents / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`
+    ? `R$ ${(cents / 100).toLocaleString("pt-BR", { minimumFractionDigits: cents % 100 === 0 ? 0 : 2, maximumFractionDigits: 2 })}`
     : formatMoney(cents, loc.currency, loc.lang);
   return <div className="inner-page"><InnerHeader label={t.misc.backHome} /><main id="conteudo" className="container auth-layout">
     <div className="auth-story"><span className="eyebrow">{a.eyebrow}</span><h1>{a.storyT.split(". ").map((part, i, arr) => <span key={i}>{part}{i < arr.length - 1 ? ". " : ""}{i === arr.length - 2 ? <br /> : i === arr.length - 1 ? null : <br />}</span>)}</h1><p>{a.storyP}</p><ul className="check-list"><li><Check />{a.li1}</li><li><Check />{a.li2}</li><li><Check />{a.li3}</li></ul><div className="auth-story-note"><ShieldCheck size={21} /><span>{a.note}</span></div></div>

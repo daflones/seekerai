@@ -48,5 +48,7 @@ describe("cards de planos", () => {
     expect(formatPlanPrice(2490)).toBe("24,90");
     expect(formatPlanPrice(4990)).toBe("49,90");
     expect(formatPlanPrice(0)).toBe("0");
+    expect(formatPlanPrice(3900)).toBe("39");
+    expect(formatPlanPrice(1195)).toBe("11,95");
   });
 });

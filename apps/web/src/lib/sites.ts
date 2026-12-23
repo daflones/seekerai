@@ -200,5 +200,36 @@ export async function loadSite(slug: string, opts: { raw?: boolean } = {}): Prom
       return null;
     }
   }
-  return { ...data, config: data.config as SiteConfig };
+  return { ...data, config: localizeHoursLabel(data.config as SiteConfig) };
+}
+
+// Os rótulos de horário vêm do Google em pt ("Segunda-feira", "Fechado")
+// mesmo em site de outro idioma — traduz na leitura pela lang do site.
+const PT_DAYS = ["segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo"];
+const HOURS_WORDS: Record<string, { closed: string; open24: string }> = {
+  en: { closed: "Closed", open24: "Open 24 hours" },
+  es: { closed: "Cerrado", open24: "Abierto 24 horas" },
+  fr: { closed: "Fermé", open24: "Ouvert 24h/24" },
+  de: { closed: "Geschlossen", open24: "24 Stunden geöffnet" },
+  it: { closed: "Chiuso", open24: "Aperto 24 ore" },
+};
+const LOCALES: Record<string, string> = { en: "en-US", es: "es-ES", fr: "fr-FR", de: "de-DE", it: "it-IT" };
+
+export function localizeHoursLabel(config: SiteConfig): SiteConfig {
+  const lang = config.lang ?? "pt";
+  const words = HOURS_WORDS[lang];
+  if (!words || !config.horariosLabel?.length) return config;
+  const weekday = new Intl.DateTimeFormat(LOCALES[lang], { weekday: "long", timeZone: "UTC" });
+  const day = (label: string) => {
+    const norm = label.trim().toLowerCase();
+    const i = PT_DAYS.findIndex((d) => norm.startsWith(d) || (norm.length >= 3 && d.startsWith(norm.replace(/\.$/, ""))));
+    if (i < 0) return label;
+    // 2024-01-01 foi segunda-feira.
+    const name = weekday.format(new Date(Date.UTC(2024, 0, i + 1)));
+    return name.charAt(0).toUpperCase() + name.slice(1);
+  };
+  const hours = (value: string) => value
+    .replace(/^fechado$/i, words.closed)
+    .replace(/^aberto 24 horas$/i, words.open24);
+  return { ...config, horariosLabel: config.horariosLabel.map(([d, h]) => [day(d), hours(h)] as [string, string]) };
 }

@@ -98,5 +98,6 @@ export function contentFor(plan: PlanCard, lang: Lang): CardContent {
 export type PlanSource = "database" | "preview" | "unavailable";
 
 export function formatPlanPrice(cents: number): string {
-  return new Intl.NumberFormat("pt-BR", { minimumFractionDigits: cents === 0 ? 0 : 2, maximumFractionDigits: 2 }).format(cents / 100);
+  const d = cents % 100 === 0 ? 0 : 2;
+  return new Intl.NumberFormat("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d }).format(cents / 100);
 }
