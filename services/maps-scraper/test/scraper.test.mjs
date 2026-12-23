@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { test } from "node:test";
-import { parsePlaces, searchMaps, UpstreamError } from "../src/google.mjs";
+import { parsePlaces, placeDetails, searchMaps, UpstreamError } from "../src/google.mjs";
 import { createApp } from "../src/server.mjs";
 
 function business(over = {}) {
@@ -63,13 +63,35 @@ test("bloqueio do Google vira UpstreamError", async () => {
   await assert.rejects(searchMaps({ q: "x", gl: "br", hl: "pt-BR", page: 1 }, blocked), UpstreamError);
 });
 
+const CID = "17122876516699927833";
+const detail = (b) => async (url) => ({ status: 200, url, text: async () => `)]}'\n${JSON.stringify([null, null, null, null, null, null, b])}` });
+
+test("ficha traz avaliações com texto e fotos sem repetir nem Street View", async () => {
+  const photo = (id, label = "Foto") => { const p = []; p[6] = [`https://lh3.googleusercontent.com/${id}=w203-h100-k-no`]; p[20] = label; return p; };
+  const review = (texto) => [[null, [null, null, null, null, [null, null, null, null, null, ["Maria", "https://lh3.googleusercontent.com/m"]], null, "há 2 meses"], Object.assign([[5]], { 15: texto ? [[texto]] : null })]];
+  const b = business();
+  b[37] = [[photo("rua", "Street View"), photo("a")]];
+  b[51] = [[photo("a"), photo("b")]];
+  b[72] = null;
+  b[175] = []; b[175][9] = [[[review("Ótimo atendimento"), review(null)]]];
+  const place = await placeDetails({ cid: CID, gl: "br", hl: "pt-BR" }, detail(b));
+  assert.deepEqual(place.photos, ["https://lh3.googleusercontent.com/a=w1600-h1200-k-no", "https://lh3.googleusercontent.com/b=w1600-h1200-k-no"]);
+  assert.deepEqual(place.reviews, [{ rating: 5, snippet: "Ótimo atendimento", date: "há 2 meses", user: { name: "Maria", thumbnail: "https://lh3.googleusercontent.com/m" } }]);
+  assert.equal(place.openingHours.domingo, "Fechado");
+});
+
+test("ficha: lugar inexistente é null e lugar trocado é erro", async () => {
+  assert.equal(await placeDetails({ cid: CID, gl: "br", hl: "pt-BR" }, detail(null)), null);
+  await assert.rejects(placeDetails({ cid: "123", gl: "br", hl: "pt-BR" }, detail(business())), UpstreamError);
+});
+
 async function withApp(options, run) {
   const app = createApp({ token: "segredo", ...options });
   app.listen(0);
   await once(app, "listening");
   const base = `http://127.0.0.1:${app.address().port}`;
-  const post = (body, auth = "Bearer segredo") =>
-    fetch(`${base}/maps`, { method: "POST", headers: { authorization: auth }, body: JSON.stringify(body) });
+  const post = (body, auth = "Bearer segredo", path = "/maps") =>
+    fetch(`${base}${path}`, { method: "POST", headers: { authorization: auth }, body: JSON.stringify(body) });
   try { await run(post, base); } finally { app.close(); app.closeAllConnections(); }
 }
 
@@ -79,6 +101,14 @@ test("exige token e valida a entrada", async () => {
     assert.equal((await post({ q: "" })).status, 400);
     assert.equal((await post({ q: "x", page: 99 })).status, 400);
     assert.equal((await post({ q: "x" })).status, 200);
+  });
+});
+
+test("/place valida o cid e responde 404 quando não acha", async () => {
+  await withApp({ details: async ({ cid }) => (cid === "1" ? { title: "a" } : null) }, async (post) => {
+    assert.equal((await post({ cid: "abc" }, undefined, "/place")).status, 400);
+    assert.equal((await post({ cid: "2" }, undefined, "/place")).status, 404);
+    assert.equal((await (await post({ cid: "1" }, undefined, "/place")).json()).title, "a");
   });
 });
 
