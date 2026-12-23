@@ -96,6 +96,9 @@ interface LeadSearchConfig {
   onlyNoSite: boolean;
 }
 
+/** Na demo a expansão fica nos bairros da própria cidade buscada. */
+const DEMO_RADIUS_KM = 5;
+
 const DEFAULT_SEARCH_CFG: LeadSearchConfig = {
   targets: { default: 20, essencial: 20, pro: 40, king: 60 },
   poolMultiplier: 2,
@@ -624,9 +627,20 @@ export async function handleSearch(req: Request): Promise<Response> {
 
       await progress(30, `${resultados.length} estabelecimentos encontrados`);
       for (const place of resultados) extractInstagram(place);
+      // Centro tirado de todos os achados, antes do filtro: mesmo que ninguém
+      // da 1ª página sirva, a demo ainda sabe onde procurar vizinhos.
+      const centerOf = (places: NormalizedPlace[]) => {
+        const pts = places.filter((p) => p.lat !== null && p.lng !== null);
+        if (!pts.length) return null;
+        return {
+          lat: pts.reduce((a, p) => a + p.lat!, 0) / pts.length,
+          lng: pts.reduce((a, p) => a + p.lng!, 0) / pts.length,
+        };
+      };
+      const demoCenter = isDemo ? centerOf(resultados) : null;
       if (isDemo) {
-        // Visitante esperando na página: corta antes de enriquecer, já com
-        // quem interessa (extractInstagram zera "site" que é só Instagram).
+        // Visitante esperando na página: fica só quem interessa
+        // (extractInstagram já zerou "site" que é apenas Instagram).
         if (cfg.onlyNoSite) resultados = resultados.filter((p) => !p.site);
         resultados = resultados.slice(0, 15);
       }
@@ -635,7 +649,9 @@ export async function handleSearch(req: Request): Promise<Response> {
       // (que também revela o @ no HTML) + perfis de Instagram.
       const igCap = Math.min(24, Math.max(8, Math.ceil(poolTarget / 4)));
       const enrichBatch = async (batch: NormalizedPlace[]) => {
-        if (!batch.length) return;
+        // Demo só-sem-site: não há site pra varrer e os contatos saem
+        // mascarados, então a verificação só faria o visitante esperar.
+        if (!batch.length || (isDemo && cfg.onlyNoSite)) return;
         const early = batch.filter((p) => p.instagram).slice(0, igCap);
         const earlyHandles = new Set(early.map((p) => p.instagram!.toLowerCase()));
         const igEarly = isDemo || !early.length ? null
@@ -676,14 +692,7 @@ export async function handleSearch(req: Request): Promise<Response> {
       // Rodadas de expansão: se falta lead qualificado, re-busca com
       // viés num ponto ~raio km ao lado do centróide dos resultados —
       // "outra localidade próxima" sem saber o nome das cidades.
-      const centroid = () => {
-        const pts = resultados.filter((p) => p.lat !== null && p.lng !== null);
-        if (!pts.length) return null;
-        return {
-          lat: pts.reduce((a, p) => a + p.lat!, 0) / pts.length,
-          lng: pts.reduce((a, p) => a + p.lng!, 0) / pts.length,
-        };
-      };
+      const centroid = () => demoCenter ?? centerOf(resultados);
       // Direções alternadas (N, L, S, O) a cada rodada.
       const offsetKm = (c: { lat: number; lng: number }, km: number, dir: number) => {
         const dLat = km / 111;
@@ -700,7 +709,7 @@ export async function handleSearch(req: Request): Promise<Response> {
       // Só-sem-site descarta muita gente: garante pelo menos 3 rodadas de vizinhos.
       const maxRounds = cfg.onlyNoSite ? Math.max(3, cfg.expandRounds) : cfg.expandRounds;
       while (
-        !isDemo && (cfg.smartFilter || cfg.onlyNoSite) && maxRounds > 0 &&
+        (isDemo ? cfg.onlyNoSite : cfg.smartFilter || cfg.onlyNoSite) && maxRounds > 0 &&
         qualifiedNow().length < planTarget && expandRound < maxRounds
       ) {
         const c = national ? { lat: -14, lng: -52 } : centroid();
@@ -710,7 +719,7 @@ export async function handleSearch(req: Request): Promise<Response> {
         await progress(55 + expandRound * 8, national
           ? `Varrendo mais cidades (${expandRound}/${maxRounds})`
           : `Procurando vizinhos sem site (${expandRound}/${maxRounds})`);
-        const bias = offsetKm(c, cfg.expandRadiusKm * (1 + Math.floor((expandRound - 1) / 4)), expandRound - 1);
+        const bias = offsetKm(c, (isDemo ? DEMO_RADIUS_KM : cfg.expandRadiusKm) * (1 + Math.floor((expandRound - 1) / 4)), expandRound - 1);
         let extra: NormalizedPlace[];
         try {
           const r = await runProviders(bias, Math.max(1, Math.ceil(poolTarget / 40)));
