@@ -163,6 +163,15 @@ async function ownMapsPage(body: Record<string, unknown>): Promise<Record<string
   return null;
 }
 
+/**
+ * "Barbearias em Campinas, SP" → "Barbearias". Com a cidade no texto, o Google
+ * ignora o centro do mapa e a busca por vizinhos repete os mesmos lugares.
+ */
+export function nicheOnly(query: string): string {
+  const [head] = query.split(",");
+  return /^(.*\S)\s+(?:em|in|en|à|a)\s+\S/i.exec(head)?.[1] ?? query;
+}
+
 /** Google Maps — horários em pt-BR, thumbnail e categoria local. */
 async function searchMaps(
   query: string, regionCode: string, pages = 1, bias?: GeoBias,
@@ -171,7 +180,7 @@ async function searchMaps(
   const deadKeys = new Set<string>();
   const fetchPage = async (page: number, ll: string | null) => {
     const body = {
-      q: query,
+      q: bias ? nicheOnly(query) : query,
       gl: regionCode.toLowerCase(),
       hl: "pt-br",
       num: 20,
@@ -207,6 +216,8 @@ async function searchMaps(
   if (!places.length) throw httpError(502, "A busca não retornou resultados");
 
   const parseAddress = (address: string | null) => {
+    // "Cidade - UF" só existe no Brasil; fora, "... - ON" viraria cidade errada.
+    if (regionCode.toUpperCase() !== "BR") return { bairro: null, cidade: null, uf: null };
     const parts = (address ?? "").split(", ");
     const ufIdx = parts.findIndex((s) => / - [A-Za-z]{2}$/.test(s.trim()));
     const ufPart = ufIdx >= 0 ? parts[ufIdx].split(" - ") : null;
