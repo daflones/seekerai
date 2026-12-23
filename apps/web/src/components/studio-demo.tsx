@@ -7,19 +7,19 @@ import { brandKitCopy } from "@/lib/i18n/brand-kit-examples";
 import { ART_NATY_SLUG, landingFeatureHref } from "@/lib/landing-feature-preview";
 
 const labels = {
-  pt: ["Do Instagram à proposta.", "Perfil", "Proposta", "Exemplo ilustrativo", "Site + posts mensais", "Portfólio e agendamento", "Calendário de conteúdo", "Ver site", "A leveza do traço fino.", "Conheça o estilo", "Delicado e autoral"],
-  en: ["From Instagram to a proposal.", "Profile", "Proposal", "Illustrative example", "Website + monthly posts", "Portfolio and booking", "Content calendar", "View site", "The lightness of fine lines.", "Explore the style", "Delicate and original"],
-  es: ["De Instagram a la propuesta.", "Perfil", "Propuesta", "Ejemplo ilustrativo", "Web + posts mensuales", "Portafolio y reservas", "Calendario editorial", "Ver web", "La sutileza del trazo fino.", "Conoce el estilo", "Delicado y original"],
-  fr: ["Du profil Instagram au devis.", "Profil", "Offre", "Exemple illustratif", "Site + posts mensuels", "Portfolio et réservation", "Calendrier éditorial", "Voir le site", "La légèreté du trait fin.", "Voir le style", "Délicat et original"],
-  de: ["Von Instagram zum Angebot.", "Profil", "Angebot", "Beispiel", "Website + Beiträge", "Portfolio und Buchung", "Redaktionsplan", "Zur Website", "Die Leichtigkeit feiner Linien.", "Stil entdecken", "Fein und originell"],
-  it: ["Da Instagram alla proposta.", "Profilo", "Proposta", "Esempio illustrativo", "Sito + post mensili", "Portfolio e prenotazioni", "Piano editoriale", "Vedi il sito", "La leggerezza del tratto fine.", "Scopri lo stile", "Delicato e originale"],
+  pt: ["Do Instagram à proposta.", "Perfil", "Proposta", "Site + posts mensais", "Portfólio e agendamento", "Calendário de conteúdo", "Ver site", "A leveza do traço fino.", "Conheça o estilo", "Delicado e autoral"],
+  en: ["From Instagram to a proposal.", "Profile", "Proposal", "Website + monthly posts", "Portfolio and booking", "Content calendar", "View site", "The lightness of fine lines.", "Explore the style", "Delicate and original"],
+  es: ["De Instagram a la propuesta.", "Perfil", "Propuesta", "Web + posts mensuales", "Portafolio y reservas", "Calendario editorial", "Ver web", "La sutileza del trazo fino.", "Conoce el estilo", "Delicado y original"],
+  fr: ["Du profil Instagram au devis.", "Profil", "Offre", "Site + posts mensuels", "Portfolio et réservation", "Calendrier éditorial", "Voir le site", "La légèreté du trait fin.", "Voir le style", "Délicat et original"],
+  de: ["Von Instagram zum Angebot.", "Profil", "Angebot", "Website + Beiträge", "Portfolio und Buchung", "Redaktionsplan", "Zur Website", "Die Leichtigkeit feiner Linien.", "Stil entdecken", "Fein und originell"],
+  it: ["Da Instagram alla proposta.", "Profilo", "Proposta", "Sito + post mensili", "Portfolio e prenotazioni", "Piano editoriale", "Vedi il sito", "La leggerezza del tratto fine.", "Scopri lo stile", "Delicato e originale"],
 };
 const palette = ["#241B21", "#89576D", "#D39FB7", "#F8F4EE"];
 
 export function StudioDemo({ lang }: { lang: Lang }) {
   const [step, select] = useState(0);
   const swipe = useRef<[number, number] | null>(null);
-  const [title, profile, offer, example, bundle, portfolio, calendar, view, headline, style, tone] = labels[lang];
+  const [title, profile, offer, bundle, portfolio, calendar, view, headline, style, tone] = labels[lang];
   const kit = brandKitCopy[lang];
   const steps = [profile, "Brand Kit", offer];
   const descriptions = lang === "pt" ? [
@@ -31,7 +31,7 @@ export function StudioDemo({ lang }: { lang: Lang }) {
     `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/site-assets/${ART_NATY_SLUG}/real-${i}.jpg`);
   return <div className="lp-kit naty-demo">
     <div className="lp-heading">
-      <span className="eyebrow">@art_naty · {example}</span>
+      <span className="eyebrow">@art_naty</span>
       <h2>{title}</h2>
       <div className="lp-kit-brands" role="group" aria-label={title}>
         {steps.map((name, i) => <button type="button" key={name} aria-pressed={step === i} onClick={() => select(i)}>0{i+1}　{name}</button>)}
@@ -50,7 +50,7 @@ export function StudioDemo({ lang }: { lang: Lang }) {
         if (Math.abs(dx) > Math.max(40, 1.5*Math.abs(dy))) select((step+(dx<0 ? 1 : 2))%3);
         swipe.current = null;
       }}>
-      <div className="case-label"><strong>Art Naty</strong><span>{example}</span></div>
+      <div className="case-label"><strong>Art Naty</strong></div>
       <div key={step} className="demo-scene">
         {step === 0 && <div className="photos">{photos.map((src,i) =>
           <img key={src} src={src} alt={`Art Naty · ${kit.post} ${i+1}`} width={1080} height={1350} loading="lazy" />)}</div>}

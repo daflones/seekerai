@@ -19,6 +19,11 @@ describe("landing em seis idiomas", () => {
     }
     expect(getLandingMessages("pt").heroDescription).toContain("site completo");
   });
+  it("não carimba o produto como exemplo ou ilustração", () => {
+    for (const lang of LANDING_LANGS) {
+      expect(strings(getLandingMessages(lang)).join(" ")).not.toMatch(/il+ustrat|beispieltext|beispielantwort/i);
+    }
+  });
   it("mantém todas as chaves, nichos e passos traduzidos", () => {
     const pt = getLandingMessages("pt");
     for (const lang of LANDING_LANGS) {

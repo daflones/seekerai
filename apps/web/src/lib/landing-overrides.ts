@@ -228,7 +228,6 @@ export const LANDING_EDITABLE: Record<string, { kind: EditableKind; label: strin
   "journey.panel.body": { kind: "text", label: "Painel — descrição" },
   "journey.panel.detail": { kind: "text", label: "Painel — destaque" },
   "journey.panel.cta": { kind: "text", label: "Painel — CTA" },
-  "journey.example": { kind: "text", label: "Rótulo 'exemplo'" },
   "journey.total": { kind: "text", label: "Tempo total" },
 
   "sec:niches": { kind: "section", label: "Sites por nicho" },

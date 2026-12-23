@@ -41,7 +41,7 @@ export function LandingHeroVisual({ t, site = null, ov, lang, builder }: { t: La
   const portrait = site?.slug === ART_NATY_SLUG;
   return <div className="lp-hero-visual" data-studio={portrait || undefined}>
     <div className="lp-hero-halo" aria-hidden="true" />
-    <div className="lp-hero-browser"><BrowserBar label={site ? `${t.gallery.live} · ${site.name}` : T("journey.example", t.exampleLabel)} />
+    <div className="lp-hero-browser"><BrowserBar label={site ? `${t.gallery.live} · ${site.name}` : t.sites.niches[0].brand} />
       {site ? <div className="lp-hero-live">
         <iframe src={landingFeatureHref(site.slug, lang)} title={site.name} loading="eager" referrerPolicy="no-referrer" sandbox="allow-scripts" tabIndex={-1} />
         <a className="lp-frame-open" href={`/site/${site.slug}`} target="_blank" rel="noopener noreferrer" aria-label={`${t.gallery.open}: ${site.name}`}><span><MousePointer2 size={15} />{t.gallery.open}</span></a>
@@ -76,7 +76,6 @@ export function LandingJourney({ t, ov, lang, builder }: { t: LandingMessages } 
         <div className="lp-journey-copy"><span className="lp-big-icon"><Icon size={27} /></span><h3 {...P("journey.panel.title")}>{T("journey.panel.title", current.title)}</h3><p {...P("journey.panel.body")}>{T("journey.panel.body", current.body)}</p><strong><Check size={17} /><span {...P("journey.panel.detail")}>{T("journey.panel.detail", current.detail)}</span></strong><Link href="/comecar" className="text-link"><span {...P("journey.panel.cta")}>{T("journey.panel.cta", t.primaryCta)}</span><ArrowUpRight size={16} /></Link></div>
         <AnimatePresence initial={false} mode="wait">
           <motion.div key={step} className="lp-journey-scene" initial={{ opacity: reduced ? 1 : 0 }} animate={{ opacity: 1 }} exit={{ opacity: reduced ? 1 : 0 }} transition={{ duration: reduced ? 0 : .18 }}>
-            <span className="lp-example-label" {...P("journey.example")}>{T("journey.example", t.exampleLabel)}</span>
             {step === 0 && <div className="lp-lead-scene">
               <div className="lp-demo-search"><Search size={16} /><span>{t.sites.niches[0].name}</span><MapPin size={15} /></div>
               {t.sites.niches.map((niche, i) => <div className={`lp-demo-lead${i === 0 ? " is-selected" : ""}`} key={niche.brand}>
@@ -122,7 +121,7 @@ export function LandingNiches({ t, real = [], ov, lang, builder }: { t: LandingM
                 <a className="lp-frame-open" href={`/site/${liveSite.slug}`} target="_blank" rel="noopener noreferrer" aria-label={`${t.gallery.open}: ${liveSite.name}`}><span><MousePointer2 size={15} />{t.gallery.open}</span></a>
               </div>
               <div className="lp-niche-device-caption"><Globe size={13} /><span>{t.gallery.live} · {liveSite.name}</span><a href={`/site/${liveSite.slug}`} target="_blank" rel="noopener noreferrer" aria-label={`${t.gallery.open}: ${liveSite.name}`}><ArrowUpRight size={14} /></a></div>
-            </> : <div className="lp-niche-browser lp-niche-transition"><BrowserBar label={T("journey.example", t.exampleLabel)} /><SiteComposition niche={niche} index={selected} ov={ov} lang={lang} builder={builder} /></div>}
+            </> : <div className="lp-niche-browser lp-niche-transition"><BrowserBar label={niche.brand} /><SiteComposition niche={niche} index={selected} ov={ov} lang={lang} builder={builder} /></div>}
           </div>
           <div className="lp-niche-details"><span className="lp-big-icon"><Sparkles size={25} /></span><h3 {...P("niches.featuresTitle")}>{T("niches.featuresTitle", t.sites.features)}</h3><ul>{niche.features.map((feature, i) => <li key={feature}><CircleCheck size={17} /><span {...P(`niches.f${i}`)}>{T(`niches.f${i}`, feature)}</span></li>)}</ul><p {...P("niches.note")}>{T("niches.note", t.sites.note)}</p><Link href="/comecar" className="button button-primary"><span {...P("niches.cta")}>{T("niches.cta", t.primaryCta)}</span><ArrowUpRight size={16} /></Link></div>
         </div>
@@ -152,7 +151,7 @@ export function LandingCopilot({ t, ov, lang, builder }: { t: LandingMessages } 
         <div className="lp-copilot-prompts" role="group" aria-label={t.copilot.choose}>{t.copilot.examples.map((example, i) => <button key={example.prompt} type="button" aria-pressed={selected === i} onClick={() => setSelected(i)}><MessageCircle size={17} /><span {...P(`cop.prompt${i}`)}>{T(`cop.prompt${i}`, example.prompt)}</span><ArrowRight size={16} /></button>)}</div>
       </div>
       <div className="lp-copilot-window">
-        <header><span className="lp-big-icon"><Bot size={25} /></span><div><strong {...P("cop.assistant")}>{T("cop.assistant", t.copilot.assistant)}</strong><small>{T("journey.example", t.exampleLabel)}</small></div><span className="status-dot" /></header>
+        <header><span className="lp-big-icon"><Bot size={25} /></span><div><strong {...P("cop.assistant")}>{T("cop.assistant", t.copilot.assistant)}</strong></div><span className="status-dot" /></header>
         <div className="lp-copilot-context"><span {...P("cop.context")}>{T("cop.context", t.copilot.context)}</span><strong>{t.sites.niches[0].brand}</strong><small><Globe size={13} />{t.siteReady}</small></div>
         <div className="lp-copilot-conversation" aria-live="polite" aria-atomic="true"><div className="lp-chat-question">{current.prompt}</div><div className="lp-chat-answer"><Sparkles size={20} /><p>{current.answer}</p></div></div>
         <footer><MousePointer2 size={14} /><span {...P("cop.note")}>{T("cop.note", t.copilot.note)}</span></footer>

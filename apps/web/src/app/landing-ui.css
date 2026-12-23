@@ -104,7 +104,6 @@ a.lp-ready { text-decoration: none; color: inherit; }
 .lp-journey-copy > strong svg { color: var(--ok); margin-top: 2px; }
 .lp-journey-copy > a { margin-top: 24px; }
 .lp-journey-scene { background: var(--ink); border: 1px solid var(--lp-line); border-radius: 16px; padding: 23px; min-height: 320px; display: flex; flex-direction: column; justify-content: center; overflow: hidden; }
-.lp-example-label { color: var(--muted); font-size: 9px; text-transform: uppercase; letter-spacing: .09em; margin-bottom: 16px; }
 .lp-demo-search { display: flex; align-items: center; gap: 10px; padding: 11px 14px; background: var(--panel-raised); color: var(--muted); border-radius: 8px; margin-bottom: 14px; font-size: 11px; }
 .lp-demo-search svg:last-child { margin-left: auto; }
 .lp-demo-lead { display: flex; align-items: center; gap: 12px; border-radius: 10px; border: 1px solid var(--border); padding: 13px; margin-top: 8px; background: var(--panel); }
