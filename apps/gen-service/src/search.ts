@@ -288,7 +288,7 @@ async function enrichInstagram(places: NormalizedPlace[], cap = 8): Promise<void
     }
   };
 
-  // Fonte única: ScrapeCreators (com cache ig_cache). Sem fallback.
+  // Cache → ScrapeCreators → scraper próprio.
   await Promise.all(comIg.map(async (p) => {
     const handle = p.instagram!.replace(/^@/, "");
     try {

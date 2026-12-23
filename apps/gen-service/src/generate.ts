@@ -25,7 +25,8 @@ import {
 } from "./common.ts";
 import { mapsScraper } from "./maps-scraper.ts";
 import { getSecret, serperApiKeys } from "./secrets.ts";
-import { igCachePut, igMediaCached, igProfileCached, scMedia } from "./instagram.ts";
+import { lightInstagramVideo } from "./instagram-scraper.ts";
+import { igCachePut, igMediaCached, igMediaFresh, igProfileCached } from "./instagram.ts";
 import { notifyError, NotifyErrorInput } from "./notify.ts";
 import { callingCodeFor, toE164 } from "./phone.ts";
 import { emitJobEvent, shouldPersistProgress } from "./bus.ts";
@@ -2328,6 +2329,11 @@ async function remoteUrlAlive(url: string): Promise<boolean> {
   return res.ok || res.status === 206;
 }
 
+/** Links do CDN do Instagram vencem em poucos dias; os outros ficam como estão. */
+function isInstagramMedia(url: string): boolean {
+  return /^https:\/\/[^/]+\.(cdninstagram\.com|fbcdn\.net)\//.test(url);
+}
+
 interface PlaceReview { autor: string; nota: number; texto: string; quando?: string; foto?: string }
 interface PlaceDetails {
   reviews: PlaceReview[];
@@ -2594,8 +2600,7 @@ interface IgMedia {
 }
 
 /**
- * Scraper de Instagram via ScrapeCreators — pega posts do @ do lead:
- * imagens (displayUrl/sidecar), vídeos (videoUrl/reels) e legendas.
+ * Posts do @ do lead: imagens, vídeos (reels) e legendas.
  * As legendas viram contexto pra IA (serviços/diferenciais reais) e
  * a mídia real re-hospedada popula galeria e reels do site.
  */
@@ -2605,7 +2610,7 @@ async function fetchInstagramMedia(handleOrUrl: string | null | undefined): Prom
   const handle = raw.match(/instagram\.com\/([A-Za-z0-9._]+)/i)?.[1] ?? raw.replace(/^@/, "").replace(/\/+$/, "");
   if (!/^[A-Za-z0-9._]{1,60}$/.test(handle)) return null;
 
-  // Fonte única: cache (7d) + ScrapeCreators.
+  // Cache (7d) → scraper próprio → ScrapeCreators.
   try {
     const sc = await igMediaCached(handle);
     if (sc && (sc.images.length || sc.videos.length || sc.captions.length)) {
@@ -3289,9 +3294,8 @@ async function publishPremiumSite(
   const igFotoSrc = igFoto && merged.length < MAX_SITE_IMAGES && !merged.includes(igFoto)
     ? (merged.push(igFoto), merged.length - 1) : -1;
   const imgSources = merged;
-  // Reels do Instagram SERVEM pela URL remota do CDN — sem download e
-  // sem re-hospedagem no Storage (cada mp4 era ~9MB de egress por
-  // pageview). Se o link morrer depois, o <LazyVideo> esconde a peça.
+  // Reels do Instagram: aqui só confere quais links estão vivos. A cópia
+  // leve pro Storage sai em videoCopies, sem segurar o resto do site.
   const igVideoPromise = (async () => {
     const vids = (ig?.videos ?? []).slice(0, 5);
     if (!vids.length) return vids;
@@ -3301,7 +3305,7 @@ async function publishPremiumSite(
     const out = vids.filter((_, i) => alive[i]);
     // Tudo morto → raspa o perfil de novo por URLs frescas.
     if (!out.length && igHandle) {
-      const fresh = await scMedia(igHandle).catch(() => null);
+      const fresh = await igMediaFresh(igHandle).catch(() => null);
       if (fresh?.videos?.length) {
         await igCachePut(igHandle, "media", fresh).catch(() => {});
         return fresh.videos.slice(0, 5);
@@ -3317,9 +3321,9 @@ async function publishPremiumSite(
     ),
   );
   // src = índice em sources — o "foto" do patch aponta pro índice de
-  // source. Imagens scrapeadas SERVEM pela URL remota (sem download/
-  // re-hospedagem — era ~1MB+ por pageview no Storage); liveness de 1
-  // byte filtra links mortos pra não entrarem no config.
+  // source. Fotos do Maps/site SERVEM pela URL remota; as do Instagram
+  // ganham cópia no Storage logo abaixo, porque o link vence em dias.
+  // Liveness de 1 byte filtra links mortos pra não entrarem no config.
   const publicUrls: { url: string; real: boolean; src: number; dark?: boolean; ahash?: bigint }[] = [];
   {
     const alive = await Promise.all(imgSources.map(remoteUrlAlive));
@@ -3338,10 +3342,23 @@ async function publishPremiumSite(
       x.dark = q.luma < 40;
       x.ahash = q.ahash;
     }
+    if (!isInstagramMedia(x.url)) return;
+    const dl = await fetchImageBytes(x.url).catch(() => null);
+    const ext = dl?.contentType.includes("png") ? "png" : dl?.contentType.includes("webp") ? "webp" : "jpg";
+    const copy = dl && await uploadSiteAsset(db, slug, `ig-${x.src}.${ext}`, dl.bytes, dl.contentType);
+    if (copy) x.url = copy.url;
   }));
 
   // Vídeos que subiram de verdade — só eles contam como cobertura.
   const videos = await igVideoPromise;
+  // Versão leve (~2MB) no Storage: o original tem ~9MB e o link vence em
+  // 1 dia e meio. Sem cópia, o vídeo entra pelo link mesmo.
+  const videoCopies = Promise.all(videos.map(async (v, i) => {
+    if (!isInstagramMedia(v.src)) return v;
+    const bytes = await lightInstagramVideo(v.src);
+    const copy = bytes && await uploadSiteAsset(db, slug, `ig-video-${i + 1}.mp4`, bytes, "video/mp4");
+    return copy ? { ...v, src: copy.url } : v;
+  })).catch(() => videos);
   await qaPromise;
 
   const descPairs = (await descsPromise) ?? [];
@@ -3705,7 +3722,7 @@ async function publishPremiumSite(
     vocabCfg.cta = "zap";
     vocabCfg.ctaLabel = CTA_ZAP_LABEL[siteLang] ?? CTA_ZAP_LABEL.en;
   }
-  if (videos.length) config.videos = videos;
+  if (videos.length) config.videos = await Promise.race([videoCopies, sleep(90_000).then(() => videos)]);
   // Nota/reviews do Maps também preenchem o que o lead não tinha (ex.:
   // lead criado a mão sem avaliação — o chip e as avaliações somem sem isso).
   if (!isRecord(config.avaliacoes) && place.avaliacao) {
