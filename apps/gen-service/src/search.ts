@@ -134,29 +134,58 @@ async function searchConfig(): Promise<LeadSearchConfig> {
   return cfg;
 }
 
-/* ---------- provedor: Serper (Google Maps) ---------- */
+/* ---------- provedor: Google Maps (scraper próprio, Serper de reserva) ---------- */
 
-/** Serper.dev /maps — horários em pt-BR, thumbnail e categoria local. */
-async function searchSerper(
+/**
+ * Página do scraper próprio (services/maps-scraper), que responde no formato
+ * do Serper. null = não configurado, falhou ou veio vazio: quem chama usa o Serper.
+ */
+async function ownMapsPage(body: Record<string, unknown>): Promise<Record<string, unknown> | null> {
+  const base = process.env.MAPS_SCRAPER_URL?.replace(/\/+$/, "");
+  const token = process.env.MAPS_SCRAPER_TOKEN;
+  if (!base || !token) return null;
+  try {
+    const res = await fetch(`${base}/maps`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(12_000),
+    });
+    const data: unknown = await res.json();
+    if (res.ok && isRecord(data) && Array.isArray(data.places)) {
+      // Página 1 vazia é suspeita (confere no Serper); as seguintes só acabaram.
+      if (data.places.length || typeof body.page === "number") return data;
+    }
+    console.warn(`[maps] scraper próprio sem resultado (HTTP ${res.status}); usando Serper`);
+  } catch (err) {
+    console.warn("[maps] scraper próprio falhou; usando Serper:", err instanceof Error ? err.message : err);
+  }
+  return null;
+}
+
+/** Google Maps — horários em pt-BR, thumbnail e categoria local. */
+async function searchMaps(
   query: string, regionCode: string, pages = 1, bias?: GeoBias,
 ): Promise<NormalizedPlace[]> {
   const keys = await serperApiKeys();
-  if (!keys.length) throw httpError(502, "Serper não configurado");
   const deadKeys = new Set<string>();
   const fetchPage = async (page: number, ll: string | null) => {
+    const body = {
+      q: query,
+      gl: regionCode.toLowerCase(),
+      hl: "pt-br",
+      num: 20,
+      // Viés da expansão: "@lat,lng,zoom" centra o mapa na região nova.
+      ...(bias && page === 1 ? { ll: `@${bias.lat},${bias.lng},14z` } : {}),
+      ...(page > 1 ? { page, ll } : {}),
+    };
+    const own = await ownMapsPage(body);
+    if (own) return own;
     for (const key of keys.filter((k) => !deadKeys.has(k))) {
       const res = await fetch("https://google.serper.dev/maps", {
         method: "POST",
         headers: { "X-API-KEY": key, "Content-Type": "application/json" },
-        body: JSON.stringify({
-          q: query,
-          gl: regionCode.toLowerCase(),
-          hl: "pt-br",
-          num: 20,
-          // Viés da expansão: "@lat,lng,zoom" centra o mapa na região nova.
-          ...(bias && page === 1 ? { ll: `@${bias.lat},${bias.lng},14z` } : {}),
-          ...(page > 1 ? { page, ll } : {}),
-        }),
+        body: JSON.stringify(body),
         signal: AbortSignal.timeout(20_000),
       }).catch(() => null);
       if (res?.ok) return await res.json().catch(() => null);
@@ -165,7 +194,7 @@ async function searchSerper(
     return null;
   };
   const first = await fetchPage(1, null);
-  if (!first) throw httpError(502, "Serper indisponível no momento");
+  if (!first) throw httpError(502, "Busca indisponível no momento");
   const pages_ = [first];
   const ll = asString(first.ll, 100);
   if (pages > 1 && ll) {
@@ -175,7 +204,7 @@ async function searchSerper(
   }
   const places = pages_.flatMap((data) =>
     isRecord(data) && Array.isArray(data.places) ? data.places : []);
-  if (!places.length) throw httpError(502, "Serper não retornou resultados");
+  if (!places.length) throw httpError(502, "A busca não retornou resultados");
 
   const parseAddress = (address: string | null) => {
     const parts = (address ?? "").split(", ");
@@ -532,7 +561,8 @@ export async function handleSearch(req: Request): Promise<Response> {
       getSetting("search_replay", "off"),
       searchConfig(),
     ]);
-    // Provedor único: Serper (Google Maps). Instagram via ScrapeCreators.
+    // Lugares: Google Maps (scraper próprio, Serper de reserva). Instagram via
+    // ScrapeCreators. "serper" fica porque entra no hash da reserva e no histórico.
     const provider = "serper";
     const isAdmin = profile?.role === "admin";
     const planSlug = (sub?.plans as { slug?: unknown } | null)?.slug;
@@ -598,12 +628,12 @@ export async function handleSearch(req: Request): Promise<Response> {
             if (!batch.length) return { resultados: [] as NormalizedPlace[], provedor: "serper" };
             const per = Math.max(1, Math.ceil(pages / batch.length));
             const lists = await Promise.all(batch.map((c) =>
-              searchSerper(`${nicho} em ${c}`, regionCode, per).catch(() => [] as NormalizedPlace[])));
+              searchMaps(`${nicho} em ${c}`, regionCode, per).catch(() => [] as NormalizedPlace[])));
             const all = lists.flat();
-            if (!all.length) throw httpError(502, "Serper não retornou resultados");
+            if (!all.length) throw httpError(502, "A busca não retornou resultados");
             return { resultados: all, provedor: "serper" };
           }
-          return { resultados: await searchSerper(query, regionCode, pages, bias), provedor: "serper" };
+          return { resultados: await searchMaps(query, regionCode, pages, bias), provedor: "serper" };
         } catch (err) {
           throw err instanceof Error ? err : httpError(502, "Busca indisponível no momento. Tente novamente em instantes.");
         }
