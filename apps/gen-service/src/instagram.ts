@@ -1,8 +1,12 @@
-// Instagram via ScrapeCreators — fonte única (docs oficiais:
-// /v1/instagram/profile e /v2/instagram/user/posts?trim=true).
-// Duas keys com fallback e cache por handle no ig_cache (TTL 7 dias).
+// Instagram: mídias saem do scraper próprio, com o ScrapeCreators de reserva.
+// O perfil faz o contrário, porque só o ScrapeCreators traz a média de curtidas
+// que a busca usa em filtro e ordenação.
+// ScrapeCreators (docs oficiais): /v1/instagram/profile e
+// /v2/instagram/user/posts?trim=true, duas keys com fallback.
+// Cache por handle no ig_cache (TTL 7 dias).
 
 import { isRecord, serviceClient } from "./common.ts";
+import { instagramScraper } from "./instagram-scraper.ts";
 import { getSecret } from "./secrets.ts";
 
 const SC = "https://api.scrapecreators.com";
@@ -50,8 +54,18 @@ async function scFetch(path: string): Promise<Record<string, unknown> | null> {
   return null;
 }
 
+/** wa.me nos links da bio — telefone real do estabelecimento. */
+function whatsappFromLinks(links: unknown[]): string | null {
+  for (const link of links) {
+    const url = asStr(link, 1200);
+    const m = url?.match(/wa\.me\/+(\d{10,15})/) ?? url?.match(/whatsapp\.com\/send\/?\?.*phone=(\d{10,15})/);
+    if (m) return m[1];
+  }
+  return null;
+}
+
 /** Perfil completo: bio, seguidores, foto, curtidas médias, wa.me da bio. */
-export async function scProfile(handle: string): Promise<IgProfileData | null> {
+async function scProfile(handle: string): Promise<IgProfileData | null> {
   const d = await scFetch(`/v1/instagram/profile?handle=${encodeURIComponent(handle)}`);
   const data = isRecord(d?.data) ? d.data : null;
   const u = isRecord(data?.user) ? data.user : null;
@@ -70,14 +84,8 @@ export async function scProfile(handle: string): Promise<IgProfileData | null> {
     })
     .filter((n): n is number => n !== null);
 
-  // wa.me nos links da bio — telefone real do estabelecimento.
-  let whatsapp: string | null = null;
-  for (const l of Array.isArray(u.bio_links) ? u.bio_links : []) {
-    if (!isRecord(l)) continue;
-    const url = asStr(l.url ?? l.lynx_url, 1200);
-    const m = url?.match(/wa\.me\/(\d{10,15})/) ?? url?.match(/whatsapp\.com\/send\/?\?.*phone=(\d{10,15})/);
-    if (m) { whatsapp = m[1]; break; }
-  }
+  const links = (Array.isArray(u.bio_links) ? u.bio_links : [])
+    .map((l) => (isRecord(l) ? l.url ?? l.lynx_url : null));
 
   return {
     seguidores: asNum(isRecord(u.edge_followed_by) ? u.edge_followed_by.count : null),
@@ -86,13 +94,67 @@ export async function scProfile(handle: string): Promise<IgProfileData | null> {
     foto: asStr(u.profile_pic_url_hd ?? u.profile_pic_url, 1200),
     bio: asStr(u.biography),
     verificado: u.is_verified === true,
-    whatsapp,
+    whatsapp: whatsappFromLinks(links),
     categoria: asStr(u.category_name, 120),
   };
 }
 
+/** Reserva do perfil: mesmo formato, sem curtidas e categoria. */
+async function ownProfile(handle: string): Promise<IgProfileData | null> {
+  const d = await instagramScraper("/profile", handle);
+  if (!d) return null;
+  return {
+    seguidores: asNum(d.followers),
+    posts: asNum(d.posts),
+    curtidas: null,
+    foto: asStr(d.profilePic, 1200),
+    bio: asStr(d.biography),
+    verificado: d.isVerified === true,
+    whatsapp: whatsappFromLinks(Array.isArray(d.links) ? d.links : []),
+    categoria: null,
+  };
+}
+
+// Título do card de vídeo = 1ª linha da legenda, mas NUNCA cortada no
+// meio da palavra: corta no fim de frase; se não houver, na última
+// palavra que couber (com reticências). Legendas que são só hashtag/
+// menção/link não viram título — o card fica com o rótulo genérico.
+function tituloDeLegenda(cap: string | null): string | null {
+  if (!cap) return null;
+  const line = cap.split("\n").map((l) => l.trim()).find((l) => l.length > 0) ?? "";
+  if (!line || /^[#@\s]|^https?:/i.test(line)) return null;
+  if (line.length <= 82) return line;
+  const cut = line.slice(0, 82);
+  const stop = Math.max(cut.lastIndexOf(". "), cut.lastIndexOf("! "), cut.lastIndexOf("? "), cut.lastIndexOf("…"));
+  if (stop >= 22) return cut.slice(0, stop + 1).trim();
+  const space = cut.lastIndexOf(" ");
+  return `${(space >= 28 ? cut.slice(0, space) : cut).trimEnd()}…`;
+}
+
+/** Mídias pelo scraper próprio. Conta privada volta vazia, sem gastar a reserva. */
+async function ownMedia(handle: string): Promise<IgMediaData | null> {
+  const d = await instagramScraper("/media", handle);
+  if (!d) return null;
+  const strings = (v: unknown, max: number) =>
+    (Array.isArray(v) ? v : []).map((x) => asStr(x, max)).filter((x): x is string => x !== null);
+  const media: IgMediaData = {
+    images: strings(d.images, 1200),
+    videos: (Array.isArray(d.videos) ? d.videos : []).flatMap((v) => {
+      const src = isRecord(v) ? asStr(v.url, 1500) : null;
+      return src && isRecord(v) ? [{ src, titulo: tituloDeLegenda(asStr(v.caption)) ?? "Reel" }] : [];
+    }),
+    captions: strings(d.captions, 600),
+  };
+  return d.isPrivate === true || media.images.length || media.videos.length ? media : null;
+}
+
+/** Mídias frescas, sem olhar o cache. */
+export async function igMediaFresh(handle: string): Promise<IgMediaData | null> {
+  return await ownMedia(handle) ?? await scMedia(handle);
+}
+
 /** Últimos posts (v2 oficial): imagens, vídeos e legendas pra gerar site. */
-export async function scMedia(handle: string): Promise<IgMediaData | null> {
+async function scMedia(handle: string): Promise<IgMediaData | null> {
   const d = await scFetch(`/v2/instagram/user/posts?handle=${encodeURIComponent(handle)}&trim=true`);
   const raw = Array.isArray(d?.items) ? d.items : [];
   const nodes = raw.filter(isRecord);
@@ -104,21 +166,6 @@ export async function scMedia(handle: string): Promise<IgMediaData | null> {
     if (u?.startsWith("http") && media.images.length < 10 && !media.images.includes(u)) {
       media.images.push(u);
     }
-  };
-  // Título do card de vídeo = 1ª linha da legenda, mas NUNCA cortada no
-  // meio da palavra: corta no fim de frase; se não houver, na última
-  // palavra que couber (com reticências). Legendas que são só hashtag/
-  // menção/link não viram título — o card fica com o rótulo genérico.
-  const tituloDeLegenda = (cap: string | null): string | null => {
-    if (!cap) return null;
-    const line = cap.split("\n").map((l) => l.trim()).find((l) => l.length > 0) ?? "";
-    if (!line || /^[#@\s]|^https?:/i.test(line)) return null;
-    if (line.length <= 82) return line;
-    const cut = line.slice(0, 82);
-    const stop = Math.max(cut.lastIndexOf(". "), cut.lastIndexOf("! "), cut.lastIndexOf("? "), cut.lastIndexOf("…"));
-    if (stop >= 22) return cut.slice(0, stop + 1).trim();
-    const space = cut.lastIndexOf(" ");
-    return `${(space >= 28 ? cut.slice(0, space) : cut).trimEnd()}…`;
   };
   // Reels candidatos entram todos — o corte pros 5 finais prefere os que
   // têm legenda aproveitável (título limpo) em vez de "Reel" genérico.
@@ -162,6 +209,20 @@ export async function scMedia(handle: string): Promise<IgMediaData | null> {
 
 // ── Cache por handle ──────────────────────────────────────────
 
+const LINK_SLACK_MS = 3 * 3600 * 1000;
+
+/** Links do Instagram trazem o vencimento em `oe` (segundos, em hexadecimal). */
+function igLinkExpired(url: string, now = Date.now()): boolean {
+  const oe = /[?&]oe=([0-9a-f]{8})\b/i.exec(url)?.[1];
+  return oe !== undefined && parseInt(oe, 16) * 1000 < now + LINK_SLACK_MS;
+}
+
+/** O app web grava no mesmo cache mídias sem vídeos: aqui elas não servem. */
+function usableMedia(media: IgMediaData): boolean {
+  return Array.isArray(media.videos) && Array.isArray(media.images)
+    && ![...media.images, ...media.videos.map((v) => v.src)].some((url) => igLinkExpired(url));
+}
+
 export async function igCacheGet<T>(handle: string, part: "perfil" | "media"): Promise<T | null> {
   try {
     const { data } = await serviceClient()
@@ -185,20 +246,20 @@ export async function igCachePut(handle: string, part: "perfil" | "media", value
   } catch { /* cache é best-effort */ }
 }
 
-/** Perfil com cache: hit em 7d pula a chamada paga. */
+/** Perfil com cache: hit em 7d pula a consulta. */
 export async function igProfileCached(handle: string): Promise<IgProfileData | null> {
   const hit = await igCacheGet<IgProfileData>(handle, "perfil");
   if (hit) return hit;
-  const prof = await scProfile(handle);
+  const prof = await scProfile(handle) ?? await ownProfile(handle);
   if (prof) await igCachePut(handle, "perfil", prof);
   return prof;
 }
 
-/** Mídia com cache: hit em 7d pula a chamada paga. */
+/** Mídia com cache: hit em 7d pula a consulta, se os links ainda valem. */
 export async function igMediaCached(handle: string): Promise<IgMediaData | null> {
   const hit = await igCacheGet<IgMediaData>(handle, "media");
-  if (hit) return hit;
-  const media = await scMedia(handle);
+  if (hit && usableMedia(hit)) return hit;
+  const media = await igMediaFresh(handle);
   if (media) await igCachePut(handle, "media", media);
   return media;
 }
