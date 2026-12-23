@@ -24,7 +24,7 @@ export function LandingPostGallery({ lang }: { lang: Lang }) {
     </div>
     <span className="lp-post-note"><Sparkles size={12} aria-hidden="true" />{labels.posts}</span>
     <dialog ref={dialog} className="lp-post-dialog" aria-label={`${labels.posts}: ${active.name}`} onClick={event => { if (event.target === event.currentTarget) dialog.current?.close(); }}>
-      <div className="lp-post-dialog-body"><header><div><strong>{active.name}</strong><p>{labels.example}</p></div><button type="button" aria-label={labels.close} onClick={() => dialog.current?.close()}><X size={22} aria-hidden="true" /></button></header>
+      <div className="lp-post-dialog-body"><header><div><strong>{active.name}</strong><p>{labels.niches[selected]}</p></div><button type="button" aria-label={labels.close} onClick={() => dialog.current?.close()}><X size={22} aria-hidden="true" /></button></header>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={landingPostSrc(lang, active.file)} width={800} height={1000} alt={`${labels.niches[selected]} · ${active.name}`} decoding="async" />
       </div>

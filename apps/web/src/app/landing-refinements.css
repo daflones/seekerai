@@ -25,7 +25,6 @@
 .landing-v2 .lp-journey-copy > p { font-size: 16px; }
 .landing-v2 .lp-journey-copy > strong, .landing-v2 .lp-journey-copy > a { font-size: 14px; }
 .landing-v2 .lp-journey-copy h3 { margin-top: 16px; }
-.landing-v2 .lp-example-label { font-size: 12px; }
 
 /* Preserve the actual live sites, mobile frame and device-switching modal. */
 .landing-v2 .lp-niche-controls button { font-size: 14px; min-height: 46px; }
@@ -147,7 +146,6 @@
 .landing-v2 .lp-post-dialog-body header p { font-size: 11px; color: #aaa2b5; margin-top: 3px; }
 .landing-v2 .lp-post-dialog-body header button { display: grid; place-items: center; width: 44px; height: 44px; flex-shrink: 0; border: 1px solid #ffffff18; border-radius: 10px; color: #f5f2fa; background: #221e2b; }
 .landing-v2 .lp-post-dialog-body > img { display: block; width: 100%; height: auto; max-height: calc(90dvh - 80px); object-fit: contain; background: #100e16; }
-.landing-v2 .lp-examples-note { font-size: 12px; line-height: 1.65; color: var(--muted); margin-top: 20px; }
 @media (prefers-reduced-motion: reduce) { .landing-v2 .lp-post-card { transition: none; } }
 
 /* A single plan family. Billing data, admin options and checkout links are retained. */

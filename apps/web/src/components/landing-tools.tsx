@@ -9,20 +9,21 @@ import { ART_NATY_SLUG } from "@/lib/landing-feature-preview";
 import { StudioDemo } from "./studio-demo";
 import { LandingBrandKit } from "./landing-brand-kit";
 import { LandingPostGallery } from "./landing-post-gallery";
-import { landingExamples, landingExamplesFor } from "@/lib/i18n/landing-examples";
+import { landingExamplesFor } from "@/lib/i18n/landing-examples";
 import type { Lang } from "@/lib/i18n/shared";
 
 function ToolVisual({ index, lang, region, site, t }: { index: number; lang: Lang; region: string; site: ShowcaseSite | null; t: LandingMessages }) {
   const labels = landingExamplesFor(lang, region);
-  const business = site?.name.split(" | ")[0] ?? "Horizonte Barbearia";
+  // Conversa e fechamento usam sempre a marca fictícia: nunca atribuir
+  // falas ou uma venda a um estabelecimento real.
+  const business = "Horizonte Barbearia";
   if (index === 0) return site
     ? <LandingFeatureSite site={site} lang={lang} publishedLabel={t.gallery.live} openLabel={t.gallery.open} />
     : <div className="lp-feature-site-empty"><Globe size={26} aria-hidden="true" /><p>{t.gallery.description}</p><a href="#sites-reais">{t.gallery.preview}</a></div>;
   if (index === 1) return <div className="lp-example-chat">
-    <div className="lp-example-contact"><span className="lp-example-avatar" aria-hidden="true">{business.split(/\s+/).slice(0, 2).map(word => word[0]).join("")}</span><div><strong>{business}</strong>{site ? <a href={`/site/${site.slug}#contato`} target="_blank" rel="noopener noreferrer">{labels.contact}</a> : <small>contato@horizonte.example</small>}</div></div>
+    <div className="lp-example-contact"><span className="lp-example-avatar" aria-hidden="true">{business.split(/\s+/).slice(0, 2).map(word => word[0]).join("")}</span><div><strong>{business}</strong><small>contato@horizonte.example</small></div></div>
     <p className="lp-example-outgoing">{labels.outgoing.replaceAll("Horizonte", business)}<CheckCheck size={13} aria-hidden="true" /></p>
     <p className="lp-example-incoming">{labels.incoming}</p>
-    <span className="lp-example-caption">{labels.draft} · {labels.example}</span>
   </div>;
   if (index === 2) return <div className="lp-example-crm">
     <div className="lp-example-crm-heading"><Bookmark size={14} aria-hidden="true" /><strong>{labels.pipeline}</strong></div>
@@ -41,7 +42,6 @@ export function LandingTools({ t, ov, lang, region, builder, heroSite, exampleSi
   return <section id="recursos" className="lp-section lp-tools-section" {...P("sec:tools")}><div className="container">
     <div className="lp-heading"><span className="eyebrow" {...P("tools.kicker")}>{T("tools.kicker", t.tools.kicker)}</span><h2 {...P("tools.title")}>{T("tools.title", t.tools.title)}</h2></div>
     <BentoGrid>{t.tools.items.map(([title, description], index) => <BentoCard key={index} className={`lp-bento-tool-${index}`} Icon={icons[index]} background={<ToolVisual index={index} lang={lang} region={region} site={exampleSite} t={t} />} name={<span {...P(`tools.card${index}.title`)}>{T(`tools.card${index}.title`, title)}</span>} description={<span {...P(`tools.card${index}.desc`)}>{T(`tools.card${index}.desc`, description)}</span>} />)}</BentoGrid>
-    <p className="lp-examples-note">{landingExamples[lang].sampleNote}</p>
     {heroSite?.slug === ART_NATY_SLUG && <StudioDemo lang={lang} />}
     <LandingBrandKit lang={lang} />
     <p className="lp-small-note" {...P("tools.note")}>{T("tools.note", t.tools.note)}</p>
