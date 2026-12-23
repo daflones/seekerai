@@ -21,6 +21,7 @@ import {
 } from "./common.ts";
 import { getSetting, requireSecret, serperApiKeys } from "./secrets.ts";
 import { igProfileCached } from "./instagram.ts";
+import { mapsScraper } from "./maps-scraper.ts";
 import { notifyError, type NotifyErrorInput } from "./notify.ts";
 import { callingCodeFor, toE164 } from "./phone.ts";
 import { emitJobEvent, shouldPersistProgress } from "./bus.ts";
@@ -136,31 +137,12 @@ async function searchConfig(): Promise<LeadSearchConfig> {
 
 /* ---------- provedor: Google Maps (scraper próprio, Serper de reserva) ---------- */
 
-/**
- * Página do scraper próprio (services/maps-scraper), que responde no formato
- * do Serper. null = não configurado, falhou ou veio vazio: quem chama usa o Serper.
- */
+/** Página do scraper próprio, no formato do Serper. null = usar o Serper. */
 async function ownMapsPage(body: Record<string, unknown>): Promise<Record<string, unknown> | null> {
-  const base = process.env.MAPS_SCRAPER_URL?.replace(/\/+$/, "");
-  const token = process.env.MAPS_SCRAPER_TOKEN;
-  if (!base || !token) return null;
-  try {
-    const res = await fetch(`${base}/maps`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(12_000),
-    });
-    const data: unknown = await res.json();
-    if (res.ok && isRecord(data) && Array.isArray(data.places)) {
-      // Página 1 vazia é suspeita (confere no Serper); as seguintes só acabaram.
-      if (data.places.length || typeof body.page === "number") return data;
-    }
-    console.warn(`[maps] scraper próprio sem resultado (HTTP ${res.status}); usando Serper`);
-  } catch (err) {
-    console.warn("[maps] scraper próprio falhou; usando Serper:", err instanceof Error ? err.message : err);
-  }
-  return null;
+  const data = await mapsScraper("/maps", body);
+  if (!data || !Array.isArray(data.places)) return null;
+  // Página 1 vazia é suspeita (confere no Serper); as seguintes só acabaram.
+  return data.places.length || typeof body.page === "number" ? data : null;
 }
 
 /**

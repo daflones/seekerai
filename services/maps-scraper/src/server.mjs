@@ -1,10 +1,11 @@
-// API interna de busca no Google Maps. POST /maps segue o contrato do Serper.
+// API interna do Google Maps. POST /maps busca lugares (contrato do Serper) e
+// POST /place traz a ficha de um lugar: avaliações, fotos e horários.
 // Sem domínio público: só os serviços do mesmo projeto no EasyPanel alcançam.
 
 import { createHash, timingSafeEqual } from "node:crypto";
 import { createServer } from "node:http";
 import { pathToFileURL } from "node:url";
-import { searchMaps, UpstreamError } from "./google.mjs";
+import { placeDetails, searchMaps, UpstreamError } from "./google.mjs";
 
 const MAX_BODY = 10_000;
 const MAX_CONCURRENT = 6;
@@ -18,7 +19,7 @@ const PAUSE_MS = 5 * 60 * 1000;
 
 const sha = (value) => createHash("sha256").update(value).digest();
 
-export function createApp({ token, search = searchMaps, now = Date.now }) {
+export function createApp({ token, search = searchMaps, details = placeDetails, now = Date.now }) {
   if (!token) throw new Error("MAPS_SCRAPER_TOKEN ausente");
   const expected = sha(`Bearer ${token}`);
   const cache = new Map();
@@ -40,7 +41,7 @@ export function createApp({ token, search = searchMaps, now = Date.now }) {
     }
   }
 
-  async function handleMaps(input) {
+  async function answer(run, input) {
     const key = JSON.stringify(input);
     const hit = cache.get(key);
     if (hit && now() - hit.at < CACHE_MS) {
@@ -52,10 +53,11 @@ export function createApp({ token, search = searchMaps, now = Date.now }) {
       return [503, { erro: "indisponível no momento" }];
     }
     try {
-      const result = await withSlot(() => search(input));
+      const result = await withSlot(() => run(input));
       failures = 0;
       stats.ok++;
-      if (result.places.length) {
+      if (!result) return [404, { erro: "lugar não encontrado" }];
+      if (!result.places || result.places.length) {
         cache.delete(key);
         cache.set(key, { at: now(), result });
         if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value);
@@ -79,15 +81,17 @@ export function createApp({ token, search = searchMaps, now = Date.now }) {
       return [200, { ok: true, pausado: now() < pausedUntil, ...stats }];
     }
     if (!timingSafeEqual(sha(req.headers.authorization ?? ""), expected)) return [401, { erro: "não autorizado" }];
-    if (req.method !== "POST" || req.url !== "/maps") return [404, { erro: "não encontrado" }];
+    const endpoint = req.method === "POST" ? { "/maps": [parseSearch, search], "/place": [parsePlace, details] }[req.url] : null;
+    if (!endpoint) return [404, { erro: "não encontrado" }];
 
     let body = "";
     for await (const chunk of req) {
       body += chunk;
       if (body.length > MAX_BODY) return [413, { erro: "corpo grande demais" }];
     }
-    const input = parseInput(body);
-    return input ? handleMaps(input) : [400, { erro: "informe q; page de 1 a 10" }];
+    const [parse, run] = endpoint;
+    const input = parse(parseJson(body));
+    return input ? answer(run, input) : [400, { erro: "entrada inválida" }];
   }
 
   return createServer((req, res) => {
@@ -102,20 +106,30 @@ export function createApp({ token, search = searchMaps, now = Date.now }) {
   });
 }
 
-function parseInput(body) {
-  let raw;
+function parseJson(body) {
   try {
-    raw = JSON.parse(body);
+    return JSON.parse(body);
   } catch {
     return null;
   }
+}
+
+const localeOf = (raw) => ({
+  gl: /^[a-z]{2}$/i.test(raw.gl ?? "") ? raw.gl.toLowerCase() : "br",
+  hl: /^[a-z]{2}(-[a-z]{2})?$/i.test(raw.hl ?? "") ? raw.hl : "pt-BR",
+});
+
+function parsePlace(raw) {
+  return /^\d{1,20}$/.test(raw?.cid ?? "") ? { cid: raw.cid, ...localeOf(raw) } : null;
+}
+
+function parseSearch(raw) {
   const q = typeof raw?.q === "string" ? raw.q.trim() : "";
   const page = raw?.page ?? 1;
   if (!q || q.length > 300 || !Number.isInteger(page) || page < 1 || page > 10) return null;
   return {
     q,
-    gl: /^[a-z]{2}$/i.test(raw.gl ?? "") ? raw.gl.toLowerCase() : "br",
-    hl: /^[a-z]{2}(-[a-z]{2})?$/i.test(raw.hl ?? "") ? raw.hl : "pt-BR",
+    ...localeOf(raw),
     page,
     ll: typeof raw.ll === "string" ? raw.ll : undefined,
   };

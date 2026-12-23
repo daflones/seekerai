@@ -23,6 +23,7 @@ import {
   settleAction,
   sha256Hex,
 } from "./common.ts";
+import { mapsScraper } from "./maps-scraper.ts";
 import { getSecret, serperApiKeys } from "./secrets.ts";
 import { igCachePut, igMediaCached, igProfileCached, scMedia } from "./instagram.ts";
 import { notifyError, NotifyErrorInput } from "./notify.ts";
@@ -2331,6 +2332,8 @@ interface PlaceReview { autor: string; nota: number; texto: string; quando?: str
 interface PlaceDetails {
   reviews: PlaceReview[];
   imageUrls: string[];
+  /** Galeria do Maps — passa pelo mesmo QA das fotos do Instagram. */
+  photos?: string[];
   instagram?: string;
   horarios?: Record<string, [string, string][] | null>;
   horariosLabel?: [string, string][];
@@ -2425,24 +2428,24 @@ async function instagramFromWebsite(url: string): Promise<string | undefined> {
 
 
 /**
- * Dados do Maps via Serper — reviews, horários e foto do lugar.
- * /reviews devolve texto, data em pt-BR e thumbnail do avaliador;
- * /maps (só quando o lead não guarda cid) resolve o cid e traz
- * horários/rating do estabelecimento (~$0.002 a dupla chamada).
+ * Dados do Maps — avaliações, horários e fotos do lugar. Vêm do scraper
+ * próprio; o Serper só entra quando ele falha. Ficam salvos no lead
+ * (dados.serperDetails) por 30 dias.
  */
 interface SerperDetails {
   reviews: PlaceReview[];
   horariosLabel: [string, string][];
   imageUrls: string[];
+  photos?: string[];
   avaliacao?: number;
   totalAvaliacoes?: number;
 }
 
-async function fetchSerperReviews(lead: Record<string, unknown>, lang = "pt"): Promise<SerperDetails> {
+async function fetchMapsDetails(lead: Record<string, unknown>, lang = "pt"): Promise<SerperDetails> {
   const empty: SerperDetails = { reviews: [], horariosLabel: [], imageUrls: [] };
   const dados = isRecord(lead.dados) ? lead.dados : {};
   // Cache por lead (30d, no próprio dados): regenerar site não gasta
-  // crédito Serper de novo — reviews/horários já foram pagos uma vez.
+  // consulta de novo.
   const cached = isRecord(dados.serperDetails) ? dados.serperDetails : null;
   if (
     cached && typeof cached.fetchedAt === "string" &&
@@ -2453,17 +2456,17 @@ async function fetchSerperReviews(lead: Record<string, unknown>, lang = "pt"): P
       reviews: Array.isArray(cached.reviews) ? cached.reviews as PlaceReview[] : [],
       horariosLabel: Array.isArray(cached.horariosLabel) ? cached.horariosLabel as [string, string][] : [],
       imageUrls: Array.isArray(cached.imageUrls) ? cached.imageUrls as string[] : [],
+      photos: Array.isArray(cached.photos) ? cached.photos as string[] : [],
       avaliacao: typeof cached.avaliacao === "number" ? cached.avaliacao : undefined,
       totalAvaliacoes: typeof cached.totalAvaliacoes === "number" ? cached.totalAvaliacoes : undefined,
     };
     // Cache antigo gravado com tudo vazio (falha transitória do Serper)
     // envenena pra sempre — trata como miss e busca de verdade.
-    if (hit0.reviews.length || hit0.horariosLabel.length || hit0.imageUrls.length) return hit0;
+    if (hit0.reviews.length || hit0.horariosLabel.length || hit0.imageUrls.length || hit0.photos.length) return hit0;
   }
   // Rotação completa: chaves com saldo primeiro (_4.._7), históricas
   // (_1.._3) por último — chave morta falha rápido e é pulada.
   const keys = await serperApiKeys();
-  if (!keys.length) return empty;
   const gl = (leadPais(lead) ?? "BR").toLowerCase();
   const post = async (path: string, body: Record<string, unknown>) => {
     for (const key of keys) {
@@ -2490,7 +2493,8 @@ async function fetchSerperReviews(lead: Record<string, unknown>, lang = "pt"): P
   const buscaHit = async (): Promise<Record<string, unknown> | null> => {
     const cidade = [asString(lead.cidade, 80), asString(lead.uf, 4)].filter(Boolean).join(" ");
     if (!nome) return null;
-    const m = await post("/maps", { q: `${nome} ${cidade}`.trim(), num: 3 });
+    const q = `${nome} ${cidade}`.trim();
+    const m = await mapsScraper("/maps", { q, gl, hl: placesLang(lang) }) ?? await post("/maps", { q, num: 3 });
     const places = isRecord(m) && Array.isArray(m.places) ? m.places : [];
     // match pelo endereço quando o lead tem; senão primeiro resultado.
     const endereco = (asString(lead.endereco, 300) ?? "").toLowerCase();
@@ -2501,11 +2505,15 @@ async function fetchSerperReviews(lead: Record<string, unknown>, lang = "pt"): P
     }) ?? places[0]) as Record<string, unknown> | undefined ?? null;
   };
   let hit: Record<string, unknown> | null = null;
+  if (!cid && !nome) return empty;
   if (!cid) {
-    if (!nome) return empty;
     hit = await buscaHit();
     cid = hit ? asString(hit.cid, 40) : null;
-  } else {
+  }
+  const own = cid ? await mapsScraper("/place", { cid, gl, hl: placesLang(lang) }) : null;
+  if (own) {
+    hit = own;
+  } else if (!hit) {
     // cid veio direto (place_id/maps_url) — o hit do /maps ainda vale
     // porque é dele que saem horários, nota e thumbnail do lugar.
     hit = await buscaHit();
@@ -2531,7 +2539,7 @@ async function fetchSerperReviews(lead: Record<string, unknown>, lang = "pt"): P
     })
     : [];
 
-  const data = await post("/reviews", { cid, num: 10 });
+  const data = own ?? await post("/reviews", { cid, num: 10 });
   const reviews = (isRecord(data) && Array.isArray(data.reviews) ? data.reviews : [])
     .slice(0, 6).flatMap((r): PlaceReview[] => {
       if (!isRecord(r)) return [];
@@ -2547,11 +2555,14 @@ async function fetchSerperReviews(lead: Record<string, unknown>, lang = "pt"): P
       }];
     });
   // Thumbnail real do lugar no Maps — re-hospedada junto com as demais.
-  const thumb = hit ? asString(hit.thumbnailUrl, 1200) : null;
+  const photos = own && Array.isArray(own.photos)
+    ? own.photos.flatMap((u) => asString(u, 1200) ?? []) : [];
+  const thumb = hit && !photos.length ? asString(hit.thumbnailUrl, 1200) : null;
   const result: SerperDetails = {
     reviews,
     horariosLabel,
     imageUrls: thumb ? [thumb] : [],
+    photos,
     avaliacao: hit && typeof hit.rating === "number" ? hit.rating : undefined,
     totalAvaliacoes: hit && typeof hit.ratingCount === "number" ? hit.ratingCount : undefined,
   };
@@ -2559,7 +2570,7 @@ async function fetchSerperReviews(lead: Record<string, unknown>, lang = "pt"): P
   // reusa reviews/horários sem gastar crédito Serper de novo. Resultado
   // TODO vazio não grava: cache vazio pularia a API pra sempre.
   if (typeof lead.id === "string" && lead.id &&
-    (result.reviews.length || result.horariosLabel.length || result.imageUrls.length)) {
+    (result.reviews.length || result.horariosLabel.length || result.imageUrls.length || photos.length)) {
     try {
       await serviceClient().from("leads").update({
         dados: {
@@ -3170,16 +3181,17 @@ async function publishPremiumSite(
   onStep?.(30, "Coletando Maps e Instagram");
 
   const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-  // Reviews/horários/foto do Maps vêm SÓ do Serper — sem Apify nem
-  // Google Places. Instagram sai do @ do lead ou do HTML do site.
+  // Reviews/horários/fotos do Maps vêm do scraper próprio (Serper de
+  // reserva) — sem Apify nem Google Places. Instagram sai do @ do lead ou do HTML do site.
   const placePromise = (async () => {
-    const sp = await fetchSerperReviews(lead, siteLang);
+    const sp = await fetchMapsDetails(lead, siteLang);
     const site = asString(lead.site, 500);
     const instagram = asString(lead.instagram, 300)
       ?? (site ? await instagramFromWebsite(site) : undefined);
     return {
       reviews: sp.reviews,
       imageUrls: sp.imageUrls,
+      photos: sp.photos,
       instagram,
       horarios: undefined,
       horariosLabel: sp.horariosLabel.length ? sp.horariosLabel : undefined,
@@ -3264,6 +3276,11 @@ async function publishPremiumSite(
   }
   const merged = [...igImages];
   for (const u of sources) {
+    if (merged.length < MAX_SITE_IMAGES && !merged.includes(u)) merged.push(u);
+  }
+  // Galeria do Maps completa o que o Instagram e o lead não cobrem.
+  const maps = await Promise.race([placePromise, sleep(15_000).then(() => null)]);
+  for (const u of maps?.photos ?? []) {
     if (merged.length < MAX_SITE_IMAGES && !merged.includes(u)) merged.push(u);
   }
   // Foto de perfil do Instagram (raspada na busca) — logo/fachada real.

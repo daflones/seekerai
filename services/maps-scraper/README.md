@@ -5,6 +5,8 @@ O `gen-service` consulta este serviço primeiro e cai no Serper quando ele falha
 
 - `POST /maps` com `Authorization: Bearer $MAPS_SCRAPER_TOKEN` e `{ q, gl, hl, page, ll }`.
   Responde `{ ll, places }` no formato do Serper `/maps`.
+- `POST /place` com `{ cid, gl, hl }`. Responde a ficha do lugar: avaliações com texto,
+  até 8 fotos e horários. O Google só entrega de 5 a 8 avaliações por aqui.
 - `GET /health` mostra contadores e a última falha. `pausado: true` significa que o
   Google recusou 3 consultas seguidas e o serviço está 5 minutos sem insistir.
 
