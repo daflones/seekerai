@@ -98,8 +98,9 @@ const DemoPhoto = ({ big = false }: { big?: boolean }) => (
 export function OnboardingFlow({ nome: nomeProp, plano, lang: langProp }: { nome: string; plano: string | null; lang?: string }) {
   const router = useRouter();
   // Escolheu plano pago na landing → qualquer saída do onboarding cai
-  // na tela de pagamento desse plano (Pix ou cartão) em vez do painel.
-  const exitTo = plano && plano !== "gratis" ? `/app/planos?plano=${plano}` : "/app";
+  // na tela de pagamento desse plano (Pix ou cartão). Sem plano (ou grátis)
+  // vai pra busca, para a primeira busca com os créditos iniciais.
+  const exitTo = plano && plano !== "gratis" ? `/app/planos?plano=${plano}` : "/app/buscar";
   const lang = onbLang(langProp);
   const L: OnbStrings = ONB[lang];
   const [phase, setPhase] = useState<Phase>("boot");
@@ -850,7 +851,7 @@ export function OnboardingFlow({ nome: nomeProp, plano, lang: langProp }: { nome
           ))}
         </ul>
         <button type="button" className="onx-cta big onx-rise" style={{ "--d": "1.2s" } as CSSProperties}
-          onClick={() => { stopAudio(); router.push(plano ? `/app/planos?plano=${plano}` : "/app/planos"); router.refresh(); }}>
+          onClick={() => { stopAudio(); router.push(exitTo); router.refresh(); }}>
           {L.finishCta} <ChevronRight size={17} />
         </button>
       </section>,
